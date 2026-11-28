@@ -1,4 +1,5 @@
 using Xui.Core.Animation;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Apps.TestApp.Pages.Canvas;
 using Xui.Core.Canvas;
 using Xui.Core.Canvas.Composition.Graphics;
@@ -42,12 +43,16 @@ internal sealed class ExampleCardCarousel : ViewCollection
     public NFloat MaximumCardHeight { get; init; } = 472;
     public bool RespectChildGestures { get; init; }
 
-    public int SelectedIndex { get; private set; }
+    private int selectedIndex;
+    private DesktopExampleGallery? desktopGallery;
+    private readonly IReadOnlyList<(string Name, Func<View> Create)> sections;
+    public int SelectedIndex { get => desktopGallery?.SelectedIndex ?? selectedIndex; private set => selectedIndex = value; }
     public event Action? SelectionChanged;
 
     public ExampleCardCarousel(IReadOnlyList<(string Name, Func<View> Create)> sections, int selectedIndex,
         Func<string, ExampleCardDescription>? describe = null, NFloat? cardPadding = null, bool clipCardContent = false)
     {
+        this.sections = sections;
         Id = "CanvasDrawingCarousel";
         position = SelectedIndex = selectedIndex;
         for (var i = 0; i < sections.Count; i++)
@@ -68,14 +73,26 @@ internal sealed class ExampleCardCarousel : ViewCollection
     private static string DisplayName(string name) =>
         ExampleDisplayName.Format(name);
 
+    public void UseDesktopPresentation()
+    {
+        if (desktopGallery is not null) return;
+        foreach (var card in cards) Remove(card);
+        desktopGallery = new DesktopExampleGallery(sections, selectedIndex, index => cards[index]);
+        desktopGallery.SelectionChanged += () => SelectionChanged?.Invoke();
+        Add(desktopGallery);
+        Invalidate();
+    }
+
     public void Select(int index)
     {
+        if (desktopGallery is not null) { desktopGallery.Select(index); return; }
         if ((uint)index >= (uint)cards.Count) return;
         Settle(index);
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context)
     {
+        if (desktopGallery is not null) return desktopGallery.Measure(available, context);
         var size = CardSize(available);
         foreach (var card in cards) card.Measure(size, context);
         return available;
@@ -87,6 +104,7 @@ internal sealed class ExampleCardCarousel : ViewCollection
 
     protected override void ArrangeCore(Rect rect, IMeasureContext context)
     {
+        if (desktopGallery is not null) { desktopGallery.Arrange(rect, context); return; }
         var size = CardSize(rect.Size);
         // Keep a peek of the smaller neighboring cards visible at rest.
         stride = size.Width * 0.9f + 16;
@@ -113,6 +131,7 @@ internal sealed class ExampleCardCarousel : ViewCollection
 
     protected override void RenderCore(IContext context)
     {
+        if (desktopGallery is not null) { RenderChild(context, desktopGallery); return; }
         using var viewport = context.Group(new GroupOptions
         { Key = this, ViewBacking = true, Bounds = Frame, ClipToBounds = true });
         if (viewport.NeedsRedraw)
@@ -156,6 +175,7 @@ internal sealed class ExampleCardCarousel : ViewCollection
 
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
     {
+        if (desktopGallery is not null) return;
         if (phase == EventPhase.Tunnel && e.Type == PointerEventType.Down && pointerId == -1)
             e.PushPotentialGesture(this, PointerGestures.DragHorizontalTentative);
         if (phase != EventPhase.Bubble) return;

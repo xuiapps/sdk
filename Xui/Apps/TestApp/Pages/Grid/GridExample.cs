@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Apps.TestApp.Examples;
 using Xui.Apps.TestApp.Pages.Grid.Tests;
 using Xui.Core.Canvas;
@@ -9,7 +10,7 @@ using static Xui.Core.Canvas.Colors;
 
 namespace Xui.Apps.TestApp.Pages.Grid;
 
-public class GridExample : Example, IExampleSectionNavigator, IMobileExamplePresentation
+public class GridExample : Example, IExampleSectionNavigator, IMobileExamplePresentation, IDesktopExamplePresentation
 {
     private readonly GridExamplePanel panel;
 
@@ -36,6 +37,8 @@ public class GridExample : Example, IExampleSectionNavigator, IMobileExamplePres
     public void SelectSection(int index) => panel.SelectSection(index);
 
     public void UseMobilePresentation() => panel.UseMobilePresentation();
+
+    public void UseDesktopPresentation() => panel.UseDesktopPresentation();
 
     public class GridExamplePanel : View
     {
@@ -122,7 +125,15 @@ public class GridExample : Example, IExampleSectionNavigator, IMobileExamplePres
             Invalidate();
         }
 
-        public void UseMobilePresentation()
+        public void UseDesktopPresentation()
+        {
+            EnsureCardPresentation();
+            carousel!.UseDesktopPresentation();
+        }
+
+        public void UseMobilePresentation() => EnsureCardPresentation();
+
+        private void EnsureCardPresentation()
         {
             if (carousel is not null) return;
             Preview = null;

@@ -10,7 +10,7 @@ public class GridLayoutTest
     [Theory, MemberData(nameof(IntegrationRuntimeVariants.All), MemberType = typeof(IntegrationRuntimeVariants))]
     public void Grid_Scenarios(TestRuntimeVariant runtimeVariant)
     {
-        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((800, 560), runtimeVariant,
+        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((1280, 860), runtimeVariant,
             SourcePath(), nameof(Grid_Scenarios));
         app.Run(() =>
         {
@@ -22,7 +22,7 @@ public class GridLayoutTest
             {
                 // Sidebar navigation belongs to desktop. Mobile sections use the carousel,
                 // whose routed swipe/scroll negotiation is covered by GridCardsTest.
-                if (runtimeVariant == TestRuntimeVariant.Desktop) app.Tap(grid.GetSectionName(index));
+                if (runtimeVariant == TestRuntimeVariant.Desktop) app.Tap("DesktopSample." + grid.GetSectionName(index));
                 else { grid.SelectSection(index); app.Advance(TimeSpan.FromMilliseconds(400)); }
                 Assert.Equal(index, grid.SelectedSectionIndex);
                 app.Snapshot(grid.GetSectionName(index).Replace(" ", "."));

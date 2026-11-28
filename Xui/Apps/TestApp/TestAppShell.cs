@@ -1,4 +1,5 @@
 using Xui.Core.Canvas;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
 using NFloat = System.Runtime.InteropServices.NFloat;
@@ -71,19 +72,10 @@ internal sealed class TestAppFooter : View
     protected override void RenderCore(IContext context)
     {
         var elapsedMilliseconds = instruments.ElapsedMilliseconds;
-        var estimatedFramesPerSecond = elapsedMilliseconds > 0
-            ? 1000d / elapsedMilliseconds
-            : 0;
-
-        context.BeginPath();
-        context.Rect(this.Frame);
-        context.SetFill(new Color(0x202124EE));
-        context.Fill();
-
         context.SetFont(new Font(10, "Inter"));
         context.TextAlign = TextAlign.Right;
         context.TextBaseline = TextBaseline.Middle;
-        context.SetFill(Colors.White);
-        context.FillText($"Anim {instruments.AnimationCount}  Measure {instruments.MeasureCount}  Arrange {instruments.ArrangeCount}  Render {instruments.RenderCount}  Views {instruments.UniqueViewCount}  TextMeasure {instruments.TextMeasureMilliseconds:F2} ms  {elapsedMilliseconds:F2} ms  ~{estimatedFramesPerSecond:F0} FPS", new Point(this.Frame.Right - 4, this.Frame.Center.Y));
+        context.SetFill(DesktopStyle.Muted);
+        context.FillText($"Anim {instruments.AnimationCount}  Measure {instruments.MeasureCount}  Arrange {instruments.ArrangeCount}  Render {instruments.RenderCount}  Views {instruments.UniqueViewCount}  TextMeasure {instruments.TextMeasureMilliseconds:F2} ms  {elapsedMilliseconds:F2} ms", new Point(this.Frame.Right - 4, this.Frame.Center.Y));
     }
 }

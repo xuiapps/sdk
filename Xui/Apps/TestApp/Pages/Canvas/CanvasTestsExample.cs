@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Apps.TestApp.Examples;
 using Xui.Apps.TestApp.Pages.Canvas.Tests;
 using Xui.Core.Canvas;
@@ -10,7 +11,7 @@ using static Xui.Core.Canvas.FontWeight;
 
 namespace Xui.Apps.TestApp.Pages.Canvas;
 
-public class CanvasTestsExample : Example, IExampleSectionNavigator, IMobileExamplePresentation
+public class CanvasTestsExample : Example, IExampleSectionNavigator, IMobileExamplePresentation, IDesktopExamplePresentation
 {
     private readonly CanvasTestPanel panel;
 
@@ -37,6 +38,8 @@ public class CanvasTestsExample : Example, IExampleSectionNavigator, IMobileExam
     public void SelectSection(int index) => panel.SelectSection(index);
 
     public void UseMobilePresentation() => panel.UseMobilePresentation();
+
+    public void UseDesktopPresentation() => panel.UseDesktopPresentation();
 
     public class CanvasTestPanel : View, IExampleSectionNavigator
     {
@@ -120,7 +123,15 @@ public class CanvasTestsExample : Example, IExampleSectionNavigator, IMobileExam
 
         public string GetSectionName(int index) => sections[index].Name;
 
-        public void UseMobilePresentation()
+        public void UseDesktopPresentation()
+        {
+            EnsureCardPresentation();
+            carousel!.UseDesktopPresentation();
+        }
+
+        public void UseMobilePresentation() => EnsureCardPresentation();
+
+        private void EnsureCardPresentation()
         {
             if (carousel is not null) return;
             Canvas = null;

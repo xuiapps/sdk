@@ -1,4 +1,7 @@
 using Xui.Apps.TestApp.Pages;
+using Xui.Apps.TestApp.Desktop;
+using Xui.Core.Math2D;
+using static Xui.Core.Abstract.IWindow.IDesktopStyle;
 using Xui.Core.Abstract;
 using Xui.Core.Abstract.Events;
 using Xui.Core.DI;
@@ -6,8 +9,16 @@ using Xui.Core.UI;
 
 namespace Xui.Apps.TestApp;
 
-public class MainWindow : Window
+public class MainWindow : Window, IWindow.IDesktopStyle, IMacOSWindowStyle
 {
+    WindowBackdrop IWindow.IDesktopStyle.Backdrop => OperatingSystem.IsMacOS() ? WindowBackdrop.Default : WindowBackdrop.Mica;
+    Size? IWindow.IDesktopStyle.StartupSize => new Size(1280, 860);
+    WindowClientArea IWindow.IDesktopStyle.ClientArea => WindowClientArea.Extended;
+    MacOSWindowTitle IMacOSWindowStyle.Title => MacOSWindowTitle.Hidden;
+    MacOSWindowTitleHeight IMacOSWindowStyle.TitleHeight => MacOSWindowTitleHeight.Large;
+    MacOSWindowBackground IMacOSWindowStyle.Background => MacOSWindowBackground.Acrylic;
+
+    private readonly DesktopDemoShell? desktopShell;
     private readonly MobilePerformanceMetrics mobilePerformanceMetrics;
     private readonly bool sampleFrameRate;
     private readonly TimeProvider frameClock;
@@ -37,11 +48,24 @@ public class MainWindow : Window
         if (sampleFrameRate) mobilePerformanceMetrics.FrameRate.BeginWarmup();
         View shell = deviceInfo?.FormFactor == DeviceFormFactor.Desktop
             ? new TestAppShell(
-                new SdkNavigation(),
+                desktopShell = new DesktopDemoShell((testSettings?.IsDebugOverlayEnabled ?? true) ? new DesktopFrameRate() : null),
                 instruments,
                 testSettings?.IsDebugOverlayEnabled ?? true)
             : new MobileTestAppShell(mobilePerformanceMetrics);
         this.Content = new TestAppDesignRoot(shell);
+    }
+
+    public override void WindowHitTest(ref WindowHitTestEventRef e)
+    {
+        if (desktopShell?.IsTitleBarControl(e.Point) == true)
+        {
+            e.Area = WindowHitTestEventRef.WindowArea.Client;
+            return;
+        }
+        if (GetService(typeof(IDeviceInfo)) is IDeviceInfo { FormFactor: DeviceFormFactor.Desktop }
+            && e.Point.Y >= e.Window.Y + 6 && e.Point.Y < e.Window.Y + DesktopDemoShell.TitleHeight
+            && e.Point.X > e.Window.X + 6 && e.Point.X < e.Window.Right - 6)
+            e.Area = WindowHitTestEventRef.WindowArea.Title;
     }
 
     public override void Invalidate()
@@ -58,6 +82,7 @@ public class MainWindow : Window
         try
         {
             if (sampleFrameRate) mobilePerformanceMetrics.FrameRate.Observe(latestFrameTime, frame.Delta);
+            desktopShell?.ObserveFrame(frame.Next);
             base.OnAnimationFrame(ref frame);
             if (sampleFrameRate && (RootView.Flags & AnimationFlags) != 0)
                 mobilePerformanceMetrics.FrameRate.RequestAnimation(latestFrameTime);

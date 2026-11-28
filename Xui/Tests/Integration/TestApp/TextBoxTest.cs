@@ -13,7 +13,7 @@ public class TextBoxTest
     private static void Scenario(TestRuntimeVariant variant, Action<TestSinglePageApp<Application, MainWindow>> scenario,
         [CallerFilePath] string path = "", [CallerMemberName] string name = "")
     {
-        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((600, 400), variant, path, name);
+        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((1280, 860), variant, path, name);
         app.Run(() =>
         {
             app.Prepare();
@@ -91,7 +91,12 @@ public class TextBoxTest
             app.Snapshot("Tab." + id);
         }
         app.KeyDown(VirtualKey.Tab);
-        Assert.True(Field(app, "NameBox").IsFocused); app.Snapshot("Tab.WrapToNameBox");
+        if (runtimeVariant == TestRuntimeVariant.Desktop)
+        {
+            Assert.True(app.RequireView("Overview", "tabbing back to desktop navigation").IsFocused);
+            app.Snapshot("Tab.WrapToNavigation");
+        }
+        else { Assert.True(Field(app, "NameBox").IsFocused); app.Snapshot("Tab.WrapToNameBox"); }
         app.KeyDown(VirtualKey.Tab, shift: true);
         Assert.True(Field(app, "ColorBox").IsFocused); app.Snapshot("ShiftTab.ColorBox");
     });
@@ -115,8 +120,9 @@ public class TextBoxTest
         // Physical mouse selection remains useful on mobile, independently of touch loupe gestures.
         // Use measured caret positions rather than character-width or screen-coordinate guesses.
         var measure = app.Window.TextMeasureContext!;
-        var start = name.LocalToGlobal(name.GetCaretRect(2, measure).Center);
-        var end = name.LocalToGlobal(name.GetCaretRect(7, measure).Center);
+        // ITextEditingClient already reports caret rectangles in window coordinates.
+        var start = name.GetCaretRect(2, measure).Center;
+        var end = name.GetCaretRect(7, measure).Center;
         var down = new MouseDownEventRef { Position = start, Button = MouseButton.Left };
         app.Window.OnMouseDown(ref down); app.Snapshot("MouseDown");
         var move = new MouseMoveEventRef { Position = end };

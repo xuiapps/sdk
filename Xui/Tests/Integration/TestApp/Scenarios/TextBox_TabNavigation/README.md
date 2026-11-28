@@ -20,9 +20,9 @@
 
 <img src="./04.Tab.ColorBox.Render.svg" alt="04. Tab.ColorBox expected" />
 
-### 05. Tab.WrapToNameBox
+### 05. Tab.WrapToNavigation
 
-<img src="./05.Tab.WrapToNameBox.Render.svg" alt="05. Tab.WrapToNameBox expected" />
+<img src="./05.Tab.WrapToNavigation.Render.svg" alt="05. Tab.WrapToNavigation expected" />
 
 ### 06. ShiftTab.ColorBox
 

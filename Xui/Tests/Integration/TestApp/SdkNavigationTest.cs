@@ -14,7 +14,7 @@ public class SdkNavigationTest
     private static void Scenario(TestRuntimeVariant variant, Action<TestSinglePageApp<Application, MainWindow>> action,
         [CallerFilePath] string path = "", [CallerMemberName] string name = "")
     {
-        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((600, 400), variant, path, name);
+        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((1280, 860), variant, path, name);
         app.Run(() => { app.Prepare(); app.MarkdownHeading(name, 1); action(app); });
     }
 

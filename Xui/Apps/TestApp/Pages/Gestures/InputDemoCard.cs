@@ -1,3 +1,4 @@
+using Xui.Apps.TestApp.Desktop;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -6,7 +7,7 @@ using NFloat = System.Runtime.InteropServices.NFloat;
 
 namespace Xui.Apps.TestApp.Pages.Gestures;
 
-internal sealed class InputDemoCard : ViewCollection
+internal sealed class InputDemoCard : ViewCollection, IDesktopExamplePresentation
 {
     internal static readonly NFloat ContentInset = 28;
     private static readonly NFloat HeaderHeight = 56;
@@ -31,6 +32,8 @@ internal sealed class InputDemoCard : ViewCollection
         intro.Add(Text(hint, 11, color: Muted));
         Add(footer = Text("←  Swipe here to explore  →", 10, color: Muted));
     }
+
+    public void UseDesktopPresentation() => footer.Text = "Choose another sample from the list.";
 
     protected override Size MeasureCore(Size available, IMeasureContext context)
     {
