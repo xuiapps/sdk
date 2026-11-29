@@ -1,4 +1,5 @@
 using System;
+using Xui.Core.Abstract.Events;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -85,5 +86,26 @@ internal sealed class PhoneFrameView : View
 
         if (e.Type is PointerEventType.Up or PointerEventType.Cancel)
             this.ReleasePointer(e.PointerId);
+    }
+
+    public override void OnScrollWheel(ref ScrollWheelEventRef e)
+    {
+        if (e.Handled || geometry.Scale <= 0) return;
+        var local = e;
+        if (e.HasPosition)
+            local.Position = geometry.MapHostToEmulator(GlobalToLocal(e.Position));
+        if (local.IsPrecise) local.Delta /= geometry.Scale;
+        emulator.OnScrollWheel(ref local);
+        e.Handled = local.Handled;
+    }
+
+    public override void OnZoom(ref ZoomEventRef e)
+    {
+        if (e.Handled || geometry.Scale <= 0) return;
+        var local = e;
+        if (e.HasPosition)
+            local.Position = geometry.MapHostToEmulator(GlobalToLocal(e.Position));
+        emulator.OnZoom(ref local);
+        e.Handled = local.Handled;
     }
 }

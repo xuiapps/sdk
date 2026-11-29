@@ -13,7 +13,8 @@ namespace Xui.Apps.TestApp.Examples.DesignSystem;
 internal class DesignSystemBar : View
 {
     private readonly Label label;
-    private readonly NFloat padding = 12;
+    private readonly NFloat padding = 20;
+    private IDesignSystem? design;
 
     public DesignSystemBar(string text, NFloat fontSize)
     {
@@ -42,17 +43,36 @@ internal class DesignSystemBar : View
             labelSize.Height), context);
     }
 
+    protected override void OnActivate()
+    {
+        base.OnActivate();
+        design = this.GetService<IDesignSystem>();
+        if (design is not null) design.Changed += TokensChanged;
+        TokensChanged(DesignSystemChange.All);
+    }
+
+    protected override void OnDeactivate()
+    {
+        if (design is not null) design.Changed -= TokensChanged;
+        design = null;
+        base.OnDeactivate();
+    }
+
+    private void TokensChanged(DesignSystemChange changes)
+    {
+        if (design is not null) label.TextColor = design.Colors.Primary.Foreground;
+        InvalidateRender();
+    }
+
     protected override void RenderCore(IContext context)
     {
-        var ds = this.GetService<IDesignSystem>();
-        if (ds != null)
+        if (design is not null)
         {
-            context.SetFill(ds.Colors.Primary.Background);
-            context.FillRect(this.Frame);
-
-            label.TextColor = ds.Colors.Primary.Foreground;
+            context.SetFill(design.Colors.Primary.Background);
+            context.BeginPath();
+            context.RoundRect(Frame, CornerRadius.Min(design.Shape.Large, new CornerRadius(Frame.Height / 2)));
+            context.Fill();
         }
-
         base.RenderCore(context);
     }
 }

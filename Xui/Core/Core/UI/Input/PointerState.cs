@@ -22,6 +22,9 @@ namespace Xui.Core.UI.Input
         /// </summary>
         public readonly nfloat Pressure;
 
+        /// <summary>Whether Pressure is a device measurement rather than a synthesized button value.</summary>
+        public readonly bool HasPressure;
+
         /// <summary>
         /// Gets the normalized tangential (barrel) pressure applied by the pointer (range: -1.0 to 1.0).
         /// </summary>
@@ -76,6 +79,7 @@ namespace Xui.Core.UI.Input
         /// <param name="pointerType">The type of input device.</param>
         /// <param name="button">The button that triggered the event.</param>
         /// <param name="buttons">The set of currently pressed buttons.</param>
+        /// <param name="hasPressure">Whether the source supplies real pressure measurements.</param>
         public PointerState(
             Point position,
             Size contactSize,
@@ -87,11 +91,13 @@ namespace Xui.Core.UI.Input
             nfloat azimuthAngle,
             PointerType pointerType,
             PointerButton button,
-            PointerButtons buttons)
+            PointerButtons buttons,
+            bool hasPressure = false)
         {
             Position = position;
             ContactSize = contactSize;
             Pressure = pressure;
+            HasPressure = hasPressure;
             TangentialPressure = tangentialPressure;
             Tilt = tilt;
             Twist = twist;
@@ -114,6 +120,7 @@ namespace Xui.Core.UI.Input
             AzimuthAngle,
             PointerType,
             Button,
-            Buttons);
+            Buttons,
+            HasPressure);
     }
 }

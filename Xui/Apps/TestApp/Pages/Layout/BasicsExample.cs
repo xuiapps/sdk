@@ -14,6 +14,7 @@ public sealed class BasicsExample : Example, IExampleSectionNavigator
         ("Alignment", static () => new AlignmentPreview()),
     ];
     private readonly ExampleCardCarousel carousel;
+    internal static View CreatePreview(int index) => Sections[index].Create();
     public BasicsExample()
     {
         Title = "Basics";

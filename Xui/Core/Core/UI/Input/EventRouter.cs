@@ -71,15 +71,21 @@ namespace Xui.Core.UI.Input
             var state = new PointerState(
                 position: e.Position,
                 contactSize: new Size(1, 1),
-                pressure: 1.0f,
+                pressure: e.HasPressure ? e.Pressure : 1.0f,
                 tangentialPressure: 0,
                 tilt: (0, 0),
                 twist: 0,
                 altitudeAngle: MathF.PI / 2,
                 azimuthAngle: 0,
                 pointerType: PointerType.Mouse,
-                button: PointerButton.Left,
-                buttons: PointerButtons.Left);
+                button: MousePointerButton(e.Button),
+                buttons: e.Button switch
+                {
+                    MouseButton.Left => PointerButtons.Left,
+                    MouseButton.Right => PointerButtons.Right,
+                    _ => PointerButtons.Middle,
+                },
+                hasPressure: e.HasPressure);
 
             var pe = new PointerEventRef(
                 PointerEventType.Down,
@@ -100,15 +106,16 @@ namespace Xui.Core.UI.Input
             var state = new PointerState(
                 position: e.Position,
                 contactSize: new Size(1, 1),
-                pressure: 0.0f,
+                pressure: e.HasPressure ? e.Pressure : 0.0f,
                 tangentialPressure: 0,
                 tilt: (0, 0),
                 twist: 0,
                 altitudeAngle: MathF.PI / 2,
                 azimuthAngle: 0,
                 pointerType: PointerType.Mouse,
-                button: PointerButton.Left,
-                buttons: PointerButtons.None);
+                button: MousePointerButton(e.Button),
+                buttons: PointerButtons.None,
+                hasPressure: e.HasPressure);
 
             var pe = new PointerEventRef(
                 PointerEventType.Up,
@@ -123,13 +130,20 @@ namespace Xui.Core.UI.Input
             DispatchPointer(ref pe);
         }
 
+        private static PointerButton MousePointerButton(MouseButton button) => button switch
+        {
+            MouseButton.Left => PointerButton.Left,
+            MouseButton.Right => PointerButton.Right,
+            _ => PointerButton.Middle,
+        };
+
         /// <summary>Dispatches a mouse move event as a pointer move event.</summary>
         public void Dispatch(ref MouseMoveEventRef e)
         {
             var state = new PointerState(
                 position: e.Position,
                 contactSize: new Size(1, 1),
-                pressure: 0.0f,
+                pressure: e.HasPressure ? e.Pressure : 0.0f,
                 tangentialPressure: 0,
                 tilt: (0, 0),
                 twist: 0,
@@ -137,7 +151,8 @@ namespace Xui.Core.UI.Input
                 azimuthAngle: 0,
                 pointerType: PointerType.Mouse,
                 button: PointerButton.None,
-                buttons: PointerButtons.None);
+                buttons: PointerButtons.None,
+                hasPressure: e.HasPressure);
 
             var pe = new PointerEventRef(
                 PointerEventType.Move,
@@ -368,6 +383,25 @@ namespace Xui.Core.UI.Input
 
             // Bubble to this view if no child handled it
             view.OnScrollWheel(ref e);
+        }
+
+        /// <summary>Routes magnification to the innermost view under the anchor, then its ancestors.</summary>
+        public void Dispatch(ref ZoomEventRef e, Point position)
+        {
+            DispatchZoom(_rootView, ref e, _rootView.TransformPoint(position));
+        }
+
+        private static void DispatchZoom(View view, ref ZoomEventRef e, Point position)
+        {
+            if (e.Handled || !view.HitTest(position)) return;
+
+            for (int i = view.Count - 1; i >= 0; i--)
+            {
+                DispatchZoom(view[i], ref e, view[i].TransformPoint(position));
+                if (e.Handled) return;
+            }
+
+            view.OnZoom(ref e);
         }
 
         private View? HitTest(View view, Point position)

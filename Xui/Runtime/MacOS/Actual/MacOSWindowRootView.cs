@@ -26,6 +26,7 @@ public class MacOSWindowRootView : NSView
     {
         this.window = window;
         this.Flipped = true;
+        this.UseDrawingPressure();
     }
 
     private void DrawRect(NSRect rect) => this.window.Render(rect);

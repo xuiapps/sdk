@@ -12,11 +12,13 @@ using static Xui.Core.UI.Layout.Grid.TrackSize;
 namespace Xui.Apps.TestApp.Examples.DesignSystem;
 
 /// <summary>
-/// Right panel: showcases Button and Card widgets consuming the design system.
+/// Live preview: showcases Button and Card widgets consuming the design system.
 /// </summary>
 internal class WidgetPreviewPanel : View
 {
     private readonly VerticalStack stack;
+    private readonly Grid details;
+    private int detailColumns;
 
     public WidgetPreviewPanel()
     {
@@ -29,8 +31,9 @@ internal class WidgetPreviewPanel : View
                 // Section: Buttons
                 new Label { Text = "Buttons", FontSize = 18, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (0, 0, 8, 0) },
 
-                new HorizontalStack
+                new FlexBox
                 {
+                    FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                     Margin = (0, 0, 24, 0),
                     Content =
                     [
@@ -45,27 +48,26 @@ internal class WidgetPreviewPanel : View
                 // Section: Cards
                 new Label { Text = "Cards", FontSize = 18, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (0, 0, 8, 0) },
 
-                new Grid
+                new FlexBox
                 {
                     Margin = (0, 0, 8, 0),
-                    TemplateColumns = [Auto, Auto, Auto, Auto, Auto],
-                    TemplateRows = [Auto, Auto],
+                    FlexWrap = FlexBox.Wrap.Wrap,
                     ColumnGap = 8,
                     RowGap = 8,
                     Content =
                     [
-                        // Column 1: Card with Actions spanning 2 rows
+                        // A real action card demonstrates the selected surface and shape.
                         new Card
                         {
-                            [ColumnStart] = 1, [RowStart] = 1, [RowSpan] = 2,
                             Content = new VerticalStack
                             {
                                 Content =
                                 [
                                     new Label { Text = "Confirm Action", FontSize = 16, FontWeight = Core.Canvas.FontWeight.SemiBold },
                                     new Label { Text = "Are you sure you want to proceed?", FontSize = 13, TextColor = new Color(0x666666FF), Margin = (4, 0, 16, 0) },
-                                    new HorizontalStack
+                                    new FlexBox
                                     {
+                                        FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                         Content =
                                         [
                                             new Button { Text = "Cancel", Role = ColorRole.Secondary, Margin = (0, 8, 0, 0) },
@@ -75,112 +77,11 @@ internal class WidgetPreviewPanel : View
                                 ]
                             }
                         },
-
-                        // Row 1, Columns 2-5: Surface, Primary, Secondary, Tertiary
-                        new Card
-                        {
-                            [ColumnStart] = 2, [RowStart] = 1,
-                            MinimumWidth = 120,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Surface", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Default card", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            [ColumnStart] = 3, [RowStart] = 1,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Primary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Primary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Brand action", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            [ColumnStart] = 4, [RowStart] = 1,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Secondary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Secondary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Supporting", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            [ColumnStart] = 5, [RowStart] = 1,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Tertiary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Tertiary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Highlight", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-
-                        // Row 2, Columns 2-5: Warning, Error, Neutral
-                        new Card
-                        {
-                            [ColumnStart] = 2, [RowStart] = 2,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Warning,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Warning", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Caution", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            [ColumnStart] = 3, [RowStart] = 2,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Error,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Error", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Destructive", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            [ColumnStart] = 4, [RowStart] = 2,
-                            MinimumWidth = 120,
-                            Role = ColorRole.Neutral,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Neutral", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Quiet control", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
                     ]
                 },
 
-                // Login, Controls, Contacts side-by-side
-                new Grid
+                // Login, Controls, Contacts reflow to fit the preview pane.
+                details = new Grid
                 {
                     Margin = (24, 0, 8, 0),
                     TemplateColumns = [Fr(1), Fr(1), Fr(1)],
@@ -206,8 +107,9 @@ internal class WidgetPreviewPanel : View
                                             new TextInput { Margin = (0, 0, 12, 0) },
                                             new Label { Text = "Password", FontSize = 12, TextColor = new Color(0x666666FF), Margin = (0, 0, 4, 0) },
                                             new TextInput { IsPassword = true, Margin = (0, 0, 12, 0) },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 16, 0),
                                                 Content =
                                                 [
@@ -215,8 +117,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Remember me", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Content =
                                                 [
                                                     new Button { Text = "Sign In", Role = ColorRole.Primary, Margin = (0, 8, 0, 0) },
@@ -242,8 +145,9 @@ internal class WidgetPreviewPanel : View
                                     {
                                         Content =
                                         [
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 12, 0),
                                                 Content =
                                                 [
@@ -251,8 +155,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Enable notifications", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 16, 0),
                                                 Content =
                                                 [
@@ -260,8 +165,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Dark mode", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 8, 0),
                                                 Content =
                                                 [
@@ -269,8 +175,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Accept terms", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 16, 0),
                                                 Content =
                                                 [
@@ -279,8 +186,9 @@ internal class WidgetPreviewPanel : View
                                                 ]
                                             },
                                             new Label { Text = "Plan", FontSize = 12, TextColor = new Color(0x666666FF), Margin = (0, 0, 6, 0) },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 6, 0),
                                                 Content =
                                                 [
@@ -288,8 +196,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Free", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Margin = (0, 0, 6, 0),
                                                 Content =
                                                 [
@@ -297,8 +206,9 @@ internal class WidgetPreviewPanel : View
                                                     new Label { Text = "Pro", FontSize = 13, VerticalAlignment = VerticalAlignment.Middle },
                                                 ]
                                             },
-                                            new HorizontalStack
+                                            new FlexBox
                                             {
+                                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                                 Content =
                                                 [
                                                     new RadioButton { Margin = (0, 6, 0, 0), VerticalAlignment = VerticalAlignment.Middle },
@@ -348,8 +258,9 @@ internal class WidgetPreviewPanel : View
                         Content =
                         [
                             // Toolbar
-                            new HorizontalStack
+                            new FlexBox
                             {
+                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                 Margin = (0, 0, 8, 0),
                                 Content =
                                 [
@@ -444,8 +355,9 @@ internal class WidgetPreviewPanel : View
                         Content =
                         [
                             new Label { Text = "View and update your payment methods and billing history.", FontSize = 13, TextColor = new Color(0x666666FF), Margin = (0, 0, 12, 0) },
-                            new HorizontalStack
+                            new FlexBox
                             {
+                                FlexWrap = FlexBox.Wrap.Wrap, RowGap = 8,
                                 Content =
                                 [
                                     new Button { Text = "Update Card", Role = ColorRole.Primary, Margin = (0, 8, 0, 0) },
@@ -479,6 +391,19 @@ internal class WidgetPreviewPanel : View
 
     protected override Size MeasureCore(Size available, IMeasureContext context)
     {
+        var columns = available.Width >= 1060 ? 3 : available.Width >= 740 ? 2 : 1;
+        if (columns != detailColumns)
+        {
+            detailColumns = columns;
+            details.TemplateColumns = Enumerable.Repeat(Fr(1), columns).ToArray();
+            details.TemplateRows = Enumerable.Repeat(Auto, (3 + columns - 1) / columns).ToArray();
+            details.RowGap = 24;
+            for (var i = 0; i < details.Count; i++)
+            {
+                details[i][ColumnStart] = i % columns + 1;
+                details[i][RowStart] = i / columns + 1;
+            }
+        }
         var desired = stack.Measure(available, context);
         return new Size(available.Width, desired.Height);
     }

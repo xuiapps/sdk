@@ -25,6 +25,8 @@ public sealed class CanvasAnimationsExample : Example, IExampleSectionNavigator
             { Id = "CanvasAnimationsCarousel" };
     }
 
+    internal static View CreateDrawing(int index) => Sections[index].Create();
+
     public bool ShowsMobileSectionControls => false;
     public int SectionCount => Sections.Length;
     public int SelectedSectionIndex => carousel.SelectedIndex;

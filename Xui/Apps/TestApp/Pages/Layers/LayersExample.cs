@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Apps.TestApp.Examples;
 using Xui.Apps.TestApp.Pages.Layers.Tests;
 
@@ -10,7 +11,7 @@ using static Xui.Core.Canvas.Colors;
 
 namespace Xui.Apps.TestApp.Pages.Layers;
 
-public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePresentation
+public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePresentation, IDesktopExamplePresentation
 {
     private readonly LayersPanel panel;
 
@@ -36,6 +37,8 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
 
     public void UseMobilePresentation() => panel.UseMobilePresentation();
 
+    public void UseDesktopPresentation() => panel.UseDesktopPresentation();
+
     public class LayersPanel : View
     {
         private readonly VerticalStack list;
@@ -43,18 +46,21 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
         private readonly List<(string Name, Func<View> Create)> sections = [];
         private int selectedSectionIndex;
         private bool mobilePresentation;
+        private DesktopExampleGallery? desktopGallery;
 
         public event Action? SectionChanged;
 
         public int SectionCount => sections.Count;
 
-        public int SelectedSectionIndex => selectedSectionIndex;
+        public int SelectedSectionIndex => desktopGallery?.SelectedIndex ?? selectedSectionIndex;
 
-        public override int Count => mobilePresentation
+        public override int Count => desktopGallery is not null ? 1 : mobilePresentation
             ? preview is null ? 0 : 1
             : 1 + (preview is not null ? 1 : 0);
 
-        public override View this[int index] => mobilePresentation
+        public override View this[int index] => desktopGallery is not null
+            ? index == 0 ? desktopGallery : throw new IndexOutOfRangeException()
+            : mobilePresentation
             ? index == 0 && preview is not null ? preview : throw new IndexOutOfRangeException()
             : index switch
         {
@@ -99,12 +105,24 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
 
         public void SelectSection(int index)
         {
+            if (desktopGallery is not null) { desktopGallery.Select(index); return; }
             if ((uint)index >= (uint)sections.Count || selectedSectionIndex == index && Preview is not null)
                 return;
 
             selectedSectionIndex = index;
             Preview = sections[index].Create();
             SectionChanged?.Invoke();
+            Invalidate();
+        }
+
+        public void UseDesktopPresentation()
+        {
+            if (desktopGallery is not null) return;
+            Preview = null;
+            RemoveProtectedChild(list);
+            desktopGallery = new DesktopExampleGallery(sections, selectedSectionIndex);
+            desktopGallery.SelectionChanged += () => SectionChanged?.Invoke();
+            AddProtectedChild(desktopGallery);
             Invalidate();
         }
 
@@ -116,6 +134,7 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
 
         protected override Size MeasureCore(Size availableSize, IMeasureContext context)
         {
+            if (desktopGallery is not null) return desktopGallery.Measure(availableSize, context);
             if (mobilePresentation)
             {
                 preview?.Measure(availableSize, context);
@@ -132,6 +151,7 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
 
         protected override void ArrangeCore(Rect rect, IMeasureContext context)
         {
+            if (desktopGallery is not null) { desktopGallery.Arrange(rect, context); return; }
             if (mobilePresentation)
             {
                 preview?.Arrange(rect, context);
@@ -146,6 +166,7 @@ public class LayersExample : Example, IExampleSectionNavigator, IMobileExamplePr
 
         protected override void RenderCore(IContext context)
         {
+            if (desktopGallery is not null) { RenderChild(context, desktopGallery); return; }
             if (mobilePresentation)
             {
                 base.RenderCore(context);

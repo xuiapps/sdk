@@ -19,6 +19,11 @@ public static partial class AppKit
 
         private static readonly Sel ScrollingDeltaYSel = new Sel("scrollingDeltaY");
 
+        private static readonly Sel PhaseSel = new Sel("phase");
+        private static readonly Sel MomentumPhaseSel = new Sel("momentumPhase");
+        private static readonly Sel HasPreciseScrollingDeltasSel = new Sel("hasPreciseScrollingDeltas");
+        private static readonly Sel MagnificationSel = new Sel("magnification");
+
         private static readonly Sel CharactersSel = new Sel("characters");
 
         private static readonly Sel UTF8StringSel = new Sel("UTF8String");
@@ -26,6 +31,7 @@ public static partial class AppKit
         private static readonly Sel KeyCodeSel = new Sel("keyCode");
 
         private static readonly Sel PressureSel = new Sel("pressure");
+        private static readonly Sel StageSel = new Sel("stage");
 
         private static readonly Sel PressedMouseButtonsSel = new Sel("pressedMouseButtons");
 
@@ -62,9 +68,15 @@ public static partial class AppKit
 
         public ushort KeyCode => objc_msgSend_USHortRet(this, KeyCodeSel);
 
+        public NSEventPhase Phase => (NSEventPhase)objc_msgSend_retNUInt(this, PhaseSel);
+        public NSEventPhase MomentumPhase => (NSEventPhase)objc_msgSend_retNUInt(this, MomentumPhaseSel);
+        public bool HasPreciseScrollingDeltas => objc_msgSend_retBool(this, HasPreciseScrollingDeltasSel);
+        public NFloat Magnification => objc_msgSend_retNFloat(this, MagnificationSel);
+
         public string? Characters => CFStringRef.Marshal(objc_msgSend_retIntPtr(this, CharactersSel));
 
         public float Pressure => objc_msgSend_retFloat(this, PressureSel);
+        public nint Stage => objc_msgSend_retIntPtr(this, StageSel);
 
         /// <summary>NSEvent.modifierFlags — bit mask of active modifier keys.</summary>
         public nuint ModifierFlags => objc_msgSend_retNUInt(this, ModifierFlagsSel);
@@ -87,6 +99,18 @@ public static partial class AppKit
         }
 
         public static implicit operator nint(NSEventRef cfStringRef) => cfStringRef.Self;
+
+        [System.Flags]
+        public enum NSEventPhase : ulong // NSUInteger
+        {
+            None = 0,
+            Began = 1,
+            Stationary = 2,
+            Changed = 4,
+            Ended = 8,
+            Cancelled = 16,
+            MayBegin = 32
+        }
 
         public enum NSEventType : long // nint
         {

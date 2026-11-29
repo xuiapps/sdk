@@ -1,10 +1,28 @@
 using Xui.Core.UI;
+using Xui.Apps.TestApp.Desktop;
 using Xui.Core.UI.Input;
 
 namespace Xui.Apps.TestApp.Examples;
 
-public class TextBoxExample : Example
+public class TextBoxExample : Example, IDesktopExamplePresentation, IDesktopFullPage
 {
+    private View? desktopContent;
+    public override int Count => desktopContent is null ? base.Count : 1;
+    public override View this[int index] => desktopContent is not null
+        ? index == 0 ? desktopContent : throw new IndexOutOfRangeException()
+        : base[index];
+
+    public void UseDesktopPresentation()
+    {
+        if (desktopContent is not null) return;
+        var form = Content!;
+        RemoveProtectedChild(form);
+        desktopContent = new DesktopCenteredContent("KEYBOARD & EDITING", "Text Input",
+            "Click to edit. Use Tab to move between fields.", form, "DesktopTextInputScroll", 440, headingInset: 10);
+        AddProtectedChild(desktopContent);
+        Invalidate();
+    }
+
     public TextBoxExample()
     {
         Title = "Text Input";

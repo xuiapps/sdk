@@ -7,13 +7,11 @@ namespace Xui.Apps.TestApp.Examples.DesignSystem;
 /// <summary>Chooses the desktop dashboard or dedicated phone composition for the design-system demo.</summary>
 internal sealed class DesignSystemResponsiveContent : View
 {
-    private readonly View desktopContent;
     private View activeContent;
     private MobileDesignSystemView? mobileContent;
 
     public DesignSystemResponsiveContent(View desktopContent)
     {
-        this.desktopContent = desktopContent;
         activeContent = desktopContent;
         AddProtectedChild(desktopContent);
     }

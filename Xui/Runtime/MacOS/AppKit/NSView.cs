@@ -57,6 +57,14 @@ public static partial class AppKit
         private static readonly Sel SuperviewSel = new Sel("superview");
         private static readonly Sel SetHiddenSel = new Sel("setHidden:");
         private static readonly Sel SetFrameOriginSel = new Sel("setFrameOrigin:");
+        private static readonly Sel SetPressureConfigurationSel = new("setPressureConfiguration:");
+
+        internal void UseDrawingPressure()
+        {
+            using var configuration = new NSPressureConfigurationRef();
+            // NSView retains the configuration; release our temporary ownership after assignment.
+            objc_msgSend(this, SetPressureConfigurationSel, configuration);
+        }
 
         /// <summary>Returns the parent view of a native view we don't own.</summary>
         public static nint GetSuperview(nint viewPtr) => objc_msgSend_retIntPtr(viewPtr, SuperviewSel);

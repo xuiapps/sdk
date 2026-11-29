@@ -88,6 +88,9 @@ public partial interface IWindow
     /// <param name="evRef">The scroll wheel event data.</param>
     void OnScrollWheel(ref ScrollWheelEventRef evRef);
 
+    /// <summary>Invoked when a platform magnification gesture occurs within the window.</summary>
+    void OnZoom(ref ZoomEventRef evRef);
+
     /// <summary>
     /// Invoked when touch input occurs within the window.
     /// </summary>

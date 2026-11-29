@@ -157,6 +157,7 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
     void Xui.Core.Abstract.IWindow.OnMouseMove(ref MouseMoveEventRef e) => Abstract!.OnMouseMove(ref e);
     void Xui.Core.Abstract.IWindow.OnMouseUp(ref MouseUpEventRef e) => Abstract!.OnMouseUp(ref e);
     void Xui.Core.Abstract.IWindow.OnScrollWheel(ref ScrollWheelEventRef e) => Abstract!.OnScrollWheel(ref e);
+    void Xui.Core.Abstract.IWindow.OnZoom(ref ZoomEventRef e) => Abstract!.OnZoom(ref e);
     void Xui.Core.Abstract.IWindow.OnTouch(ref TouchEventRef e) => Abstract!.OnTouch(ref e);
     void Xui.Core.Abstract.IWindow.WindowHitTest(ref WindowHitTestEventRef e) => Abstract!.WindowHitTest(ref e);
     void Xui.Core.Abstract.IWindow.OnKeyDown(ref KeyEventRef e) => Abstract!.OnKeyDown(ref e);

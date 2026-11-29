@@ -99,7 +99,7 @@ internal sealed class MarketDetailCanvas(MarketStock stock) : View
         Text(ctx, sectorTrend, (x, y + 127), Body, Muted);
         Text(ctx, "PRICE HISTORY", (x, y + 166), Caption, Purple);
         Text(ctx, "60 daily candles · USD", (Frame.Right - 20, y + 166), Small, Muted, TextAlign.Right);
-        DrawChart(ctx, (x, y + 199, width - 56, 214));
+        DrawChart(ctx, stock, (x, y + 199, width - 56, 214));
         Text(ctx, "SESSION 01", (x, y + 426), Small, Muted);
         Text(ctx, "SESSION 60", (Frame.Right - 76, y + 426), Small, Muted, TextAlign.Right);
         for (var i = 0; i < 4; i++)
@@ -113,7 +113,7 @@ internal sealed class MarketDetailCanvas(MarketStock stock) : View
         for (var i = 0; i < lines.Length; i++) Text(ctx, lines[i], (x, y + 565 + i * 22), Prose, Ink);
     }
 
-    private void DrawChart(IContext ctx, Rect r)
+    internal static void DrawChart(IContext ctx, MarketStock stock, Rect r)
     {
         var span = stock.High - stock.Low;
         for (var i = 0; i < 5; i++)

@@ -180,6 +180,8 @@ public partial class EmulatorWindow : Xui.Core.Middleware.IWindow, IStatusBar
     public void OnMouseMove(ref MouseMoveEventRef evRef) => emulator.OnMouseMove(ref evRef);
     public void OnMouseUp(ref MouseUpEventRef evRef) => emulator.OnMouseUp(ref evRef);
     public void OnScrollWheel(ref ScrollWheelEventRef evRef) => emulator.OnScrollWheel(ref evRef);
+    /// <inheritdoc />
+    public void OnZoom(ref ZoomEventRef evRef) => emulator.OnZoom(ref evRef);
     public void OnTouch(ref TouchEventRef touchEventRef) => emulator.OnTouch(ref touchEventRef);
     public void Render(ref RenderEventRef render) => emulator.Render(ref render);
     public void WindowHitTest(ref WindowHitTestEventRef evRef) { }

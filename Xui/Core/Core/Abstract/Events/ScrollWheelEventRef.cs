@@ -21,9 +21,24 @@ public ref struct ScrollWheelEventRef
     public Vector Delta;
 
     /// <summary>
+    /// True for continuous, precise deltas in logical points (for example a macOS trackpad).
+    /// False for ordinary wheel input or sources that do not report precision.
+    /// </summary>
+    public bool IsPrecise;
+
+    /// <summary>Direct gesture phase, or <see cref="ScrollPhase.None"/> when unavailable.</summary>
+    public ScrollPhase Phase;
+
+    /// <summary>
+    /// Platform-generated inertia phase. Its deltas already include deceleration;
+    /// a handler must not treat them as continued finger contact or add another fling.
+    /// </summary>
+    public ScrollPhase MomentumPhase;
+
+    /// <summary>
     /// The position at which this gesture should be routed, when the input
-    /// source provides one. Wheel events from native desktop windows commonly
-    /// use the most recently observed pointer location instead.
+    /// source provides one. Sources without a position use the most recently
+    /// observed pointer location instead.
     /// </summary>
     public Point Position;
 
@@ -34,4 +49,24 @@ public ref struct ScrollWheelEventRef
     /// Set to <c>true</c> by a handler to stop further propagation of this event.
     /// </summary>
     public bool Handled;
+}
+
+/// <summary>Lifecycle flags for direct scrolling or platform-generated scroll inertia.</summary>
+[Flags]
+public enum ScrollPhase
+{
+    /// <summary>No phase information is available.</summary>
+    None = 0,
+    /// <summary>The sequence began.</summary>
+    Began = 1,
+    /// <summary>Contact continues without movement.</summary>
+    Stationary = 2,
+    /// <summary>The sequence moved.</summary>
+    Changed = 4,
+    /// <summary>The sequence ended normally.</summary>
+    Ended = 8,
+    /// <summary>The sequence was cancelled.</summary>
+    Cancelled = 16,
+    /// <summary>Contact may begin a scroll gesture.</summary>
+    MayBegin = 32
 }

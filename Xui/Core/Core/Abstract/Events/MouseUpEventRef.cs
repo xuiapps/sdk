@@ -21,6 +21,12 @@ public ref struct MouseUpEventRef
     /// </summary>
     public Point Position;
 
+    /// <summary>Normalized device pressure, from 0 to 1, when HasPressure is true.</summary>
+    public System.Runtime.InteropServices.NFloat Pressure;
+
+    /// <summary>Whether the source supplied a real pressure measurement.</summary>
+    public bool HasPressure;
+
     /// <summary>
     /// The mouse button that was released.
     /// </summary>

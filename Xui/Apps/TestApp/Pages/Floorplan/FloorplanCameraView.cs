@@ -111,11 +111,34 @@ public abstract partial class FloorplanCameraView : View
 
     public override void OnScrollWheel(ref ScrollWheelEventRef e)
     {
+        if (first != -1) { e.Handled = true; return; }
+        if (e.IsPrecise)
+        {
+            // Native momentum is already decelerated. Apply both axes directly,
+            // without starting the touch or mouse-wheel camera's extra coast.
+            StopMotion();
+            pan += e.Delta;
+            Changed();
+            KeepFrames();
+            e.Handled = true;
+            return;
+        }
+
         // Wheel events retain root coordinates; pointer dispatch already maps into this view.
         var anchor = e.HasPosition ? GlobalToLocal(e.Position) : hasPointerPosition ? lastPointerPosition : Frame.Center;
-        if (first != -1) { e.Handled = true; return; }
         WheelZoom(anchor, NFloat.Clamp(e.Delta.Y * (NFloat).002, -20, 20));
         e.Handled = true;
+    }
+
+    public override void OnZoom(ref ZoomEventRef e)
+    {
+        e.Handled = true;
+        if (first != -1) return;
+        StopMotion();
+        var anchor = e.HasPosition ? GlobalToLocal(e.Position) : hasPointerPosition ? lastPointerPosition : Frame.Center;
+        if ((e.Phase & ScrollPhase.Cancelled) == 0)
+            ZoomAt(anchor, e.ScaleFactor);
+        KeepFrames();
     }
 
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)

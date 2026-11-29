@@ -388,6 +388,72 @@ public partial class FloorplanPerformanceTest(Xunit.Abstractions.ITestOutputHelp
     }
 
     [Fact]
+    public void NativeZoomPreservesPointerAnchorAndStopsWithoutAnExtraFling()
+    {
+        using var scene = new Scene();
+        var map = scene.Map;
+        map.ZoomAt(map.Frame.Center, 4); scene.App.Render();
+        var anchor = map.Frame.Center + new Vector(40, 30);
+        var before = WorldAt();
+        var initialZoom = map.ZoomPercent;
+        var zoom = new ZoomEventRef
+        {
+            HasPosition = true, Position = map.LocalToGlobal(anchor),
+            ScaleFactor = (NFloat)1.2, Phase = ScrollPhase.Changed
+        };
+        scene.App.Window.OnZoom(ref zoom);
+        Assert.True(zoom.Handled);
+        Assert.InRange((double)(map.ZoomPercent / initialZoom), 1.1999, 1.2001);
+        Assert.InRange((double)NFloat.Abs(WorldAt().X - before.X), 0, .001);
+        Assert.InRange((double)NFloat.Abs(WorldAt().Y - before.Y), 0, .001);
+        zoom.ScaleFactor = 1;
+        zoom.Phase = ScrollPhase.Ended;
+        zoom.Handled = false;
+        scene.App.Window.OnZoom(ref zoom);
+        var settled = map.VisibleWorld;
+        scene.Tick(16); scene.Tick(100); scene.Tick(500);
+        Assert.Equal(settled, map.VisibleWorld);
+
+        Point WorldAt() => (map.VisibleWorld.X + (anchor.X - map.Frame.X) / map.Frame.Width * map.VisibleWorld.Width,
+            map.VisibleWorld.Y + (anchor.Y - map.Frame.Y) / map.Frame.Height * map.VisibleWorld.Height);
+    }
+
+    [Fact]
+    public void PreciseScrollPansBothAxesAndNativeMomentumDoesNotChangeZoomOrAddAFling()
+    {
+        using var scene = new Scene();
+        var map = scene.Map;
+        map.ZoomAt(map.Frame.Center, 4); scene.App.Render();
+        var before = map.VisibleWorld;
+        var zoom = map.ZoomPercent;
+        var scroll = new ScrollWheelEventRef
+        {
+            HasPosition = true, Position = map.LocalToGlobal(map.Frame.Center),
+            IsPrecise = true, Delta = (24, -16), Phase = ScrollPhase.Changed
+        };
+        scene.App.Window.OnScrollWheel(ref scroll);
+        Assert.True(scroll.Handled);
+        Assert.Equal(zoom, map.ZoomPercent);
+        Assert.InRange((double)NFloat.Abs(map.VisibleWorld.X - (before.X - 24 * before.Width / map.Frame.Width)), 0, .001);
+        Assert.InRange((double)NFloat.Abs(map.VisibleWorld.Y - (before.Y + 16 * before.Height / map.Frame.Height)), 0, .001);
+        scroll.Handled = false;
+        scroll.Phase = ScrollPhase.None;
+        scroll.MomentumPhase = ScrollPhase.Changed;
+        scroll.Delta = (6, -4);
+        scene.App.Window.OnScrollWheel(ref scroll);
+        Assert.Equal(zoom, map.ZoomPercent);
+        Assert.InRange((double)NFloat.Abs(map.VisibleWorld.X - (before.X - 30 * before.Width / map.Frame.Width)), 0, .001);
+        Assert.InRange((double)NFloat.Abs(map.VisibleWorld.Y - (before.Y + 20 * before.Height / map.Frame.Height)), 0, .001);
+        scroll.Handled = false;
+        scroll.Delta = default;
+        scroll.MomentumPhase = ScrollPhase.Ended;
+        scene.App.Window.OnScrollWheel(ref scroll);
+        var settled = map.VisibleWorld;
+        scene.Tick(16); scene.Tick(100); scene.Tick(500);
+        Assert.Equal(settled, map.VisibleWorld);
+    }
+
+    [Fact]
     public void WheelZoomClampsAndConstellationsFadeInBothDirections()
     {
         using var measure = new SvgDrawingContext((500, 500), Stream.Null, Xui.Core.Fonts.Inter.Source);
