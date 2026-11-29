@@ -19,6 +19,7 @@
     <ProjectReference Include="../../Apps/TestApp/TestApp.Desktop.csproj" />
     <ProjectReference Include="../../Core/Fonts/Xui.Core.Fonts.csproj" />
     <ProjectReference Include="../../Core/Core/Xui.Core.csproj" />
+    <ProjectReference Include="../../Middleware/DevTools/Xui.Middleware.DevTools.csproj" />
     <ProjectReference Include="../../Runtime/Software/Xui.Runtime.Software.csproj" />
     <ProjectReference Include="../../Runtime/IOS/IOS.csproj" />
     <ProjectReference Include="../../Runtime/Android/Android.csproj" />

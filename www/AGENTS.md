@@ -69,9 +69,9 @@ Use the explicit `build` subcommand. Running bare `docfx docfx.json` can also
 execute metadata generation and overwrite API navigation.
 
 The GitHub Pages workflow runs `tools/build-web.ps1` on Windows to generate
-figures and metadata, build DocFX, publish the AOT TestApp at `/wasm/`, and publish
-the compiler playground at `/wasm/compiler/`. Both published bundles are browser
-tested before upload. Pull requests validate the build; only `main` deploys.
+figures and metadata, build DocFX, and publish the AOT TestApp at `/wasm/`.
+The published bundle is browser tested before upload. Pull requests validate
+the build; only `main` deploys.
 
 For an authored Markdown-only change, a DocFX build is sufficient. For generated
 figures, run the Docs tests first. For public API or metadata changes, validate

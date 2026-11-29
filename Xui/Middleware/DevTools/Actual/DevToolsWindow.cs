@@ -12,7 +12,7 @@ namespace Xui.Middleware.DevTools.Actual;
 /// delegating in both directions while adding DevTools capabilities:
 /// SVG screenshot capture, UI-tree inspection, and synthetic input injection.
 /// </summary>
-internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
+internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow, Xui.Core.Actual.IImagePipeline
 {
     private readonly DevToolsPlatform platform;
     private readonly FrameAllocationProfiler profiler = new();
@@ -26,6 +26,8 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
     private MemoryStream? svgStream;
     private SvgDrawingContext? pendingSvgContext;
     private Rect pendingRect;
+    private readonly SoftwareImagePipeline captureImages = new();
+    private ImageContext? imageContext;
 
     // Overlay context captured from GetService so Render() can dispose it after Abstract.Render.
     private IContext? pendingOverlayCtx;
@@ -86,6 +88,9 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
     /// </summary>
     private IContext WrapContext(IContext realCtx)
     {
+        if (imageContext is null || !ReferenceEquals(imageContext.Inner, realCtx))
+            imageContext = new ImageContext(realCtx);
+        realCtx = imageContext;
         IContext ctx;
         if (pendingScreenshot != null && svgStream != null)
         {
@@ -94,7 +99,7 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
                 svgStream,
                 keepOpen: true);
             pendingSvgContext = svgCtx;
-            ctx = new SplicingContext(realCtx, svgCtx);
+            ctx = new SplicingContext(realCtx, new ImageContext(svgCtx, capture: true));
         }
         else
         {
@@ -118,8 +123,18 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
         return ctx;
     }
 
-    object? IServiceProvider.GetService(Type t) =>
-        Actual?.GetService(t) ?? NextServiceProvider.GetService(t);
+    object? IServiceProvider.GetService(Type t) => t == typeof(IImage) ? CreateImage()
+        : t == typeof(Xui.Core.Actual.IImagePipeline) ? this
+        : Actual?.GetService(t) ?? NextServiceProvider.GetService(t);
+
+    public IImage CreateImage()
+    {
+        var image = Actual?.GetService(typeof(IImage)) as IImage
+            ?? (Actual?.GetService(typeof(Xui.Core.Actual.IImagePipeline)) as Xui.Core.Actual.IImagePipeline)?.CreateImage()
+            ?? NextServiceProvider.GetService(typeof(IImage)) as IImage
+            ?? throw new NotSupportedException("The native window has no image service.");
+        return new DevToolsImage(image, captureImages);
+    }
 
     Rect Xui.Core.Abstract.IWindow.DisplayArea
     {
@@ -168,6 +183,26 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
     /// and rect before delegating to the abstract window, then reads the completed SVG after.
     /// </summary>
     void Xui.Core.Abstract.IWindow.Render(ref RenderEventRef render)
+    {
+        try { Render(ref render); }
+        catch (Exception error) when (pendingScreenshot is not null)
+        {
+            var screenshot = pendingScreenshot;
+            pendingScreenshot = null;
+            pendingOverlayCtx = null;
+            try { pendingSvgContext?.Dispose(); }
+            catch (Exception cleanupError) { error = new AggregateException(error, cleanupError); }
+            finally
+            {
+                pendingSvgContext = null;
+                svgStream?.Dispose(); svgStream = null;
+                screenshot.TrySetException(error);
+                Actual!.Invalidate();
+            }
+        }
+    }
+
+    private void Render(ref RenderEventRef render)
     {
         if (pendingScreenshot != null)
         {
@@ -246,7 +281,7 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
         return tcs.Task;
     }
 
-    internal Task<ScreenshotResult> HandleScreenshot()
+    internal async Task<ScreenshotResult> HandleScreenshot()
     {
         var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         platform.MainDispatcher.Post(() =>
@@ -259,9 +294,7 @@ internal sealed class DevToolsWindow : Xui.Core.Middleware.IWindow
             pendingScreenshot = tcs;
             Actual!.Invalidate();
         });
-        return tcs.Task.ContinueWith(
-            t => new ScreenshotResult(t.Result),
-            TaskContinuationOptions.ExecuteSynchronously);
+        return new ScreenshotResult(await tcs.Task.ConfigureAwait(false));
     }
 
     internal Task HandleClick(ClickParams p)

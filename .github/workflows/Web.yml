@@ -49,23 +49,13 @@ jobs:
       - name: Verify AOT workload before building docs
         run: dotnet restore Xui/Apps/TestApp/TestApp.Browser.csproj -p:Configuration=Release -p:RunAOTCompilation=true -p:WasmStripILAfterAOT=true
 
-      - name: Build docs and published WASM apps
+      - name: Build docs and published WASM TestApp
         shell: pwsh
         run: ./tools/build-web.ps1
 
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-
-      - name: Install playground browser tests
-        working-directory: Xui/Compiler/Playground/browser-tests
-        run: |
-          npm ci
-          npx playwright install chromium --only-shell
-
-      - name: Test published playground
-        working-directory: Xui/Compiler/Playground/browser-tests
-        run: npm test -- "${{ github.workspace }}/_site/wasm/compiler"
 
       - name: Install TestApp browser tests
         working-directory: Xui/Runtime/Browser/browser-tests
@@ -86,7 +76,6 @@ jobs:
           name: browser-diagnostics
           path: |
             Xui/Runtime/Browser/browser-tests/artifacts
-            Xui/Compiler/Playground/browser-tests/artifacts
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
