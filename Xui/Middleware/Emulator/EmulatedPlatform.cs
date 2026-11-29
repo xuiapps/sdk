@@ -13,23 +13,29 @@ namespace Xui.Middleware.Emulator;
 /// </summary>
 internal sealed class EmulatedPlatform
 {
-    private readonly EmulatorAppWindow hostWindow;
+    private readonly IServiceProvider hostServices;
+    private readonly Action show, close, requestRender;
 
     public EmulatedPlatform(EmulatorAppWindow hostWindow, IServiceProvider applicationServices)
+        : this(hostWindow.CurrentDevice, applicationServices, hostWindow.Actual,
+            hostWindow.Show, hostWindow.Actual.Close, hostWindow.Invalidate) { }
+
+    internal EmulatedPlatform(DeviceProfile device, IServiceProvider applicationServices,
+        IServiceProvider hostServices, Action show, Action close, Action requestRender)
     {
-        this.hostWindow = hostWindow;
+        Device = device;
+        this.hostServices = hostServices;
+        this.show = show;
+        this.close = close;
+        this.requestRender = requestRender;
         Services = new EmulatedServiceProvider(this, applicationServices);
     }
 
-    public DeviceProfile Device => hostWindow.CurrentDevice;
-
+    public DeviceProfile Device { get; }
     public IServiceProvider Services { get; }
-
-    public void Show() => hostWindow.Show();
-
-    public void Close() => hostWindow.Actual.Close();
-
-    public void RequestRender() => hostWindow.Invalidate();
+    public void Show() => show();
+    public void Close() => close();
+    public void RequestRender() => requestRender();
 
     private sealed class EmulatedServiceProvider(EmulatedPlatform platform, IServiceProvider applicationServices) : IServiceProvider
     {
@@ -51,14 +57,14 @@ internal sealed class EmulatedPlatform
             // host's native context, so its image handles must come from that same
             // native image pipeline.
             if (serviceType == typeof(IImage))
-                return platform.hostWindow.Actual.GetService(serviceType);
+                return platform.hostServices.GetService(serviceType);
 
             // The emulated display is rendered by the host hardware. Keep the
             // shader generator paired with that GPU so the app generates MSL for
             // Metal hosts and HLSL for Direct3D hosts, rather than selecting from
             // the emulated phone's nominal platform.
             if (serviceType == typeof(IGpuDevice) || serviceType == typeof(IShaderBackend))
-                return platform.hostWindow.Actual.GetService(serviceType);
+                return platform.hostServices.GetService(serviceType);
 
             // The mobile surface must not expose the desktop composition runtime.
             if (serviceType == typeof(Xui.Core.Actual.IRuntime))

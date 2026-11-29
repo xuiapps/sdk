@@ -34,6 +34,7 @@ internal static class DesktopDemoCatalog
         new("TextBox", "Text Input", "INPUT", "Native editing, selection and input filters in a simple form.", MobileDemoIcon.TextInput, () => new TextBoxExample()),
         new("3D", "3D Rendering", "3D", "A live, rotating cube rendered by the platform graphics backend.", MobileDemoIcon.Cube, () => new ThreeDExample()),
         new("DesignSystem", "Design System", "DESIGN SYSTEM", "Shape a palette. Tune the controls. See every change live.", MobileDemoIcon.Design, () => new DesignSystemExample(useDesktopSizing: true)),
+        new("MobileEmulator", "Mobile Emulator", "MOBILE", "Run the mobile TestApp inside a phone. Click, drag and type to explore the same demos with touch layouts.", MobileDemoIcon.Device, () => new DesktopMobileEmulatorExample()),
         new("MarketPulse", "Market Pulse", "PERFORMANCE", "5,000 simulated stocks, sparklines and interactive price histories.", MobileDemoIcon.Market, () => new DesktopMarketExample()),
         new("OfficeFloorplan", "Office Floorplan", "PERFORMANCE", "Explore a detailed vector map. Pan with a drag or trackpad scroll; zoom with a pinch or mouse wheel.", MobileDemoIcon.Basics, () => new FloorplanExample()),
         new("FloorplanGpu", "Floorplan GPU", "PERFORMANCE", "The same space, rendered with a hardware graphics pipeline.", MobileDemoIcon.Cube, () => new FloorplanGpuExample()),

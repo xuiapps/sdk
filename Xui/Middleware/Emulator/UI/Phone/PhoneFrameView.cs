@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Xui.Core.Abstract.Events;
 using Xui.Core.Canvas;
+using Xui.Core.Canvas.Composition.Graphics;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
 using Xui.Core.UI.Input;
@@ -17,6 +18,8 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
     private readonly PhoneChromeRenderer chromeRenderer = new();
     private readonly TouchOverlay touchOverlay = new();
     private readonly HashSet<int> activeTouchPointers = [];
+    private readonly object displayKey = new();
+    private readonly object overlayKey = new();
     private EmulatedWindow? emulatedWindow;
     private PhoneFrameGeometry geometry;
     private Point lastPointerPosition;
@@ -43,8 +46,12 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
 
     protected override void RenderCore(IContext context)
     {
+        using var phone = context.Group(new GroupOptions { Key = this, ViewBacking = true, Bounds = Frame });
+        if (!phone.NeedsRedraw) return;
         chromeRenderer.RenderFrame(context, device, specification, in geometry);
         RenderApp(context);
+        using var overlay = context.Group(new GroupOptions { Key = overlayKey, ViewBacking = true, Bounds = ScreenFrame });
+        if (!overlay.NeedsRedraw) return;
         RenderTouchOverlay(context);
         chromeRenderer.RenderDisplayCutout(context, device, in geometry);
     }
@@ -54,23 +61,21 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
         if (emulatedWindow is null)
             return;
 
-        context.Save();
-        try
+        var displayArea = new Rect(0, 0, device.LogicalResolution.Width, device.LogicalResolution.Height);
+        // A native bounds clip also contains retained surfaces created by the app.
+        // An immediate canvas clip alone cannot clip those child layers.
+        using var display = context.Group(new GroupOptions
         {
-            context.BeginPath();
-            context.RoundRect(ScreenFrame, device.ScreenCornerRadius * Scale);
-            context.Clip();
-            context.Translate(ScreenFrame.TopLeft);
-            context.Scale((Scale, Scale));
-
-            var displayArea = new Rect(0, 0, device.LogicalResolution.Width, device.LogicalResolution.Height);
-            var render = new RenderEventRef(displayArea, default, context);
-            emulatedWindow.Render(ref render);
-        }
-        finally
-        {
-            context.Restore();
-        }
+            Key = displayKey,
+            ViewBacking = true,
+            Bounds = displayArea,
+            Transform = new AffineTransform(Scale, 0, 0, Scale, ScreenFrame.X, ScreenFrame.Y),
+            ClipToBounds = true,
+            CornerRadius = device.ScreenCornerRadius,
+        });
+        if (!display.NeedsRedraw) return;
+        var render = new RenderEventRef(displayArea, default, context);
+        emulatedWindow.Render(ref render);
     }
 
     private void RenderTouchOverlay(IContext context)
@@ -104,7 +109,8 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
         if (emulatedWindow is null)
             return;
 
-        if (e.Type == PointerEventType.Down)
+        if (e.Type == PointerEventType.Down &&
+            (e.State.PointerType != PointerType.Mouse || e.State.Button == PointerButton.Left))
         {
             activeTouchPointers.Add(e.PointerId);
             if (e.State.PointerType == PointerType.Mouse)
@@ -127,15 +133,32 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
             return;
         }
 
-        if (e.Type is PointerEventType.Up or PointerEventType.Cancel)
+        if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
         {
             if (e.State.PointerType == PointerType.Mouse)
                 touchOverlay.End(e.PointerId);
-            DispatchTouch(ref e, TouchPhase.End);
+            DispatchTouch(ref e, e.Type == PointerEventType.Up ? TouchPhase.End : TouchPhase.Cancel);
             activeTouchPointers.Remove(e.PointerId);
-            ReleasePointer(e.PointerId);
+            if (e.Type != PointerEventType.LostCapture) ReleasePointer(e.PointerId);
             InvalidateRender();
         }
+    }
+
+    protected override void OnDeactivate()
+    {
+        // Detaching a gallery page must cancel an unfinished contact, never commit it.
+        Span<Touch> touches = stackalloc Touch[1];
+        foreach (var pointer in new List<int>(activeTouchPointers))
+        {
+            touches[0] = new Touch { Index = pointer, Phase = TouchPhase.Cancel };
+            var touch = new TouchEventRef(touches);
+            emulatedWindow?.DispatchTouch(ref touch);
+            activeTouchPointers.Remove(pointer);
+            touchOverlay.End(pointer);
+            ReleasePointer(pointer);
+        }
+        hasPointerPosition = false;
+        base.OnDeactivate();
     }
 
     /// <summary>

@@ -15,6 +15,7 @@ internal sealed class EmulatedWindow(
 {
     private string title = string.Empty;
     private bool requireKeyboard;
+    private TimeSpan previousFrame, currentFrame;
 
     public Xui.Core.Abstract.IWindow? Abstract => appWindow;
 
@@ -48,6 +49,7 @@ internal sealed class EmulatedWindow(
         appWindow.DisplayArea = render.Rect;
         appWindow.SafeArea = render.Rect - device.SafeAreaInsetsPortrait;
         appWindow.ScreenCornerRadius = device.ScreenCornerRadius;
+        render.Frame = new FrameEventRef(previousFrame, currentFrame);
         appWindow.Render(ref render);
     }
 
@@ -63,7 +65,12 @@ internal sealed class EmulatedWindow(
         appWindow.OnScrollWheel(ref scroll);
     }
 
-    internal void OnAnimationFrame(ref FrameEventRef frame) => appWindow.OnAnimationFrame(ref frame);
+    internal void OnAnimationFrame(ref FrameEventRef frame)
+    {
+        previousFrame = frame.Previous;
+        currentFrame = frame.Next;
+        appWindow.OnAnimationFrame(ref frame);
+    }
 
     internal void OnKeyDown(ref KeyEventRef key) => appWindow.OnKeyDown(ref key);
 
