@@ -1,4 +1,5 @@
 using Xui.Core.Animation;
+using Xui.Core.Abstract.Events;
 using Xui.Apps.TestApp.Desktop;
 using Xui.Apps.TestApp.Pages.Canvas;
 using Xui.Core.Canvas;
@@ -39,6 +40,10 @@ internal sealed class ExampleCardCarousel : ViewCollection
     private bool springReturn;
     private NFloat springVelocity;
     private SpringMotionCurve? spring;
+    private bool wheelActive, wheelClaimed, wheelWithoutPhase;
+    private int wheelIndex;
+    private NFloat wheelPosition;
+    private long wheelTick;
 
     public NFloat MaximumCardHeight { get; init; } = 472;
     public bool RespectChildGestures { get; init; }
@@ -173,6 +178,74 @@ internal sealed class ExampleCardCarousel : ViewCollection
     private NFloat DotEmphasis(int index) => Core.Animation.Easing.EaseInOutCubic(
         NFloat.Max(0, 1 - NFloat.Abs(index - position)));
 
+    public override void OnScrollWheel(ref ScrollWheelEventRef e)
+    {
+        if (e.Handled || desktopGallery is not null || pointerId != -1 || cards.Count < 2) return;
+        if (e.MomentumPhase != ScrollPhase.None)
+        {
+            // Snap once on release; the OS inertia must not advance more cards.
+            if (wheelActive) FinishWheel(cancelled: false);
+            e.Handled = wheelClaimed;
+            return;
+        }
+        if ((e.Phase & (ScrollPhase.Began | ScrollPhase.MayBegin)) != 0)
+        {
+            if (wheelActive) FinishWheel(cancelled: false);
+            wheelClaimed = false;
+        }
+        var ended = (e.Phase & (ScrollPhase.Ended | ScrollPhase.Cancelled)) != 0;
+        if (!wheelActive)
+        {
+            if (ended || e.Delta.X == 0 || NFloat.Abs(e.Delta.X) <= NFloat.Abs(e.Delta.Y)) return;
+            if (!e.IsPrecise)
+            {
+                Select(Math.Clamp((settling ? animationTarget : SelectedIndex) + (e.Delta.X < 0 ? 1 : -1), 0, cards.Count - 1));
+                e.Handled = true;
+                return;
+            }
+            clock = GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
+            elastic = GetService(typeof(IDeviceInfo)) is IDeviceInfo
+                { Platform: DevicePlatform.iOS or DevicePlatform.MacOS, PrefersReducedMotion: false };
+            wheelActive = wheelClaimed = true;
+            wheelWithoutPhase = e.Phase == ScrollPhase.None;
+            wheelIndex = Math.Clamp((int)NFloat.Round(position), 0, cards.Count - 1);
+            wheelPosition = elastic ? ElasticMotion.Unresist(position, 0, cards.Count - 1, Frame.Width / stride) : position;
+            wheelTick = clock.GetTimestamp();
+            velocity = presentationVelocity = 0;
+            settling = false; spring = null;
+        }
+        e.Handled = true;
+        if (e.Delta.X != 0)
+        {
+            var now = clock.GetTimestamp();
+            var dt = (NFloat)clock.GetElapsedTime(wheelTick, now).TotalSeconds;
+            var previousPosition = position;
+            wheelPosition = NFloat.Clamp(wheelPosition - e.Delta.X / stride, wheelIndex - 1, wheelIndex + 1);
+            position = elastic
+                ? ElasticMotion.Resist(wheelPosition, 0, cards.Count - 1, Frame.Width / stride)
+                : NFloat.Clamp(wheelPosition, 0, cards.Count - 1);
+            if (dt >= 0.001f)
+            {
+                velocity = e.Delta.X / dt;
+                presentationVelocity = (position - previousPosition) * stride / dt;
+            }
+            wheelTick = now;
+            UpdateTransforms();
+        }
+        if (ended) FinishWheel((e.Phase & ScrollPhase.Cancelled) != 0);
+        else if (wheelWithoutPhase) RequestAnimationFrame();
+    }
+
+    private void FinishWheel(bool cancelled)
+    {
+        wheelActive = false;
+        var delta = position - wheelIndex;
+        var fast = clock.GetElapsedTime(wheelTick).TotalMilliseconds < 100 && NFloat.Abs(velocity) > 500;
+        var step = cancelled ? 0 : fast ? (velocity < 0 ? 1 : -1) : NFloat.Abs(delta) > 0.2f ? (delta > 0 ? 1 : -1) : 0;
+        springVelocity = cancelled ? 0 : NFloat.Clamp(presentationVelocity / stride, -4, 4);
+        Settle(Math.Clamp(wheelIndex + step, 0, cards.Count - 1));
+    }
+
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
     {
         if (desktopGallery is not null) return;
@@ -186,6 +259,8 @@ internal sealed class ExampleCardCarousel : ViewCollection
             // Leave the navigation view's edge gesture available even on the last card.
             var edge = this.TryFindParent<NavigationView>(out var navigation) ? navigation.BackSwipeEdgeWidth : 25;
             if (e.State.Position.X <= edge) return;
+            if (wheelActive) FinishWheel(cancelled: false);
+            wheelClaimed = false;
             elastic = GetService(typeof(IDeviceInfo)) is IDeviceInfo
                 { Platform: DevicePlatform.iOS or DevicePlatform.MacOS, PrefersReducedMotion: false };
             clock = GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
@@ -299,6 +374,7 @@ internal sealed class ExampleCardCarousel : ViewCollection
         var id = pointerId;
         pointerId = -1;
         dragging = settling = false;
+        wheelActive = wheelClaimed = false;
         spring = null; springVelocity = 0;
         position = SelectedIndex;
         if (id != -1) ReleasePointer(id);
@@ -321,6 +397,11 @@ internal sealed class ExampleCardCarousel : ViewCollection
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
     {
         base.AnimateCore(previous, current);
+        if (wheelActive && wheelWithoutPhase)
+        {
+            if (clock.GetElapsedTime(wheelTick).TotalMilliseconds >= 120) FinishWheel(cancelled: false);
+            else RequestAnimationFrame();
+        }
         if (!settling) return;
         animationStart ??= current;
         var progress = NFloat.Clamp((NFloat)((current - animationStart.Value).TotalMilliseconds / 300), 0, 1);

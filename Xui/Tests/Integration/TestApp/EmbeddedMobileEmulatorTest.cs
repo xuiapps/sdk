@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Xui.Apps.TestApp;
 using Xui.Apps.TestApp.Desktop;
+using Xui.Apps.TestApp.Pages.Canvas;
+using Xui.Core.Abstract.Events;
 using Xui.Core.DI;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -12,6 +14,57 @@ namespace Xui.Tests.Integration.TestApp;
 
 public class EmbeddedMobileEmulatorTest
 {
+    [Fact]
+    public void HorizontalTrackpadSwipeSnapsOnceAndIgnoresInertia()
+    {
+        using var app = Create();
+        app.Run(() =>
+        {
+            var (_, emulator) = Open(app);
+            var mobile = emulator.AppWindow!;
+            Click(app, emulator, Require(mobile.RootView, "CanvasTests"));
+            app.Advance(TimeSpan.FromSeconds(1));
+            var page = Assert.IsType<CanvasTestsExample>(Require(mobile.RootView, "Example.CanvasTestsExample"));
+            var screen = emulator.ScreenFrame;
+
+            bool Wheel(Vector delta, ScrollPhase phase, ScrollPhase momentum = ScrollPhase.None)
+            {
+                var wheel = new ScrollWheelEventRef
+                {
+                    Position = screen.Center, HasPosition = true, IsPrecise = true,
+                    Delta = delta, Phase = phase, MomentumPhase = momentum,
+                };
+                app.Window.OnScrollWheel(ref wheel);
+                app.Render();
+                return wheel.Handled;
+            }
+
+            Assert.False(Wheel((0, -40), ScrollPhase.Began));
+            Wheel((0, 0), ScrollPhase.Ended);
+            Assert.Equal(0, page.SelectedSectionIndex);
+
+            Assert.True(Wheel((-screen.Width * 0.45f, 0), ScrollPhase.Began));
+            Wheel((0, 0), ScrollPhase.Ended);
+            Assert.True(Wheel((-screen.Width * 2, 0), ScrollPhase.None, ScrollPhase.Began));
+            app.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(1, page.SelectedSectionIndex);
+            Wheel((-screen.Width, 0), ScrollPhase.None, ScrollPhase.Changed);
+            Wheel((0, 0), ScrollPhase.None, ScrollPhase.Ended);
+            app.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(1, page.SelectedSectionIndex);
+
+            Wheel((screen.Width * 0.45f, 0), ScrollPhase.Began);
+            Wheel((0, 0), ScrollPhase.Cancelled);
+            app.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(1, page.SelectedSectionIndex);
+
+            Wheel((screen.Width * 0.45f, 0), ScrollPhase.Began);
+            Wheel((0, 0), ScrollPhase.Ended);
+            app.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(0, page.SelectedSectionIndex);
+        });
+    }
+
     [Fact]
     public void MobileNavigationUsesTranslatedClicksAndSurvivesLeavingThePage()
     {
