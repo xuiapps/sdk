@@ -64,7 +64,10 @@ public readonly struct GroupOptions
         if ((ViewBacking || Background is not null || Border is not null || Shadow is not null || Backdrop != BackdropMaterial.None) && Bounds is null)
             throw new ArgumentException("Backed groups and surface effects require bounds.", nameof(Bounds));
         if (!nfloat.IsFinite(CornerRadius) || CornerRadius < 0) throw new ArgumentOutOfRangeException(nameof(CornerRadius));
-        if (!Enum.IsDefined(Backdrop)) throw new ArgumentOutOfRangeException(nameof(Backdrop));
+        // This runs for every group on every frame. Enum.IsDefined can allocate
+        // runtime metadata caches even after the renderer has warmed up.
+        if (Backdrop is not (BackdropMaterial.None or BackdropMaterial.Blur or BackdropMaterial.LiquidGlass))
+            throw new ArgumentOutOfRangeException(nameof(Backdrop));
         Shadow?.Validate();
         Border?.Validate();
         if (Bounds is { } bounds && (!nfloat.IsFinite(bounds.X) || !nfloat.IsFinite(bounds.Y) ||

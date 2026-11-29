@@ -25,19 +25,21 @@ public class DesktopGalleryTest
             app.MouseDown(link); app.MouseUp(link); app.Advance(TimeSpan.FromMilliseconds(100)); app.Render();
             Assert.True(link.IsSelected);
             Assert.Equal("CanvasTests", shell.SelectedDemoId);
-            var example = Assert.IsType<CanvasTestsExample>(app.RequireView("Example.CanvasTestsExample", "checking canvas destination"));
-            var sample = Assert.IsType<DesktopNavButton>(app.RequireView("DesktopSample.QuadraticCurve", "selecting a curve"));
-            app.MouseDown(sample); app.MouseUp(sample); app.Advance(TimeSpan.FromMilliseconds(100)); app.Render();
-            Assert.Equal(1, example.SelectedSectionIndex);
-            Assert.True(sample.IsSelected);
+            var example = app.RequireView("Example.DesktopCanvasExample", "checking canvas destination");
+            var scroll = Assert.IsType<ScrollView>(app.RequireView("DesktopCanvasScroll", "scrolling the canvas cards"));
+            var wheel = new ScrollWheelEventRef { HasPosition = true,
+                Position = TestSinglePageApp<Application, MainWindow>.ViewCenter(scroll), Delta = (0, -480) };
+            app.Window.OnScrollWheel(ref wheel); app.Render();
+            var offset = scroll.ScrollOffset;
+            Assert.True(offset.Y > 0);
             shell.SelectDemo("TextBox"); app.Render();
             Assert.False(link.IsSelected);
-            Assert.Null(app.Window.RootView.FindViewById("Example.CanvasTestsExample"));
+            Assert.Null(app.Window.RootView.FindViewById("Example.DesktopCanvasExample"));
             var name = Assert.IsType<TextBox>(app.RequireView("NameBox", "editing the form"));
             name.Text = "Desktop visitor";
             shell.SelectDemo("CanvasTests"); app.Render();
-            Assert.Same(example, app.RequireView("Example.CanvasTestsExample", "returning to the retained canvas"));
-            Assert.Equal(1, example.SelectedSectionIndex);
+            Assert.Same(example, app.RequireView("Example.DesktopCanvasExample", "returning to the retained canvas"));
+            Assert.Equal(offset, scroll.ScrollOffset);
             shell.SelectDemo("TextBox"); app.Render();
             Assert.Equal("Desktop visitor", Assert.IsType<TextBox>(app.RequireView("NameBox", "checking retained input")).Text);
         });
@@ -144,6 +146,7 @@ public class DesktopGalleryTest
             var folder = Path.Combine(Path.GetTempPath(), "xui-desktop-review");
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "Overview.svg"), app.Render());
+            app.Tap("Settings"); app.Tap("DeveloperFeaturesToggle");
             foreach (var id in new[] { "DesignSystem", "CanvasTests", "GridLayout", "FlexboxLayout", "Gestures", "AnimatedHeart", "TextBox", "MarketPulse", "Layers" })
             {
                 shell.SelectDemo(id);

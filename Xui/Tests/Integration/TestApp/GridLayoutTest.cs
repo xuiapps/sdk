@@ -16,14 +16,28 @@ public class GridLayoutTest
         {
             app.Prepare();
             app.MarkdownHeading("Grid Layout scenarios", 1);
+            if (runtimeVariant == TestRuntimeVariant.Desktop)
+            {
+                app.Tap("GridLayout");
+                app.RequireView("Example.DesktopGridExample", "opening the grid card page");
+                foreach (var id in new[] { "Fixed", "Gaps", "Fractional", "Auto", "Spanning", "Areas", "Flow", "Alignment", "MinMax", "Container", "Nested", "Scroll" })
+                    app.RequireView("GridCard." + id, "checking all grid examples are present");
+                foreach (var section in new[] { "Tracks & Spacing", "Placement & Alignment", "Constraints & Composition" })
+                {
+                    app.Reveal("GallerySection." + section);
+                    app.Snapshot(section.Replace(" & ", "."));
+                }
+                app.Back();
+                Assert.Null(app.Window.RootView.FindViewById("Example.DesktopGridExample"));
+                app.Snapshot("HomePage");
+                return;
+            }
             var grid = app.Open<GridExample>("GridLayout");
             app.Snapshot("GridLayout.Home");
             for (var index = 0; index < grid.SectionCount; index++)
             {
-                // Sidebar navigation belongs to desktop. Mobile sections use the carousel,
-                // whose routed swipe/scroll negotiation is covered by GridCardsTest.
-                if (runtimeVariant == TestRuntimeVariant.Desktop) app.Tap("DesktopSample." + grid.GetSectionName(index));
-                else { grid.SelectSection(index); app.Advance(TimeSpan.FromMilliseconds(400)); }
+                // Routed mobile swipe/scroll negotiation is covered by GridCardsTest.
+                grid.SelectSection(index); app.Advance(TimeSpan.FromMilliseconds(400));
                 Assert.Equal(index, grid.SelectedSectionIndex);
                 app.Snapshot(grid.GetSectionName(index).Replace(" ", "."));
             }

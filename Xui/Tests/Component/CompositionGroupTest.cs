@@ -81,6 +81,11 @@ public class CompositionGroupTest
             Assert.Throws<ArgumentException>(() => { context.Group(new GroupOptions { Key = 1 }); });
             Assert.Throws<ArgumentException>(() => { context.Group(new GroupOptions { Key = new object(), ClipToBounds = true }); });
             Assert.Throws<ArgumentOutOfRangeException>(() => { context.Group(new GroupOptions { Key = new object(), Bounds = (0, 0, -1, 1) }); });
+            foreach (var invalid in new[] { -1, 3, int.MaxValue })
+                Assert.Throws<ArgumentOutOfRangeException>(() => context.Group(new GroupOptions
+                {
+                    Key = new object(), Bounds = (0, 0, 10, 10), Backdrop = (BackdropMaterial)invalid
+                }));
             using var group = context.Group(new GroupOptions { Key = new object() });
             context.FillRect((0, 0, 10, 10));
         });

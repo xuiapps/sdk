@@ -20,8 +20,14 @@ public class TestHarnessTest
             var device = Assert.IsAssignableFrom<IDeviceInfo>(app.Window.GetService(typeof(IDeviceInfo)));
             Assert.Equal(DeviceFormFactor.Desktop, device.FormFactor);
             Assert.Equal(PointerModel.Mouse, device.PointerModel);
-            app.RequireView("Layers", "verifying the desktop-only menu");
-            Assert.Null(app.Window.RootView.FindViewById("Basics"));
+            app.RequireView("DesktopDemoShell", "verifying the desktop gallery");
+            app.RequireView("Basics", "verifying Layout Basics");
+            app.RequireView("Settings", "verifying developer settings are accessible");
+            Assert.Null(app.Window.RootView.FindViewById("Layers"));
+            app.Tap("Settings"); app.Tap("DeveloperFeaturesToggle");
+            app.RequireView("Layers", "enabling developer examples");
+            app.Tap("DeveloperFeaturesToggle");
+            Assert.Null(app.Window.RootView.FindViewById("Layers"));
         });
     }
 

@@ -40,11 +40,15 @@ public class SdkNavigationTest
     [Theory, MemberData(nameof(IntegrationRuntimeVariants.All), MemberType = typeof(IntegrationRuntimeVariants))]
     public void Navigate_Through_All(TestRuntimeVariant runtimeVariant) => Scenario(runtimeVariant, app =>
     {
+        if (runtimeVariant == TestRuntimeVariant.Desktop)
+        {
+            app.Tap("Settings"); app.Tap("DeveloperFeaturesToggle"); app.Back();
+        }
         app.Snapshot("HomePage");
         (string Menu, string Example)[] pages = runtimeVariant == TestRuntimeVariant.Desktop
             ? [("TextMetrics", "TextMetricsExample"), ("TextLayout", "TextLayoutExample"),
                ("NestedStacks", "NestedStacksExample"), ("ViewCollectionAlignment", "ViewCollectionAlignmentExample"),
-               ("AnimatedHeart", "CanvasAnimationsExample"), ("TextBox", "TextBoxExample")]
+               ("AnimatedHeart", "DesktopCanvasAnimationsExample"), ("TextBox", "TextBoxExample")]
             : [("TextMetrics", "TextMetricsExample"), ("Basics", "BasicsExample"),
                ("GridLayout", "GridExample"), ("FlexboxLayout", "FlexboxExample"),
                ("AnimatedHeart", "CanvasAnimationsExample"), ("TextBox", "TextBoxExample")];
@@ -82,7 +86,9 @@ public class SdkNavigationTest
     [Theory, MemberData(nameof(IntegrationRuntimeVariants.All), MemberType = typeof(IntegrationRuntimeVariants))]
     public void Heartbeat_Stops_After_Mouse_Over_Back(TestRuntimeVariant runtimeVariant) => Scenario(runtimeVariant, app =>
     {
-        app.Open<CanvasAnimationsExample>("AnimatedHeart");
+        app.Tap("AnimatedHeart");
+        app.RequireView(runtimeVariant == TestRuntimeVariant.Desktop
+            ? "Example.DesktopCanvasAnimationsExample" : "Example.CanvasAnimationsExample", "checking animation page");
         var heart = app.RequireView("CanvasAnimations.Heart", "checking heartbeat animation");
         var before = Drawing(heart); app.Snapshot("Heart.Before");
         app.Advance(TimeSpan.FromMilliseconds(100));

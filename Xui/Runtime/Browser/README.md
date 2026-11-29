@@ -2,8 +2,7 @@
 
 The browser host runs shared Xui app code on .NET 10 WebAssembly through the
 Blazor WebAssembly SDK. TestApp includes the mobile emulator middleware and its
-full catalogue. The published demo is at https://xuiapps.com/wasm/; the independent
-Xui compiler experiment remains at https://xuiapps.com/wasm/compiler/.
+full catalogue. The published demo is at https://xuiapps.com/wasm/.
 
 ## Run and publish
 
@@ -18,14 +17,14 @@ python3 -m http.server 5083 --directory artifacts/testapp-wasm/wwwroot
 
 Normal development uses the .NET interpreter/Jiterpreter. AOT is a publish-time
 option, still backed by .NET runtime services such as GC, metadata and interop.
-It is different from Xui's custom MSIL compiler and from desktop NativeAOT.
+Desktop NativeAOT uses a separate compilation pipeline.
 The header identifies the build mode. `BlankApp.Browser` and `LoadTestApp.Browser`
 use the same host assets and build imports.
 
 The host uses relative URLs and works under `/wasm/` without a server backend.
 Serve `.wasm` as `application/wasm` and JavaScript as `text/javascript`. The
 trailing slash matters when hosting below a directory. `tools/build-web.ps1`
-builds DocFX and both WASM apps and assembles the deployable `_site` directory.
+builds DocFX and the WASM TestApp and assembles the deployable `_site` directory.
 
 ## Rendering and interop
 
