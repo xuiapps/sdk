@@ -4,11 +4,7 @@ using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
 using Xui.Core.DI;
-using Xui.Core.UI.Layout;
 using Xui.DevKit.UI.Design;
-using Xui.DevKit.UI.Widgets;
-using static Xui.Core.UI.Layout.Grid;
-using static Xui.Core.UI.Layout.Grid.TrackSize;
 
 namespace Xui.Apps.TestApp.Examples.DesignSystem;
 
@@ -28,125 +24,13 @@ public class DesignSystemExample : Example, IDesignSystemEditor, IMobileExampleP
     private XuiDesignSystem? designSystem;
     private readonly DesignSystemResponsiveContent responsiveContent;
 
-    public DesignSystemExample()
+    public DesignSystemExample() : this(false) { }
+
+    internal DesignSystemExample(bool useDesktopSizing)
     {
         Title = "Design System";
-
-        Content = responsiveContent = new DesignSystemResponsiveContent(new Grid
-        {
-            TemplateColumns = [Px(460), Fr(1)],
-            TemplateRows = [Fr(1)],
-            Content =
-            [
-                // Left panel: color card + shape card stacked vertically
-                new ScrollView {
-                    [ColumnStart] = 1, [RowStart] = 1,
-                    Content = new Grid
-                    {
-                        Margin = 12,
-                        TemplateColumns = [Fr(1)],
-                        TemplateRows = [Auto, Auto, Auto, Auto],
-                        RowGap = 12,
-                        Content =
-                        [
-                            new Card
-                            {
-                                [ColumnStart] = 1, [RowStart] = 1,
-                                Content = new Grid
-                                {
-                                    TemplateColumns = [Auto, Fr(1)],
-                                    TemplateRows = [Auto, Auto, Auto, Auto, Auto, Auto],
-                                    Content =
-                                    [
-                                        new Label { Text = "Colors", FontSize = 14, FontWeight = Core.Canvas.FontWeight.SemiBold, [ColumnStart] = 1, [RowStart] = 1, [ColumnSpan] = 2 },
-                                        new ColorWheelView { [ColumnStart] = 1, [RowStart] = 2 },
-                                        new HarmonyListView { [ColumnStart] = 2, [RowStart] = 2 },
-                                        new Label { Text = "Surface Style", FontSize = 12, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (8, 0, 4, 0), [ColumnStart] = 1, [RowStart] = 3, [ColumnSpan] = 2 },
-                                        new NeutralStylePicker { [ColumnStart] = 1, [RowStart] = 4, [ColumnSpan] = 2 },
-                                        new Label { Text = "Color Groups", FontSize = 12, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (8, 0, 4, 0), [ColumnStart] = 1, [RowStart] = 5, [ColumnSpan] = 2 },
-                                        new ColorGroupSwatchesView { [ColumnStart] = 1, [RowStart] = 6, [ColumnSpan] = 2 },
-                                    ]
-                                }
-                            },
-                            new Card
-                            {
-                                [ColumnStart] = 1, [RowStart] = 2,
-                                Content = new VerticalStack
-                                {
-                                    Content =
-                                    [
-                                        new Label { Text = "Shape", FontSize = 14, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (0, 0, 8, 0) },
-                                        new ShapePresetPicker(),
-                                    ]
-                                }
-                            },
-                            new Card
-                            {
-                                [ColumnStart] = 1, [RowStart] = 3,
-                                Content = new VerticalStack
-                                {
-                                    Content =
-                                    [
-                                        new Label { Text = "Sizing", FontSize = 14, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (0, 0, 8, 0) },
-                                        new SizingPresetPicker(),
-                                    ]
-                                }
-                            },
-                            new Card
-                            {
-                                [ColumnStart] = 1, [RowStart] = 4,
-                                Content = new VerticalStack
-                                {
-                                    Content =
-                                    [
-                                        new Label { Text = "Motion", FontSize = 14, FontWeight = Core.Canvas.FontWeight.SemiBold, Margin = (0, 0, 8, 0) },
-                                        new MotionPresetPicker(),
-                                    ]
-                                }
-                            },
-                        ]
-                    }
-                },
-                // Right panel: header + scrollable content + footer, with FAB overlay
-                new Grid
-                {
-                    [ColumnStart] = 2, [RowStart] = 1,
-                    TemplateColumns = [Fr(1)],
-                    TemplateRows = [Px(48), Fr(1), Px(32)],
-                    Content =
-                    [
-                        // Header
-                        new DesignSystemBar("Widget Preview", 16)
-                        {
-                            [ColumnStart] = 1, [RowStart] = 1,
-                        },
-                        // Scrollable content
-                        new ScrollView
-                        {
-                            [ColumnStart] = 1, [RowStart] = 2,
-                            Content = new WidgetPreviewPanel(),
-                        },
-                        // FAB — overlaid bottom-right on the content row
-                        new Button
-                        {
-                            [ColumnStart] = 1, [RowStart] = 2,
-                            Text = "+",
-                            Role = ColorRole.Primary,
-                            HorizontalAlignment = HorizontalAlignment.Right,
-                            VerticalAlignment = VerticalAlignment.Bottom,
-                            Margin = (0, 24, 24, 0),
-                            MinimumWidth = 48,
-                            MinimumHeight = 48,
-                        },
-                        // Footer
-                        new DesignSystemBar("Xui Design System Demo", 11)
-                        {
-                            [ColumnStart] = 1, [RowStart] = 3,
-                        },
-                    ]
-                },
-            ]
-        });
+        if (useDesktopSizing) sizingPreset = SizingPreset.Desktop;
+        Content = responsiveContent = new DesignSystemResponsiveContent(new DesktopDesignSystemView());
     }
 
     /// <inheritdoc/>

@@ -127,6 +127,103 @@ public class ScrollBounceTests
     }
 
     [Fact]
+    public void MacTrackpadHoldsElasticPullUntilReleaseThenIgnoresMomentumTail()
+    {
+        var view = Create(DevicePlatform.MacOS);
+        Wheel(view, (0, 120), ScrollPhase.Began);
+        var pulled = view.ScrollOffset.Y;
+        view.Animate(TimeSpan.Zero, TimeSpan.Zero);
+        view.Animate(TimeSpan.Zero, TimeSpan.FromSeconds(1));
+        Assert.Equal(pulled, view.ScrollOffset.Y); // Fingers are still touching the trackpad.
+        view.Arrange((0, 0, 300, 400), null!);
+        Assert.Equal(pulled, view.ScrollOffset.Y); // Layout must preserve that held pull too.
+
+        Wheel(view, (0, 0), ScrollPhase.Ended); // Native end events can have no delta.
+        view.Animate(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        for (var i = 1; i <= 70; i++)
+        {
+            view.Clock.Milliseconds += 16;
+            Wheel(view, (0, 12), momentum: i == 1 ? ScrollPhase.Began : ScrollPhase.Changed);
+            view.Animate(TimeSpan.FromMilliseconds(1000 + (i - 1) * 16), TimeSpan.FromMilliseconds(1000 + i * 16));
+        }
+        Assert.Equal((nfloat)0, view.ScrollOffset.Y); // Settles while OS inertia is still arriving.
+        Wheel(view, (0, -120), ScrollPhase.Began);
+        Assert.Equal((nfloat)80, view.ScrollOffset.Y); // A new gesture immediately takes control.
+    }
+
+    [Theory]
+    [InlineData(ScrollDirection.Vertical, false)]
+    [InlineData(ScrollDirection.Vertical, true)]
+    [InlineData(ScrollDirection.Horizontal, false)]
+    [InlineData(ScrollDirection.Horizontal, true)]
+    public void MacMomentumBouncesOnceAtEitherEdge(ScrollDirection direction, bool farEdge)
+    {
+        var view = Create(DevicePlatform.MacOS);
+        view.Direction = direction;
+        view.Content = new FixedView((800, 1000));
+        view.Arrange((0, 0, 300, 400), null!);
+        nfloat maximum = direction == ScrollDirection.Vertical ? 600 : 500;
+        nfloat initial = farEdge ? maximum - 20 : 20;
+        Vector Axis(nfloat delta) => direction == ScrollDirection.Vertical ? (0, delta) : (delta, 0);
+        nfloat Offset() => direction == ScrollDirection.Vertical ? view.ScrollOffset.Y : view.ScrollOffset.X;
+        Wheel(view, Axis(-initial * 1.5f), ScrollPhase.Began);
+        Wheel(view, (0, 0), ScrollPhase.Ended);
+        view.Clock.Milliseconds += 16;
+        Wheel(view, Axis(farEdge ? -120 : 120), momentum: ScrollPhase.Began);
+        Assert.True(farEdge ? Offset() > maximum : Offset() < 0);
+        view.Animate(TimeSpan.Zero, TimeSpan.Zero);
+        for (var i = 1; i <= 70; i++)
+        {
+            view.Clock.Milliseconds += 16;
+            Wheel(view, Axis(farEdge ? -12 : 12), momentum: ScrollPhase.Changed);
+            view.Animate(TimeSpan.FromMilliseconds((i - 1) * 16), TimeSpan.FromMilliseconds(i * 16));
+        }
+        Assert.Equal(farEdge ? maximum : (nfloat)0, Offset());
+        Wheel(view, (0, 0), momentum: ScrollPhase.Ended);
+        Wheel(view, Axis(farEdge ? 120 : -120), ScrollPhase.Began);
+        Assert.Equal(farEdge ? maximum - 80 : (nfloat)80, Offset());
+    }
+
+    [Fact]
+    public void MacMomentumReboundsOneAxisWhileTheOtherKeepsScrolling()
+    {
+        var view = Create(DevicePlatform.MacOS);
+        view.Direction = ScrollDirection.Both;
+        view.Content = new FixedView((800, 1000));
+        view.Arrange((0, 0, 300, 400), null!);
+        Wheel(view, (0, -870), ScrollPhase.Began);
+        Wheel(view, (0, 0), ScrollPhase.Ended);
+        Wheel(view, (-1, -120), momentum: ScrollPhase.Began);
+        view.Animate(TimeSpan.Zero, TimeSpan.Zero);
+        for (var i = 1; i <= 70; i++)
+        {
+            view.Clock.Milliseconds += 16;
+            Wheel(view, (-1, -12), momentum: ScrollPhase.Changed);
+            view.Animate(TimeSpan.FromMilliseconds((i - 1) * 16), TimeSpan.FromMilliseconds(i * 16));
+        }
+        Assert.Equal((nfloat)600, view.ScrollOffset.Y);
+        Assert.InRange((double)view.ScrollOffset.X, 47, 48);
+    }
+
+    [Fact]
+    public void MacReducedMotionClampsNativeMomentum()
+    {
+        var view = Create(DevicePlatform.MacOS, reducedMotion: true);
+        Wheel(view, (0, 120), momentum: ScrollPhase.Began);
+        view.Animate(TimeSpan.Zero, TimeSpan.FromMilliseconds(50));
+        Assert.Equal((nfloat)0, view.ScrollOffset.Y);
+        Wheel(view, (0, 120), momentum: ScrollPhase.Changed);
+        Assert.Equal((nfloat)0, view.ScrollOffset.Y);
+    }
+
+    private static void Wheel(ScrollView view, Vector delta, ScrollPhase phase = ScrollPhase.None, ScrollPhase momentum = ScrollPhase.None)
+    {
+        var e = new ScrollWheelEventRef { Delta = delta, Phase = phase, MomentumPhase = momentum };
+        view.OnScrollWheel(ref e);
+        Assert.True(e.Handled);
+    }
+
+    [Fact]
     public void SpringPreservesInitialVelocityAndDoesNotDependOnSamplingRate()
     {
         var start = TimeSpan.FromHours(3);

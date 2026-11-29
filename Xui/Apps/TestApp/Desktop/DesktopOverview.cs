@@ -1,75 +1,192 @@
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
-using Xui.DevKit.UI.Widgets;
 using NFloat = System.Runtime.InteropServices.NFloat;
 
 namespace Xui.Apps.TestApp.Desktop;
 
-internal sealed class DesktopOverview : ScrollView
+/// <summary>The complete gallery catalog in a single scrolling document.</summary>
+internal sealed class DesktopOverview : ScrollView, IDesktopFullPage
 {
-    public DesktopOverview(Action<string> navigate)
+    private readonly VerticalStack categories = new();
+    private readonly Action<string> navigate;
+    private DesktopDemo[] demos = [];
+
+    public DesktopOverview(Action<string> navigate, Action settings)
     {
+        this.navigate = navigate;
         Id = "DesktopOverview";
-        Content = new OverviewContent(navigate);
+        ScrollbarEndInset = 0;
+        Content = new VerticalStack
+        {
+            Margin = (28, 28, 40, 28),
+            Content =
+            [
+                new DesktopGallery.Introduction("THE GALLERY", "Built with Xui",
+                    "One framework. A collection of possibilities. Explore them live."),
+                new Hero { Id = "Overview.Hero", Margin = (0, 0, 36, 0) },
+                categories,
+                new DesktopNavButton
+                {
+                    Id = "Overview.Settings", Text = "Settings", Icon = MobileDemoIcon.Settings,
+                    IsMuted = true, Clicked = settings, HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = (4, 0, 0, 0),
+                },
+            ],
+        };
     }
 
-    private sealed class OverviewContent : ViewCollection
+    internal void UpdateDemos(DesktopDemo[] visible)
     {
-        private int columns;
-        public OverviewContent(Action<string> navigate)
+        if (demos.SequenceEqual(visible)) return;
+        demos = visible;
+        categories.Clear();
+        foreach (var group in demos.GroupBy(demo => demo.Group))
+            categories.Add(new Category(group.Key, group.ToArray(), navigate) { Margin = (0, 0, 32, 0) });
+    }
+
+    private sealed class Hero : ViewCollection
+    {
+        private readonly VerticalStack copy;
+        private IImage? artwork;
+        private bool wide;
+        private NFloat copyHeight;
+
+        public Hero()
         {
-            foreach (var id in new[] { "DesignSystem", "MarketPulse", "OfficeFloorplan", "CanvasTests", "AnimatedHeart", "3D" })
+            Add(copy = new VerticalStack
             {
-                var demo = DesktopDemoCatalog.All.Single(d => d.Id == id);
-                Add(new Feature(demo) { Id = "Featured." + id, MinimumHeight = 172, MaximumHeight = 172, Clicked = () => navigate(id) });
-            }
+                Content =
+                [
+                    DesktopGallery.Text("NATIVE BY DESIGN", 10, DesktopStyle.Accent, FontWeight.SemiBold, (0, 0, 12, 0)),
+                    DesktopGallery.Text("One codebase.", 24, DesktopStyle.Ink, FontWeight.SemiBold),
+                    DesktopGallery.Text("Every screen.", 24, DesktopStyle.Ink, FontWeight.SemiBold, (0, 0, 12, 0)),
+                    new DesktopGallery.Paragraph("Build native interfaces in C#. Draw, compose and interact with the same APIs across desktop, mobile and the Web.",
+                        13, 20, DesktopStyle.Muted),
+                ],
+            });
         }
+
+        protected override void OnActivate()
+        {
+            base.OnActivate();
+            artwork = GetService(typeof(IImage)) as IImage;
+            artwork?.Load("asset://Desktop/GalleryHero.png");
+        }
+
+        protected override void OnDeactivate()
+        {
+            artwork = null;
+            base.OnDeactivate();
+        }
+
         protected override Size MeasureCore(Size available, IMeasureContext context)
         {
-            columns = available.Width >= 850 ? 3 : available.Width >= 530 ? 2 : 1;
-            var width = NFloat.Max(1, (available.Width - 48 - (columns - 1) * 16) / columns);
-            for (var i = 0; i < Count; i++) this[i].Measure((width, 172), context);
-            return (available.Width, 190 + ((Count + columns - 1) / columns) * 188 + 24);
+            wide = available.Width >= 760;
+            copyHeight = copy.Measure((wide ? available.Width - 392 : NFloat.Max(1, available.Width - 48), NFloat.PositiveInfinity), context).Height;
+            return (available.Width, wide ? NFloat.Max(240, copyHeight + 48) : copyHeight + 252);
         }
-        protected override void ArrangeCore(Rect rect, IMeasureContext context)
+
+        protected override void ArrangeCore(Rect rect, IMeasureContext context) => copy.Arrange(
+            (rect.X + 24, wide ? rect.Center.Y - copyHeight / 2 : rect.Y + 24,
+                wide ? rect.Width - 392 : NFloat.Max(1, rect.Width - 48), copyHeight), context);
+
+        protected override void RenderCore(IContext context)
         {
-            var width = NFloat.Max(1, (rect.Width - 48 - (columns - 1) * 16) / columns);
-            for (var i = 0; i < Count; i++) this[i].Arrange((rect.X + 24 + i % columns * (width + 16), rect.Y + 190 + i / columns * 188, width, 172), context);
-        }
-        protected override void RenderCore(IContext ctx)
-        {
-            var x = Frame.X + 24;
-            DesktopStyle.Surface(ctx, (x, Frame.Y + 24, Frame.Width - 48, 136), new Color(0xEEF0F5FF));
-            DesktopStyle.Text(ctx, "NATIVE BY DESIGN", (x + 20, Frame.Y + 44), 10, DesktopStyle.Accent, FontWeight.SemiBold);
-            DesktopStyle.Text(ctx, "Small details. Real possibilities.", (x + 20, Frame.Y + 68), Frame.Width < 530 ? 18 : 26, weight: FontWeight.SemiBold);
-            DesktopStyle.Text(ctx, "Live graphics, responsive layouts", (x + 20, Frame.Y + 110), 13, DesktopStyle.Muted);
-            DesktopStyle.Text(ctx, "and controls you can make your own.", (x + 20, Frame.Y + 130), 13, DesktopStyle.Muted);
-            DesktopStyle.Text(ctx, "START EXPLORING", (x, Frame.Y + 171), 10, DesktopStyle.Muted, FontWeight.SemiBold);
-            base.RenderCore(ctx);
+            context.Save();
+            context.BeginPath(); context.RoundRect(Frame, 12); context.Clip();
+            context.SetFill(Colors.White); context.FillRect(Frame);
+            if (artwork is not null)
+            {
+                // The website PNG has generous social-preview margins; frame its existing artwork here.
+                var width = wide ? (NFloat)270 : NFloat.Min(244, Frame.Width - 48);
+                var height = width * 490 / 720;
+                var dest = new Rect(wide ? Frame.Right - 179 - width / 2 : Frame.Center.X - width / 2,
+                    wide ? Frame.Center.Y - height / 2 : Frame.Bottom - height - 20, width, height);
+                context.DrawImage(artwork, new Rect(240, 24, 720, 490), dest, 1);
+            }
+            base.RenderCore(context);
+            context.Restore();
+            context.BeginPath(); context.RoundRect((Frame.X + .5f, Frame.Y + .5f, Frame.Width - 1, Frame.Height - 1), 12);
+            context.SetStroke(DesktopStyle.Line); context.LineWidth = 1; context.Stroke();
         }
     }
 
-    private sealed class Feature(DesktopDemo demo) : DesktopNavButton
+    private sealed class Category : ViewCollection
     {
-        protected override void RenderCore(IContext ctx)
+        private readonly Label heading;
+        private readonly Feature[] cards;
+        private int columns;
+        private NFloat cardWidth;
+        private const int CardHeight = 180, Gap = 16, HeadingHeight = 40;
+
+        public Category(string title, DesktopDemo[] demos, Action<string> navigate)
         {
-            DesktopStyle.Surface(ctx, Frame, DesktopStyle.Canvas);
-            base.RenderCore(ctx);
-            MobileDemoIcons.Draw(ctx, (Frame.X + 16, Frame.Y + 16), demo.Icon);
-            DesktopStyle.Text(ctx, demo.Group, (Frame.X + 58, Frame.Y + 27), 9, DesktopStyle.Muted, FontWeight.SemiBold);
-            DesktopStyle.Text(ctx, demo.Title, (Frame.X + 18, Frame.Y + 65), 19, weight: FontWeight.SemiBold);
-            var line = demo.Id switch
+            Id = "Overview.Category." + title;
+            Add(heading = DesktopGallery.Text(title, 14, DesktopStyle.Ink, FontWeight.SemiBold));
+            cards = demos.Select(demo => new Feature(demo)
             {
-                "DesignSystem" => "Your palette. Every control.",
-                "MarketPulse" => "5,000 rows. Keep scrolling.",
-                "OfficeFloorplan" => "A whole office to explore.",
-                "CanvasTests" => "The art of drawing in code.",
-                "AnimatedHeart" => "A little code, brought to life.",
-                _ => "From shaders to the screen.",
-            };
-            DesktopStyle.Text(ctx, line, (Frame.X + 18, Frame.Y + 97), 12, DesktopStyle.Muted);
-            DesktopStyle.Text(ctx, "Explore  →", (Frame.X + 18, Frame.Bottom - 32), 12, DesktopStyle.Accent, FontWeight.SemiBold);
+                Id = "Featured." + demo.Id, Clicked = () => navigate(demo.Id),
+                MinimumHeight = CardHeight, MaximumHeight = CardHeight,
+            }).ToArray();
+            foreach (var card in cards) Add(card);
+        }
+
+        protected override Size MeasureCore(Size available, IMeasureContext context)
+        {
+            columns = Math.Clamp((int)NFloat.Floor((available.Width + Gap) / (280 + Gap)), 1, 3);
+            cardWidth = NFloat.Max(1, (available.Width - (columns - 1) * Gap) / columns);
+            heading.Measure((available.Width, HeadingHeight), context);
+            foreach (var card in cards) card.Measure((cardWidth, CardHeight), context);
+            var rows = (cards.Length + columns - 1) / columns;
+            return (available.Width, HeadingHeight + rows * (CardHeight + Gap) - Gap);
+        }
+
+        protected override void ArrangeCore(Rect rect, IMeasureContext context)
+        {
+            heading.Arrange((rect.X, rect.Y, rect.Width, 20), context);
+            for (var i = 0; i < cards.Length; i++)
+                cards[i].Arrange((rect.X + i % columns * (cardWidth + Gap),
+                    rect.Y + HeadingHeight + i / columns * (CardHeight + Gap), cardWidth, CardHeight), context);
+        }
+    }
+
+    private sealed class Feature : DesktopNavButton
+    {
+        private readonly DesktopDemo demo;
+        private readonly DesktopGallery.Paragraph description;
+
+        public Feature(DesktopDemo demo)
+        {
+            this.demo = demo;
+            Text = "";
+            AddProtectedChild(description = new DesktopGallery.Paragraph(demo.Description, 12, 18, DesktopStyle.Muted));
+        }
+
+        public override int Count => 1;
+        public override View this[int index] => index == 0 ? description : throw new IndexOutOfRangeException();
+        protected override NFloat StateCornerRadius => 12;
+
+        protected override Size MeasureCore(Size available, IMeasureContext context)
+        {
+            description.Measure((NFloat.Max(1, available.Width - 36), 72), context);
+            return (available.Width, 180);
+        }
+
+        protected override void ArrangeCore(Rect rect, IMeasureContext context) =>
+            description.Arrange((rect.X + 18, rect.Y + 62, NFloat.Max(1, rect.Width - 36), 72), context);
+
+        protected override void RenderCore(IContext context)
+        {
+            DesktopStyle.Surface(context, Frame, DesktopStyle.Canvas);
+            base.RenderCore(context);
+            context.Save();
+            context.Translate((Frame.X + 18, Frame.Y + 18)); context.Scale((.8f, .8f));
+            MobileDemoIcons.Draw(context, (0, 0), demo.Icon);
+            context.Restore();
+            DesktopStyle.Text(context, demo.Title, (Frame.X + 54, Frame.Y + 23), 16, weight: FontWeight.SemiBold);
+            RenderChild(context, description);
+            DesktopStyle.Text(context, "Explore  →", (Frame.X + 18, Frame.Bottom - 30), 12, DesktopStyle.Accent, FontWeight.SemiBold);
         }
     }
 }

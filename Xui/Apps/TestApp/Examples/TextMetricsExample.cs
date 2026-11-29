@@ -1,3 +1,4 @@
+using Xui.Apps.TestApp.Desktop;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -5,7 +6,7 @@ using NFloat = System.Runtime.InteropServices.NFloat;
 
 namespace Xui.Apps.TestApp.Examples;
 
-public class TextMetricsExample : Example
+public class TextMetricsExample : Example, IDesktopExamplePresentation, IDesktopFullPage
 {
     public TextMetricsExample()
     {
@@ -13,9 +14,30 @@ public class TextMetricsExample : Example
         Content = new TextMetricsView();
     }
 
+    private View? desktopContent;
+    public override int Count => desktopContent is null ? base.Count : 1;
+    public override View this[int index] => desktopContent is not null
+        ? index == 0 ? desktopContent : throw new IndexOutOfRangeException()
+        : base[index];
+
+    public void UseDesktopPresentation()
+    {
+        if (desktopContent is not null) return;
+        var samples = (TextMetricsView)Content!;
+        RemoveProtectedChild(samples);
+        samples.AlignSamplesLeft = true;
+        samples.MinimumHeight = samples.MaximumHeight = 480;
+        desktopContent = new DesktopCenteredContent("TYPE & MEASUREMENT", "Text Metrics",
+            "Inspect glyph bounds and compare text baselines.", samples, "DesktopTextMetricsScroll", 360);
+        AddProtectedChild(desktopContent);
+        Invalidate();
+    }
+
     /// <summary>One text sample per metric, with a single box or baseline for each.</summary>
     public class TextMetricsView : View
     {
+        internal bool AlignSamplesLeft { get; set; }
+
         protected override void RenderCore(IContext context)
         {
             if (Frame.Width <= 0 || Frame.Height <= 0) return;
@@ -32,7 +54,7 @@ public class TextMetricsExample : Example
             var labelHeight = labelSize * 1.3f;
             var gap = rowHeight * 0.06f;
             var sampleHeight = rowHeight - labelHeight - gap - rowHeight * 0.18f;
-            context.TextAlign = TextAlign.Center;
+            context.TextAlign = AlignSamplesLeft ? TextAlign.Left : TextAlign.Center;
             context.TextBaseline = TextBaseline.Alphabetic;
             context.SetFont(new Font(64, "Inter", FontWeight.Normal));
             var reference = context.MeasureText(text);
@@ -42,6 +64,7 @@ public class TextMetricsExample : Example
             context.SetFont(new Font(fontSize, "Inter", FontWeight.Normal));
             var metrics = context.MeasureText(text);
             var top = Frame.Center.Y - rowHeight * 5 / 2;
+            var textX = AlignSamplesLeft ? Frame.X : Frame.Center.X;
 
             for (var i = 0; i < 5; i++)
             {
@@ -57,9 +80,9 @@ public class TextMetricsExample : Example
                 context.SetFont(new Font(labelSize, "Inter", FontWeight.Normal));
                 context.TextBaseline = TextBaseline.Top;
                 context.SetFill(color);
-                context.FillText(name, (Frame.Center.X, rowTop));
+                context.FillText(name, (textX, rowTop));
 
-                var origin = new Point(Frame.Center.X,
+                var origin = new Point(textX,
                     rowTop + labelHeight + gap + metrics.Font.FontBoundingBoxAscent);
                 context.SetFont(new Font(fontSize, "Inter", FontWeight.Normal));
                 context.TextBaseline = TextBaseline.Alphabetic;
@@ -79,7 +102,7 @@ public class TextMetricsExample : Example
                 else if (i == 1)
                 {
                     context.StrokeRect(new Rect(
-                        origin.X - metrics.Line.Width / 2,
+                        origin.X - (AlignSamplesLeft ? 0 : metrics.Line.Width / 2),
                         origin.Y - metrics.Font.FontBoundingBoxAscent,
                         metrics.Line.Width,
                         metrics.Font.FontBoundingBoxAscent + metrics.Font.FontBoundingBoxDescent));
@@ -94,8 +117,9 @@ public class TextMetricsExample : Example
                     };
                     var y = origin.Y + baseline;
                     context.BeginPath();
-                    context.MoveTo((origin.X - metrics.Line.Width / 2 - 4, y));
-                    context.LineTo((origin.X + metrics.Line.Width / 2 + 4, y));
+                    var left = origin.X - (AlignSamplesLeft ? 0 : metrics.Line.Width / 2);
+                    context.MoveTo((left - (AlignSamplesLeft ? 0 : 4), y));
+                    context.LineTo((left + metrics.Line.Width + 4, y));
                     context.Stroke();
                 }
             }

@@ -11,62 +11,97 @@ namespace Xui.Apps.TestApp.Desktop;
 /// <summary>Desktop navigation keeps demos alive while detaching inactive view trees.</summary>
 public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
 {
-    public const int TitleHeight = 56;
+    public const int TitleHeight = 48;
     private readonly VerticalStack links = new();
     private readonly ScrollView sidebar;
     private readonly DesktopNavButton overview;
-    private readonly DesktopBreadcrumbLink back;
-    private readonly DesktopBreadcrumbLink parentCrumb;
+    private readonly DesktopNavButton settingsButton;
+    private readonly DesktopSettingsExample settingsPage = new();
+    private readonly DesktopGalleryHeader header;
     private readonly DesktopFrameRate? frameRate;
-    private string fpsText = "— FPS";
-    private string currentCrumb = "";
-    private NFloat crumbWidth;
-    private NFloat crumbY;
-    private NFloat parentWidth;
     private readonly Dictionary<string, DesktopNavButton> buttons = new();
     private readonly Dictionary<string, Example> pages = new();
     private readonly Stack<Example> history = new();
-    private readonly View home;
+    private readonly DesktopOverview home;
     private View active;
     private DesktopDemo? selected;
     private NFloat railWidth;
     private Rect workspace;
-    private bool populated;
-    public string SelectedDemoId => selected?.Id ?? "Overview";
+    private ExampleSettings? settings;
+    private bool showDeveloperFeatures;
+    public string SelectedDemoId => ReferenceEquals(active, settingsPage) ? "Settings" : selected?.Id ?? "Overview";
+    internal NFloat DemoAreaLeft => workspace.X;
+    internal NFloat ContentBottomInset { get; set; }
+    private DesktopGallery.Introduction? pageIntroduction;
+    private NFloat pageHeaderHeight;
 
     public DesktopDemoShell(DesktopFrameRate? frameRate = null)
     {
         this.frameRate = frameRate;
         Id = "DesktopDemoShell";
         overview = new DesktopNavButton { Id = "Overview", Text = "Overview", Icon = MobileDemoIcon.Grid, IsSelected = true, Clicked = ShowOverview };
+        settingsButton = new DesktopNavButton
+        {
+            Id = "Settings", Text = "Settings", Icon = MobileDemoIcon.Settings, IsMuted = true,
+            Margin = (24, 0, 16, 0), Clicked = ShowSettings,
+        };
         links.Add(overview);
         Add(sidebar = new ScrollView { Id = "DesktopSidebar", Content = links });
-        back = new DesktopBreadcrumbLink { Id = "Back", Text = "DEMOS", Clicked = ShowOverview, MinimumHeight = 28, MaximumHeight = 28 };
-        parentCrumb = new DesktopBreadcrumbLink { Id = "Breadcrumb.Parent", Clicked = PopExample, MinimumHeight = 28, MaximumHeight = 28 };
-        Add(active = home = new DesktopOverview(SelectDemo));
+        // Leave 8 px between each row's state surface and the scrollbar's inner edge.
+        links.Margin = (0, sidebar.ScrollbarWidth + 2 + 8, 0, 0);
+        Add(header = new DesktopGalleryHeader(ShowOverview, PopExample));
+        if (frameRate is not null) header.SetFrameRate("— FPS");
+        Add(active = home = new DesktopOverview(SelectDemo, ShowSettings));
+        UpdatePageIntroduction();
     }
 
     protected override void OnActivate()
     {
         base.OnActivate();
-        if (populated) return;
-        populated = true;
+        settings = GetService(typeof(ExampleSettings)) as ExampleSettings;
+        if (settings is not null) settings.Changed += OnSettingsChanged;
+        RebuildMenu();
+    }
+
+    protected override void OnDeactivate()
+    {
+        if (settings is not null) settings.Changed -= OnSettingsChanged;
+        settings = null;
+        base.OnDeactivate();
+    }
+
+    private void OnSettingsChanged()
+    {
+        if (showDeveloperFeatures == (settings?.ShowDeveloperFeatures ?? false)) return;
+        RebuildMenu();
+        if (!showDeveloperFeatures && selected?.Group == DesktopDemoCatalog.DeveloperGroup) ShowOverview();
+    }
+
+    private void RebuildMenu()
+    {
+        showDeveloperFeatures = settings?.ShowDeveloperFeatures ?? false;
+        links.Clear();
+        buttons.Clear();
+        links.Add(overview);
         string? group = null;
         var platform = (GetService(typeof(IDeviceInfo)) as IDeviceInfo)?.Platform;
-        foreach (var demo in DesktopDemoCatalog.All)
+        var visibleDemos = DesktopDemoCatalog.Visible(platform, showDeveloperFeatures).ToArray();
+        home.UpdateDemos(visibleDemos);
+        foreach (var demo in visibleDemos)
         {
-            if (demo.Platform is { } required && platform != required) continue;
             if (group != demo.Group)
             {
                 group = demo.Group;
                 links.Add(new Label { Text = group, FontFamily = "Inter", FontSize = 10,
-                    FontWeight = FontWeight.SemiBold, TextColor = DesktopStyle.Muted, Margin = (22, 12, 8, 12) });
+                    FontWeight = FontWeight.Medium, TextColor = DesktopStyle.Muted, Margin = (14, 10, 6, 10) });
             }
             var button = new DesktopNavButton { Id = demo.Id, Text = demo.Title, Icon = demo.Icon,
-                Clicked = () => SelectDemo(demo.Id), Margin = (1, 0) };
+                Clicked = () => SelectDemo(demo.Id), Margin = (1, 0), IsSelected = selected?.Id == demo.Id };
             buttons.Add(demo.Id, button);
             links.Add(button);
         }
+        links.Add(settingsButton);
+        Invalidate();
     }
 
     public void SelectDemo(string id)
@@ -99,6 +134,13 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         Show(home);
     }
 
+    private void ShowSettings()
+    {
+        selected = null;
+        history.Clear();
+        Show(settingsPage);
+    }
+
     public void PopExample()
     {
         if (history.TryPop(out var page)) Show(page);
@@ -119,17 +161,33 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         Notify(active, NavigationPhase.Disappeared, NavigationRole.Outgoing);
         Remove(active);
         active = page;
-        if (selected is null && back.Parent is not null) Remove(back);
-        else if (selected is not null && back.Parent is null) Add(back);
-        if (history.Count == 0 && parentCrumb.Parent is not null) Remove(parentCrumb);
-        else if (history.Count > 0 && parentCrumb.Parent is null) Add(parentCrumb);
         Add(active);
+        UpdatePageIntroduction();
         Notify(active, NavigationPhase.Appeared, NavigationRole.Incoming);
-        overview.IsSelected = selected is null;
+        overview.IsSelected = ReferenceEquals(active, home);
+        settingsButton.IsSelected = ReferenceEquals(active, settingsPage);
         foreach (var (id, button) in buttons) button.IsSelected = id == selected?.Id;
-        parentCrumb.Text = selected?.Title.ToUpperInvariant() ?? "DEMOS";
-        currentCrumb = (history.Count > 0 && active is Example detail ? detail.Title : selected?.Title ?? "").ToUpperInvariant();
+        header.SetBreadcrumb(settingsButton.IsSelected ? "Settings" : selected?.Title,
+            history.Count > 0 && active is Example detail ? detail.Title : null);
         Invalidate();
+    }
+
+    private void UpdatePageIntroduction()
+    {
+        if (pageIntroduction is not null) Remove(pageIntroduction);
+        pageIntroduction = null;
+        pageHeaderHeight = 0;
+        if (active is IDesktopFullPage) return;
+
+        var title = history.Count > 0 && active is Example detail ? detail.Title : selected?.Title ?? "Built with Xui";
+        var description = active is Pages.Market.MarketDetailExample stock
+            ? stock.Stock.Name + " · Price history and trading activity."
+            : selected?.Description ?? "One framework. A collection of possibilities. Explore them live.";
+        pageIntroduction = new DesktopGallery.Introduction(selected?.Group ?? "THE GALLERY", title, description)
+        {
+            Id = "DesktopPageIntroduction", Margin = (28, 28, 32, 28)
+        };
+        Add(pageIntroduction);
     }
 
     private static void Notify(View page, NavigationPhase phase, NavigationRole role)
@@ -142,38 +200,37 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
     {
         if (frameRate?.Observe(timestamp) == true)
         {
-            fpsText = frameRate.FramesPerSecond is { } fps ? $"{fps} FPS" : "— FPS";
-            InvalidateRender();
+            header.SetFrameRate(frameRate.FramesPerSecond is { } fps ? $"{fps} FPS" : "— FPS");
         }
     }
 
-    public bool IsTitleBarControl(Point point) =>
-        back.Parent is not null && back.Frame.Contains(point) ||
-        parentCrumb.Parent is not null && parentCrumb.Frame.Contains(point);
+    public bool IsTitleBarControl(Point point) => header.IsControl(point);
 
     protected override Size MeasureCore(Size available, IMeasureContext context)
     {
         railWidth = available.Width < 760 ? 184 : 224;
-        sidebar.Measure((railWidth - 20, NFloat.Max(0, available.Height - TitleHeight - 44)), context);
-        context.SetFont(new Font(11, "Inter", FontWeight.SemiBold));
-        parentWidth = context.MeasureText(parentCrumb.Text).Size.Width + 16;
-        back.Measure((62, 28), context);
-        parentCrumb.Measure((parentWidth, 28), context);
-        active.Measure((NFloat.Max(1, available.Width - railWidth - 6), NFloat.Max(1, available.Height - TitleHeight - 82)), context);
+        sidebar.Measure((railWidth - 10, NFloat.Max(0, available.Height - TitleHeight - 12)), context);
+        var platform = (GetService(typeof(IDeviceInfo)) as IDeviceInfo)?.Platform;
+        header.Configure(available.Width < 600, (platform == DevicePlatform.Windows ? 150 : 20) - DesktopStyle.WindowRightInset);
+        header.Measure((NFloat.Max(1, available.Width - railWidth - 3 - DesktopStyle.WindowRightInset), TitleHeight), context);
+        var width = NFloat.Max(1, available.Width - railWidth - 3 - DesktopStyle.WindowRightInset);
+        var height = NFloat.Max(1, available.Height - ContentBottomInset - TitleHeight - 8);
+        pageHeaderHeight = pageIntroduction?.Measure((width, NFloat.PositiveInfinity), context).Height ?? 0;
+        var inset = pageIntroduction is null ? (NFloat)0 : 28;
+        active.Measure((NFloat.Max(1, width - inset * 2), NFloat.Max(1, height - pageHeaderHeight - inset)), context);
         return available;
     }
 
     protected override void ArrangeCore(Rect rect, IMeasureContext context)
     {
-        sidebar.Arrange((rect.X + 10, rect.Y + TitleHeight + 12, railWidth - 20, NFloat.Max(0, rect.Height - TitleHeight - 44)), context);
-        workspace = new(rect.X + railWidth + 3, rect.Y + TitleHeight + 3,
-            NFloat.Max(1, rect.Width - railWidth - 6), NFloat.Max(1, rect.Height - TitleHeight - 6));
-        // Narrow windows use the second title-bar row for the breadcrumb.
-        crumbY = rect.Y + (rect.Width < 1100 ? 28 : 14);
-        crumbWidth = NFloat.Max(0, rect.Width < 1100 ? rect.Width - railWidth - 28 : rect.Width / 2 - railWidth - 122);
-        back.Arrange((rect.X + railWidth + 16, crumbY, 62, 28), context);
-        parentCrumb.Arrange((back.Frame.Right + 16, crumbY, NFloat.Min(parentWidth, NFloat.Max(0, crumbWidth - 90)), 28), context);
-        active.Arrange((workspace.X, workspace.Y + 76, workspace.Width, NFloat.Max(1, workspace.Height - 76)), context);
+        sidebar.Arrange((rect.X + 10, rect.Y + TitleHeight + 12, railWidth - 10, NFloat.Max(0, rect.Height - TitleHeight - 12)), context);
+        workspace = new(rect.X + railWidth + 3, rect.Y + TitleHeight + 5,
+            NFloat.Max(1, rect.Width - railWidth - 3 - DesktopStyle.WindowRightInset), NFloat.Max(1, rect.Height - ContentBottomInset - TitleHeight - 8));
+        header.Arrange((workspace.X, rect.Y, workspace.Width, TitleHeight), context);
+        pageIntroduction?.Arrange((workspace.X, workspace.Y, workspace.Width, pageHeaderHeight), context);
+        var inset = pageIntroduction is null ? (NFloat)0 : 28;
+        active.Arrange((workspace.X + inset, workspace.Y + pageHeaderHeight, NFloat.Max(1, workspace.Width - inset * 2),
+            NFloat.Max(1, workspace.Height - pageHeaderHeight - inset)), context);
     }
 
     protected override void RenderCore(IContext ctx)
@@ -181,45 +238,13 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         var rect = Frame;
         var platform = (GetService(typeof(IDeviceInfo)) as IDeviceInfo)?.Platform;
         NFloat logoX = rect.X + (platform == DevicePlatform.MacOS ? 88 : 20);
-        ctx.Save(); ctx.Translate((logoX, rect.Y + 17)); ctx.Scale((0.375f, 0.375f)); XuiLogo.Instance.Render(ctx); ctx.Restore();
-        DesktopStyle.Text(ctx, "Xui", (logoX + 33, rect.Y + 19), 16, weight: FontWeight.SemiBold);
-        var titleY = rect.Y + (rect.Width < 1100 ? 9 : 23);
-        ctx.SetFont(new Font(10, "Inter", FontWeight.SemiBold));
-        var titleWidth = ctx.MeasureText("THE INTERACTIVE GALLERY").Size.Width;
-        DesktopStyle.Text(ctx, "THE INTERACTIVE GALLERY", (rect.Center.X - titleWidth / 2, titleY), 10, DesktopStyle.Muted, FontWeight.SemiBold);
-        if (frameRate is not null)
-        {
-            // Windows reserves the far-right title area for its native caption buttons.
-            var right = rect.Right - (platform == DevicePlatform.Windows ? 150 : 20);
-            ctx.SetFont(new Font(11, "Inter", FontWeight.SemiBold));
-            var width = ctx.MeasureText(fpsText).Size.Width;
-            DesktopStyle.Text(ctx, fpsText, (right - width, titleY), 11, DesktopStyle.Accent, FontWeight.SemiBold);
-        }
-        ctx.Save(); ctx.BeginPath(); ctx.Rect((rect.X + railWidth + 16, crumbY, crumbWidth, 28)); ctx.Clip();
-        if (selected is null)
-            DesktopStyle.Text(ctx, "DEMOS", (rect.X + railWidth + 24, crumbY + 7.5f), 11, DesktopStyle.Muted, FontWeight.SemiBold);
-        else
-        {
-            RenderChild(ctx, back);
-            DesktopStyle.Text(ctx, ">", (back.Frame.Right + 2, crumbY + 7.5f), 11, DesktopStyle.Muted);
-            var leafX = back.Frame.Right + 22;
-            if (history.Count > 0)
-            {
-                RenderChild(ctx, parentCrumb);
-                DesktopStyle.Text(ctx, ">", (parentCrumb.Frame.Right + 2, crumbY + 7.5f), 11, DesktopStyle.Muted);
-                leafX = parentCrumb.Frame.Right + 22;
-            }
-            DesktopStyle.Text(ctx, currentCrumb, (leafX, crumbY + 7.5f), 11, DesktopStyle.Muted, FontWeight.SemiBold);
-        }
-        ctx.Restore();
-        DesktopStyle.Text(ctx, ".NET 10  /  Native desktop", (rect.X + 22, rect.Bottom - 22), 10, DesktopStyle.Muted);
+        ctx.Save(); ctx.Translate((logoX, rect.Y + 13)); ctx.Scale((0.375f, 0.375f)); XuiLogo.Instance.Render(ctx); ctx.Restore();
+        DesktopStyle.Text(ctx, "Xui", (logoX + 33, rect.Y + 15), 16, weight: FontWeight.SemiBold);
+        RenderChild(ctx, header);
         RenderChild(ctx, sidebar);
-        DesktopStyle.Surface(ctx, workspace, Colors.White, 5);
-        ctx.Save(); ctx.BeginPath(); ctx.RoundRect(workspace, 5); ctx.Clip();
-        var title = history.Count > 0 && active is Example detail ? detail.Title : selected?.Title ?? "Built with Xui";
-        var subtitle = selected?.Description ?? "One framework. A collection of possibilities. Explore them live.";
-        DesktopStyle.Text(ctx, title, (workspace.X + 20, workspace.Y + 14), 24, weight: FontWeight.SemiBold);
-        DesktopStyle.Text(ctx, subtitle, (workspace.X + 20, workspace.Y + 48), 12, DesktopStyle.Muted);
+        DesktopStyle.Surface(ctx, workspace, Colors.White, 8);
+        ctx.Save(); ctx.BeginPath(); ctx.RoundRect(workspace, 8); ctx.Clip();
+        if (pageIntroduction is not null) RenderChild(ctx, pageIntroduction);
         RenderChild(ctx, active);
         ctx.Restore();
     }
@@ -229,3 +254,6 @@ internal interface IDesktopExamplePresentation
 {
     void UseDesktopPresentation();
 }
+
+/// <summary>A desktop page that owns its introduction and uses the whole demo panel.</summary>
+internal interface IDesktopFullPage { }

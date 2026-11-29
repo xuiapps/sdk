@@ -10,6 +10,9 @@ namespace Xui.Runtime.MacOS.Actual;
 
 public partial class MacOSWindow
 {
+    private bool pressureContactActive, hasContactPressure;
+    private System.Runtime.InteropServices.NFloat contactPressure;
+
     protected static void SendEvent(nint self, nint sel, nint e) =>
         Marshalling.Get<MacOSWindow>(self)
             .SendEvent(sel, new NSEventRef(e));
@@ -45,6 +48,9 @@ public partial class MacOSWindow
                     return;
                 case NSEventType.ScrollWheel:
                     this.HandleScrollWheel(e);
+                    return;
+                case NSEventType.Magnify:
+                    this.HandleMagnify(e);
                     return;
                 case NSEventType.LeftMouseDown:
                 case NSEventType.RightMouseDown:
@@ -149,7 +155,12 @@ public partial class MacOSWindow
         else
         {
             this.Abstract.WindowHitTest(ref eventRef);
-            var moveEvent = new MouseMoveEventRef { Position = position };
+            var moveEvent = new MouseMoveEventRef
+            {
+                Position = position,
+                HasPressure = e.Type == NSEventType.LeftMouseDragged && hasContactPressure,
+                Pressure = contactPressure
+            };
             this.Abstract.OnMouseMove(ref moveEvent);
         }
 
@@ -198,12 +209,40 @@ public partial class MacOSWindow
 
     private void HandleScrollWheel(NSEventRef e)
     {
-        var scrollEvent = new ScrollWheelEventRef { Delta = e.ScrollingDelta };
+        var scrollEvent = new ScrollWheelEventRef
+        {
+            Delta = e.ScrollingDelta,
+            IsPrecise = e.HasPreciseScrollingDeltas,
+            Position = rootView.ConvertPointFromView(e.LocationInWindow, null),
+            HasPosition = true,
+            Phase = (ScrollPhase)e.Phase,
+            MomentumPhase = (ScrollPhase)e.MomentumPhase
+        };
         this.Abstract.OnScrollWheel(ref scrollEvent);
+    }
+
+    private void HandleMagnify(NSEventRef e)
+    {
+        var zoomEvent = new ZoomEventRef
+        {
+            ScaleFactor = 1 + e.Magnification,
+            Position = rootView.ConvertPointFromView(e.LocationInWindow, null),
+            HasPosition = true,
+            Phase = (ScrollPhase)e.Phase
+        };
+        this.Abstract.OnZoom(ref zoomEvent);
+        if (zoomEvent.Handled)
+            _suppressNativeEventDispatch = true;
     }
 
     private void HandleMouseDown(NSEventRef e)
     {
+        if (e.Type == NSEventType.LeftMouseDown)
+        {
+            pressureContactActive = false;
+            hasContactPressure = false;
+            contactPressure = 0;
+        }
         this.DismissPopupsOnMouseDown(e);
 
         var rect = this.Rect;
@@ -247,6 +286,8 @@ public partial class MacOSWindow
         }
         else
         {
+            if (e.Type == NSEventType.LeftMouseDown)
+                pressureContactActive = true;
             this.Abstract.OnMouseDown(ref mouseEvent);
         }
     }
@@ -282,14 +323,40 @@ public partial class MacOSWindow
         };
         this.Abstract.WindowHitTest(ref eventRef);
 
-        var mouseEvent = new MouseUpEventRef { Position = position, Button = GetMouseUpButton(e.Type) };
+        var mouseEvent = new MouseUpEventRef
+        {
+            Position = position, Button = GetMouseUpButton(e.Type),
+            HasPressure = e.Type == NSEventType.LeftMouseUp && hasContactPressure,
+            Pressure = 0
+        };
+        if (e.Type == NSEventType.LeftMouseUp)
+        {
+            pressureContactActive = false;
+            hasContactPressure = false;
+            contactPressure = 0;
+        }
         _activeResizeEdge = WindowHitTestEventRef.WindowArea.Default;
         this.Abstract.OnMouseUp(ref mouseEvent);
     }
 
     private void HandlePressure(NSEventRef e)
     {
-        // Debug.WriteLine("Pressure: " + e.Pressure);
+        if (!pressureContactActive || e.Stage == 0)
+            return;
+
+        // Each Force Touch stage has its own 0..1 curve. Use stage one for
+        // drawing; a force click saturates it rather than restarting at zero.
+        contactPressure = e.Stage == 1 ? e.Pressure : 1;
+        hasContactPressure = true;
+        var moveEvent = new MouseMoveEventRef
+        {
+            Position = rootView.ConvertPointFromView(e.LocationInWindow, null),
+            Pressure = contactPressure,
+            HasPressure = true
+        };
+        // Pressure can change without movement; normal pointer routing still
+        // delivers the sample to the view that captured the drag.
+        this.Abstract.OnMouseMove(ref moveEvent);
     }
 
     private void HandleUnknownEvent(NSEventRef e)

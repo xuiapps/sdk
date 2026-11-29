@@ -12,7 +12,7 @@ using static Xui.Core.UI.Layout.Grid.TrackSize;
 namespace Xui.Apps.TestApp.Examples.DesignSystem;
 
 /// <summary>
-/// Right panel: showcases Button and Card widgets consuming the design system.
+/// Live preview: showcases Button and Card widgets consuming the design system.
 /// </summary>
 internal class WidgetPreviewPanel : View
 {
@@ -56,7 +56,7 @@ internal class WidgetPreviewPanel : View
                     RowGap = 8,
                     Content =
                     [
-                        // An action card followed by color-role samples.
+                        // A real action card demonstrates the selected surface and shape.
                         new Card
                         {
                             Content = new VerticalStack
@@ -74,100 +74,6 @@ internal class WidgetPreviewPanel : View
                                             new Button { Text = "Confirm", Role = ColorRole.Primary, Margin = (0, 8, 0, 0) },
                                         ]
                                     }
-                                ]
-                            }
-                        },
-
-                        // Surface, Primary, Secondary, Tertiary
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Surface", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Default card", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Primary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Primary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Brand action", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Secondary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Secondary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Supporting", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Tertiary,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Tertiary", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Highlight", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-
-                        // Warning, Error, Neutral
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Warning,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Warning", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Caution", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Error,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Error", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Destructive", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
-                                ]
-                            }
-                        },
-                        new Card
-                        {
-                            MinimumWidth = 120,
-                            Role = ColorRole.Neutral,
-                            Content = new VerticalStack
-                            {
-                                Content =
-                                [
-                                    new Label { Text = "Neutral", FontSize = 14, FontWeight = Core.Canvas.FontWeight.Medium },
-                                    new Label { Text = "Quiet control", FontSize = 12, TextColor = new Color(0x888888FF), Margin = (4, 0, 0, 0) },
                                 ]
                             }
                         },

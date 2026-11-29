@@ -144,6 +144,11 @@ public class RootView : View, IContent, IFocus
         this.EventRouter.Dispatch(ref e, e.HasPosition ? e.Position : lastMousePosition);
     }
 
+    void IContent.OnZoom(ref ZoomEventRef e)
+    {
+        this.EventRouter.Dispatch(ref e, e.HasPosition ? e.Position : lastMousePosition);
+    }
+
     void IContent.OnTouch(ref TouchEventRef e)
     {
         foreach (ref readonly var touch in e.Touches)

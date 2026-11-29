@@ -7,13 +7,13 @@ namespace Xui.Apps.TestApp;
 internal enum MobileDemoIcon
 {
     Drawing, Animation, TextMetrics, Basics, Grid, Flexbox, Gestures, TextInput,
-    Haptics, Vibration, Recording, Cube, Design, Device, Market,
+    Haptics, Vibration, Recording, Cube, Design, Device, Market, Settings,
 }
 
 /// <summary>Purple outline symbols in a 32-point area for the home menu.</summary>
 internal static class MobileDemoIcons
 {
-    public static void Draw(IContext context, Point origin, MobileDemoIcon icon)
+    public static void Draw(IContext context, Point origin, MobileDemoIcon icon, NFloat strokeWidth = default, Color? color = null)
     {
         context.Save();
         try
@@ -21,11 +21,21 @@ internal static class MobileDemoIcons
             context.Translate(origin);
             context.Translate((2, 2));
             context.Scale((1.4f, 1.4f));
-            context.SetStroke(XuiLogo.AccentColor);
-            context.LineWidth = 1.6f;
+            context.SetStroke(color ?? XuiLogo.AccentColor);
+            context.LineWidth = strokeWidth == 0 ? 1.6f : strokeWidth;
             context.LineCap = LineCap.Round; context.LineJoin = LineJoin.Round;
             switch (icon)
             {
+                case MobileDemoIcon.Settings:
+                    Circle(context, (10, 10), 6);
+                    Circle(context, (10, 10), 2);
+                    for (var i = 0; i < 8; i++)
+                    {
+                        var angle = i * NFloat.Pi / 4;
+                        var direction = new Vector(NFloat.Cos(angle), NFloat.Sin(angle));
+                        Line(context, new Point(10, 10) + direction * 6, new Point(10, 10) + direction * 9);
+                    }
+                    break;
                 case MobileDemoIcon.Market:
                     Path(context, [(2, 2), (2, 18), (18, 18)]);
                     Path(context, [(5, 13), (9, 9), (12, 11), (18, 3)]);

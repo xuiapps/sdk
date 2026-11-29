@@ -207,7 +207,7 @@ public partial class ScrollView : View
         viewportHeight = rect.Height;
         viewportWidth = rect.Width;
         // A layout pass during a pull must not discard its presentation offset.
-        if (activePointer == -1 && springX is null && springY is null && !returnX && !returnY)
+        if (activePointer == -1 && !wheelGestureActive && springX is null && springY is null && !returnX && !returnY)
             ClampScrollOffset();
         scrollContent?.UpdateTransform();
 
@@ -405,6 +405,7 @@ public partial class ScrollView : View
                 clock = GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
                 springX = springY = null;
                 returnX = returnY = wheelReturn = false;
+                ResetWheelSequence();
                 dragStartPos = e.State.Position;
                 lastPointerPos = e.State.Position;
                 lastPointerTick = clock.GetTimestamp();
@@ -614,37 +615,6 @@ public partial class ScrollView : View
     }
 
     /// <inheritdoc/>
-    public override void OnScrollWheel(ref ScrollWheelEventRef e)
-    {
-        if (e.Handled || (activePointer != -1 && gestureMode == ScrollGestureMode.Scrolling)) return;
-        activePointer = -1;
-        elastic = SupportsBounce;
-        bounceResistance = GetService(typeof(IDeviceInfo)) is IDeviceInfo { Platform: DevicePlatform.Android } ? 0.35f : 0.55f;
-        var changed = false;
-        if (Direction != ScrollDirection.Horizontal && e.Delta.Y != 0)
-        {
-            scrollOffsetY = DragOffset(scrollOffsetY, -e.Delta.Y / 120f * 80f, MaxScrollOffsetY, viewportHeight);
-            changed = true;
-        }
-        if (Direction != ScrollDirection.Vertical && e.Delta.X != 0)
-        {
-            scrollOffsetX = DragOffset(scrollOffsetX, -e.Delta.X / 120f * 80f, MaxScrollOffsetX, viewportWidth);
-            changed = true;
-        }
-        if (!changed) return;
-        flingCurveY = flingCurveX = null;
-        pendingFlingVelocityY = pendingFlingVelocityX = null;
-        springX = springY = null;
-        // Wheel events currently carry no end phase. Rebound after a short quiet
-        // interval so a trackpad stream can keep pulling without fighting a spring.
-        wheelReturn = elastic;
-        wheelReturnStart = null;
-        QueueReturnToBounds();
-        e.Handled = true;
-        InvalidateScrollOffset();
-    }
-
-    /// <inheritdoc/>
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
     {
         var waiting = false;
@@ -655,7 +625,7 @@ public partial class ScrollView : View
             if (!waiting) wheelReturn = false;
         }
         if (waiting) RequestAnimationFrame();
-        else if (activePointer == -1)
+        else if (activePointer == -1 && !wheelGestureActive)
         {
             var oldX = scrollOffsetX;
             var oldY = scrollOffsetY;
@@ -681,6 +651,7 @@ public partial class ScrollView : View
         pendingFlingVelocityX = pendingFlingVelocityY = null;
         springX = springY = null;
         returnX = returnY = wheelReturn = false;
+        ResetWheelSequence();
         ClampScrollOffset();
         InvalidateScrollOffset();
         base.OnDeactivate();

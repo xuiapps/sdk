@@ -94,9 +94,7 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
         if (phase != EventPhase.Bubble || Scale <= 0)
             return;
 
-        // Wheel events do not carry a position. Remember the latest desktop
-        // pointer position over the display so a host touchpad gesture can be
-        // hit-tested against the corresponding emulated view.
+        // Remember a fallback for input sources that do not supply a gesture position.
         if (e.State.PointerType == PointerType.Mouse)
         {
             lastPointerPosition = geometry.MapHostToDevice(e.State.Position);
@@ -147,10 +145,26 @@ internal sealed class PhoneFrameView(DeviceProfile device) : View
     /// </summary>
     public override void OnScrollWheel(ref ScrollWheelEventRef e)
     {
-        if (e.Handled || emulatedWindow is null || !hasPointerPosition)
+        if (e.Handled || emulatedWindow is null || Scale <= 0 || (!e.HasPosition && !hasPointerPosition))
             return;
 
-        emulatedWindow.DispatchScrollWheel(ref e, lastPointerPosition);
+        var local = e;
+        var position = e.HasPosition ? geometry.MapHostToDevice(GlobalToLocal(e.Position)) : lastPointerPosition;
+        if (local.IsPrecise) local.Delta /= Scale;
+        emulatedWindow.DispatchScrollWheel(ref local, position);
+        e.Handled = local.Handled;
+    }
+
+    public override void OnZoom(ref ZoomEventRef e)
+    {
+        if (e.Handled || emulatedWindow is null || Scale <= 0 || (!e.HasPosition && !hasPointerPosition))
+            return;
+
+        var local = e;
+        local.Position = e.HasPosition ? geometry.MapHostToDevice(GlobalToLocal(e.Position)) : lastPointerPosition;
+        local.HasPosition = true;
+        emulatedWindow.DispatchZoom(ref local);
+        e.Handled = local.Handled;
     }
 
     private void DispatchTouch(ref PointerEventRef e, TouchPhase phase)

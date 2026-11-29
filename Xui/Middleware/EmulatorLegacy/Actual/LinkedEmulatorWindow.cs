@@ -97,6 +97,8 @@ internal sealed class LinkedEmulatorWindow : Xui.Core.Abstract.IWindow
     public void OnScrollWheel(ref ScrollWheelEventRef evRef) =>
         AppWindow.OnScrollWheel(ref evRef);
 
+    public void OnZoom(ref ZoomEventRef evRef) => AppWindow.OnZoom(ref evRef);
+
     public void OnTouch(ref TouchEventRef touchEventRef) =>
         AppWindow.OnTouch(ref touchEventRef);
 

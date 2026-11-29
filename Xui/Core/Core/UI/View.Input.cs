@@ -22,6 +22,11 @@ public partial class View
         // override in subclasses (e.g. ScrollView)
     }
 
+    /// <summary>Handles a platform magnification gesture. Set Handled to stop bubbling.</summary>
+    public virtual void OnZoom(ref ZoomEventRef e)
+    {
+    }
+
     /// <summary>
     /// Called when a key is pressed while this view has focus.
     /// </summary>

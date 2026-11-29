@@ -2,7 +2,9 @@ using Xui.Core.Abstract.Events;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
+using Xui.Core.UI.Input;
 using Xui.DevKit.UI.Widgets;
+using NFloat = System.Runtime.InteropServices.NFloat;
 
 namespace Xui.Apps.TestApp.Desktop;
 
@@ -10,7 +12,11 @@ namespace Xui.Apps.TestApp.Desktop;
 public class DesktopNavButton : Button
 {
     private bool selected;
+    private bool hovered;
+    private int pressPointer = -1;
+    private bool pressInside;
     internal MobileDemoIcon? Icon { get; init; }
+    internal bool IsMuted { get; init; }
     public bool IsSelected
     {
         get => selected;
@@ -19,8 +25,8 @@ public class DesktopNavButton : Button
     public DesktopNavButton()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        MinimumHeight = 36;
-        MaximumHeight = 36;
+        MinimumHeight = 28;
+        MaximumHeight = 28;
         Variant = ButtonVariant.Text;
         LabelTextAlign = TextAlign.Left;
     }
@@ -35,26 +41,73 @@ public class DesktopNavButton : Button
             e.Handled = true;
         }
     }
-    protected override Rect LabelBounds => Icon is null ? Frame : new(Frame.X + 28, Frame.Y, Frame.Width - 28, Frame.Height);
+    protected virtual NFloat StateCornerRadius => 8;
+
+    protected override Size MeasureCore(Size available, IMeasureContext context)
+    {
+        context.SetFont(new Font(12, "Inter", FontWeight.SemiBold));
+        return new Size(context.MeasureText(Text).Size.Width + (Icon is null ? 20 : 48), 28);
+    }
+
+    public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
+    {
+        var wasHovered = hovered;
+        var wasPressed = pressPointer != -1 && pressInside;
+        if (e.Type == PointerEventType.Enter && e.State.PointerType == PointerType.Mouse) hovered = true;
+        else if (e.Type == PointerEventType.Leave) hovered = false;
+        else if (e.Type == PointerEventType.Down && phase == EventPhase.Tunnel && pressPointer == -1)
+        {
+            pressPointer = e.PointerId;
+            pressInside = true;
+        }
+        else if (e.PointerId == pressPointer)
+        {
+            if (e.Type == PointerEventType.Move) pressInside = HitTest(e.State.Position);
+            else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
+            {
+                pressPointer = -1;
+                pressInside = false;
+                if (e.Type != PointerEventType.Up) hovered = false;
+            }
+        }
+        if (wasHovered != hovered || wasPressed != (pressPointer != -1 && pressInside)) InvalidateRender();
+        base.OnPointerEvent(ref e, phase);
+    }
+
+    protected override void OnDeactivate()
+    {
+        hovered = pressInside = false;
+        pressPointer = -1;
+        base.OnDeactivate();
+    }
+
     protected override void RenderCore(IContext context)
     {
-        if (selected)
+        // One desktop state surface replaces the mobile pill/ripple and selection rail.
+        var pressed = pressPointer != -1 && pressInside;
+        if (selected || hovered || pressed)
         {
-            DesktopStyle.Surface(context, Frame, new Color(0x8A05FF14), 8);
-            DesktopStyle.Surface(context, (Frame.X + 3, Frame.Y + 10, 3, Frame.Height - 20), DesktopStyle.Accent, 1);
+            var fill = selected
+                ? new Color(pressed ? 0x8A05FF30u : hovered ? 0x8A05FF22u : 0x8A05FF14u)
+                : new Color(pressed ? 0x28233318u : 0x2823330Bu);
+            DesktopStyle.Surface(context, Frame, fill, StateCornerRadius);
         }
-        base.RenderCore(context);
+        context.SetFont(new Font(12, "Inter", selected ? FontWeight.SemiBold : FontWeight.Medium));
+        context.TextAlign = TextAlign.Left;
+        context.TextBaseline = TextBaseline.Middle;
+        context.SetFill(IsMuted ? DesktopStyle.Muted : DesktopStyle.Ink);
+        context.FillText(Text, (Frame.X + (Icon is null ? 10 : 38), Frame.Center.Y));
         if (Icon is { } icon)
         {
             context.Save();
-            context.Translate((Frame.X + 12, Frame.Y + 9)); context.Scale((0.58f, 0.58f));
-            MobileDemoIcons.Draw(context, (0, 0), icon);
+            context.Translate((Frame.X + 10, Frame.Center.Y - 10)); context.Scale((0.625f, 0.625f));
+            MobileDemoIcons.Draw(context, (0, 0), icon, strokeWidth: 1.8f, color: IsMuted ? DesktopStyle.Muted : null);
             context.Restore();
         }
         if (IsFocused)
         {
-            context.BeginPath(); context.RoundRect(Frame, 8);
-            context.SetStroke(DesktopStyle.Accent); context.LineWidth = 2; context.Stroke();
+            context.BeginPath(); context.RoundRect((Frame.X + 1, Frame.Y + 1, Frame.Width - 2, Frame.Height - 2), StateCornerRadius);
+            context.SetStroke(DesktopStyle.Accent); context.LineWidth = 1; context.Stroke();
         }
     }
 }

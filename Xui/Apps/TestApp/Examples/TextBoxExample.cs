@@ -1,60 +1,26 @@
 using Xui.Core.UI;
-using Xui.Core.Canvas;
-using Xui.Core.Math2D;
 using Xui.Apps.TestApp.Desktop;
-using NFloat = System.Runtime.InteropServices.NFloat;
 using Xui.Core.UI.Input;
 
 namespace Xui.Apps.TestApp.Examples;
 
-public class TextBoxExample : Example, IDesktopExamplePresentation
+public class TextBoxExample : Example, IDesktopExamplePresentation, IDesktopFullPage
 {
-    private bool desktop;
-    private ScrollView? desktopScroll;
-    public override int Count => desktopScroll is null ? base.Count : 1;
-    public override View this[int index] => desktopScroll is not null
-        ? index == 0 ? desktopScroll : throw new IndexOutOfRangeException()
+    private View? desktopContent;
+    public override int Count => desktopContent is null ? base.Count : 1;
+    public override View this[int index] => desktopContent is not null
+        ? index == 0 ? desktopContent : throw new IndexOutOfRangeException()
         : base[index];
+
     public void UseDesktopPresentation()
     {
-        if (desktop) return;
-        desktop = true;
+        if (desktopContent is not null) return;
         var form = Content!;
         RemoveProtectedChild(form);
-        desktopScroll = new ScrollView { Id = "DesktopTextInputScroll", Content = form };
-        AddProtectedChild(desktopScroll);
+        desktopContent = new DesktopCenteredContent("KEYBOARD & EDITING", "Text Input",
+            "Click to edit. Use Tab to move between fields.", form, "DesktopTextInputScroll", 440, headingInset: 10);
+        AddProtectedChild(desktopContent);
         Invalidate();
-    }
-
-    private static NFloat FormWidth(NFloat width) => NFloat.Max(1, NFloat.Min(440, width - 48));
-    private static NFloat FormTop(NFloat height) => NFloat.Max(24, (height - 400) / 2);
-
-    protected override Size MeasureCore(Size available, IMeasureContext context)
-    {
-        if (!desktop) return base.MeasureCore(available, context);
-        desktopScroll?.Measure((FormWidth(available.Width), NFloat.Max(1, available.Height - FormTop(available.Height) - 96)), context);
-        return available;
-    }
-
-    protected override void ArrangeCore(Rect rect, IMeasureContext context)
-    {
-        if (!desktop) { base.ArrangeCore(rect, context); return; }
-        var width = FormWidth(rect.Width);
-        var top = FormTop(rect.Height);
-        desktopScroll?.Arrange((rect.X + (rect.Width - width) / 2, rect.Y + top + 80, width, NFloat.Max(1, rect.Height - top - 96)), context);
-    }
-
-    protected override void RenderCore(IContext ctx)
-    {
-        if (desktop)
-        {
-            var x = Frame.X + (Frame.Width - FormWidth(Frame.Width)) / 2 + 10;
-            var y = Frame.Y + FormTop(Frame.Height);
-            DesktopStyle.Text(ctx, "TEXT INPUT", (x, y), 10, DesktopStyle.Accent, FontWeight.SemiBold);
-            DesktopStyle.Text(ctx, "Your details", (x, y + 24), 24, weight: FontWeight.SemiBold);
-            DesktopStyle.Text(ctx, "Click to edit. Use Tab to move between fields.", (x, y + 58), 12, DesktopStyle.Muted);
-        }
-        base.RenderCore(ctx);
     }
 
     public TextBoxExample()

@@ -20,6 +20,12 @@ public ref struct MouseMoveEventRef
     /// </summary>
     public Point Position;
 
+    /// <summary>Normalized device pressure, from 0 to 1, when HasPressure is true.</summary>
+    public System.Runtime.InteropServices.NFloat Pressure;
+
+    /// <summary>Whether the source supplied a real pressure measurement.</summary>
+    public bool HasPressure;
+
     /// <summary>
     /// Optional text measure context for hit-testing text positions.
     /// May be null on platforms that do not provide one.

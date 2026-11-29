@@ -247,6 +247,12 @@ public class Window : Abstract.IWindow, Abstract.IWindow.ISoftKeyboard, IService
         ((IContent)this.RootView).OnScrollWheel(ref e);
     }
 
+    /// <summary>Routes a platform magnification gesture through the view tree.</summary>
+    public virtual void OnZoom(ref ZoomEventRef e)
+    {
+        ((IContent)this.RootView).OnZoom(ref e);
+    }
+
     /// <inheritdoc/>
     public virtual void OnTouch(ref TouchEventRef e)
     {

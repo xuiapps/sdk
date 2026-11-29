@@ -6,6 +6,7 @@ namespace Xui.Apps.TestApp.Desktop;
 
 internal static class DesktopStyle
 {
+    public static readonly NFloat WindowRightInset = 7;
     public static readonly Color Ink = new(0x282333FF);
     public static readonly Color Muted = new(0x777181FF);
     public static readonly Color Accent = XuiLogo.AccentColor;

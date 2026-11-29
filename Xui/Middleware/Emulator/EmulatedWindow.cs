@@ -53,6 +53,8 @@ internal sealed class EmulatedWindow(
 
     internal void DispatchTouch(ref TouchEventRef touch) => appWindow.OnTouch(ref touch);
 
+    internal void DispatchZoom(ref ZoomEventRef zoom) => appWindow.OnZoom(ref zoom);
+
     /// <summary>Delivers a desktop scroll gesture to the emulated display.</summary>
     internal void DispatchScrollWheel(ref ScrollWheelEventRef scroll, Point position)
     {

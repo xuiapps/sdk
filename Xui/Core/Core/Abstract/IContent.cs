@@ -23,6 +23,9 @@ public partial interface IContent
     /// <summary>Invoked when the scroll wheel is used over this content.</summary>
     void OnScrollWheel(ref ScrollWheelEventRef e);
 
+    /// <summary>Invoked when a platform magnification gesture occurs over this content.</summary>
+    void OnZoom(ref ZoomEventRef e);
+
     /// <summary>Invoked when a touch event occurs.</summary>
     void OnTouch(ref TouchEventRef e);
 
