@@ -10,10 +10,19 @@ function Invoke-Checked {
 }
 try {
     if (-not $SkipDocs) {
+        Invoke-Checked dotnet @('tool', 'restore')
+        # These directories contain only generated output. Removed API types and
+        # renamed pages must not survive from a previous local publish.
+        foreach ($generated in @('www/api', '_site')) {
+            if (Test-Path $generated) { Remove-Item $generated -Recurse -Force }
+        }
         Invoke-Checked dotnet @('test', 'Xui/Tests/Docs/Xui.Tests.Docs.csproj', '--configuration', 'Release')
-        Invoke-Checked docfx @('metadata', 'docfx.json')
-        Invoke-Checked docfx @('build', 'docfx.json')
+        Invoke-Checked dotnet @('tool', 'run', 'docfx', '--', 'metadata', 'docfx.json')
+        Invoke-Checked dotnet @('tool', 'run', 'docfx', '--', 'build', 'docfx.json')
     }
+    # Publish does not remove old fingerprinted assets. Clean its dedicated output
+    # as well as the site copy so local rebuilds match a fresh CI deployment.
+    if (Test-Path 'artifacts/testapp-wasm') { Remove-Item 'artifacts/testapp-wasm' -Recurse -Force }
     Invoke-Checked dotnet @('publish', 'Xui/Apps/TestApp/TestApp.Browser.csproj', '--configuration', 'Release',
         '-p:RunAOTCompilation=true', '-p:WasmStripILAfterAOT=true', '--output', 'artifacts/testapp-wasm')
 

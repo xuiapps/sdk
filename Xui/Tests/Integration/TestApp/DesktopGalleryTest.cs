@@ -12,6 +12,33 @@ namespace Xui.Tests.Integration.TestApp;
 public class DesktopGalleryTest
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HostOptionsControlEmulatorMenuAndOverview(bool showEmulator)
+    {
+        using var app = Create(1280, 860, new DesktopDemoOptions { ShowMobileEmulator = showEmulator });
+        app.Run(() =>
+        {
+            app.Render();
+            var shell = Assert.IsType<DesktopDemoShell>(app.RequireView("DesktopDemoShell", "checking host options"));
+            void AssertVisibility()
+            {
+                foreach (var id in new[] { "MobileEmulator", "Featured.MobileEmulator", "Overview.Category.MOBILE" })
+                    Assert.Equal(showEmulator, app.Window.RootView.FindViewById(id) is not null);
+            }
+            AssertVisibility();
+            app.Tap("Settings"); app.Tap("DeveloperFeaturesToggle");
+            shell.ShowOverview(); app.Render();
+            AssertVisibility();
+            if (!showEmulator)
+            {
+                shell.SelectDemo("MobileEmulator"); app.Render();
+                Assert.Equal("Overview", shell.SelectedDemoId);
+            }
+        });
+    }
+
+    [Theory]
     [InlineData(1280, 860)]
     [InlineData(900, 700)]
     public void SelectionPersistsAndInactiveDemosLeaveTheTree(int width, int height)
@@ -158,8 +185,12 @@ public class DesktopGalleryTest
         });
     }
 
-    private static TestSinglePageApp<Application, MainWindow> Create(int width, int height) =>
-        new((width, height), configure: services => services.AddSingleton<ITestSettings>(new TestSettings()),
+    private static TestSinglePageApp<Application, MainWindow> Create(int width, int height, DesktopDemoOptions? options = null) =>
+        new((width, height), configure: services =>
+            {
+                services.AddSingleton<ITestSettings>(new TestSettings());
+                if (options is not null) services.AddSingleton(options);
+            },
             callerPath: Path.Combine(Path.GetTempPath(), "xui-desktop-tests", "Tests.cs"),
             fontSource: Xui.Core.Fonts.Inter.Source)
         { SvgFontResolver = SvgDrawingContext.SvgFontResolver.Embedded };

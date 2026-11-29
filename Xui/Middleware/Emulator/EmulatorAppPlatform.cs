@@ -8,7 +8,7 @@ namespace Xui.Middleware.Emulator;
 /// Creates the desktop emulator host while the application continues to create
 /// its ordinary mobile-facing window.
 /// </summary>
-public sealed class EmulatorAppPlatform(IRuntime basePlatform) : IRuntime
+public sealed class EmulatorAppPlatform(IRuntime basePlatform, bool compact = false) : IRuntime
 {
     /// <inheritdoc />
     public IDispatcher MainDispatcher => basePlatform.MainDispatcher;
@@ -23,7 +23,7 @@ public sealed class EmulatorAppPlatform(IRuntime basePlatform) : IRuntime
         IServiceProvider applicationServices)
     {
         var hostServices = new HostServiceProvider(applicationServices, basePlatform);
-        var hostWindow = new EmulatorAppWindow(hostServices);
+        var hostWindow = new EmulatorAppWindow(hostServices, compact);
         var emulatedPlatform = new EmulatedPlatform(hostWindow, applicationServices);
         var emulatedWindow = new EmulatedWindow(windowAbstract, emulatedPlatform);
         hostWindow.Attach(emulatedWindow);

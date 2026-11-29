@@ -1,8 +1,9 @@
 # .NET browser runtime
 
 The browser host runs shared Xui app code on .NET 10 WebAssembly through the
-Blazor WebAssembly SDK. TestApp includes the mobile emulator middleware and its
-full catalogue. The published demo is at https://xuiapps.com/wasm/.
+Blazor WebAssembly SDK. TestApp includes both the desktop gallery and the mobile
+emulator with its full catalogue. The published demo is at
+https://xuiapps.com/wasm/.
 
 ## Run and publish
 
@@ -18,13 +19,58 @@ python3 -m http.server 5083 --directory artifacts/testapp-wasm/wwwroot
 Normal development uses the .NET interpreter/Jiterpreter. AOT is a publish-time
 option, still backed by .NET runtime services such as GC, metadata and interop.
 Desktop NativeAOT uses a separate compilation pipeline.
-The header identifies the build mode. `BlankApp.Browser` and `LoadTestApp.Browser`
+The Instruments panel identifies the build mode. `BlankApp.Browser` and `LoadTestApp.Browser`
 use the same host assets and build imports.
 
 The host uses relative URLs and works under `/wasm/` without a server backend.
 Serve `.wasm` as `application/wasm` and JavaScript as `text/javascript`. The
 trailing slash matters when hosting below a directory. `tools/build-web.ps1`
 builds DocFX and the WASM TestApp and assembles the deployable `_site` directory.
+
+## Homepage and embedding
+
+TestApp accepts `?device=desktop` or `?device=phone`; the default remains the
+phone emulator for existing links. `WindowEmulatorPlatform` supplies desktop
+device identity while forwarding rendering, input and GPU services to the browser.
+The browser host owns the window frame and resizes it to its available area.
+
+The desktop gallery's `DesktopDemoOptions.ShowMobileEmulator` option controls
+the Mobile Emulator menu item and overview card together. Native desktop hosts
+include it by default. Browser hosts omit it because the website already offers
+a Phone mode; `?device=desktop&emulator=1` opts back in for development.
+
+Add `&embed=1` to hide the standalone host controls and the phone emulator's
+settings toolbar. The homepage starts one iframe only after a visitor clicks
+Start, replaces it when switching devices, and pauses drawing while offscreen.
+Desktop previews scale to fit narrow screens; Open full size gives the app the
+entire browser viewport.
+
+The same-origin embed protocol uses `postMessage`: the app emits
+`xui-demo-ready` after its first rendered frame and `xui-demo-error` on failure.
+Its parent sends `{ type: 'xui-demo-visibility', visible: boolean }`. Both sides
+check the sender's origin and window. Paused time is excluded from the animation
+clock so returning to the preview does not jump an animation forward.
+
+Build and preview the complete site from the repository root:
+
+```sh
+pwsh tools/build-web.ps1
+python3 -m http.server 5086 --directory _site
+```
+
+Use a checkout with full Git history (Nerdbank.GitVersioning reads commit height),
+the .NET 10 SDK selected by `global.json`, its `wasm-tools` workload, and PowerShell
+7. The build restores the pinned DocFX tool from `.config/dotnet-tools.json`,
+regenerates figures and API metadata, and replaces generated site and publish
+directories. No pre-existing `_site`, `www/api`, `bin` or `obj` files are required.
+The Pages workflow uses this same script; `-SkipDocs` is only an incremental
+local shortcut, not the deployment build.
+
+For CSS/HTML-only iteration, `dotnet tool run docfx -- build docfx.json` updates the homepage without
+republishing the runtime. After changing the gallery, refresh its two real app
+screenshots with `npm run preview:gallery -- http://127.0.0.1:5086` from
+`Xui/Runtime/Browser/browser-tests`, then visually review the updated posters in
+`www/index` before committing them.
 
 ## Rendering and interop
 
@@ -55,6 +101,7 @@ npm ci --prefix Xui/Runtime/Browser/browser-tests
 cd Xui/Runtime/Browser/browser-tests
 npx playwright install chromium --only-shell
 npm test -- /absolute/path/to/published/wwwroot
+npm run test:homepage -- /absolute/path/to/_site
 npm run perf -- http://127.0.0.1:5083/
 ```
 
@@ -63,6 +110,11 @@ navigation, text input, WebGL rendering/resource disposal and unavailable-WebGL
 behavior. `XUI_EXPECT_AOT=1` additionally requires the AOT build label. Screenshots
 are written to ignored `browser-tests/artifacts/`. Set
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chrome executable.
+
+The homepage check verifies lazy loading, desktop navigation and text entry,
+phone navigation, device switching, offscreen pausing, responsive sizing and a
+failed download followed by a successful retry. The Pages workflow runs both
+checks against the published AOT bundle before deployment.
 
 The performance script enables continuous rendering, discards five reporting
 windows, then samples five windows without canvas instrumentation. The header

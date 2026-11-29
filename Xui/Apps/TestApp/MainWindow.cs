@@ -48,7 +48,8 @@ public class MainWindow : Window, IWindow.IDesktopStyle, IMacOSWindowStyle
         if (sampleFrameRate) mobilePerformanceMetrics.FrameRate.BeginWarmup();
         View shell = deviceInfo?.FormFactor == DeviceFormFactor.Desktop
             ? new TestAppShell(
-                desktopShell = new DesktopDemoShell((testSettings?.IsDebugOverlayEnabled ?? true) ? new DesktopFrameRate() : null),
+                desktopShell = new DesktopDemoShell((testSettings?.IsDebugOverlayEnabled ?? true) ? new DesktopFrameRate() : null,
+                    context.GetService(typeof(DesktopDemoOptions)) as DesktopDemoOptions),
                 instruments,
                 testSettings?.IsDebugOverlayEnabled ?? true)
             : new MobileTestAppShell(mobilePerformanceMetrics);

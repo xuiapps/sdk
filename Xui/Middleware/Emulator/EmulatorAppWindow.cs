@@ -19,10 +19,10 @@ public sealed class EmulatorAppWindow : Window, IMacOSWindowStyle
     private readonly AppView appView;
 
     /// <summary>Initializes the desktop host window.</summary>
-    public EmulatorAppWindow(IServiceProvider context)
+    public EmulatorAppWindow(IServiceProvider context, bool compact = false)
         : base(context)
     {
-        appView = new AppView(CurrentDevice);
+        appView = new AppView(CurrentDevice, compact);
         Content = appView;
     }
 

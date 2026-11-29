@@ -9,6 +9,7 @@
   <Import Project="TestApp.targets" />
   <Import Project="../../Runtime/Browser/Browser.App.targets" />
   <ItemGroup>
+    <Content Update="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Remove="Assets/**" />
     <Content Include="Assets/**" Link="wwwroot/Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

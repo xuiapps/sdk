@@ -30,9 +30,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install docfx
-        run: dotnet tool install --global docfx
-
       - name: Install WASM AOT tools
         shell: pwsh
         run: |
@@ -68,6 +65,12 @@ jobs:
         env:
           XUI_EXPECT_AOT: '1'
         run: npm test -- "${{ github.workspace }}/_site/wasm"
+
+      - name: Test homepage and embedded galleries
+        working-directory: Xui/Runtime/Browser/browser-tests
+        env:
+          XUI_EXPECT_AOT: '1'
+        run: npm run test:homepage -- "${{ github.workspace }}/_site"
 
       - name: Upload browser diagnostics
         if: failure()

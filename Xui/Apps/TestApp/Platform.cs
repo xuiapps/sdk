@@ -12,6 +12,9 @@ public static class Platform
             config.AddSingleton<Xui.Core.Canvas.IFontSource>(Xui.Core.Fonts.Inter.Source);
             config.AddSingleton<LayoutFrameInstruments>();
             config.AddSingleton<Xui.Core.Debug.IInstruments>(services => services.GetRequiredService<LayoutFrameInstruments>());
+#if BROWSER
+            config.AddSingleton(new Desktop.DesktopDemoOptions { ShowMobileEmulator = BrowserDemoOptions.ShowMobileEmulator });
+#endif
             IRuntime? runtime = null;
 #if MACOS && EMULATOR
             runtime = new Xui.Middleware.Emulator.EmulatorAppPlatform(
@@ -20,8 +23,10 @@ public static class Platform
             runtime = new Xui.Middleware.Emulator.EmulatorAppPlatform(
                 new Xui.Runtime.Windows.Actual.Win32Platform());
 #elif BROWSER && EMULATOR
-            runtime = new Xui.Middleware.Emulator.EmulatorAppPlatform(
-                new Xui.Runtime.Browser.Actual.BrowserPlatform());
+            var browser = new Xui.Runtime.Browser.Actual.BrowserPlatform();
+            runtime = BrowserDemoOptions.Desktop
+                ? new Xui.Middleware.Emulator.WindowEmulatorPlatform(browser)
+                : new Xui.Middleware.Emulator.EmulatorAppPlatform(browser, compact: BrowserDemoOptions.Embedded);
 #elif IOS
             runtime = new Xui.Runtime.IOS.Actual.IOSPlatform();
 #elif ANDROID
