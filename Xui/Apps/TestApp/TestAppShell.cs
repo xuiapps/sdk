@@ -85,7 +85,8 @@ internal sealed class TestAppFooter : View
         var measurementsLeft = Frame.Left;
         if (desktop is not null)
         {
-            const string platformLabel = ".NET 10  /  Native desktop";
+            var platformLabel = (GetService(typeof(Xui.Core.DI.IDeviceInfo)) as Xui.Core.DI.IDeviceInfo)?.Platform == Xui.Core.DI.DevicePlatform.Browser
+                ? ".NET 10  /  WebAssembly" : ".NET 10  /  Native desktop";
             context.TextAlign = TextAlign.Left;
             context.FillText(platformLabel, new Point(desktop.DemoAreaLeft, Frame.Center.Y - 2));
             measurementsLeft = desktop.DemoAreaLeft + context.MeasureText(platformLabel).Size.Width + 24;

@@ -66,7 +66,7 @@ try {
     await page.waitForFunction(() => globalThis.xuiBrowserStats?.renderFps > 0 || document.querySelector('[role="alert"]'), null, { timeout: 60000 });
     assert.equal(await page.locator('[role="alert"]').count(), 0, await page.locator('body').innerText());
     assert.deepEqual(errors, []);
-    if (process.env.XUI_EXPECT_AOT) assert.match(await page.locator('#runtime-mode').innerText(), /AOT/i);
+    if (process.env.XUI_EXPECT_AOT) assert.match(await page.locator('#runtime-mode').textContent(), /AOT/i);
     await page.screenshot({ path: fileURLToPath(new URL('./artifacts/home.png', import.meta.url)) });
     console.log('HOME TEXT', await page.evaluate(() => drawnText.map(x => x.text)));
     console.log('STARTUP', await page.evaluate(() => xuiBrowserStats));

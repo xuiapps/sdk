@@ -13,13 +13,13 @@ internal sealed class AppView : Grid
 {
     private readonly PhoneFrameView phoneFrame;
 
-    public AppView(DeviceProfile device)
+    public AppView(DeviceProfile device, bool compact = false)
     {
         var header = new HeaderView(device);
         phoneFrame = new PhoneFrameView(device)
         {
-            Margin = 8,
-            [RowStart] = 2
+            Margin = compact ? 0 : 8,
+            [RowStart] = compact ? 1 : 2
         };
         var footer = new FooterView
         {
@@ -27,11 +27,11 @@ internal sealed class AppView : Grid
         };
 
         TemplateColumns = [Fr(1)];
-        TemplateRows = [Px(52), Fr(1), Px(24)];
+        TemplateRows = compact ? [Fr(1)] : [Px(52), Fr(1), Px(24)];
 
-        Add(header);
+        if (!compact) Add(header);
         Add(phoneFrame);
-        Add(footer);
+        if (!compact) Add(footer);
     }
 
     internal void Attach(EmulatedWindow emulatedWindow) => phoneFrame.Attach(emulatedWindow);

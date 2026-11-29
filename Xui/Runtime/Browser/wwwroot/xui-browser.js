@@ -9,6 +9,22 @@ let canvas, context, measureContext, exports, editor;
 const images = new Map();
 let player, platform;
 let dispatchPending = false, failed = false;
+let hostPaused = false, pausedAt = null, pausedDuration = 0, ready = false;
+const embedded = new URLSearchParams(location.search).get('embed') === '1';
+function notifyHost(type) {
+    if (embedded && parent !== window) parent.postMessage({ type }, location.origin);
+}
+function updatePause() {
+    const paused = document.hidden || hostPaused;
+    if (paused && pausedAt === null) pausedAt = performance.now();
+    else if (!paused && pausedAt !== null) { pausedDuration += performance.now() - pausedAt; pausedAt = null; }
+}
+document.addEventListener('visibilitychange', updatePause);
+window.addEventListener('message', event => {
+    if (!embedded || event.source !== parent || event.origin !== location.origin || event.data?.type !== 'xui-demo-visibility') return;
+    hostPaused = event.data.visible === false;
+    updatePause();
+});
 export function scheduleDispatch() {
     if (dispatchPending) return;
     dispatchPending = true;
@@ -145,6 +161,7 @@ export async function initialize(mode) {
     let started = performance.now(), ticks = 0, frames = 0, totalMs = 0, maxMs = 0;
     function frame(timestamp) {
         if (failed) return;
+        if (document.hidden || hostPaused) { requestAnimationFrame(frame); return; }
         try {
             const width = canvas.clientWidth, height = canvas.clientHeight, ratio = devicePixelRatio || 1;
             const pixelsWide = Math.round(width * ratio), pixelsHigh = Math.round(height * ratio);
@@ -153,7 +170,7 @@ export async function initialize(mode) {
             }
             if (continuous?.checked) exports.InvalidateFrame();
             const start = performance.now();
-            const rendered = exports.OnAnimationFrame(width, height, timestamp, ratio);
+            const rendered = exports.OnAnimationFrame(width, height, timestamp - pausedDuration, ratio);
             const elapsed = performance.now() - start;
             ticks++;
             if (rendered) { frames++; totalMs += elapsed; maxMs = Math.max(maxMs, elapsed); }
@@ -167,7 +184,10 @@ export async function initialize(mode) {
                 if (status) status.textContent = `${stats.rafHz.toFixed(0)} Hz · ${stats.renderFps.toFixed(0)} fps · ${stats.frameCpuMs.toFixed(2)} ms CPU · ${stats.replayMs.toFixed(2)} ms canvas`;
                 started = timestamp; ticks = frames = totalMs = maxMs = replayMs = submissions = commandBytes = measureCalls = 0;
             }
-            if (rendered) document.getElementById('loading')?.remove();
+            if (rendered) {
+                document.getElementById('loading')?.remove();
+                if (!ready) { ready = true; notifyHost('xui-demo-ready'); }
+            }
             requestAnimationFrame(frame);
         } catch (error) { showError(error); }
     }
@@ -175,8 +195,9 @@ export async function initialize(mode) {
 }
 export function showError(error) {
     failed = true;
+    notifyHost('xui-demo-error');
     console.error(error);
     const loading = document.getElementById('loading') ?? document.body.appendChild(document.createElement('pre'));
-    loading.id = 'loading'; loading.textContent = `Xui failed to start or render:\n${error.stack ?? error}`;
+    loading.id = 'loading'; loading.textContent = `Xui failed to start or render:\n${error?.stack ?? error}`;
     loading.setAttribute('role', 'alert');
 }

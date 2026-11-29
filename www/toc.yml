@@ -1,4 +1,4 @@
 - name: Docs
   href: docs/index.md
 - name: API
-  href: api/index.md
+  href: reference/index.md

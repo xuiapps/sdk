@@ -44,7 +44,7 @@ source under `Xui/Tests/Docs/Canvas/Views`, not generated SVG markup by hand.
 API metadata is configured in `docfx.json` and generated with:
 
 ```sh
-docfx metadata docfx.json
+dotnet tool run docfx -- metadata docfx.json
 ```
 
 Generated metadata and its navigation are ignored build output. Do not commit
@@ -52,17 +52,17 @@ Generated metadata and its navigation are ignored build output. Do not commit
 
 ## Building the site
 
-Install DocFX only if it is unavailable:
+Restore the repository-pinned DocFX tool:
 
 ```sh
-dotnet tool install --global docfx
+dotnet tool restore
 ```
 
 Build or serve without implicitly regenerating metadata:
 
 ```sh
-docfx build docfx.json
-docfx build docfx.json --serve
+dotnet tool run docfx -- build docfx.json
+dotnet tool run docfx -- build docfx.json --serve
 ```
 
 Use the explicit `build` subcommand. Running bare `docfx docfx.json` can also

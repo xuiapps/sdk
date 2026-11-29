@@ -28,6 +28,11 @@
              Link="Assets/Desktop/GalleryHero.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(XuiBrowser)' == 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)../../../www/index/preview.1200x630.png"
+             Link="wwwroot/Assets/Desktop/GalleryHero.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(XuiEmulator)' != 'true'">
     <ProjectReference Include="../../Middleware/Emulator/Xui.Middleware.Emulator.csproj" />
   </ItemGroup>

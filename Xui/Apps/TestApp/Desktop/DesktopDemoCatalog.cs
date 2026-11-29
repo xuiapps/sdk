@@ -18,8 +18,9 @@ internal static class DesktopDemoCatalog
 {
     public const string DeveloperGroup = "DEVELOPER EXAMPLES";
 
-    public static IEnumerable<DesktopDemo> Visible(DevicePlatform? platform, bool showDeveloperFeatures) =>
+    public static IEnumerable<DesktopDemo> Visible(DevicePlatform? platform, bool showDeveloperFeatures, DesktopDemoOptions options) =>
         All.Where(demo => (demo.Platform is null || demo.Platform == platform) &&
+            (demo.Id != "MobileEmulator" || options.ShowMobileEmulator) &&
             (demo.Group != DeveloperGroup || showDeveloperFeatures));
 
     public static readonly DesktopDemo[] All =

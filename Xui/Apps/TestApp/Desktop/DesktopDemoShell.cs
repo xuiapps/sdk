@@ -19,6 +19,7 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
     private readonly DesktopSettingsExample settingsPage = new();
     private readonly DesktopGalleryHeader header;
     private readonly DesktopFrameRate? frameRate;
+    private readonly DesktopDemoOptions options;
     private readonly Dictionary<string, DesktopNavButton> buttons = new();
     private readonly Dictionary<string, Example> pages = new();
     private readonly Stack<Example> history = new();
@@ -35,9 +36,10 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
     private DesktopGallery.Introduction? pageIntroduction;
     private NFloat pageHeaderHeight;
 
-    public DesktopDemoShell(DesktopFrameRate? frameRate = null)
+    public DesktopDemoShell(DesktopFrameRate? frameRate = null, DesktopDemoOptions? options = null)
     {
         this.frameRate = frameRate;
+        this.options = options ?? new DesktopDemoOptions();
         Id = "DesktopDemoShell";
         overview = new DesktopNavButton { Id = "Overview", Text = "Overview", Icon = MobileDemoIcon.Grid, IsSelected = true, Clicked = ShowOverview };
         settingsButton = new DesktopNavButton
@@ -85,7 +87,7 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         links.Add(overview);
         string? group = null;
         var platform = (GetService(typeof(IDeviceInfo)) as IDeviceInfo)?.Platform;
-        var visibleDemos = DesktopDemoCatalog.Visible(platform, showDeveloperFeatures).ToArray();
+        var visibleDemos = DesktopDemoCatalog.Visible(platform, showDeveloperFeatures, options).ToArray();
         home.UpdateDemos(visibleDemos);
         foreach (var demo in visibleDemos)
         {

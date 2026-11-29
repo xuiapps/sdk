@@ -27,6 +27,11 @@
   "build": {
     "content": [
       {
+        "files": ["index.md"],
+        "src": "www/reference",
+        "dest": "api"
+      },
+      {
         "files": ["toc.yml", "docs/**/*.{md,yml}"],
         "src": "www"
       },
@@ -41,7 +46,12 @@
         "src": "www/index"
       },
       {
-        "files": ["docs/**/*.{svg,ttf,txt}"],
+        "files": ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "LICENSE.txt"],
+        "src": "Xui/Core/Fonts/Inter",
+        "dest": "fonts"
+      },
+      {
+        "files": ["docs/**/*.{svg,png,ttf,txt}"],
         "src": "www"
       }
     ],
