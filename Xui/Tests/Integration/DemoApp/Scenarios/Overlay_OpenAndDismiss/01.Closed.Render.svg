@@ -4,5 +4,5 @@
   </style>
   <rect x="0" y="0" width="800" height="560" fill="#FFFFFF" />
   <path d="M 350.28 261.53 H 449.72 A 16 16 0 0 1 465.72 277.53 V 282.47 A 16 16 0 0 1 449.72 298.47 H 350.28 A 16 16 0 0 1 334.28 282.47 V 277.53 A 16 16 0 0 1 350.28 261.53 Z " fill="#B74770" fill-rule="nonzero" />
-  <text x="354.28" y="271.53" fill="#FEFEFE" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
+  <text x="354.28" y="285.16" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
 </svg>

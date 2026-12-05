@@ -65,6 +65,25 @@ async function clickText(frame, text) {
     const point = await frame.evaluate(text => galleryText.filter(item => item.text === text).sort((a, b) => a.x - b.x)[0], text);
     await clickCanvas(frame, point.x, point.y);
 }
+async function scrollSidebarToText(frame, text) {
+    // Anchor the wheel to a visible label in the 224px expanded rail. Retained
+    // frames need not repaint its background, so desktopMenuWidth can be null.
+    const sidebar = await frame.evaluate(() => ({
+        x: galleryText.find(item => item.x > 10 && item.x < 224 && item.y > 40 && item.y < innerHeight)?.x,
+        y: innerHeight / 2
+    }));
+    assert.ok(sidebar.x > 0, 'The desktop sidebar has a visible label');
+    const point = await canvasPoint(frame, sidebar.x, sidebar.y);
+    await page.mouse.move(point.x, point.y);
+    for (let step = 0; step < 30; step++) {
+        if (await frame.evaluate(text => galleryText.some(item => item.text === text &&
+            item.x < 224 && item.y > 10 && item.y < innerHeight - 10), text)) return;
+        const before = await frame.evaluate(() => galleryFrames);
+        await page.mouse.wheel(0, 300);
+        await frame.waitForFunction(before => galleryFrames > before, before);
+    }
+    assert.fail(`Sidebar item '${text}' did not become visible after scrolling`);
+}
 async function clickCanvas(frame, x, y) {
     const point = await canvasPoint(frame, x, y);
     await page.mouse.click(point.x, point.y);
@@ -210,13 +229,15 @@ try {
 
     await clickText(frame, 'Settings');
     await clickText(frame, 'Developer & preview');
-    await frame.waitForFunction(() => galleryText.some(item => item.text === 'DOCS & DEMOS') &&
-        galleryText.some(item => item.text === 'TESTING'));
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'DOCS & DEMOS'));
     assert.equal(await frame.evaluate(() => galleryText.some(item => item.text === 'Clock')), false,
         'The separate native clock window is not offered in the browser');
+    await scrollSidebarToText(frame, 'Framework Guide');
     await clickText(frame, 'Framework Guide');
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Middleware'));
     await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-framework-guide.png', artifacts)) });
+    await scrollSidebarToText(frame, 'TESTING');
+    await scrollSidebarToText(frame, 'Scroll Rows');
     await clickText(frame, 'Scroll Rows');
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Item 1'));
     await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-scroll-rows.png', artifacts)) });

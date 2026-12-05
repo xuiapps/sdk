@@ -23,6 +23,7 @@ internal sealed class IOSTextTokenizer : NSObject
         : base(objc_msgSend_retIntPtr(Class.Alloc(), new Sel("initWithTextInput:"), (nint)keyboard)) { this.keyboard = keyboard; }
     private static bool Backward(nint direction) => direction is 1 or 3 or 4;
     private static nint StorageDirection(nint direction) => Backward(direction) ? 1 : 0;
+    [MonoPInvokeCallback(typeof(Query))]
     private static nint Range(nint self, nint sel, nint position, nint granularity, nint direction)
     {
         var k = Marshalling.Get<IOSTextTokenizer>(self).keyboard;
@@ -31,6 +32,7 @@ internal sealed class IOSTextTokenizer : NSObject
         var super = new Super(self, BaseClass);
         return SendSuper(ref super, sel, position, granularity, StorageDirection(direction));
     }
+    [MonoPInvokeCallback(typeof(Query))]
     private static nint ToBoundary(nint self, nint sel, nint position, nint granularity, nint direction)
     {
         var k = Marshalling.Get<IOSTextTokenizer>(self).keyboard;
@@ -39,6 +41,7 @@ internal sealed class IOSTextTokenizer : NSObject
         var super = new Super(self, BaseClass);
         return SendSuper(ref super, sel, position, granularity, StorageDirection(direction));
     }
+    [MonoPInvokeCallback(typeof(BoolQuery))]
     private static bool AtBoundary(nint self, nint sel, nint position, nint granularity, nint direction)
     {
         var k = Marshalling.Get<IOSTextTokenizer>(self).keyboard;
@@ -47,6 +50,7 @@ internal sealed class IOSTextTokenizer : NSObject
         var super = new Super(self, BaseClass);
         return SendSuperBool(ref super, sel, position, granularity, StorageDirection(direction));
     }
+    [MonoPInvokeCallback(typeof(BoolQuery))]
     private static bool Within(nint self, nint sel, nint position, nint granularity, nint direction)
     {
         var k = Marshalling.Get<IOSTextTokenizer>(self).keyboard;

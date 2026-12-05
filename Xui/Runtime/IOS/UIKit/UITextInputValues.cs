@@ -50,13 +50,21 @@ internal static unsafe class UITextInputValues
         .Register();
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate nint IdSelId_Id(nint self, nint sel, nint arg);
+    [MonoPInvokeCallback(typeof(IdSelId_Id))]
     private static nint Copy(nint self, nint sel, nint zone) => objc_msgSend_retIntPtr(self, Retain);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Start(nint self, nint sel) { var v = Read(self, RangeOffset); return Position(v.Session, v.Start); }
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint End(nint self, nint sel) { var v = Read(self, RangeOffset); return Position(v.Session, v.End); }
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool Empty(nint self, nint sel) { var v = Read(self, RangeOffset); return v.Start == v.End; }
+    [MonoPInvokeCallback(typeof(RectGetter))]
     private static CGRect Rect(nint self, nint sel) => Read(self, SelectionOffset).Rect;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Direction(nint self, nint sel) => 0; // Single-line LTR editor.
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool Yes(nint self, nint sel) => true;
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool No(nint self, nint sel) => false;
 
     internal static nint Position(long session, int index) => Create(PositionClass, PositionOffset, new() { Session = session, Start = index, End = index });

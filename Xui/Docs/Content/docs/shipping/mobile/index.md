@@ -6,7 +6,15 @@ Use the Emulator project for quick layout iteration, then run the Mobile project
 
 The maintained Mobile host targets `net10.0-android` and `net10.0-ios` and uses MAUI for bootstrap and packaging. Xui owns its view tree and rendering; you do not build these pages from MAUI controls.
 
-Android requires the matching .NET workload, JDK 21, Android SDK, and NDK for Xui's native bridge. iOS requires macOS, a compatible Xcode installation, and the .NET iOS workload. Use the workload versions that match the SDK selected for the project.
+Android requires the MAUI Android workload, JDK 21, Android SDK, and NDK for Xui's native bridge. iOS requires macOS, a compatible Xcode installation, and the MAUI iOS workload. Use the workload versions that match the SDK selected for the project. The Mobile project uses MAUI packaging, so installing only the standalone `android` or `ios` workload is insufficient.
+
+Install the workload for your target:
+
+```sh
+dotnet workload install maui-android
+# On macOS, for iOS:
+dotnet workload install maui-ios
+```
 
 From a generated `MyApp` folder, select one framework explicitly:
 

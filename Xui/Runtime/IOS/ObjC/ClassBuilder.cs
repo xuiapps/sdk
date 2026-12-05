@@ -210,6 +210,14 @@ public partial class ObjC
         }
 
         // Explicit encodings are needed for UITextInput's mixed structs, offsets and objects.
+        // Statically compiled callbacks avoid delegate trampoline generation under Mono AOT.
+        internal Builder AddMethod(string selector, nint method, string encoding)
+        {
+            if (!AddMethodPointer(this, sel_registerName(selector), method, encoding))
+                throw new ObjCException($"Cannot register {name}.{selector}.");
+            return this;
+        }
+
         public Builder AddMethod(string selector, Delegate method, string encoding)
         {
             var root = GCHandle.Alloc(method);

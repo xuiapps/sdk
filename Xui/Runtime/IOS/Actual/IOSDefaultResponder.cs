@@ -11,10 +11,12 @@ public class IOSDefaultResponder : UIResponder
         .AddMethod("canBecomeFirstResponder", CanBecomeFirstResponderStatic)
         .AddMethod("nextResponder", NextResponderStatic)
         .Register();
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     
     private static bool CanBecomeFirstResponderStatic(nint self, nint sel) =>
         Marshalling.Get<IOSDefaultResponder>(self).CanBecomeFirstResponder;
 
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint NextResponderStatic(nint self, nint sel) =>
         Marshalling.Get<IOSDefaultResponder>(self).NextResponder;
     

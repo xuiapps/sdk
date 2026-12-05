@@ -53,7 +53,9 @@ async function readResource(url) {
     if (!resources.has(target.href)) resources.set(target.href, (async () => {
         const response = await page.request.get(target.href);
         assert.equal(response.status(), 200, `Published resource exists: ${target.href}`);
-        return { body: await response.text(), type: response.headers()['content-type'] ?? '' };
+        // Windows checkouts/published source use CRLF; the HTML parser exposes LF.
+        // Compare content consistently without imposing a checkout newline policy.
+        return { body: (await response.text()).replace(/\r\n/g, '\n'), type: response.headers()['content-type'] ?? '' };
     })());
     return resources.get(target.href);
 }

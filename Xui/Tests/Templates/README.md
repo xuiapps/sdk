@@ -41,8 +41,11 @@ XUI_TEMPLATE_TARGETS=Desktop,Emulator,Browser,Android,IOS \
 ```
 
 Set `XUI_TEMPLATE_TARGETS` in your shell or CI environment. Android requires the
-.NET Android workload, Java 21, Android SDK and NDK to pack the native host. iOS requires macOS,
-compatible Xcode and the .NET iOS workload. iOS tests build for the host-architecture
+.NET MAUI Android workload (`dotnet workload install maui-android`), Java 21,
+Android SDK and NDK to pack the native host. iOS requires macOS, compatible Xcode
+and the MAUI iOS workload (`dotnet workload install maui-ios`). The starter's mobile
+project uses MAUI for packaging, so the standalone `android` or `ios` workload is
+not sufficient. iOS tests build for the host-architecture
 simulator without signing. Device signing, store packaging, and browser AOT are not
 covered by these tests.
 
@@ -72,8 +75,17 @@ dotnet run --file Xui/Tests/Templates/Run.cs -- --target IOS --device YOUR_SIMUL
 Browser serves at `http://localhost:5082`; override with `--url`. Desktop and emulator
 open native windows. Android needs a connected device or running emulator; iOS uses
 a simulator. Toolchain environment variables from the build also apply at launch.
-Tests compile apps automatically; launching windows or installing onto devices is
-always an explicit action.
+The build tests compile apps without launching them. Apple CI then runs the iOS
+simulator smoke check explicitly:
+
+```sh
+dotnet run --file Xui/Tests/Templates/SmokeIOS.cs
+```
+
+This check creates a temporary iPhone simulator on the newest installed iOS runtime,
+installs the packaged starter, checks that it survives startup and a background/foreground
+cycle, and saves logs and screenshots in `Artifacts/`. It deletes its simulator afterwards.
+Pass a built `.app` path to check a local host instead of the generated starter.
 
 The launcher is a .NET 10 file-based C# app using `Process.Start`; no shell script
 is required. It holds a lock so tests cannot clean a running app. The generated

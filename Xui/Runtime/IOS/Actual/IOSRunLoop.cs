@@ -31,6 +31,8 @@ public class IOSRunLoop : Xui.Core.Actual.IRunLoop, Xui.Core.Actual.IDispatcher
     {
         IOSApplicationDelegate.ApplicationOnStack = this.Application;
         using var nsAppDelegateName = new CFStringRef(IOSApplicationDelegate.Class.Name);
+        // Info.plist names this class; register it before UIKit resolves the scene.
+        _ = IOSSceneDelegate.Class.Id;
         return Xui.Runtime.IOS.UIKit.UIApplicationMain(0, 0, 0, nsAppDelegateName);
     }
 

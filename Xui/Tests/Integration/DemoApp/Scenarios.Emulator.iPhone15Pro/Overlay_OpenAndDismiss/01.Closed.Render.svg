@@ -12,7 +12,7 @@
       <rect x="0" y="0" width="393" height="852" fill="#FFFFFF" />
       <rect x="0" y="0" width="393" height="852" fill="#FFFFFF" />
       <path d="M 146.78 407.53 H 246.22 A 16 16 0 0 1 262.22 423.53 V 428.47 A 16 16 0 0 1 246.22 444.47 H 146.78 A 16 16 0 0 1 130.78 428.47 V 423.53 A 16 16 0 0 1 146.78 407.53 Z " fill="#B74770" fill-rule="nonzero" />
-      <text x="150.78" y="417.53" fill="#FEFEFE" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
+      <text x="150.78" y="431.16" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
     </g>
   </g>
   <path d="M 11.25 187.2 H 11.25 A 5.25 5.25 0 0 1 16.5 192.45 V 260.79 A 5.25 5.25 0 0 1 11.25 266.04 H 11.25 A 5.25 5.25 0 0 1 6 260.79 V 192.45 A 5.25 5.25 0 0 1 11.25 187.2 Z " fill="#B8B8BE" fill-rule="nonzero" />

@@ -70,7 +70,7 @@ try {
     await page.screenshot({ path: fileURLToPath(new URL('./artifacts/home.png', import.meta.url)) });
     console.log('HOME TEXT', await page.evaluate(() => drawnText.map(x => x.text)));
     console.log('STARTUP', await page.evaluate(() => xuiBrowserStats));
-    async function clickText(text) {
+    async function waitForStableText(text) {
         // Navigation translates the whole page horizontally. Wait for both axes,
         // otherwise a label can be vertically stable while its hit target moves.
         await page.waitForFunction(text => {
@@ -81,6 +81,9 @@ try {
             globalThis.clickPosition = p ? { ...p, frames } : null;
             return frames > 10;
         }, text);
+    }
+    async function clickText(text) {
+        await waitForStableText(text);
         const target = await page.evaluate(text => drawnText.find(item => item.text === text), text);
         assert.ok(target, `Cannot find drawn text '${text}'`);
         console.log("CLICK", text, target);
@@ -137,6 +140,10 @@ try {
     await page.waitForFunction(() => drawnText.some(x => x.text.includes('WebGL 2')) || document.querySelector('[role="alert"]'));
     assert.equal(await page.locator('[role="alert"]').count(), 0, await page.locator('body').innerText());
     await page.waitForFunction(() => xuiBrowserStats.gpu.draws > 0 && globalThis.gpuBounds);
+    // The cube renders during the page transition, but deliberately ignores
+    // input until NavigationPhase.Appeared. Wait for the page to settle before
+    // reading its transformed bounds and beginning the drag.
+    await waitForStableText('3D Rendering');
     const drawsBeforeDrag = await page.evaluate(() => xuiBrowserStats.gpu.draws);
     const cube = await page.evaluate(() => gpuBounds);
     await page.mouse.move(cube.x, cube.y);
@@ -176,6 +183,7 @@ try {
     console.error(error);
     await page.screenshot({ path: fileURLToPath(new URL('./artifacts/failure.png', import.meta.url)) });
     console.log('FAILURE TEXT', await page.evaluate(() => drawnText));
+    console.log('FAILURE GPU', await page.evaluate(() => ({ stats: globalThis.xuiBrowserStats?.gpu, bounds: globalThis.gpuBounds })));
     console.log('ERRORS', errors);
     throw error;
 } finally {

@@ -61,7 +61,7 @@ try
         else
         {
             var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-            command.AddRange([$"-p:RuntimeIdentifier=iossimulator-{arch}", "-p:EnableCodeSigning=false"]);
+            command.Add($"-p:RuntimeIdentifier=iossimulator-{arch}");
             if (options["--device"].Length > 0) command.Add($"-p:_DeviceName=:v2:udid={options["--device"]}");
         }
     }

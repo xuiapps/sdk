@@ -63,6 +63,10 @@ Ownership is part of the type design. Match the surrounding binding family:
   assume a returned pointer is retained.
 - Keep disposal idempotent where the surrounding wrapper pattern supports it,
   and clear mutable native pointers after releasing them.
+- In iOS, mark static delegate callbacks passed to Objective-C or CoreFoundation
+  with the local `MonoPInvokeCallback` attribute, or use `UnmanagedCallersOnly`
+  with a native function pointer. Mono AOT must compile the reverse-call wrapper;
+  a successful Debug simulator launch does not validate Release startup.
 - Never let a `Span`, callback, or native pointer outlive the managed/native
   storage that backs it.
 

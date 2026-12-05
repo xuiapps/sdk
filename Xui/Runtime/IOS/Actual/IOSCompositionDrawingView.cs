@@ -54,6 +54,7 @@ internal sealed class IOSCompositionDrawingView : UIView
         if (!empty && (node.Updating || scaleChanged)) SetNeedsDisplay();
     }
 
+    [MonoPInvokeCallback(typeof(IdSelCGRect_Void))]
     private static void DrawRect(nint self, nint selector, CGRect rect) =>
         Marshalling.Get<IOSCompositionDrawingView>(self).Replay();
 
