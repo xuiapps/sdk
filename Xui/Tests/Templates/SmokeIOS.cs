@@ -14,10 +14,15 @@ var app = args.Length == 1 ? Path.GetFullPath(args[0]) : Directory.GetDirectorie
 var bundle = (await Run("/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIdentifier", Path.Combine(app, "Info.plist"))).Trim();
 using var runtimes = JsonDocument.Parse(await Run("xcrun", "simctl", "list", "runtimes", "--json"));
 var runtime = runtimes.RootElement.GetProperty("runtimes").EnumerateArray()
-    .Where(r => r.GetProperty("isAvailable").GetBoolean() && r.GetProperty("identifier").GetString()!.Contains(".iOS-"))
-    .OrderByDescending(r => Version.Parse(r.GetProperty("version").GetString()!)).First()
-    .GetProperty("identifier").GetString()!;
-var device = (await Run("xcrun", "simctl", "create", "Xui starter CI", "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro", runtime)).Trim();
+    .Where(r => r.GetProperty("isAvailable").GetBoolean() && r.GetProperty("identifier").GetString()!.Contains(".iOS-") &&
+        r.GetProperty("supportedDeviceTypes").EnumerateArray().Any(IsPhone))
+    .OrderByDescending(r => Version.Parse(r.GetProperty("version").GetString()!))
+    .ThenBy(r => r.GetProperty("identifier").GetString(), StringComparer.Ordinal).First();
+// Some installed runtimes support only a specific iPhone model. Select the pair
+// together rather than assuming a fixed device works with the newest runtime.
+var runtimeId = runtime.GetProperty("identifier").GetString()!;
+var deviceType = runtime.GetProperty("supportedDeviceTypes").EnumerateArray().First(IsPhone).GetProperty("identifier").GetString()!;
+var device = (await Run("xcrun", "simctl", "create", "Xui starter CI", deviceType, runtimeId)).Trim();
 try
 {
     await Run("xcrun", "simctl", "boot", device);
@@ -37,7 +42,7 @@ try
     await Task.Delay(TimeSpan.FromSeconds(3));
     RequireRunning();
     await Run("xcrun", "simctl", "io", device, "screenshot", Path.Combine(artifacts, "ios-resumed.png"));
-    Console.WriteLine($"PASS: {bundle} starts and survives background/foreground on {runtime}.");
+    Console.WriteLine($"PASS: {bundle} starts and survives background/foreground on {runtimeId}.");
 
     void RequireRunning()
     {
@@ -71,3 +76,4 @@ async Task<string> Run(string executable, params string[] arguments)
 }
 
 static string SourcePath([CallerFilePath] string path = "") => path;
+static bool IsPhone(JsonElement device) => device.GetProperty("productFamily").GetString() == "iPhone";
