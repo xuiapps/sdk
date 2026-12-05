@@ -11,7 +11,7 @@ try {
         await page.goto(`${base}/wasm/?device=${device}&embed=1`);
         await page.waitForFunction(() => globalThis.xuiBrowserStats?.renderFps > 0 || document.querySelector('[role="alert"]'), null, { timeout: 60000 });
         if (await page.locator('[role="alert"]').count()) throw new Error(await page.locator('[role="alert"]').innerText());
-        await page.locator('#xui-canvas').screenshot({ path: fileURLToPath(new URL(`../../../../www/index/demo-${device}.png`, import.meta.url)) });
+        await page.locator('#xui-canvas').screenshot({ path: fileURLToPath(new URL(`../../../../Xui/Docs/Assets/demo-${device}.png`, import.meta.url)) });
         console.log('Captured', device);
         await page.close();
     }

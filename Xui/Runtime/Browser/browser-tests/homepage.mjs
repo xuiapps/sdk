@@ -32,9 +32,9 @@ page.on('pageerror', error => errors.push(error.message));
 page.on('request', request => requests.push(request.url()));
 await page.addInitScript(() => {
     globalThis.galleryText = []; globalThis.galleryFrames = 0;
-    const proto = CanvasRenderingContext2D.prototype, reset = proto.reset, fillText = proto.fillText;
+    const proto = CanvasRenderingContext2D.prototype, reset = proto.reset, fillText = proto.fillText, fillRect = proto.fillRect;
     proto.reset = function (...args) {
-        if (this.canvas.id === 'xui-canvas') { galleryText = []; galleryFrames++; }
+        if (this.canvas.id === 'xui-canvas') { galleryText = []; galleryFrames++; globalThis.desktopMenuWidth = null; }
         return reset.apply(this, args);
     };
     proto.fillText = function (text, x, y, ...args) {
@@ -45,9 +45,14 @@ await page.addInitScript(() => {
         }
         return fillText.call(this, text, x, y, ...args);
     };
+    proto.fillRect = function (x, y, width, height) {
+        if (this.canvas.id === 'xui-canvas' && this.fillStyle === '#f6f7f9' && x === 0 && y === 0 && width <= 224 && height > 200)
+            globalThis.desktopMenuWidth = width;
+        return fillRect.call(this, x, y, width, height);
+    };
 });
 async function demoReady() {
-    await page.locator('#demo-launch').waitFor({ state: 'hidden', timeout: 60000 });
+    await page.locator('#demo-stage[data-state="running"]').waitFor({ timeout: 60000 });
     const frame = page.frames().find(frame => frame.url().includes('/wasm/'));
     assert.ok(frame, 'The live demo iframe exists');
     await frame.waitForFunction(() => galleryFrames > 0);
@@ -55,17 +60,139 @@ async function demoReady() {
 }
 async function clickText(frame, text) {
     await frame.waitForFunction(text => galleryText.some(item => item.text === text), text);
-    const point = await frame.evaluate(text => galleryText.find(item => item.text === text), text);
-    await frame.locator('#xui-canvas').click({ position: { x: point.x, y: point.y } });
+    // The overlay keeps the page painted underneath; prefer the leftmost menu
+    // label when a card or heading has the same text.
+    const point = await frame.evaluate(text => galleryText.filter(item => item.text === text).sort((a, b) => a.x - b.x)[0], text);
+    await clickCanvas(frame, point.x, point.y);
+}
+async function clickCanvas(frame, x, y) {
+    const point = await canvasPoint(frame, x, y);
+    await page.mouse.click(point.x, point.y);
+}
+async function canvasPoint(frame, x, y) {
+    const canvas = frame.locator('#xui-canvas');
+    const bounds = await canvas.boundingBox();
+    const width = await canvas.evaluate(element => element.clientWidth);
+    const scale = bounds.width / width;
+    return { x: bounds.x + x * scale, y: bounds.y + y * scale };
+}
+async function assertExpanded() {
+    await page.locator('#demo-dialog').waitFor({ state: 'visible' });
+    await page.locator('#demo-transition').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('dialog:modal').count(), 1, 'Only the demo is interactive while expanded');
+    assert.equal(await page.locator('.hero').isVisible(), false, 'The rest of the homepage is hidden');
+    const bounds = await page.locator('#demo-dialog').boundingBox();
+    assert.deepEqual(bounds, { x: 0, y: 0, ...page.viewportSize() }, 'Demo fills the viewport');
+    await assertToggleCentered();
+    assert.equal(await page.getByRole('button', { name: 'Close', exact: true }).isVisible(), true);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden');
+    const scroll = await page.evaluate(() => scrollY);
+    await page.mouse.move(5, 5);
+    await page.mouse.wheel(0, 500);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(() => scrollY), scroll, 'The page cannot scroll behind the demo');
+}
+async function assertToggleCentered() {
+    const toolbar = await page.locator('.demo-toolbar').boundingBox();
+    const toggle = await page.locator('.device-switch').boundingBox();
+    assert.ok(Math.abs(toggle.x + toggle.width / 2 - toolbar.x - toolbar.width / 2) < 1,
+        'The device toggle stays centered independently of the title and Close button');
+}
+async function assertClosed(device) {
+    await page.locator('#demo-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('iframe').count(), 0, 'Closing unloads the WASM app');
+    assert.equal(await page.locator('#demo-poster').isVisible(), true);
+    assert.equal(await page.getByRole('button', { name: `Start ${device} demo` }).isVisible(), true);
+    assert.equal(await page.getByRole('button', { name: 'Close', exact: true }).isVisible(), false);
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), 'hidden');
+    assert.equal(await page.locator('main #demo').count(), 1, 'Gallery returns to the homepage');
+    assert.equal(await page.locator('.hero').isVisible(), true);
 }
 try {
     await page.goto(base);
     await page.locator('#demo-poster').evaluate(async image => { await image.decode(); });
     assert.equal(await page.locator('iframe').count(), 0, 'No runtime is loaded before the visitor starts the demo');
     assert.ok(!requests.some(url => url.includes('/_framework/')), 'Initial homepage must not download WebAssembly');
+    assert.equal(await page.getByRole('link', { name: 'Open full size' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Close', exact: true }).isVisible(), false);
+    assert.equal(await page.getByRole('button', { name: 'Phone', exact: true }).getAttribute('aria-pressed'), 'true');
+    await assertToggleCentered();
+    // Static previews fade before changing the source or layout, then reveal a
+    // decoded image. Resizing keeps one desktop asset fitted in its entirety.
+    await page.getByRole('button', { name: 'Desktop', exact: true }).click();
+    await page.waitForFunction(() => {
+        const opacity = +getComputedStyle(document.getElementById('demo-stage')).opacity;
+        return opacity > 0 && opacity < 1;
+    });
+    assert.ok((await page.locator('#demo-poster').getAttribute('src')).endsWith('demo-phone.png'));
+    await page.waitForFunction(() => document.getElementById('demo-stage').dataset.device === 'desktop' &&
+        !document.getElementById('launch-demo').disabled && getComputedStyle(document.getElementById('demo-stage')).opacity === '1');
+    const desktopSource = await page.locator('#demo-poster').evaluate(image => image.currentSrc);
+    for (const width of [700, 390, 1440]) {
+        await page.setViewportSize({ width, height: 1100 });
+        assert.equal(await page.locator('#demo-poster').evaluate(image => image.currentSrc), desktopSource);
+        assert.equal(await page.locator('#demo-poster').evaluate(image => getComputedStyle(image).objectFit), 'contain');
+    }
+    // Latest selection wins even when earlier fades are still in flight.
+    await page.getByRole('button', { name: 'Phone', exact: true }).click();
+    await page.getByRole('button', { name: 'Desktop', exact: true }).click();
+    await page.getByRole('button', { name: 'Phone', exact: true }).click();
+    await page.waitForFunction(() => document.getElementById('demo-stage').dataset.device === 'phone' &&
+        !document.getElementById('launch-demo').disabled && getComputedStyle(document.getElementById('demo-stage')).opacity === '1');
     await page.screenshot({ path: fileURLToPath(new URL('homepage-desktop.png', artifacts)), fullPage: true });
-    await page.getByRole('button', { name: 'Start desktop demo' }).click();
+    await page.getByRole('button', { name: 'Start phone demo' }).scrollIntoViewIfNeeded();
+    const initialScroll = await page.evaluate(() => scrollY);
+    // Keep an actual startup resource pending so we can inspect genuine progress.
+    let releaseDownload;
+    const downloadGate = new Promise(resolve => { releaseDownload = resolve; });
+    await page.route('**/_framework/Xui.Core.*.wasm', async route => {
+        await downloadGate;
+        await route.continue();
+    });
+    await page.evaluate(() => {
+        globalThis.demoTimings = {};
+        document.getElementById('launch-demo').addEventListener('click', () => { demoTimings.start = performance.now(); }, { once: true });
+        const observer = new MutationObserver(() => {
+            if (document.documentElement.classList.contains('demo-active')) {
+                demoTimings.expanded = performance.now();
+                observer.disconnect();
+            }
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    });
+    await page.getByRole('button', { name: 'Start phone demo' }).click();
+    await assertExpanded();
+    assert.ok(await page.evaluate(() => demoTimings.expanded - demoTimings.start >= 280),
+        'The page fades to white before the layout moves');
+    await page.waitForFunction(() => {
+        const value = document.getElementById('demo-progress').value;
+        return value > 0 && value < 100;
+    });
+    assert.equal(await page.locator('#launch-demo').isDisabled(), true);
+    assert.equal(await page.locator('#launch-label').textContent(), 'Starting demo…');
+    const loadingWidth = (await page.locator('#launch-demo').boundingBox()).width;
+    const labels = await page.evaluate(() => {
+        globalThis.loadingLabels = [document.getElementById('launch-label').textContent];
+        globalThis.labelObserver = new MutationObserver(() => loadingLabels.push(document.getElementById('launch-label').textContent));
+        labelObserver.observe(document.getElementById('launch-label'), { childList: true, subtree: true, characterData: true });
+        return loadingLabels;
+    });
+    assert.deepEqual(labels, ['Starting demo…']);
+    assert.equal(await page.locator('#demo-mount iframe').evaluate(element => getComputedStyle(element).opacity), '0',
+        'The runtime cannot flash through the loader');
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-loading.png', artifacts)) });
+    releaseDownload();
     let frame = await demoReady();
+    assert.deepEqual(await page.evaluate(() => { labelObserver.disconnect(); return [...new Set(loadingLabels)]; }), ['Starting demo…'],
+        'The pill label stays fixed through download completion and reveal');
+    assert.equal(await page.locator('#launch-demo').evaluate(element => parseFloat(getComputedStyle(element).width)), loadingWidth,
+        'The pill width does not change when loading completes');
+    await page.unroute('**/_framework/Xui.Core.*.wasm');
+    assert.ok(await page.evaluate(() => performance.now() - demoTimings.start >= 1700),
+        'Fast startup still completes the fades and readable loader interval');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Xui SDK Examples'));
+    await page.getByRole('button', { name: 'Desktop', exact: true }).click();
+    frame = await demoReady();
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Built with Xui'));
     assert.equal(await frame.evaluate(() => galleryText.some(item => item.text === 'Mobile Emulator')), false,
         'The web desktop gallery omits the nested mobile emulator showcase');
@@ -73,13 +200,26 @@ try {
     assert.equal(await frame.locator('.host-header').isVisible(), false, 'Embedded demo hides the standalone host controls');
     await clickText(frame, 'Canvas');
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Primitive Shapes'));
-    await page.locator('#demo-stage').screenshot({ path: fileURLToPath(new URL('homepage-live-desktop.png', artifacts)) });
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-live-desktop.png', artifacts)) });
     await clickText(frame, 'Text Input');
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Name:'));
     const name = await frame.evaluate(() => galleryText.find(item => item.text === 'Name:'));
     await frame.locator('#xui-canvas').click({ position: { x: name.x + 70, y: name.y + 24 } });
     await page.keyboard.type('Hello from the web');
     await frame.waitForFunction(() => galleryText.some(item => item.text.includes('Hello from the web')));
+
+    await clickText(frame, 'Settings');
+    await clickText(frame, 'Developer & preview');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'DOCS & DEMOS') &&
+        galleryText.some(item => item.text === 'TESTING'));
+    assert.equal(await frame.evaluate(() => galleryText.some(item => item.text === 'Clock')), false,
+        'The separate native clock window is not offered in the browser');
+    await clickText(frame, 'Framework Guide');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Middleware'));
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-framework-guide.png', artifacts)) });
+    await clickText(frame, 'Scroll Rows');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Item 1'));
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-scroll-rows.png', artifacts)) });
 
     await page.getByRole('button', { name: 'Phone', exact: true }).click();
     frame = await demoReady();
@@ -89,15 +229,15 @@ try {
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Fill Rect'));
     // Let the mobile navigation transition settle before the review screenshot.
     await page.waitForTimeout(600);
-    await page.locator('#demo-stage').screenshot({ path: fileURLToPath(new URL('homepage-live-phone.png', artifacts)) });
-    await page.locator('.site-footer').scrollIntoViewIfNeeded();
-    // Let the intersection message arrive, then verify drawing remains paused.
-    await page.waitForTimeout(250);
-    const paused = await frame.evaluate(() => galleryFrames);
-    await page.waitForTimeout(350);
-    assert.equal(await frame.evaluate(() => galleryFrames), paused);
-    await page.locator('#demo-stage').scrollIntoViewIfNeeded();
-    await frame.waitForFunction(paused => galleryFrames > paused, paused);
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-live-phone.png', artifacts)) });
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('phone');
+    assert.equal(await page.evaluate(() => scrollY), initialScroll, 'Closing restores the previous page position');
+    await page.getByRole('button', { name: 'Start phone demo' }).click();
+    await demoReady();
+    await page.getByRole('button', { name: 'Close', exact: true }).focus();
+    await page.keyboard.press('Escape');
+    await assertClosed('phone');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
@@ -105,13 +245,60 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile homepage must not overflow horizontally');
     await page.screenshot({ path: fileURLToPath(new URL('homepage-phone.png', artifacts)), fullPage: true });
     await page.getByRole('button', { name: 'Start phone demo' }).click();
+    await assertExpanded();
     frame = await demoReady();
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Xui SDK Examples'));
     await page.getByRole('button', { name: 'Desktop', exact: true }).click();
     frame = await demoReady();
     await frame.waitForFunction(() => galleryText.some(item => item.text === 'Built with Xui'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Desktop preview must fit a narrow page');
-    await page.locator('#demo-stage').screenshot({ path: fileURLToPath(new URL('homepage-narrow-desktop.png', artifacts)) });
+    assert.equal(await frame.evaluate(() => innerWidth), 600, 'Desktop wraps down to 600px before scaling');
+    assert.equal(await frame.evaluate(() => galleryText.some(item => item.text === 'Overview')), false,
+        'The compact rail has icons without labels');
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-narrow-desktop.png', artifacts)) });
+    const rail = await canvasPoint(frame, 28, 80);
+    const homeTitle = await frame.evaluate(() => galleryText.find(item => item.text === 'Built with Xui'));
+    await page.mouse.move(rail.x, rail.y); // Mouse hover opens without selecting or moving the page.
+    await frame.waitForFunction(() => desktopMenuWidth > 65 && desktopMenuWidth < 223);
+    assert.deepEqual(await frame.evaluate(() => galleryText.find(item => item.text === 'Built with Xui')), homeTitle);
+    await frame.waitForFunction(() => desktopMenuWidth === 224);
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-narrow-menu.png', artifacts)) });
+    await clickText(frame, 'Canvas');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Primitive Shapes'));
+    assert.ok(await frame.evaluate(() => galleryText.some(item => item.text === 'Overview')), 'Selection keeps the hovered fly-out open');
+    const content = await canvasPoint(frame, 560, 300);
+    await page.mouse.move(content.x, content.y);
+    await frame.waitForFunction(() => desktopMenuWidth === 64);
+    assert.ok(await frame.evaluate(() => galleryText.some(item => item.text === 'Primitive Shapes')));
+    await page.mouse.move(rail.x, rail.y);
+    await frame.waitForFunction(() => desktopMenuWidth === 224);
+    await clickText(frame, 'Floorplan GPU');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Reception') && xuiBrowserStats.gpu.draws > 0);
+    assert.equal(await frame.evaluate(() => desktopMenuWidth), 224,
+        'The floorplan finishes loading while the modal menu is still open');
+    await page.mouse.move(content.x, content.y);
+    await frame.waitForFunction(() => desktopMenuWidth === 64);
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-narrow-floorplan.png', artifacts)) });
+    await page.mouse.move(rail.x, rail.y);
+    await frame.waitForFunction(() => desktopMenuWidth === 224);
+    await page.setViewportSize({ width: 700, height: 844 });
+    const stageWidth = await page.locator('#demo-stage').evaluate(element => element.clientWidth);
+    await frame.waitForFunction(width => innerWidth === width && galleryText.some(item => item.text === 'Overview'), stageWidth);
+    assert.equal(await page.locator('iframe').evaluate(element => new DOMMatrix(getComputedStyle(element).transform).a), 1,
+        'Intermediate widths wrap without scaling');
+    await clickText(frame, 'Overview');
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Built with Xui'));
+    await page.locator('#demo-dialog').screenshot({ path: fileURLToPath(new URL('homepage-wrapped-desktop.png', artifacts)) });
+    await clickText(frame, 'Text Input'); // Wide navigation selects on the first click.
+    await frame.waitForFunction(() => galleryText.some(item => item.text === 'Name:'));
+    await page.setViewportSize({ width: 320, height: 640 });
+    await frame.waitForFunction(() => innerWidth === 600 && !galleryText.some(item => item.text === 'Overview'));
+    assert.ok(await frame.evaluate(() => galleryText.some(item => item.text === 'Name:')), 'Resizing preserves the active page');
+    await assertExpanded();
+    assert.ok(await page.locator('#demo-dialog').evaluate(element => element.scrollWidth <= element.clientWidth),
+        'Device controls and Close fit on a small phone');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('desktop');
     assert.deepEqual(errors, []);
 
     // A failed runtime download offers an in-place retry, without a dead iframe.
@@ -119,10 +306,34 @@ try {
     await page.goto(base);
     await page.getByRole('button', { name: 'Start phone demo' }).click();
     await page.getByRole('button', { name: 'Try again', exact: true }).waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('phone');
+    await page.getByRole('button', { name: 'Start phone demo' }).click();
+    await page.getByRole('button', { name: 'Try again', exact: true }).waitFor({ timeout: 20000 });
     await page.unroute('**/_framework/dotnet.js');
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await demoReady();
-    console.log('PASS: lazy startup, desktop navigation and typing, phone navigation, device switching, pause, responsive layouts, download failure and retry.');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('phone');
+    // Closing also works during loading and returns focus to the start button.
+    await page.locator('#launch-demo').click();
+    await assertExpanded();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('phone');
+    assert.equal(await page.locator('#launch-demo').evaluate(element => element === document.activeElement), true,
+        'Closing restores focus to the launcher');
+    // A previous run's delayed reveal must not revive the app after Close.
+    await page.waitForTimeout(1000);
+    await assertClosed('phone');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#launch-demo').click();
+    await assertExpanded();
+    assert.equal(await page.locator('#demo-transition').evaluate(element => element.getAnimations().length), 0,
+        'Reduced motion skips the white fades');
+    await demoReady();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await assertClosed('phone');
+    console.log('PASS: lazy startup, full-page demo, scroll locking/restoration, close/reopen/Escape, desktop typing, phone navigation, device switching, responsive layouts, download failure and retry.');
 } catch (error) {
     await page.screenshot({ path: fileURLToPath(new URL('homepage-failure.png', artifacts)), fullPage: true });
     console.error('Browser errors:', errors);

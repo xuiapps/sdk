@@ -38,7 +38,7 @@
   <PropertyGroup Condition=" $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' ">
     <XuiIOS>true</XuiIOS>
     <XuiMobile>true</XuiMobile>
-    <DefineConstants>$(DefineConstants);ANDROID;MOBILE</DefineConstants>
+    <DefineConstants>$(DefineConstants);IOS;MOBILE</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition=" $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' ">
@@ -73,6 +73,8 @@
   <ItemGroup>
     <!-- Add your PackageReferences here -->
 
+    <ProjectReference Include="../../ToolKit/UI/Xui.ToolKit.UI.csproj" />
+
     <!-- Core -->
     <ProjectReference Include="../../Core/Core/Xui.Core.csproj" />
     <ProjectReference Include="../../Core/Fonts/Xui.Core.Fonts.csproj" />
@@ -80,7 +82,7 @@
     <!-- Middleware -->
     <ProjectReference
         Condition=" $(XuiEmulator) == 'true' "
-        Include="../../Middleware/EmulatorLegacy/Xui.Middleware.EmulatorLegacy.csproj" />
+        Include="../../Middleware/Emulator/Xui.Middleware.Emulator.csproj" />
     <ProjectReference
         Condition=" $(XuiDevTools) == 'true' "
         Include="../../Middleware/DevTools/Xui.Middleware.DevTools.csproj" />
@@ -92,9 +94,7 @@
     <ProjectReference
         Condition=" $(XuiMacOS) == 'true' "
         Include="../../Runtime/MacOS/MacOS.csproj" />
-    <ProjectReference
-        Condition=" $(XuiWindows) == 'true' "
-        Include="../../Runtime/Windows/Windows.csproj" />
+
     <ProjectReference
         Condition=" $(XuiIOS) == 'true' "
         Include="../../Runtime/IOS/IOS.csproj" />

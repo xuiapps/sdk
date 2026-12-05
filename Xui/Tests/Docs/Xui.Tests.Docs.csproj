@@ -14,6 +14,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../Docs/Xui.Docs.csproj" />
+    <ProjectReference Include="../../CompileTime/Xui.CompileTime.csproj" />
     <ProjectReference Include="../../Core/Core/Xui.Core.csproj" />
     <ProjectReference Include="../../Core/Fonts/Xui.Core.Fonts.csproj" />
     <ProjectReference Include="../../Runtime/Software/Xui.Runtime.Software.csproj" />

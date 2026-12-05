@@ -1,4 +1,4 @@
-using Xui.Apps.TestApp.Pages.Floorplan;
+using Xui.Apps.DemoApp.Pages.Floorplan;
 using Xui.Core.Canvas;
 using Xui.Core.Canvas.Composition;
 using Xui.Core.Canvas.Composition.Commands;

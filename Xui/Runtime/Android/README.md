@@ -101,7 +101,7 @@ The existing Roslyn shader generator produces HLSL from the application's C#
 `spirv-val` at build time and packages SPIR-V, keyed by source SHA-256 and stage.
 Matrix packing matches Xui's row-major uniforms; vertex Y is inverted for Vulkan.
 The runtime loads these assets and creates shader modules without a shader compiler
-on the phone. Apps using GPU shaders import this targets file as TestApp does.
+on the phone. Apps using GPU shaders import this targets file as DemoApp does.
 This build step currently requires Python 3 and NDK shader tools on macOS/Linux.
 
 The first Vulkan implementation deliberately supports the existing cube contract:
@@ -138,7 +138,7 @@ On macOS, `sh tools/build-android.sh Debug` discovers JDK 21 and the installed
 Android SDK/NDK and produces an APK with its assemblies embedded. Explicit paths:
 
 ```sh
-dotnet build Xui/Apps/TestApp/TestApp.Mobile.csproj -f net10.0-android \
+dotnet build Xui/Apps/DemoApp/DemoApp.Mobile.csproj -f net10.0-android \
   -p:RuntimeIdentifier=android-arm64 \
   -p:JavaSdkDirectory=/path/to/jdk21 \
   -p:AndroidSdkDirectory=/path/to/android-sdk \
@@ -146,7 +146,7 @@ dotnet build Xui/Apps/TestApp/TestApp.Mobile.csproj -f net10.0-android \
 ```
 
 The .NET 10 workload needs its matching SDK platform (currently API 36). The
-native bridge uses API 29 and links for 16 KB pages. TestApp's Activity starts the
+native bridge uses API 29 and links for 16 KB pages. DemoApp's Activity starts the
 same application bootstrap as desktop; top-level desktop startup is excluded on
 Android.
 
@@ -161,7 +161,7 @@ change does **not** provide or validate a separate Mono APK bootstrap/packager.
 dotnet test Xui/Tests/Component/Xui.Tests.Component.csproj \
   --filter FullyQualifiedName~AndroidCompositionTest
 
-# First build TestApp Debug for its generated Vulkan shader assets.
+# First build DemoApp Debug for its generated Vulkan shader assets.
 # Uses C#-generated fixtures and an attached ARM64 Android device/emulator:
 sh Xui/Tests/Component/Android/Native/run.sh /path/to/sdk /path/to/ndk /path/to/jdk21
 ```

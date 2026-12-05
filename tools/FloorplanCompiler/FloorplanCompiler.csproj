@@ -9,7 +9,7 @@
     <ProjectReference Include="../../Xui/Core/Fonts/Xui.Core.Fonts.csproj" />
     <ProjectReference Include="../../Xui/Runtime/IOS/IOS.csproj" />
     <ProjectReference Include="../../Xui/Runtime/Software/Xui.Runtime.Software.csproj" />
-    <Compile Include="../../Xui/Apps/TestApp/Pages/Floorplan/FloorplanDrawing*.cs" Link="Importer/%(Filename)%(Extension)" />
-    <Compile Include="../../Xui/Apps/TestApp/Pages/Floorplan/Svg*.cs" Link="Importer/%(Filename)%(Extension)" />
+    <Compile Include="../../Xui/Apps/DemoApp/Pages/Floorplan/FloorplanDrawing*.cs" Link="Importer/%(Filename)%(Extension)" />
+    <Compile Include="../../Xui/Apps/DemoApp/Pages/Floorplan/Svg*.cs" Link="Importer/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

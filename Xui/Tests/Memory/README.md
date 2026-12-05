@@ -23,8 +23,8 @@ For a real desktop or emulator app, build that Debug variant first and set
 `XUI_MEMORY_APP` to its executable or DLL. For example on macOS:
 
 ```sh
-dotnet build Xui/Apps/TestApp/TestApp.Emulator.csproj -c Debug
-XUI_MEMORY_APP="$PWD/Xui/Apps/TestApp/bin/Debug/net10.0/TestApp.Emulator.dll" \
+dotnet build Xui/Apps/DemoApp/DemoApp.Emulator.csproj -c Debug
+XUI_MEMORY_APP="$PWD/Xui/Apps/DemoApp/bin/Debug/net10.0/DemoApp.Emulator.dll" \
   dotnet test Xui/Tests/Memory/Xui.Tests.Memory.csproj --no-build \
   --filter Category=NativeMemory --logger 'console;verbosity=detailed'
 ```

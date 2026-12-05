@@ -33,7 +33,7 @@ dotnet test Xui/Tests/Component/Xui.Tests.Component.csproj --filter FullyQualifi
 
 If the shader changes or the app asset is missing, the test writes
 `Xui/Tests/Component/GPU/Snapshots/ColorTriangle.Actual.png`. Review that output,
-then copy it to `Xui/Apps/TestApp/Assets/ColorTriangle.png` and rerun the test.
+then copy it to `Xui/Apps/DemoApp/Assets/ColorTriangle.png` and rerun the test.
 Passing tests remove the temporary output; they never overwrite the app asset.
 
 Review SVG diffs and rendered previews before promoting changed baselines. Each

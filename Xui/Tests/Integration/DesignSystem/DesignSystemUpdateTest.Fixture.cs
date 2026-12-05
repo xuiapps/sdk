@@ -1,5 +1,5 @@
 using Xui.Core.DI;
-using Xui.DevKit.UI.Design;
+using Xui.ToolKit.UI.Design;
 using Xunit;
 using NFloat = System.Runtime.InteropServices.NFloat;
 

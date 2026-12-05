@@ -12,13 +12,13 @@ public static class Platform
             config.AddSingleton<Xui.Core.Canvas.IFontSource>(Xui.Core.Fonts.Inter.Source);
             IRuntime runtime =
 #if MACOS && EMULATOR
-                new Xui.Middleware.EmulatorLegacy.Actual.EmulatorPlatform(
+                new Xui.Middleware.Emulator.EmulatorAppPlatform(
                     new Xui.Runtime.MacOS.Actual.MacOSPlatform());
 #elif WINDOWS && EMULATOR
-                new Xui.Middleware.EmulatorLegacy.Actual.EmulatorPlatform(
+                new Xui.Middleware.Emulator.EmulatorAppPlatform(
                     new Xui.Runtime.Windows.Actual.Win32Platform());
 #elif BROWSER && EMULATOR
-                new Xui.Middleware.EmulatorLegacy.Actual.EmulatorPlatform(
+                new Xui.Middleware.Emulator.EmulatorAppPlatform(
                     new Xui.Runtime.Browser.Actual.BrowserPlatform());
 #elif IOS
                 new Xui.Runtime.IOS.Actual.IOSPlatform();

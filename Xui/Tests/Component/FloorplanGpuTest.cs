@@ -1,4 +1,4 @@
-using Xui.Apps.TestApp.Pages.FloorplanGpu;
+using Xui.Apps.DemoApp.Pages.FloorplanGpu;
 using Xui.Core.Math2D;
 using Xui.GPU.Backends.Metal;
 using Xui.GPU.Backends.Hlsl;
@@ -38,7 +38,7 @@ public class FloorplanGpuTest
     public async Task AtlasKeepsSvgOrientationAndSimplifiedWorkstations()
     {
         var model = await FloorplanGpuModel.LoadSharedAsync();
-        using var metadata = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("TestApp.FloorplanGpu.atlas.json")!;
+        using var metadata = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("DemoApp.FloorplanGpu.atlas.json")!;
         using var json = System.Text.Json.JsonDocument.Parse(metadata);
         var sprites = json.RootElement.GetProperty("Sprites").EnumerateArray().ToArray();
 
@@ -75,8 +75,8 @@ public class FloorplanGpuTest
     public async Task GeneratedAssetsHaveMipsIndependentQuadsAndVectorLabels()
     {
         var model = await FloorplanGpuModel.LoadSharedAsync();
-        using var source = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("TestApp.Floorplan.Office.svg")!;
-        using var metadata = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("TestApp.FloorplanGpu.atlas.json")!;
+        using var source = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("DemoApp.Floorplan.Office.svg")!;
+        using var metadata = typeof(FloorplanGpuModel).Assembly.GetManifestResourceStream("DemoApp.FloorplanGpu.atlas.json")!;
         using var json = System.Text.Json.JsonDocument.Parse(metadata);
         Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)), json.RootElement.GetProperty("SourceSha256").GetString());
         Assert.DoesNotContain(json.RootElement.GetProperty("Sprites").EnumerateArray(), sprite =>

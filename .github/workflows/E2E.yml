@@ -38,7 +38,7 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: e2e-logs-windows
-        path: Xui/Tests/E2E/TestApp/TestResults/
+        path: Xui/Tests/E2E/DemoApp/TestResults/
 
   e2e-macos:
     if: inputs.macos
@@ -62,4 +62,4 @@ jobs:
       uses: actions/upload-artifact@v6
       with:
         name: e2e-logs-macos
-        path: Xui/Tests/E2E/TestApp/TestResults/
+        path: Xui/Tests/E2E/DemoApp/TestResults/

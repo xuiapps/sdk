@@ -134,7 +134,7 @@ public class RetainedCompositionTest
                 using var scene = new RetainedCanvasContext(svg);
                 IContext context = retained ? scene : svg;
                 if (retained) scene.BeginFrame((0, 0, size.Width, size.Height), 3);
-                var view = new Xui.Apps.TestApp.Examples.TextMetricsExample.TextMetricsView();
+                var view = new Xui.Apps.DemoApp.Examples.TextMetricsExample.TextMetricsView();
                 var frame = new LayoutFrameContext(TimeSpan.Zero, TimeSpan.Zero, context, context, default);
                 var update = new LayoutUpdate(
                     LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,

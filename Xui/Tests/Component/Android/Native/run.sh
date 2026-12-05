@@ -20,7 +20,7 @@ case $(uname -s) in Darwin) host=darwin-x86_64;; Linux) host=linux-x86_64;; *) e
   -Wl,-z,max-page-size=16384 -I "$runtime/Native" "$runtime/Native/xui_android.c" "$runtime/Native/xui_vulkan.c" "$here/bridge_test.c" -landroid -lvulkan -o "$out/apk/lib/arm64-v8a/libxui_android_test.so"
 cp "$fixtures"/*.bin "$out/apk/assets/"
 # The application build compiles and validates the C# generator's actual cube shader.
-spirv="$root/Xui/Apps/TestApp/obj/Debug/net10.0-android/android-arm64/xui-spirv"
+spirv="$root/Xui/Apps/DemoApp/obj/Debug/net10.0-android/android-arm64/xui-spirv"
 cp "$spirv"/*.VSMain.spv "$out/apk/assets/vertex.spv"
 cp "$spirv"/*.PSMain.spv "$out/apk/assets/fragment.spv"
 "$buildtools/aapt2" link -I "$sdk/platforms/android-35/android.jar" --manifest "$here/AndroidManifest.xml" -o "$out/test.apk" -A "$out/apk/assets"

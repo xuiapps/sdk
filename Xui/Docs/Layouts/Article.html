@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}} — Xui</title>
+    <meta name="description" content="{{description}}">
+    <meta name="theme-color" content="#faf9fd">
+    <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="{{root}}home.css">
+    <link rel="stylesheet" href="{{root}}docs.css">
+    <link rel="alternate" type="text/markdown" title="Markdown source" href="index.md">
+    <link rel="describedby" type="text/plain" href="{{root}}llms.txt">
+    <script src="{{root}}docs.js" defer></script>
+</head>
+<body class="docs-page{{page-class}}">
+    <a class="skip-link" href="#main">Skip to content</a>
+    {{header}}
+    <div class="docs-layout wrap">
+        <aside class="docs-sidebar" aria-label="Documentation">
+            {{sidebar-label}}
+            <nav aria-label="Documentation navigation">{{navigation}}</nav>
+        </aside>
+        <main id="main" class="docs-main">
+            <div class="docs-toolbar"><span class="eyebrow">{{section}}</span>{{source}}<a href="index.md">View Markdown <span aria-hidden="true">↗</span></a></div>
+            <article class="docs-article">{{body}}</article>
+        </main>
+    </div>
+    {{footer}}
+</body>
+</html>

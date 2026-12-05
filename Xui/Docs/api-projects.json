@@ -1,0 +1,15 @@
+[
+  "Xui/Core/Core/Xui.Core.csproj",
+  "Xui/Core/Core.DI/Xui.Core.DI.csproj",
+  "Xui/ToolKit/UI/Xui.ToolKit.UI.csproj",
+  "Xui/Middleware/Emulator/Xui.Middleware.Emulator.csproj",
+  "Xui/Runtime/Software/Xui.Runtime.Software.csproj",
+  "Xui/Runtime/Test/Xui.Runtime.Test.csproj",
+  "Xui/Runtime/E2E/Xui.Runtime.E2E.csproj",
+  "Xui/Runtime/Browser/Browser.csproj",
+  "Xui/Runtime/Windows/Windows.csproj",
+  "Xui/Runtime/MacOS/MacOS.csproj",
+  "Xui/Runtime/IOS/IOS.csproj",
+  "Xui/Runtime/Android/Android.csproj",
+  "Xui/Runtime/Android/Host/Android.Host.csproj"
+]

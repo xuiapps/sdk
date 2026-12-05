@@ -3,6 +3,7 @@
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.BlazorWebAssembly" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <XuiDevEmulator>true</XuiDevEmulator>
   </PropertyGroup>
   <Import Project="Xui.targets" />
   <Import Project="BlankApp.targets" />

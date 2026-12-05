@@ -9,8 +9,8 @@ Build first, then launch the built app. Do not mix `dotnet run` build output int
 the protocol stream:
 
 ```sh
-dotnet build Xui/Apps/TestApp/TestApp.Desktop.csproj -c Debug
-dotnet Xui/Apps/TestApp/bin/Debug/net10.0/TestApp.Desktop.dll --enable-stdio-jsonrpc
+dotnet build Xui/Apps/DemoApp/DemoApp.Desktop.csproj -c Debug
+dotnet Xui/Apps/DemoApp/bin/Debug/net10.0/DemoApp.Desktop.dll --enable-stdio-jsonrpc
 ```
 
 Send one JSON-RPC 2.0 object per line. Stdout contains responses only; application

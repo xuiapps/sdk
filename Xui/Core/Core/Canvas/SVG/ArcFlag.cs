@@ -1,3 +1,5 @@
+namespace Xui.Core.Canvas.SVG;
+
 /// <summary>
 /// Specifies the size of the arc to be drawn when interpreting an SVG arc command.
 /// Used in conjunction with the sweep flag to determine the final arc segment.

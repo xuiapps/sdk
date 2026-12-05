@@ -1,0 +1,45 @@
+<Project>
+
+  <PropertyGroup>
+    <RootNamespace>Xui.Apps.DemoApp</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <ApplicationTitle>Xui DemoApp</ApplicationTitle>
+    <ApplicationId>com.xuiapps.DemoApp</ApplicationId>
+
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+	  <ApplicationVersion>1</ApplicationVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Desktop and emulator image loading resolves relative paths from the app output. -->
+  <ItemGroup Condition="('$(XuiDesktop)' == 'true' Or '$(XuiEmulator)' == 'true') And '$(XuiBrowser)' != 'true'">
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Reuse the website artwork without maintaining a second source copy. -->
+  <ItemGroup Condition="'$(XuiDesktop)' == 'true' And '$(XuiDevEmulator)' != 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)../../Docs/Assets/preview.1200x630.png"
+             Link="Assets/Desktop/GalleryHero.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(XuiBrowser)' == 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)../../Docs/Assets/preview.1200x630.png"
+             Link="wwwroot/Assets/Desktop/GalleryHero.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(XuiEmulator)' != 'true'">
+    <ProjectReference Include="../../Middleware/Emulator/Xui.Middleware.Emulator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- "bin" in atlas.bin.gz is a culture name on Windows; keep these assets in the main assembly. -->
+    <EmbeddedResource Include="Assets/FloorplanGpu/atlas.bin.gz;Assets/FloorplanGpu/quads-l*.bin;Assets/FloorplanGpu/structure-l*.bin;Assets/FloorplanGpu/atlas.json" LogicalName="DemoApp.FloorplanGpu.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="Assets/Floorplan/Office.svg" LogicalName="DemoApp.Floorplan.Office.svg" />
+  </ItemGroup>
+</Project>

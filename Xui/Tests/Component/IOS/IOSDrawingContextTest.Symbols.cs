@@ -53,7 +53,7 @@ public sealed partial class IOSDrawingContextTest
     [CoreGraphicsFact]
     public void FloorplanSymbolsMatchDirectDrawingAtEveryDetailLevel()
     {
-        var drawing = Xui.Apps.TestApp.Pages.Floorplan.FloorplanDrawing.Shared;
+        var drawing = Xui.Apps.DemoApp.Pages.Floorplan.FloorplanDrawing.Shared;
         for (int level=0; level<4; level++)
         {
             using var actual = new Bitmap(1000);

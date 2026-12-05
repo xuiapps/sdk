@@ -46,11 +46,11 @@ python3 -m http.server 8080 --directory _site
 ```
 
 This generates documentation figures and API metadata, builds DocFX, publishes
-TestApp with .NET WebAssembly AOT and stripped compiled IL at `/wasm/`.
+DemoApp with .NET WebAssembly AOT and stripped compiled IL at `/wasm/`.
 `-SkipDocs` refreshes just the WASM
 portion of an existing site. `_site/` and `artifacts/` are generated and ignored.
 
-The Web workflow builds and browser-tests the published TestApp on pull requests.
+The Web workflow builds and browser-tests the published DemoApp on pull requests.
 A push to `main` (including a merged PR) deploys the combined site to GitHub Pages;
 PR builds never deploy. See [browser runtime verification](Xui/Runtime/Browser/README.md)
 for local smoke tests and performance sampling.
