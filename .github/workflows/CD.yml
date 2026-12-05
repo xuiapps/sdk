@@ -110,16 +110,22 @@ jobs:
 
   test-apple:
     needs: pack
-    runs-on: macos-latest
+    # Keep this runner, Xcode selection, SDK, and workload set in sync.
+    # macos-latest currently selects Xcode 26.6, which cannot build this iOS SDK.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.404'
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
       - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios
+        run: dotnet workload install maui-ios --version 10.0.404
       - uses: actions/download-artifact@v6
         with:
           name: nuget-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
