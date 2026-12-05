@@ -41,8 +41,11 @@ XUI_TEMPLATE_TARGETS=Desktop,Emulator,Browser,Android,IOS \
 ```
 
 Set `XUI_TEMPLATE_TARGETS` in your shell or CI environment. Android requires the
-.NET Android workload, Java 21, Android SDK and NDK to pack the native host. iOS requires macOS,
-compatible Xcode and the .NET iOS workload. iOS tests build for the host-architecture
+.NET MAUI Android workload (`dotnet workload install maui-android`), Java 21,
+Android SDK and NDK to pack the native host. iOS requires macOS, compatible Xcode
+and the MAUI iOS workload (`dotnet workload install maui-ios`). The starter's mobile
+project uses MAUI for packaging, so the standalone `android` or `ios` workload is
+not sufficient. iOS tests build for the host-architecture
 simulator without signing. Device signing, store packaging, and browser AOT are not
 covered by these tests.
 

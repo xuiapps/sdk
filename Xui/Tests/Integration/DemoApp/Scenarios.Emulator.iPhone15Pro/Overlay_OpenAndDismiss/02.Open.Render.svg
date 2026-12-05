@@ -16,7 +16,7 @@
       <rect x="0" y="0" width="393" height="852" fill="#FFFFFF" />
       <rect x="0" y="0" width="393" height="852" fill="#FFFFFF" />
       <path d="M 146.78 407.53 H 246.22 A 16 16 0 0 1 262.22 423.53 V 428.47 A 16 16 0 0 1 246.22 444.47 H 146.78 A 16 16 0 0 1 130.78 428.47 V 423.53 A 16 16 0 0 1 146.78 407.53 Z " fill="#A2345F" fill-rule="nonzero" />
-      <text x="150.78" y="417.53" fill="#FEFEFE" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
+      <text x="150.78" y="431.16" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Open Overlay</text>
       <g>
         <g clip-path="url(#clip1)">
           <rect x="130.78" y="444.47" width="200" height="120" fill="#D3D3D3" />

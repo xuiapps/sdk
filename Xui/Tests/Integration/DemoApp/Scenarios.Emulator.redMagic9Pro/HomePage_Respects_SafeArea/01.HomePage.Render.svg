@@ -42,7 +42,7 @@
 <rect x="16" y="328.57" width="454" height="162" rx="42" transform="translate(0 2)" fill="#000000" fill-opacity="0.06" filter="url(#surfaceShadow1)"/>
 <rect x="16" y="328.57" width="454" height="162" rx="42" fill="#FDFDFD" fill-opacity="1"/>
 <rect x="16.5" y="329.07" width="453" height="161" rx="41.5" fill="none" stroke="#BDBDBD" stroke-opacity="1" stroke-width="1"/>
-                      <text x="92" y="354.1" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Drawing</text>
+                      <text x="92" y="367.87" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Drawing</text>
                       <g transform="translate(48,346.57)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -52,7 +52,7 @@
                         </g>
                       </g>
                       <path d="M 425 357.57 L 430 362.57 L 425 367.57 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="400.1" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Animations</text>
+                      <text x="92" y="413.87" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Animations</text>
                       <g transform="translate(48,392.57)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -61,7 +61,7 @@
                         </g>
                       </g>
                       <path d="M 425 403.57 L 430 408.57 L 425 413.57 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="446.1" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Text Metrics</text>
+                      <text x="92" y="459.87" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Text Metrics</text>
                       <g transform="translate(48,438.57)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -80,7 +80,7 @@
 <rect x="16" y="557.14" width="454" height="162" rx="42" transform="translate(0 2)" fill="#000000" fill-opacity="0.06" filter="url(#surfaceShadow2)"/>
 <rect x="16" y="557.14" width="454" height="162" rx="42" fill="#FDFDFD" fill-opacity="1"/>
 <rect x="16.5" y="557.64" width="453" height="161" rx="41.5" fill="none" stroke="#BDBDBD" stroke-opacity="1" stroke-width="1"/>
-                      <text x="92" y="582.67" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Basics</text>
+                      <text x="92" y="596.44" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Basics</text>
                       <g transform="translate(48,575.14)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -91,7 +91,7 @@
                         </g>
                       </g>
                       <path d="M 425 586.14 L 430 591.14 L 425 596.14 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="628.67" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Grid Layout</text>
+                      <text x="92" y="642.44" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Grid Layout</text>
                       <g transform="translate(48,621.14)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -103,7 +103,7 @@
                         </g>
                       </g>
                       <path d="M 425 632.14 L 430 637.14 L 425 642.14 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="674.67" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Flexbox Layout</text>
+                      <text x="92" y="688.23" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Flexbox Layout</text>
                       <g transform="translate(48,667.14)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -122,7 +122,7 @@
 <rect x="16" y="785.71" width="454" height="116" rx="42" transform="translate(0 2)" fill="#000000" fill-opacity="0.06" filter="url(#surfaceShadow3)"/>
 <rect x="16" y="785.71" width="454" height="116" rx="42" fill="#FDFDFD" fill-opacity="1"/>
 <rect x="16.5" y="786.21" width="453" height="115" rx="41.5" fill="none" stroke="#BDBDBD" stroke-opacity="1" stroke-width="1"/>
-                      <text x="92" y="811.24" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Gestures</text>
+                      <text x="92" y="824.87" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Gestures</text>
                       <g transform="translate(48,803.71)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -133,7 +133,7 @@
                         </g>
                       </g>
                       <path d="M 425 814.71 L 430 819.71 L 425 824.71 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="857.24" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Text Input</text>
+                      <text x="92" y="870.8" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Text Input</text>
                       <g transform="translate(48,849.71)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -153,7 +153,7 @@
 <rect x="16" y="968.28" width="454" height="162" rx="42" transform="translate(0 2)" fill="#000000" fill-opacity="0.06" filter="url(#surfaceShadow4)"/>
 <rect x="16" y="968.28" width="454" height="162" rx="42" fill="#FDFDFD" fill-opacity="1"/>
 <rect x="16.5" y="968.78" width="453" height="161" rx="41.5" fill="none" stroke="#BDBDBD" stroke-opacity="1" stroke-width="1"/>
-                      <text x="92" y="993.81" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Haptics</text>
+                      <text x="92" y="1007.58" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Haptics</text>
                       <g transform="translate(48,986.28)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -170,7 +170,7 @@
                         </g>
                       </g>
                       <path d="M 425 997.28 L 430 1002.28 L 425 1007.28 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="1039.81" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Live vibration</text>
+                      <text x="92" y="1053.58" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Live vibration</text>
                       <g transform="translate(48,1032.28)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">
@@ -181,7 +181,7 @@
                         </g>
                       </g>
                       <path d="M 425 1043.28 L 430 1048.28 L 425 1053.28 " fill="none" stroke="#8A05FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <text x="92" y="1085.81" fill="#212121" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Record &amp; repeat</text>
+                      <text x="92" y="1099.42" fill="#212121" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Record &amp; repeat</text>
                       <g transform="translate(48,1078.28)">
                         <g transform="translate(2,2)">
                           <g transform="scale(1.4,1.4)">

@@ -2,7 +2,7 @@ name: CD
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/ci-*']
   pull_request:
     branches: [main]
 
@@ -77,8 +77,9 @@ jobs:
           java-version: '21'
       - name: Install Android tooling
         run: |
-          dotnet workload install android
+          dotnet workload install maui-android
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v6
         with:
           name: nuget-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
@@ -117,8 +118,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - name: Install iOS workload
-        run: dotnet workload install ios
+      - name: Install MAUI iOS workload
+        run: dotnet workload install maui-ios
       - uses: actions/download-artifact@v6
         with:
           name: nuget-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
