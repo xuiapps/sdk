@@ -8,6 +8,7 @@
     <AndroidLibrary Include="$(XuiAndroidJavaOutput)/xui-android.jar" Bind="false" />
   </ItemGroup>
   <Target Name="BuildXuiAndroidJava" BeforeTargets="_BuildLibraryImportsCache;CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true'"
           DependsOnTargets="_ResolveAndroidTooling"
           Inputs="@(XuiJavaSource);$(MSBuildThisFileFullPath)"
           Outputs="$(XuiAndroidJavaOutput)/xui-android.jar">

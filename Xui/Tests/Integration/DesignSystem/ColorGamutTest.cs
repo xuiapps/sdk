@@ -1,5 +1,5 @@
 using Xui.Core.Canvas;
-using Xui.DevKit.UI.Design;
+using Xui.ToolKit.UI.Design;
 
 namespace Xui.Tests.Integration.DesignSystem;
 

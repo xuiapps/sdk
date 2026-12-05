@@ -45,6 +45,7 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
     private TimeSpan previousFrameTime;
     private TimeSpan nextFrameTime;
     private bool pendingInvalidate;
+    private bool closed;
 
     // Custom resize mechanism
     private WindowHitTestEventRef.WindowArea _activeResizeEdge = WindowHitTestEventRef.WindowArea.Default;
@@ -233,11 +234,22 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
 
     void Xui.Core.Actual.IWindow.Show()
     {
+        if (closed)
+        {
+            closed = false;
+            this.displayLink.AddToRunLoopForMode(NSRunLoop.MainRunLoop, NSRunLoop.Mode.Common);
+        }
         this.MakeKeyAndOrderFront();
     }
 
+    void Xui.Core.Actual.IWindow.Close() => this.Close();
+
     protected void Close()
     {
+        if (closed) return;
+        closed = true;
+        this.displayLink.RemoveToRunLoopForMode(NSRunLoop.MainRunLoop, NSRunLoop.Mode.Common);
+        this.pendingInvalidate = false;
         this.DismissPopups();
         this.Abstract.Closed();
         Super super = new Super(this, NSWindow.Class);

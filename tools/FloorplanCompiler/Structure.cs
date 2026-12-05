@@ -6,7 +6,7 @@ using Xui.Runtime.Software.Tessellate;
 using static Xui.Runtime.IOS.CoreGraphics;
 using NFloat = System.Runtime.InteropServices.NFloat;
 
-namespace Xui.Apps.TestApp.Pages.Floorplan;
+namespace Xui.Apps.DemoApp.Pages.Floorplan;
 
 public sealed partial class FloorplanDrawing
 {

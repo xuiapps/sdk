@@ -62,7 +62,7 @@ public class ColorTriangleSnapshotTest
         var snapshotDirectory = Path.Combine(directory, "Snapshots");
         Directory.CreateDirectory(snapshotDirectory);
         var actualPath = Path.Combine(snapshotDirectory, "ColorTriangle.Actual.png");
-        var assetPath = Path.GetFullPath(Path.Combine(directory, "../../../Apps/TestApp/Assets/ColorTriangle.png"));
+        var assetPath = Path.GetFullPath(Path.Combine(directory, "../../../Apps/DemoApp/Assets/ColorTriangle.png"));
         PngEncoder.SaveRGBA(actualPath, pixels, Size, Size);
 
         Assert.True(File.Exists(assetPath),

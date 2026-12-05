@@ -19,6 +19,8 @@ concurrency:
 jobs:
   pack:
     runs-on: windows-latest
+    outputs:
+      branch: ${{ steps.branch.outputs.name }}
 
     steps:
       - uses: actions/checkout@v5
@@ -33,6 +35,19 @@ jobs:
       - name: Pack
         run: dotnet pack Xui.Pack.slnf -c Release
 
+      - name: Verify the packaged starter
+        env:
+          XUI_TEMPLATE_PACKAGES: ${{ github.workspace }}/packages
+          XUI_TEMPLATE_TARGETS: Desktop,Emulator,Browser
+        run: dotnet test Xui/Tests/Templates/Xui.Tests.Templates.csproj --logger "console;verbosity=normal"
+
+      - name: Upload template test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: template-tests-windows
+          path: Xui/Tests/Templates/Artifacts/*.log
+
       - name: Get branch name
         id: branch
         run: |
@@ -46,8 +61,82 @@ jobs:
           path: packages/*.nupkg
           retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
 
-  publish:
+  pack-android:
     needs: pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - name: Install Android tooling
+        run: |
+          dotnet workload install android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018"
+      - uses: actions/download-artifact@v6
+        with:
+          name: nuget-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
+          path: packages
+      - name: Pack the native Android host
+        run: >-
+          dotnet pack Xui/Runtime/Android/Host/Android.Host.csproj -c Release -o android-packages
+          -p:JavaSdkDirectory="$JAVA_HOME" -p:AndroidSdkDirectory="$ANDROID_HOME"
+          -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/27.2.12479018"
+      - name: Verify the packaged Android and browser starters
+        env:
+          XUI_TEMPLATE_PACKAGES: ${{ github.workspace }}/packages
+          XUI_TEMPLATE_TARGETS: Android,Browser
+        run: |
+          cp android-packages/*.nupkg packages/
+          dotnet test Xui/Tests/Templates/Xui.Tests.Templates.csproj --logger "console;verbosity=normal"
+      - name: Upload template test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: template-tests-android
+          path: Xui/Tests/Templates/Artifacts/*.log
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nuget-android-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
+          path: android-packages/*.nupkg
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
+
+  test-apple:
+    needs: pack
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install iOS workload
+        run: dotnet workload install ios
+      - uses: actions/download-artifact@v6
+        with:
+          name: nuget-${{ needs.pack.outputs.branch }}-${{ github.run_number }}
+          path: packages
+      - name: Verify the packaged macOS and iOS starters
+        env:
+          XUI_TEMPLATE_PACKAGES: ${{ github.workspace }}/packages
+          XUI_TEMPLATE_TARGETS: Desktop,Emulator,IOS
+        run: dotnet test Xui/Tests/Templates/Xui.Tests.Templates.csproj --logger "console;verbosity=normal"
+      - name: Upload template test logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: template-tests-apple
+          path: Xui/Tests/Templates/Artifacts/*.log
+
+  publish:
+    needs: [pack, pack-android, test-apple]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     environment: production
@@ -63,7 +152,8 @@ jobs:
       - name: Download NuGet packages
         uses: actions/download-artifact@v6
         with:
-          name: nuget-main-${{ github.run_number }}
+          pattern: nuget-*-${{ github.run_number }}
+          merge-multiple: true
           path: .  # artifact strips the packages/ prefix; .nupkg files land at repo root
 
       - name: NuGet login (OIDC)

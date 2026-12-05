@@ -22,10 +22,7 @@ excluded by `Xui.targets`.
 Current app families:
 
 - `BlankApp`: Desktop, Emulator, Browser, and Mobile.
-- `TestApp`: Desktop, Emulator, and Mobile.
-- `LoadTestApp`: Desktop, Emulator, Browser, and Mobile.
-- `XuiSDK`: Desktop, Emulator, and Mobile.
-- `ClockApp`: Desktop only.
+- `DemoApp`: Desktop, Emulator, Browser, and Mobile.
 
 ## Runtime selection
 
@@ -51,17 +48,17 @@ in `Platform.cs`.
 
 ## App-specific roles
 
-- BlankApp is the minimal playground and should remain a small example of normal
-  application structure.
-- TestApp is both a feature showcase and a test fixture. Component and
+- BlankApp is the minimal starter: a logo and three pages using ToolKit navigation.
+  Template packing stages these same app sources; keep them small and readable.
+  `Xui/Utils/Templates/PrepareTemplate.cs` converts project references to packages
+  and protects C# compiler directives during `dotnet new` processing.
+- DemoApp is both a feature showcase and a test fixture. Component and
   integration projects reference its desktop project and source types.
-- LoadTestApp exercises rendering throughput, scrolling, animation timing, and
-  memory/performance behavior; avoid changes that invalidate its workload
-  characteristics accidentally.
-- ClockApp is a low-level window/render-loop example.
-- XuiSDK explores the higher-level SDK/design experience.
+- DemoApp's developer settings reveal Docs & Demos and Testing. The latter
+  includes the former load app's rendering workload and SDK scrolling/hover checks.
+  The Clock page owns a separate native desktop window and closes it on navigation.
 
-Changes to TestApp IDs, class names, navigation order, text, geometry, examples,
+Changes to DemoApp IDs, class names, navigation order, text, geometry, examples,
 or interaction states can affect component, integration, and E2E tests. Search
 `Xui/Tests` for consumers before renaming or removing them.
 
@@ -87,13 +84,13 @@ Use the app that owns the change:
 ```sh
 dotnet build Xui/Apps/BlankApp/BlankApp.Desktop.csproj
 dotnet build Xui/Apps/BlankApp/BlankApp.Emulator.csproj
-dotnet build Xui/Apps/TestApp/TestApp.Desktop.csproj
-dotnet build Xui/Apps/TestApp/TestApp.Emulator.csproj
-dotnet build Xui/Apps/LoadTestApp/LoadTestApp.Browser.csproj
-dotnet build Xui/Apps/TestApp/TestApp.Mobile.csproj -f net10.0-android
-dotnet build Xui/Apps/TestApp/TestApp.Mobile.csproj -f net10.0-ios
+dotnet build Xui/Apps/DemoApp/DemoApp.Desktop.csproj
+dotnet build Xui/Apps/DemoApp/DemoApp.Emulator.csproj
+dotnet build Xui/Apps/DemoApp/DemoApp.Browser.csproj
+dotnet build Xui/Apps/DemoApp/DemoApp.Mobile.csproj -f net10.0-android
+dotnet build Xui/Apps/DemoApp/DemoApp.Mobile.csproj -f net10.0-ios
 ```
 
-Run TestApp-related suites from `Xui/Tests/AGENTS.md` when shared TestApp content
+Run DemoApp-related suites from `Xui/Tests/AGENTS.md` when shared DemoApp content
 or behavior changes. A successful compile of one variant does not validate the
 conditional branches of its siblings.

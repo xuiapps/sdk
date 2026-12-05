@@ -1,8 +1,8 @@
 using Xui.Core.DI;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
-using Xui.DevKit.UI.Design;
-using Xui.DevKit.UI.Widgets;
+using Xui.ToolKit.UI.Design;
+using Xui.ToolKit.UI.Widgets;
 using Xui.Runtime.Software.Actual;
 
 namespace Xui.Tests.Integration.DesignSystem;

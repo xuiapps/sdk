@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Xui.Core.Canvas;
 using Xui.Core.Canvas.Composition.Commands;
 using Xui.Core.Math2D;
-using Xui.Apps.TestApp.Pages.Floorplan;
+using Xui.Apps.DemoApp.Pages.Floorplan;
 using System.Text;
 using Xui.Runtime.IOS.Actual;
 using Xui.Runtime.Software.Actual;

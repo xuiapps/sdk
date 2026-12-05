@@ -1,42 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
     <PackageType>Template</PackageType>
     <PackageId>Xui.Templates</PackageId>
     <Title>Xui App Templates</Title>
-    <Authors>xuiapps</Authors>
-    <Description>dotnet new templates for creating Xui cross-platform apps.</Description>
-    <PackageTags>dotnet-new;templates;xui;xuiapps</PackageTags>
-
-    <TargetFramework>net10.0</TargetFramework>
-    <IncludeContentInPack>true</IncludeContentInPack>
+    <Description>dotnet new templates for Xui desktop, mobile, and browser apps.</Description>
+    <PackageTags>dotnet-new;templates;xui</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
-    <ContentTargetFolders>content</ContentTargetFolders>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Content Include="content/**/*" Exclude="content/**/bin/**;content/**/obj/**" />
-    <!-- Prevent the SDK's implicit *.cs glob from compiling template source files -->
-    <Compile Remove="content/**" />
-  </ItemGroup>
-
-  <!--
-    Before packing, stamp the current build version into the template's NewBlankApp.targets
-    so that `dotnet new xui` projects reference the same Xui version as the template pack.
-    After packing, restore the file so the working tree stays clean.
-  -->
-  <Target Name="StampTemplateXuiVersion" BeforeTargets="GenerateNuspec">
-    <XmlPoke XmlInputPath="$(MSBuildThisFileDirectory)content/HeartApp/NewBlankApp.targets"
-             Query="/Project/PropertyGroup/XuiVersion"
-             Value="$(Version)" />
+  <UsingTask TaskName="PrepareXuiTemplate" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs" Source="PrepareTemplate.cs" />
+    </Task>
+  </UsingTask>
+  <!-- Generate only in obj. Packing never changes or restores authored files. -->
+  <Target Name="StageTemplate" BeforeTargets="_GetPackageFiles">
+    <PropertyGroup>
+      <TemplateStage>$(MSBuildProjectDirectory)/obj/template/</TemplateStage>
+    </PropertyGroup>
+    <PrepareXuiTemplate Repository="$(MSBuildProjectDirectory)/../../.." Output="$(TemplateStage)" Version="$(Version)" />
+    <ItemGroup>
+      <Content Include="$(TemplateStage)**/*" Pack="true" PackagePath="content/Starter/%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
   </Target>
-
-  <Target Name="RestoreTemplateXuiVersion" AfterTargets="Pack">
-    <Exec Command="git restore content/HeartApp/NewBlankApp.targets"
-          ContinueOnError="true"
-          WorkingDirectory="$(MSBuildThisFileDirectory)" />
-  </Target>
-
 </Project>

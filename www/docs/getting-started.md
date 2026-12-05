@@ -1,106 +1,142 @@
 ---
 title: Getting Started
-description: Create and run your first Xui application on Windows or macOS.
+description: Create a Xui app with a desktop sidebar and mobile page navigation using dotnet new.
 ---
 
 # Getting Started
 
+The Xui starter has a home page with the Xui logo and three buttons: **Hello, Xui!**,
+**Counter**, and **About**. On a phone, a button opens a page with Back navigation.
+On desktop, a menu on the left switches the main content and preserves page state.
+The application pages are shared C# source in both layouts.
+
 ## Prerequisites
 
-- .NET 10 SDK
-- Windows 11 (for the Windows target) or macOS 14+ (for the macOS target)
-- Visual Studio 2022, Rider, or any editor with C# support
+- .NET 10 SDK.
+- Windows 11 or macOS 14+ for native desktop and the phone emulator.
+- An editor with C# support.
 
-## Application structure
+## Create an application
 
-A Xui application has three parts: an `Application`, a `Window`, and at least one `View`.
+Install the template package, then create and run an application:
 
-### Application
-
-```csharp
-// Application.cs
-using Xui.Core.Abstract;
-using Xui.Core.DI;
-
-public class Application : Xui.Core.Abstract.Application
-{
-    protected override void Start()
-        => this.CreateAndShowMainWindowOnce<MainWindow>();
-}
+```sh
+dotnet new install Xui.Templates
+dotnet new xui -n MyApp
+cd MyApp
+dotnet run --project MyApp.Desktop.csproj
 ```
 
-`Start()` is called once the runtime is ready. `CreateAndShowMainWindowOnce` creates a DI scope, resolves `MainWindow` from it, shows the window, and quits the app when it closes.
+This page describes the refreshed template in this checkout. Until that package
+version is published, use the local package procedure below instead of the
+NuGet.org install command.
 
-### Window
+To run the same pages inside the phone emulator:
 
-```csharp
-// MainWindow.cs
-using Xui.Core.Abstract;
-
-public class MainWindow(IServiceProvider services) : Window(services)
-{
-    public MainWindow(IServiceProvider services) : base(services)
-    {
-        Title   = "Hello Xui";
-        Content = new HelloView();
-    }
-}
+```sh
+dotnet run --project MyApp.Emulator.csproj
 ```
 
-`Content` is the root `View` for the window. Set it in the constructor.
+The emulator runs on the desktop runtime; it does not require an Android or iOS
+SDK. For the browser host:
 
-### View
+```sh
+dotnet run --project MyApp.Browser.csproj
+```
+
+Open the URL printed by the development server. Native mobile builds use
+`MyApp.Mobile.csproj` and require the corresponding .NET mobile workload and
+platform tooling. Android builds require Java 21 and the Android SDK; iOS builds
+require macOS and Xcode.
+
+## Find your code
+
+| File | Purpose |
+| --- | --- |
+| `MainWindow.cs` | Chooses desktop or mobile navigation and lists the three destinations. |
+| `WelcomePage.cs`, `CounterPage.cs`, `AboutPage.cs` | Small, ordinary view trees. Start editing here. |
+| `Application.cs` | Creates the main window when the app starts. |
+| `Program.cs` | Sets up hosting and dependency injection. |
+| `Platform.cs` | Selects the native/browser runtime and optional emulator/DevTools middleware. |
+| `MyApp.targets` | App identity and the matching Xui package version. |
+| `Xui.targets` | Shared platform symbols and package references. |
+
+Each host project compiles the same application sources, with separate intermediate
+and output directories. Specify the host project when running or building.
+
+## Add a page
+
+A page is a view. For example:
 
 ```csharp
-// HelloView.cs
-using Xui.Core.Canvas;
-using Xui.Core.Math2D;
 using Xui.Core.UI;
 
-public class HelloView : View
-{
-    protected override void RenderCore(IContext context)
-    {
-        context.SetFill(Colors.White);
-        context.FillRect(Frame);
+namespace MyApp;
 
-        context.SetFill(Colors.Black);
-        context.SetFont(new Font(24, ["Segoe UI"], FontWeight.Normal));
-        context.TextBaseline = TextBaseline.Middle;
-        context.FillText("Hello, Xui!", new Point(Frame.X + 20, Frame.MidY));
+public sealed class GreetingPage : VerticalStack
+{
+    public GreetingPage()
+    {
+        Margin = 24;
+        Add(new Label { Text = "Hello from my page!", FontFamily = "Inter", FontSize = 24 });
     }
 }
 ```
 
-### Entry point
+Add a destination to the `NavigationShell` list in `MainWindow.cs`:
 
 ```csharp
-// Program.cs
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Xui.Core.DI;
-
-return new HostBuilder()
-    .UseRuntime()
-    .ConfigureServices(services => services
-        .AddScoped<MainWindow>()
-        .AddScoped<Application>())
-    .Build()
-    .Run<Application>();
+new("Greeting", "Greeting", () => new GreetingPage()),
 ```
 
-`UseRuntime()` registers the platform-specific runtime (Win32 on Windows, CoreGraphics on macOS, etc.). `Run<Application>()` starts the host, resolves your `Application`, and blocks until the app exits.
+The shell creates the home button, desktop menu entry, page title, and mobile Back
+button. Destination IDs must be unique; `Home` is reserved. Desktop destinations
+are created lazily and retain their state when switching. Mobile pushes create a
+fresh page and support the leading-edge Back gesture.
 
-## Running
+## Use shared controls
 
+`Xui.ToolKit.UI` provides the navigation shell, buttons, inputs, and design tokens.
+`DesignSystemView` supplies the theme to the controls beneath it. The starter
+already wraps its shell in this provider.
+
+`CounterPage.cs` demonstrates a button updating its own count without any platform code:
+
+```csharp
+var count = 0;
+var button = new Xui.ToolKit.UI.Widgets.Button
+{
+    Text = "0", FontSize = 64,
+    MinimumWidth = 200, MaximumWidth = 200,
+    MinimumHeight = 200, MaximumHeight = 200,
+    CornerRadius = new Xui.Core.Canvas.CornerRadius(100),
+};
+button.Clicked = () => button.Text = (++count).ToString();
 ```
-dotnet run
+
+## Build and verify the template from source
+
+From the repository root:
+
+```sh
+dotnet test Xui/Tests/Templates/Xui.Tests.Templates.csproj
 ```
 
-## Next steps
+The verification suite packs the local framework and template, installs the `.nupkg` into an isolated template-engine hive
+and generates three app names under `Xui/Tests/Templates/Apps/`. It checks name
+substitution and builds Desktop, Emulator, and Browser on macOS and Windows from
+the local feed. This does not change your normal `dotnet new` installation.
 
-- [Architecture](architecture.md) — understand how the window connects to the platform.
-- [Canvas API](canvas.md) — everything you can draw.
-- [View System](views/index.md) — layout, lifecycle, and built-in views.
-- [Service Resolution](services.md) — accessing platform and DI services from views.
-- [Input Handling](input.md) — pointer events, keyboard, and scroll.
+The suite cleans its generated apps on each run. See
+[the template test README](https://github.com/xuiapps/sdk/blob/main/Xui/Tests/Templates/README.md)
+for Android/iOS builds and commands to launch the generated apps.
+
+To install the locally built template for normal use, pass its exact file path to
+`dotnet new install`. When restoring the generated app, supply both the local
+`packages` directory and NuGet.org as package sources until the matching framework
+packages are published. Native Android host packages are built separately on an
+Android-equipped machine; the release workflow performs that build and verifies
+the generated Android app.
+
+The template stages BlankApp's source files into `obj` during packing. It does not
+keep another copy of the starter's pages or edit tracked files to stamp versions.

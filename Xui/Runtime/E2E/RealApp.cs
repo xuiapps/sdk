@@ -14,7 +14,7 @@ namespace Xui.Runtime.E2E;
 /// <para>
 /// Usage:
 /// <code>
-/// await using var app = await RealApp.StartAsync("Xui/Apps/TestApp/TestApp.Desktop.csproj");
+/// await using var app = await RealApp.StartAsync("Xui/Apps/DemoApp/DemoApp.Desktop.csproj");
 /// var root = await app.InspectAsync();
 /// await app.ClickAsync(root!.FindById("GridLayout")!.CenterX, root.FindById("GridLayout")!.CenterY);
 /// var svg = await app.ScreenshotAsync();
@@ -65,7 +65,7 @@ public sealed class RealApp : IAsyncDisposable
     /// <param name="projectPath">
     /// Path to the app's .csproj file. Can be absolute or relative to
     /// <paramref name="workingDirectory"/> (or the current directory when not specified).
-    /// Example: <c>"Xui/Apps/TestApp/TestApp.Desktop.csproj"</c>
+    /// Example: <c>"Xui/Apps/DemoApp/DemoApp.Desktop.csproj"</c>
     /// </param>
     /// <param name="workingDirectory">
     /// Working directory for the process. Defaults to <see cref="Directory.GetCurrentDirectory"/>.

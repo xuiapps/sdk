@@ -8,11 +8,11 @@ Optional arguments are the source SVG path and output directory, relative to the
 repository root. For a reproducibility check:
 
 ```sh
-tools/FloorplanCompiler/generate.sh Xui/Apps/TestApp/Assets/Floorplan/Office.svg /tmp/floorplan-atlas-check
-diff -rq Xui/Apps/TestApp/Assets/FloorplanGpu /tmp/floorplan-atlas-check
+tools/FloorplanCompiler/generate.sh Xui/Apps/DemoApp/Assets/Floorplan/Office.svg /tmp/floorplan-atlas-check
+diff -rq Xui/Apps/DemoApp/Assets/FloorplanGpu /tmp/floorplan-atlas-check
 ```
 
 The tool links the app's importer source so resolved styles and path behavior
 stay aligned. Its compiler-only partial class adds export/rasterization code;
-none of that export code ships in TestApp. See
-`Xui/Apps/TestApp/Pages/FloorplanGpu/README.md` for asset formats and rendering.
+none of that export code ships in DemoApp. See
+`Xui/Apps/DemoApp/Pages/FloorplanGpu/README.md` for asset formats and rendering.

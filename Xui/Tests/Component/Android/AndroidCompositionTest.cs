@@ -140,7 +140,7 @@ public partial class AndroidCompositionTest
     public void ShaderAssetIdentityUsesExactGeneratedSourceAndStage()
     {
         var backend=new Xui.GPU.Backends.Hlsl.HlslCodeGenerator();
-        var source=Xui.Apps.TestApp.Pages.ThreeD.Tests.GpuHardwareCubeTest.CubeShader.GenerateShaderSource(backend);
+        var source=Xui.Apps.DemoApp.Pages.ThreeD.Tests.GpuHardwareCubeTest.CubeShader.GenerateShaderSource(backend);
         var path=VulkanDevice.ShaderAsset(source,"VSMain");
         Assert.StartsWith("xui-shaders/",path);Assert.EndsWith(".VSMain.spv",path);
         Assert.NotEqual(path,VulkanDevice.ShaderAsset(source+"\n","VSMain"));

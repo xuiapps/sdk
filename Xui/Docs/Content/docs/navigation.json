@@ -1,0 +1,550 @@
+[
+  {
+    "title": "Start here",
+    "pages": [
+      {
+        "file": "getting-started/index.md",
+        "title": "Getting Started",
+        "description": "Install .NET, create a Xui app, and run it in the phone emulator."
+      },
+      {
+        "file": "reference/index.md",
+        "title": "Reference",
+        "description": "The Xui developer guide: applications, pages, navigation, layout, input, custom views, Canvas, and 3D rendering."
+      }
+    ]
+  },
+  {
+    "title": "Your first app",
+    "pages": [
+      {
+        "file": "first-app/index.md",
+        "title": "Your first app",
+        "description": "Learn how the generated project fits together, build a first page, and choose a host for local iteration."
+      },
+      {
+        "file": "first-app/project-structure/index.md",
+        "title": "Understand the generated project",
+        "description": "Find shared UI code, host entry points, project recipes, and assets in the starter."
+      },
+      {
+        "file": "first-app/application-window-view/index.md",
+        "title": "Application, window, and view",
+        "description": "Trace app startup through the window to the view tree and runtime."
+      },
+      {
+        "file": "first-app/first-page/index.md",
+        "title": "Build your first page",
+        "description": "Compose a logo, label, and button, then update the page after a click."
+      },
+      {
+        "file": "first-app/run-and-iterate/index.md",
+        "title": "Run and iterate",
+        "description": "Choose a host, resize and rotate, and know when to rebuild or restart."
+      }
+    ],
+    "category": "App foundations",
+    "file": "first-app/index.md"
+  },
+  {
+    "title": "Layout and adaptive interfaces",
+    "pages": [
+      {
+        "file": "layout/index.md",
+        "title": "Layout and adaptive interfaces",
+        "description": "Arrange views into rows, columns, and grids. Adapt the same interface to the available space, device insets, and scrolling content."
+      },
+      {
+        "file": "layout/how-layout-works/index.md",
+        "title": "How layout works",
+        "description": "Use constraints, desired sizes, alignment, margin, and container padding to place views."
+      },
+      {
+        "file": "layout/stacks-flexbox/index.md",
+        "title": "Stacks and FlexBox",
+        "description": "Choose content-sized stacks or wrapping flexible rows and columns."
+      },
+      {
+        "file": "layout/grid/index.md",
+        "title": "Grid layouts",
+        "description": "Combine fixed and fractional tracks with named areas and spans."
+      },
+      {
+        "file": "layout/adaptive/index.md",
+        "title": "Adapt to available space",
+        "description": "Reflow a shared page from measured width rather than guessing a device category."
+      },
+      {
+        "file": "layout/safe-areas/index.md",
+        "title": "Safe areas and device geometry",
+        "description": "Keep controls within safe bounds and distinguish logical coordinates from display pixels."
+      },
+      {
+        "file": "layout/scrolling/index.md",
+        "title": "Scrolling content",
+        "description": "Give ScrollView a bounded viewport and place larger content inside it."
+      }
+    ],
+    "category": "App foundations",
+    "file": "layout/index.md"
+  },
+  {
+    "title": "Controls and visual design",
+    "pages": [
+      {
+        "file": "controls/index.md",
+        "title": "Controls and visual design",
+        "description": "Compose an interface from Core views and ToolKit widgets. Give it consistent typography, colors, assets, and accessible interactions."
+      },
+      {
+        "file": "controls/widgets/index.md",
+        "title": "Core views and ToolKit widgets",
+        "description": "Compose basic Core views with themed actions, cards, and stateful widgets."
+      },
+      {
+        "file": "controls/themes/index.md",
+        "title": "Themes and design tokens",
+        "description": "Provide a shared design system and react to device preferences without duplicating style values."
+      },
+      {
+        "file": "controls/text-fonts-images/index.md",
+        "title": "Text, fonts, and images",
+        "description": "Choose fonts, understand single-line labels, and size image assets without accidental distortion."
+      },
+      {
+        "file": "controls/lists/index.md",
+        "title": "Lists and repeated content",
+        "description": "Create selectable rows and understand eager construction, selection, and scrolling limits."
+      },
+      {
+        "file": "controls/accessible-interaction/index.md",
+        "title": "Accessible interaction",
+        "description": "Design clear targets and feedback while identifying current keyboard and native accessibility gaps."
+      }
+    ],
+    "category": "App foundations",
+    "file": "controls/index.md"
+  },
+  {
+    "title": "State and application services",
+    "pages": [
+      {
+        "file": "state/index.md",
+        "title": "State and application services",
+        "description": "Connect application state to the UI, resolve shared services, and manage asynchronous work and resource lifetimes."
+      },
+      {
+        "file": "state/ui-updates/index.md",
+        "title": "State and UI updates",
+        "description": "Keep view state and request the right layout or rendering update."
+      },
+      {
+        "file": "state/services/index.md",
+        "title": "Services and dependency injection",
+        "description": "Inject application services and choose their scopes."
+      },
+      {
+        "file": "state/async-work/index.md",
+        "title": "Async work and the UI thread",
+        "description": "Load asynchronously, dispatch UI changes, and reject stale completions."
+      },
+      {
+        "file": "state/lifetime/index.md",
+        "title": "Application and window lifetime",
+        "description": "Own application, window, and page lifetimes across hosts."
+      },
+      {
+        "file": "state/resources/index.md",
+        "title": "Own and release resources",
+        "description": "Pair subscriptions and resources with their owning lifetime."
+      }
+    ],
+    "category": "App foundations",
+    "file": "state/index.md"
+  },
+  {
+    "title": "Pages and navigation",
+    "pages": [
+      {
+        "file": "navigation/index.md",
+        "title": "Pages and navigation",
+        "description": "Build pages and connect them with NavigationShell. Handle mobile back navigation, desktop menus, page lifetime, and additional windows."
+      },
+      {
+        "file": "navigation/create-page/index.md",
+        "title": "Create a page",
+        "description": "Separate page content from shared navigation chrome and choose where local state lives."
+      },
+      {
+        "file": "navigation/navigation-shell/index.md",
+        "title": "Connect pages with NavigationShell",
+        "description": "Register destinations, choose mobile or desktop presentation, and navigate by stable ID."
+      },
+      {
+        "file": "navigation/mobile-back/index.md",
+        "title": "Mobile navigation and back",
+        "description": "Use a page stack, visible Back actions, and the leading-edge gesture without assuming OS back integration."
+      },
+      {
+        "file": "navigation/desktop/index.md",
+        "title": "Desktop navigation",
+        "description": "Use a persistent sidebar and understand the boundary between the starter shell and DemoApp navigation."
+      },
+      {
+        "file": "navigation/page-lifetime/index.md",
+        "title": "Page state and lifetime",
+        "description": "Separate persistent data from page instances and pair activation with cleanup."
+      },
+      {
+        "file": "navigation/overlays-windows/index.md",
+        "title": "Overlays and additional windows",
+        "description": "Show an anchored in-window surface and own secondary desktop windows explicitly."
+      }
+    ],
+    "category": "Navigation, views, and input",
+    "file": "navigation/index.md"
+  },
+  {
+    "title": "Custom views",
+    "pages": [
+      {
+        "file": "views/index.md",
+        "title": "Custom views",
+        "description": "Create a view that measures, draws, and handles interaction. Start with a small custom meter, then build reusable controls and containers."
+      },
+      {
+        "file": "views/create-view/index.md",
+        "title": "Create a View subclass",
+        "description": "Build a custom meter with measured size, drawing, and state updates."
+      },
+      {
+        "file": "views/measure-arrange/index.md",
+        "title": "Measure and arrange a custom view",
+        "description": "Build an inset container that measures and arranges its child correctly."
+      },
+      {
+        "file": "views/render-invalidate/index.md",
+        "title": "Render and invalidate",
+        "description": "Request the right work when state, size, or drawing changes."
+      },
+      {
+        "file": "views/lifetime/index.md",
+        "title": "Attach, detach, and reuse",
+        "description": "Pair subscriptions and resources with the active view lifetime."
+      },
+      {
+        "file": "views/interactive-control/index.md",
+        "title": "Build a reusable interactive control",
+        "description": "Implement pointer cancellation, keyboard activation, focus, and disabled behavior."
+      },
+      {
+        "file": "views/transforms-layers/index.md",
+        "title": "Transforms, clipping, and layers",
+        "description": "Transform a child while keeping input and clipping aligned."
+      }
+    ],
+    "category": "Navigation, views, and input",
+    "file": "views/index.md"
+  },
+  {
+    "title": "Events and pointer input",
+    "pages": [
+      {
+        "file": "input/index.md",
+        "title": "Events and pointer input",
+        "description": "Follow input through the view tree and handle mouse, touch, gestures, scrolling, and zoom without assuming every device behaves alike."
+      },
+      {
+        "file": "input/event-routing/index.md",
+        "title": "Follow an event through Xui",
+        "description": "Follow hit testing, tunnel and bubble delivery, capture, and event contracts."
+      },
+      {
+        "file": "input/mouse/index.md",
+        "title": "Mouse interaction on desktop",
+        "description": "Handle desktop hover and pressed contacts without assuming touch hover."
+      },
+      {
+        "file": "input/touch/index.md",
+        "title": "Touch interaction on mobile",
+        "description": "Track contact identities and clean up cancelled multitouch sequences."
+      },
+      {
+        "file": "input/gestures/index.md",
+        "title": "Shared pointer gestures",
+        "description": "Build a captured drag and cooperate with ancestor scrolling."
+      },
+      {
+        "file": "input/scrolling/index.md",
+        "title": "Scrolling and trackpads",
+        "description": "Use scrolling containers and distinguish wheel data from native momentum."
+      },
+      {
+        "file": "input/zoom/index.md",
+        "title": "Zoom and coordinate conversion",
+        "description": "Apply bounded magnification and map input between coordinate spaces."
+      }
+    ],
+    "category": "Navigation, views, and input",
+    "file": "input/index.md"
+  },
+  {
+    "title": "Keyboard and text input",
+    "pages": [
+      {
+        "file": "text-input/index.md",
+        "title": "Keyboard and text input",
+        "description": "Manage focus, shortcuts, editable fields, and text selection. Understand composition and soft-keyboard behavior before building a custom editor."
+      },
+      {
+        "file": "text-input/focus/index.md",
+        "title": "Focus and keyboard navigation",
+        "description": "Make a custom view focusable and show keyboard focus feedback."
+      },
+      {
+        "file": "text-input/keys/index.md",
+        "title": "Keys and shortcuts",
+        "description": "Handle commands, repetition, and current modifier limitations."
+      },
+      {
+        "file": "text-input/fields/index.md",
+        "title": "TextBox and TextInput",
+        "description": "Build an editable name form and respond to shared editing state."
+      },
+      {
+        "file": "text-input/editing/index.md",
+        "title": "Editing and selection",
+        "description": "Replace selections and navigate Unicode grapheme boundaries."
+      },
+      {
+        "file": "text-input/ime/index.md",
+        "title": "IME and soft keyboards",
+        "description": "Understand marked text, software keyboard hints, and native adapter limits."
+      },
+      {
+        "file": "text-input/custom-editors/index.md",
+        "title": "Custom text editors",
+        "description": "Extend TextBox and understand the custom editing-client contract."
+      }
+    ],
+    "category": "Navigation, views, and input",
+    "file": "text-input/index.md"
+  },
+  {
+    "title": "Canvas and 2D drawing",
+    "pages": [
+      {
+        "file": "canvas/index.md",
+        "title": "Canvas and 2D drawing",
+        "description": "Draw shapes, text, and images with Canvas. Start with a working view, explore paints and transforms, then combine drawing and input in an interactive surface."
+      },
+      {
+        "file": "canvas/fundamentals/index.md",
+        "title": "Canvas fundamentals",
+        "description": "Draw a view with Canvas, inspect its C# source and SVG, and run the same example interactively."
+      },
+      {
+        "file": "canvas/shapes-paths/index.md",
+        "title": "Shapes, paths, and curves",
+        "description": "Construct a path and paint its fill, stroke, and curved segments."
+      },
+      {
+        "file": "canvas/paints/index.md",
+        "title": "Colors, gradients, and compositing",
+        "description": "Apply gradients, opacity, and clipping within the supported Canvas contract."
+      },
+      {
+        "file": "canvas/transforms/index.md",
+        "title": "Transforms and coordinate spaces",
+        "description": "Compose translation, rotation, and scale and reverse them for input."
+      },
+      {
+        "file": "canvas/text/index.md",
+        "title": "Draw and measure text",
+        "description": "Align text using its baseline, advance width, and font metrics."
+      },
+      {
+        "file": "canvas/images/index.md",
+        "title": "Images and SVG output",
+        "description": "Fit packaged images and export vector views with explicit backend requirements."
+      },
+      {
+        "file": "canvas/drawing-surface/index.md",
+        "title": "Build an interactive drawing surface",
+        "description": "Drag a diagram object, pan its camera, and zoom around an anchor."
+      }
+    ],
+    "category": "Graphics and 3D",
+    "file": "canvas/index.md"
+  },
+  {
+    "title": "Animation",
+    "pages": [
+      {
+        "file": "animation/index.md",
+        "title": "Animation",
+        "description": "Animate values over time and connect them to layout and drawing. Handle interruptions, view lifetime, and motion preferences."
+      },
+      {
+        "file": "animation/frames/index.md",
+        "title": "Frames and time",
+        "description": "Drive a finite reversible transition from frame timestamps."
+      },
+      {
+        "file": "animation/easing/index.md",
+        "title": "Easing and transitions",
+        "description": "Interpolate timed values, choose an easing curve, and retarget safely."
+      },
+      {
+        "file": "animation/layout-drawing/index.md",
+        "title": "Animate layout and drawing",
+        "description": "Choose Canvas redraw, presentation transforms, or layout changes for motion."
+      },
+      {
+        "file": "animation/lifetime/index.md",
+        "title": "Animation lifetime and motion preferences",
+        "description": "Stop animation and subscriptions on deactivation and honor available motion preferences."
+      }
+    ],
+    "category": "Graphics and 3D",
+    "file": "animation/index.md"
+  },
+  {
+    "title": "GPU and 3D drawing",
+    "pages": [
+      {
+        "file": "gpu/index.md",
+        "title": "GPU and 3D drawing",
+        "description": "Choose a rendering path, draw a GPU triangle, and explore shaders, resources, cameras, and interaction. GPU support is experimental; each guide explains backend requirements and fallbacks."
+      },
+      {
+        "file": "gpu/canvas-or-gpu/index.md",
+        "title": "Choose Canvas or GPU rendering",
+        "description": "Choose a drawing path and handle missing GPU capabilities."
+      },
+      {
+        "file": "gpu/triangle/index.md",
+        "title": "Your first GPU triangle",
+        "description": "Submit a colored triangle through a retained GPU surface."
+      },
+      {
+        "file": "gpu/shaders/index.md",
+        "title": "Write shaders in C#",
+        "description": "Define shader stages and understand the generated backend code."
+      },
+      {
+        "file": "gpu/resources/index.md",
+        "title": "Meshes, textures, and uniforms",
+        "description": "Separate mesh data, frame uniforms, and optional texture capabilities."
+      },
+      {
+        "file": "gpu/cameras/index.md",
+        "title": "3D coordinates and cameras",
+        "description": "Build model, view, and projection matrices for a resizable viewport."
+      },
+      {
+        "file": "gpu/depth-and-lighting/index.md",
+        "title": "Depth, culling, and lighting",
+        "description": "Diagnose hidden surfaces and add lighting only after geometry is correct."
+      },
+      {
+        "file": "gpu/interactive-3d/index.md",
+        "title": "Build an interactive 3D view",
+        "description": "Connect drag input, frame timing, and retained GPU presentation."
+      }
+    ],
+    "category": "Graphics and 3D",
+    "file": "gpu/index.md"
+  },
+  {
+    "title": "Testing",
+    "pages": [
+      {
+        "file": "testing/index.md",
+        "title": "Testing",
+        "description": "Choose the smallest test layer that checks the behavior you care about. Drive UI deterministically and review visual changes with repeatable snapshots."
+      },
+      {
+        "file": "testing/choose-tests/index.md",
+        "title": "Test app logic and controls",
+        "description": "Choose the smallest test that observes the behavior you care about."
+      },
+      {
+        "file": "testing/deterministic/index.md",
+        "title": "Deterministic UI tests",
+        "description": "Boot a small app, drive input, and assert visible state without an OS window."
+      },
+      {
+        "file": "testing/visual-regressions/index.md",
+        "title": "Visual regression tests",
+        "description": "Capture deterministic figures and review meaningful visual differences."
+      }
+    ],
+    "category": "Testing and release",
+    "file": "testing/index.md"
+  },
+  {
+    "title": "Debugging and performance",
+    "pages": [
+      {
+        "file": "debugging/index.md",
+        "title": "Debugging and performance",
+        "description": "Inspect a running app, trace layout and input problems, and measure allocations and rendering work before optimizing."
+      },
+      {
+        "file": "testing/inspect-app/index.md",
+        "title": "Inspect a running app",
+        "description": "Use the Debug DevTools protocol to inspect and reproduce a native app state."
+      },
+      {
+        "file": "testing/debug-layout-input/index.md",
+        "title": "Debug layout and input",
+        "description": "Trace a blank, clipped, or unresponsive view through layout and routing."
+      },
+      {
+        "file": "testing/performance/index.md",
+        "title": "Measure performance and allocations",
+        "description": "Measure a known interaction after warming caches and isolate managed frame costs."
+      }
+    ],
+    "category": "Testing and release",
+    "file": "debugging/index.md"
+  },
+  {
+    "title": "Running and shipping",
+    "pages": [
+      {
+        "file": "shipping/index.md",
+        "title": "Running and shipping",
+        "description": "Build and run your app on desktop, mobile, and the browser. Check runtime support, deployment prerequisites, and common toolchain failures."
+      },
+      {
+        "file": "shipping/desktop/index.md",
+        "title": "Desktop apps",
+        "description": "Run the host-native project and separate build output from a distributable product."
+      },
+      {
+        "file": "shipping/mobile/index.md",
+        "title": "Mobile apps",
+        "description": "Build the mobile host and distinguish device tests from desktop emulation."
+      },
+      {
+        "file": "shipping/browser/index.md",
+        "title": "Browser apps",
+        "description": "Publish a static WebAssembly app and verify its deployment path."
+      },
+      {
+        "file": "shipping/platform-support/index.md",
+        "title": "Platform support and fallbacks",
+        "description": "Make explicit capability decisions instead of assuming platform parity."
+      },
+      {
+        "file": "shipping/troubleshooting/index.md",
+        "title": "Troubleshooting setup and builds",
+        "description": "Reduce a failed build or blank launch to a reproducible target and error."
+      }
+    ],
+    "category": "Testing and release",
+    "file": "shipping/index.md"
+  }
+]

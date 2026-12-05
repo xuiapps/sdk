@@ -1,17 +1,17 @@
-using Xui.Tests.Integration.TestApp;
+using Xui.Tests.Integration.DemoApp;
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using Xui.Core.Canvas;
 using Xui.Core.Abstract.Events;
-using Xui.DevKit.UI.Design;
+using Xui.ToolKit.UI.Design;
 using Xui.Runtime.Software.Actual;
 using Xui.Runtime.Software.Font;
 using Xui.Middleware.EmulatorLegacy.Devices;
 using Microsoft.Extensions.DependencyInjection;
-using Xui.Apps.TestApp;
+using Xui.Apps.DemoApp;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
-using Xui.DevKit.UI.Widgets;
+using Xui.ToolKit.UI.Widgets;
 using Xui.Runtime.Test;
 
 namespace Xui.Tests.Integration.DesignSystem;
@@ -520,7 +520,7 @@ public partial class DesignSystemMenuTest
     {
         using var scene = new Scene();
         var mobile = scene.Find("DesignSystem.Mobile");
-        Assert.True(mobile.TryFindParent<Xui.DevKit.UI.Mobile.Navigation.NavigationView>(out var navigation));
+        Assert.True(mobile.TryFindParent<Xui.ToolKit.UI.Mobile.Navigation.NavigationView>(out var navigation));
         var start = mobile.Parent!.LocalToGlobal(new Point(mobile.Frame.Left + 10, mobile.Frame.Top + 100));
         scene.App.PointerDown(start);
         scene.Advance(16);

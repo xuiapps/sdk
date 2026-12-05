@@ -1,29 +1,5 @@
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
-  "metadata": [
-    {
-      "src": [
-        {
-          "src": ".",
-          "files": [
-            "Xui/Core/Core/Xui.Core.csproj",
-            "Xui/Core/Core.DI/Xui.Core.DI.csproj",
-            "Xui/Core/Fonts/Xui.Core.Fonts.csproj",
-            "Xui/Middleware/EmulatorLegacy/Xui.Middleware.EmulatorLegacy.csproj",
-            "Xui/Runtime/Android/Android.csproj",
-            "Xui/Runtime/Browser/Browser.csproj",
-            "Xui/Runtime/IOS/IOS.csproj",
-            "Xui/Runtime/MacOS/MacOS.csproj",
-            "Xui/Runtime/Software/Xui.Runtime.Software.csproj",
-            "Xui/Runtime/Windows/Windows.csproj"
-          ]
-        }
-      ],
-      "output": "www/api",
-      "namespaceLayout": "nested",
-      "allowCompilationErrors": true
-    }
-  ],
   "build": {
     "content": [
       {
@@ -34,16 +10,16 @@
       {
         "files": ["toc.yml", "docs/**/*.{md,yml}"],
         "src": "www"
-      },
-      {
-        "files": ["api/**/*.{md,yml}"],
-        "src": "www"
       }
     ],
     "resource": [
       {
         "files": ["**"],
-        "src": "www/index"
+        "src": "Xui/Docs/Pages"
+      },
+      {
+        "files": ["**"],
+        "src": "Xui/Docs/Assets"
       },
       {
         "files": ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "LICENSE.txt"],

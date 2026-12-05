@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-# Build a directly installable TestApp APK. Optional overrides use standard SDK variables.
+# Build a directly installable DemoApp APK. Optional overrides use standard SDK variables.
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 configuration=${1:-Debug}
 if [ "$#" -gt 0 ]; then shift; fi
@@ -21,7 +21,7 @@ if [ -z "$ndk" ]; then
   done
 fi
 if [ -z "$ndk" ]; then echo 'Install an Android NDK or set ANDROID_NDK_HOME.' >&2; exit 1; fi
-dotnet build "$root/Xui/Apps/TestApp/TestApp.Mobile.csproj" -f net10.0-android \
+dotnet build "$root/Xui/Apps/DemoApp/DemoApp.Mobile.csproj" -f net10.0-android \
   -c "$configuration" -p:RuntimeIdentifier=android-arm64 -p:EmbedAssembliesIntoApk=true \
   "-p:JavaSdkDirectory=$jdk" "-p:AndroidSdkDirectory=$sdk" "-p:AndroidNdkDirectory=$ndk" \
   -m:1 -nr:false "$@"

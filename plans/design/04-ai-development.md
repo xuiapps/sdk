@@ -81,7 +81,7 @@ The target is **80% of a feature implemented correctly on the first AI pass**.
 | `plans/` folder convention established | ✅ | DI, GPU, design-system, and now design/ plans |
 | Hot-reload support | 🟡 Partial | `IHotReload` interface exists; platform bindings in progress |
 | Natural-language test specs | 🟡 Partial | Component tests exist; prose acceptance criteria being added |
-| Example apps covering key patterns | 🟡 Partial | ClockApp, LoadTestApp, TestApp; BlankApp for playground |
+| Example apps covering key patterns | 🟡 Partial | DemoApp with clock and rendering-load examples; BlankApp for playground |
 
 ---
 

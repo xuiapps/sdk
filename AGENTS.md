@@ -16,6 +16,7 @@ this file:
 - `Xui/Tests/AGENTS.md` — test-layer selection, deterministic harnesses, and
   snapshot handling.
 - `Xui/Apps/AGENTS.md` — shared app sources and platform project composition.
+- `Xui/Docs/AGENTS.md` — article authoring, compiled examples, navigation, and Markdown for AI readers.
 - `www/AGENTS.md` — authored documentation, generated assets, and DocFX.
 
 ## Architecture
@@ -119,42 +120,40 @@ Supporting runtimes:
 - `Xui/Middleware/DevTools.Client/Xui.Middleware.DevTools.Client.csproj` —
   protocol client shared by E2E infrastructure and the MCP server. This project
   exists in the repository but is not currently listed in `Xui.sln`.
-- `Xui/DevKit/UI/Xui.DevKit.UI.csproj` — higher-level design-system primitives
+- `Xui/ToolKit/UI/Xui.ToolKit.UI.csproj` — higher-level design-system primitives
   and widgets built on Core UI.
-- `Xui/DevKit/ThreeD/Xui.DevKit.ThreeD.csproj` — higher-level 3D development
-  helpers built on Core.
-- `Xui/DevKit/UI.Tests/Xui.DevKit.UI.Tests.csproj` and
-  `Xui/DevKit/ThreeD.Tests/Xui.DevKit.ThreeD.Tests.csproj` — their xUnit tests.
+- `Xui/ToolKit/UI.Tests/Xui.ToolKit.UI.Tests.csproj` — UI library tests.
 
 ### Test projects
 
 - `Xui/Tests/Component/Xui.Tests.Component.csproj` — component and rendering
-  tests using Core, TestApp, DevKit UI, and the Software runtime; includes SVG
+  tests using Core, DemoApp, ToolKit UI, and the Software runtime; includes SVG
   and image snapshots.
-- `Xui/Tests/Integration/Xui.Tests.Integration.csproj` — deterministic TestApp
+- `Xui/Tests/Integration/Xui.Tests.Integration.csproj` — deterministic DemoApp
   scenarios driven through `Xui.Runtime.Test`, including desktop and emulated
   device variants. Expected SVGs live beside scenario README files.
-- `Xui/Tests/E2E/Xui.Tests.E2E.csproj` — drives a real TestApp process through
+- `Xui/Tests/E2E/Xui.Tests.E2E.csproj` — drives a real DemoApp process through
   `Xui.Runtime.E2E` and DevTools.
 - `Xui/Tests/Memory/Xui.Tests.Memory.csproj` — isolated allocation regressions,
   stdio subprocess checks, and opt-in native frame profiling.
-- `Xui/Tests/Docs/Xui.Tests.Docs.csproj` — generates SVG figures used by the
-  documentation.
+- `Xui/Tests/Docs/Xui.Tests.Docs.csproj` — documentation builder tests for Markdown,
+  navigation, API outlines, LLM indexes, and embedded demos; also generates SVG figures.
+- `Xui/Tests/Templates/Xui.Tests.Templates.csproj` — packs and installs the starter
+  template, verifies name substitution, and builds generated apps from packages.
+  See its README for platform selection, generated-folder cleanup, and launching.
+
+- `Xui/Docs/Xui.Docs.csproj` — static homepage and Markdown guide builder with a
+  local preview server. See its README for article folders and shared layouts.
 
 ### Apps
 
 Apps share source within each app directory and select runtime references through
 their local `.targets` files.
 
-- `Xui/Apps/BlankApp` — minimal playground, with Desktop, Emulator, Browser, and
+- `Xui/Apps/BlankApp` — minimal navigation starter and template source, with Desktop, Emulator, Browser, and
   Mobile project variants.
-- `Xui/Apps/TestApp` — framework feature and interaction test bed, with Desktop,
-  Emulator, and Mobile variants. Component and integration tests reuse it.
-- `Xui/Apps/LoadTestApp` — scrolling/rendering load and performance test app,
-  with Desktop, Emulator, Browser, and Mobile variants.
-- `Xui/Apps/ClockApp` — low-level window/render-loop example for desktop.
-- `Xui/Apps/XuiSDK` — SDK/design exploration app with Desktop, Emulator, and
-  Mobile variants.
+- `Xui/Apps/DemoApp` — framework feature and interaction test bed, with Desktop,
+  Emulator, Browser, and Mobile variants. Component and integration tests reuse it.
 
 Desktop projects select Windows or macOS from the host OS. Emulator projects add
 the Emulator middleware over that desktop runtime. Mobile projects target Android
@@ -163,9 +162,9 @@ Debug desktop variants can insert DevTools middleware.
 
 ### Utilities and ancillary tools
 
-- `Xui/Utils/Templates/Xui.Templates.csproj` — package containing Xui project
-  templates. Projects below `content/` are template payloads, not solution
-  projects.
+- `Xui/Utils/Templates/Xui.Templates.csproj` — package staging the maintained BlankApp sources as
+  `dotnet new xui`. Files below `content/` are template-specific host recipes,
+  not solution projects. `Xui/Tests/Templates` verifies the packed output.
 - `Xui/Utils/AllocationProfiler` — opt-in C++ CLR profiler for exact scoped
   allocation stacks and portable-PDB memory test snapshots.
 - `Xui/Utils/MCP/Xui.MCP.csproj` — stdio MCP server that starts or connects to

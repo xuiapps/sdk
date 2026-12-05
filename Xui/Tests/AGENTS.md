@@ -7,12 +7,11 @@ repository-root `AGENTS.md` first.
 
 - Core unit tests: `Xui/Core/Core.Tests`. Use for math, curves, layout algorithms,
   event logic, GPU types/IR/backends, and other isolated framework behavior.
-- DevKit unit tests: `Xui/DevKit/UI.Tests` and `Xui/DevKit/ThreeD.Tests`. Use for
-  their corresponding higher-level libraries.
+- ToolKit unit tests: `Xui/ToolKit/UI.Tests`. Use for shared controls and design tokens.
 - Component tests: `Xui/Tests/Component`. Render an individual view or component
   deterministically, typically through `SvgDrawingContext`, and compare SVG or
   image output.
-- Integration tests: `Xui/Tests/Integration`. Boot the real TestApp application
+- Integration tests: `Xui/Tests/Integration`. Boot the real DemoApp application
   through `TestSinglePageApp`, drive input/animation synchronously, and compare
   multi-step scenarios without an OS window.
 - Design system suite: `Xui/Tests/Integration/DesignSystem`, within the Integration
@@ -25,8 +24,15 @@ repository-root `AGENTS.md` first.
 - Memory tests: `Xui/Tests/Memory`. Owns allocation budgets moved out of Core,
   Component and Integration, subprocess stdio protocol checks, and opt-in native
   desktop/emulator frame profiling. See its README for measured boundaries.
-- Docs generators: `Xui/Tests/Docs`. These xUnit methods generate committed
-  documentation figures; they are not visual-regression assertions.
+- Templates: `Xui/Tests/Templates`. Packs the actual starter, generates simple,
+  dotted, and hyphenated app names into ignored `Apps/`, then builds selected
+  platform targets from local NuGet packages. This suite cleans its Apps/ and
+  Artifacts/ folders; stop generated apps before running it. See its README for
+  mobile toolchain selection and launch commands.
+- Docs: `Xui/Tests/Docs`. `Builder/` verifies Markdown output, navigation, API
+  outlines, LLM indexes, and embedded demo snippets/rendering. The legacy
+  `Canvas/` methods generate committed documentation figures; those generators
+  are not visual-regression assertions.
 
 Prefer unit or component coverage over integration, and integration over E2E,
 unless the lower layer cannot observe the behavior under test.
@@ -57,7 +63,7 @@ Committed baselines are part of the test:
   device-specific `Scenarios.Emulator.*` directory. Each scenario contains
   numbered SVG baselines and a `README.md`.
 - Integration mismatches produce `*.DIFF.svg` and `README.DIFF.md`.
-- E2E diagnostics are written under `Xui/Tests/E2E/TestApp/TestResults`.
+- E2E diagnostics are written under `Xui/Tests/E2E/DemoApp/TestResults`.
 - Documentation figures are generated into `www/docs/img`.
 
 Never accept or overwrite a baseline merely to make a test pass:
@@ -81,7 +87,7 @@ the test that owns it.
 - Locate views through stable IDs or typed hierarchy queries. Prefer the harness
   overloads that target a view center for pointer input.
 - Advance animations through `AnimationFrame`; avoid `Task.Delay`.
-- A change to TestApp navigation, IDs, layout, safe areas, text metrics, focus,
+- A change to DemoApp navigation, IDs, layout, safe areas, text metrics, focus,
   or input may legitimately affect multiple scenario sets. Review all of them.
 
 ### Targeting elements and gestures
@@ -140,8 +146,7 @@ Run focused suites from the repository root:
 
 ```sh
 dotnet test Xui/Core/Core.Tests/Xui.Core.Tests.csproj
-dotnet test Xui/DevKit/UI.Tests/Xui.DevKit.UI.Tests.csproj
-dotnet test Xui/DevKit/ThreeD.Tests/Xui.DevKit.ThreeD.Tests.csproj
+dotnet test Xui/ToolKit/UI.Tests/Xui.ToolKit.UI.Tests.csproj
 dotnet test Xui/Tests/Component/Xui.Tests.Component.csproj
 dotnet test Xui/Tests/Integration/Xui.Tests.Integration.csproj
 dotnet test Xui/Tests/E2E/Xui.Tests.E2E.csproj

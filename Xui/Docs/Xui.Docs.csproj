@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile the exact DemoApp view sources for deterministic preview rendering. -->
+    <ProjectReference Include="../Core/Core/Xui.Core.csproj" />
+    <ProjectReference Include="../Core/Fonts/Xui.Core.Fonts.csproj" />
+    <ProjectReference Include="../Core/Core.DI/Xui.Core.DI.csproj" />
+    <ProjectReference Include="../ToolKit/UI/Xui.ToolKit.UI.csproj" />
+    <ProjectReference Include="../Runtime/Test/Xui.Runtime.Test.csproj" />
+    <ProjectReference Include="../CompileTime/Xui.CompileTime.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Runtime/Software/Xui.Runtime.Software.csproj" />
+    <Compile Include="../Apps/DemoApp/Docs/**/*.cs" Link="DemoSources/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Apps/DemoApp/Docs/**/*.cs" LogicalName="SnippetSources/Xui/Apps/DemoApp/Docs/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Content/**/*.cs" LogicalName="SnippetSources/Xui/Docs/Content/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Tests/Docs/Examples/*.cs" LogicalName="SnippetSources/Xui/Tests/Docs/Examples/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Apps/DemoApp/Pages/ThreeD/Tests/GpuHardwareCubeTest/GpuHardwareCubeTest.cs" LogicalName="SnippetSources/Xui/Apps/DemoApp/Pages/ThreeD/Tests/GpuHardwareCubeTest/GpuHardwareCubeTest.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageReference Include="Microsoft.Build.Framework" Version="17.11.31" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.0.0" />
+    <Content Include="api-projects.json" CopyToOutputDirectory="Always" />
+    <Content Include="Pages/**/*;Assets/**/*;Content/**/*;Layouts/**/*" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <Content Include="../Core/Fonts/Inter/Inter-Regular.ttf;../Core/Fonts/Inter/Inter-SemiBold.ttf;../Core/Fonts/Inter/LICENSE.txt"
+             Link="Assets/fonts/%(Filename)%(Extension)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <Watch Include="Pages/**/*;Assets/**/*;Content/**/*;Layouts/**/*;../Core/Fonts/Inter/*.ttf;../Core/Fonts/Inter/LICENSE.txt" />
+    <Watch Include="../Apps/DemoApp/Docs/**/*.cs" />
+    <Watch Include="api-projects.json;../Core/Core/**/*.cs;../Core/Core/*.csproj" Exclude="../Core/Core/bin/**;../Core/Core/obj/**" />
+    <Watch Include="../Core/Core.DI/**/*.cs;../Core/Core.DI/*.csproj;../ToolKit/UI/**/*.cs;../ToolKit/UI/*.csproj;../Middleware/Emulator/**/*.cs;../Middleware/Emulator/*.csproj;../Runtime/**/*.cs;../Runtime/**/*.csproj;../Runtime/**/*.targets"
+           Exclude="../Core/Core.DI/**/bin/**;../Core/Core.DI/**/obj/**;../ToolKit/UI/**/bin/**;../ToolKit/UI/**/obj/**;../Middleware/Emulator/**/bin/**;../Middleware/Emulator/**/obj/**;../Runtime/**/bin/**;../Runtime/**/obj/**" />
+    <InternalsVisibleTo Include="Xui.Tests.Docs" />
+  </ItemGroup>
+
+  <!-- Remove deleted or renamed inputs before staging the current source files. -->
+  <Target Name="CleanSiteInputs" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(OutDir)Pages;$(OutDir)Assets;$(OutDir)Content;$(OutDir)Layouts" />
+  </Target>
+</Project>

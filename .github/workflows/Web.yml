@@ -30,7 +30,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install WASM AOT tools
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - name: Install WASM AOT tools and Android API reference packs
         shell: pwsh
         run: |
           # setup-dotnet installs an SDK; global.json selects it over newer runner SDKs.
@@ -40,13 +45,16 @@ jobs:
           }
           Write-Host "Selected .NET SDK: $sdkVersion"
           # The default interpreter build discovers no AOT workload to restore.
-          dotnet workload install wasm-tools
-          if ($LASTEXITCODE -ne 0) { throw "Installing wasm-tools failed." }
+          dotnet workload install wasm-tools android
+          if ($LASTEXITCODE -ne 0) { throw "Installing website workloads failed." }
 
       - name: Verify AOT workload before building docs
-        run: dotnet restore Xui/Apps/TestApp/TestApp.Browser.csproj -p:Configuration=Release -p:RunAOTCompilation=true -p:WasmStripILAfterAOT=true
+        run: dotnet restore Xui/Apps/DemoApp/DemoApp.Browser.csproj -p:Configuration=Release -p:RunAOTCompilation=true -p:WasmStripILAfterAOT=true
 
-      - name: Build docs and published WASM TestApp
+      - name: Test Markdown and API site generation
+        run: dotnet test Xui/Tests/Docs/Xui.Tests.Docs.csproj --configuration Release
+
+      - name: Build docs and published WASM DemoApp
         shell: pwsh
         run: ./tools/build-web.ps1
 
@@ -54,13 +62,13 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install TestApp browser tests
+      - name: Install DemoApp browser tests
         working-directory: Xui/Runtime/Browser/browser-tests
         run: |
           npm ci
           npx playwright install chromium --only-shell
 
-      - name: Test published AOT TestApp at /wasm/
+      - name: Test published AOT DemoApp at /wasm/
         working-directory: Xui/Runtime/Browser/browser-tests
         env:
           XUI_EXPECT_AOT: '1'
@@ -71,6 +79,10 @@ jobs:
         env:
           XUI_EXPECT_AOT: '1'
         run: npm run test:homepage -- "${{ github.workspace }}/_site"
+
+      - name: Test static documentation pages
+        working-directory: Xui/Runtime/Browser/browser-tests
+        run: npm run test:docs -- "${{ github.workspace }}/_site"
 
       - name: Upload browser diagnostics
         if: failure()

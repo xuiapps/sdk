@@ -4,7 +4,7 @@
 
 ### Implementation Details
 
-The OKLCH perceptual color space implementation in `Xui.DevKit.UI.Design.Oklch` uses the Oklab color space created by Björn Ottosson.
+The OKLCH perceptual color space implementation in `Xui.ToolKit.UI.Design.Oklch` uses the Oklab color space created by Björn Ottosson.
 
 **Implementation Date:** March 2026
 **Author:** Xui Development Team

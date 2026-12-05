@@ -13,7 +13,10 @@
       "Xui\\Middleware\\Emulator\\Xui.Middleware.Emulator.csproj",
       "Xui\\Middleware\\EmulatorLegacy\\Xui.Middleware.EmulatorLegacy.csproj",
       "Xui\\Utils\\Templates\\Xui.Templates.csproj",
-      "Xui\\Utils\\MCP\\Xui.MCP.csproj"
+      "Xui\\Utils\\MCP\\Xui.MCP.csproj",
+      "Xui\\ToolKit\\UI\\Xui.ToolKit.UI.csproj",
+      "Xui\\Middleware\\DevTools\\Xui.Middleware.DevTools.csproj",
+      "Xui\\Runtime\\Android\\Android.csproj"
     ]
   }
 }

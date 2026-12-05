@@ -214,7 +214,7 @@ public static partial class AppKit
 
         /// <summary>
         /// NOTE: The Delegate property is of type:
-        /// @property(weak) id<NSWindowDelegate> delegate;
+        /// <c>@property(weak) id&lt;NSWindowDelegate&gt; delegate;</c>
         /// </summary>
         public nint Delegate
         {

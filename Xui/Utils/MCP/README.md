@@ -68,7 +68,7 @@ When GitHub Copilot asks for tools or capabilities, mention:
 
 Once configured, you can ask GitHub Copilot to:
 
-- **Explore UI**: "Inspect the TestApp UI tree and describe the layout"
+- **Explore UI**: "Inspect the DemoApp UI tree and describe the layout"
 - **Test Interactions**: "Click the submit button and verify the response"
 - **Record Tests**: "Create a test that navigates through the app and validates each screen"
 - **Debug Issues**: "Start the BlankApp and check if there are any crashes in the logs"
@@ -79,7 +79,7 @@ Once configured, you can ask GitHub Copilot to:
 
 - **StartApp**: Launch a Xui app with DevTools enabled
   ```
-  StartApp(projectPath: "Xui/Apps/TestApp/TestApp.Desktop.csproj")
+  StartApp(projectPath: "Xui/Apps/DemoApp/DemoApp.Desktop.csproj")
   ```
 
 - **ConnectApp**: Connect to an already-running app by pipe name
@@ -182,7 +182,7 @@ dotnet build Xui/Utils/MCP/Xui.MCP.csproj
 
 Start a demo app with DevTools:
 ```bash
-dotnet run --project Xui/Apps/TestApp/TestApp.Desktop.csproj -c Debug
+dotnet run --project Xui/Apps/DemoApp/DemoApp.Desktop.csproj -c Debug
 ```
 
 In another terminal, start the MCP server and use the tools to interact with the app.

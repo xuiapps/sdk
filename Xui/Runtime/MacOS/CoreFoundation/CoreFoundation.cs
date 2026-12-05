@@ -43,6 +43,7 @@ public static partial class CoreFoundation
     /// <summary>
     /// Creates a CFStringRef from C# string.
     /// You need to manually release after use.
+    /// </summary>
     /// <exception cref="ObjCException"></exception>
     public static nint CFString(string? str)
     {

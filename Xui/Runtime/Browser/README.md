@@ -1,7 +1,7 @@
 # .NET browser runtime
 
 The browser host runs shared Xui app code on .NET 10 WebAssembly through the
-Blazor WebAssembly SDK. TestApp includes both the desktop gallery and the mobile
+Blazor WebAssembly SDK. DemoApp includes both the desktop gallery and the mobile
 emulator with its full catalogue. The published demo is at
 https://xuiapps.com/wasm/.
 
@@ -9,27 +9,27 @@ https://xuiapps.com/wasm/.
 
 ```sh
 dotnet workload install wasm-tools
-dotnet run --project Xui/Apps/TestApp/TestApp.Browser.csproj -c Release
+dotnet run --project Xui/Apps/DemoApp/DemoApp.Browser.csproj -c Release
 # Compile managed methods to WebAssembly and strip their compiled IL:
-dotnet publish Xui/Apps/TestApp/TestApp.Browser.csproj -c Release \
-  -p:RunAOTCompilation=true -p:WasmStripILAfterAOT=true -o artifacts/testapp-wasm
-python3 -m http.server 5083 --directory artifacts/testapp-wasm/wwwroot
+dotnet publish Xui/Apps/DemoApp/DemoApp.Browser.csproj -c Release \
+  -p:RunAOTCompilation=true -p:WasmStripILAfterAOT=true -o artifacts/demoapp-wasm
+python3 -m http.server 5083 --directory artifacts/demoapp-wasm/wwwroot
 ```
 
 Normal development uses the .NET interpreter/Jiterpreter. AOT is a publish-time
 option, still backed by .NET runtime services such as GC, metadata and interop.
 Desktop NativeAOT uses a separate compilation pipeline.
-The Instruments panel identifies the build mode. `BlankApp.Browser` and `LoadTestApp.Browser`
+The Instruments panel identifies the build mode. `BlankApp.Browser` and `DemoApp.Browser`
 use the same host assets and build imports.
 
 The host uses relative URLs and works under `/wasm/` without a server backend.
 Serve `.wasm` as `application/wasm` and JavaScript as `text/javascript`. The
 trailing slash matters when hosting below a directory. `tools/build-web.ps1`
-builds DocFX and the WASM TestApp and assembles the deployable `_site` directory.
+builds DocFX and the WASM DemoApp and assembles the deployable `_site` directory.
 
 ## Homepage and embedding
 
-TestApp accepts `?device=desktop` or `?device=phone`; the default remains the
+DemoApp accepts `?device=desktop` or `?device=phone`; the default remains the
 phone emulator for existing links. `WindowEmulatorPlatform` supplies desktop
 device identity while forwarding rendering, input and GPU services to the browser.
 The browser host owns the window frame and resizes it to its available area.
@@ -42,8 +42,18 @@ a Phone mode; `?device=desktop&emulator=1` opts back in for development.
 Add `&embed=1` to hide the standalone host controls and the phone emulator's
 settings toolbar. The homepage starts one iframe only after a visitor clicks
 Start, replaces it when switching devices, and pauses drawing while offscreen.
-Desktop previews scale to fit narrow screens; Open full size gives the app the
-entire browser viewport.
+The expanded homepage demo fills the browser viewport. Desktop content wraps
+down to 600 logical pixels before the iframe scales to fit narrower space.
+At that same width, `DesktopDemoShell` switches to an icon-only rail. Mouse hover
+animates a fly-out over a dimmed page; leaving it collapses the menu. A touch tap
+on an icon opens the menu and selects that page immediately. Tapping the backdrop
+or pressing Escape closes it. The compact rail and its fly-out share the same
+icon positions and row heights; group headings keep their space and fade with
+the labels as the menu expands or collapses. Wider
+windows always show the interactive expanded menu at one fixed width. Layout
+depends on window width, while hover handling uses the actual pointer type.
+Keep `DesktopDemoShell.CompactWidth` and the minimum width in `Docs/Assets/home.js`
+in sync.
 
 The same-origin embed protocol uses `postMessage`: the app emits
 `xui-demo-ready` after its first rendered frame and `xui-demo-error` on failure.
@@ -70,7 +80,7 @@ For CSS/HTML-only iteration, `dotnet tool run docfx -- build docfx.json` updates
 republishing the runtime. After changing the gallery, refresh its two real app
 screenshots with `npm run preview:gallery -- http://127.0.0.1:5086` from
 `Xui/Runtime/Browser/browser-tests`, then visually review the updated posters in
-`www/index` before committing them.
+`Xui/Docs/Assets` before committing them.
 
 ## Rendering and interop
 

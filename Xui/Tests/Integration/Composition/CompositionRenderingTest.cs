@@ -2,14 +2,14 @@ using Xui.Core.Canvas.Composition.Commands;
 using Xui.Core.Canvas.Composition;
 using System.Runtime.CompilerServices;
 using System.Xml.Linq;
-using Xui.Apps.TestApp;
+using Xui.Apps.DemoApp;
 using Xui.Core.Canvas.Composition.Graphics;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
-using Xui.DevKit.UI.Widgets;
+using Xui.ToolKit.UI.Widgets;
 using Xui.Runtime.Software.Actual;
 using Xui.Runtime.Test;
-using Xui.Tests.Integration.TestApp;
+using Xui.Tests.Integration.DemoApp;
 namespace Xui.Tests.Integration.Composition;
 
 public class CompositionRenderingTest
@@ -126,7 +126,7 @@ public class CompositionRenderingTest
         app.AnimationFrame(TimeSpan.Zero,TimeSpan.FromMilliseconds(16)); app.Render();
         Record();
         // The page is mostly offscreen, but its cached header must already contain its title.
-        var header = Nodes(scene.Root).Single(n => n.Options.Key is Xui.Apps.TestApp.Pages.MobileExampleHeader);
+        var header = Nodes(scene.Root).Single(n => n.Options.Key is Xui.Apps.DemoApp.Pages.MobileExampleHeader);
         using (var headerOutput = new MemoryStream())
         {
             using (var svg = new SvgDrawingContext((600, 1000), headerOutput, Xui.Core.Fonts.Inter.URIs, keepOpen: true))

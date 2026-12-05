@@ -1,8 +1,8 @@
 using System.Xml.Linq;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
-using Xui.DevKit.UI.Drawing;
-using Xui.DevKit.UI.Widgets;
+using Xui.ToolKit.UI.Drawing;
+using Xui.ToolKit.UI.Widgets;
 using Xui.Runtime.Software.Actual;
 
 namespace Xui.Tests.Component;

@@ -1314,7 +1314,7 @@ contrastRatio(fg, bg) = (L_lighter + 0.05) / (L_darker + 0.05)
 | **Phase 6** | Data visualization palette integration (chart series colors) |
 | **Phase 7** | Platform adapters expose `IDeviceInfo` (scale, pointer model, accessibility scale) |
 | **Phase 8** | SVG snapshot tests for each widget in all states using the Software renderer |
-| **Phase 9** | Demo app (TestApp) adopts design system; BlankApp shows system customization |
+| **Phase 9** | Demo app (DemoApp) adopts design system; BlankApp shows system customization |
 
 ---
 

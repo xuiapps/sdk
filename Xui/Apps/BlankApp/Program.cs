@@ -5,24 +5,19 @@ using Xui.Core.DI;
 
 #if BROWSER
 var browserHost = Microsoft.AspNetCore.Components.WebAssembly.Hosting.WebAssemblyHostBuilder.CreateDefault(args).Build();
-#if XUI_BROWSER_AOT
-await Xui.Runtime.Browser.Actual.BrowserPlatform.InitializeAsync(".NET 10 · AOT");
-#elif DEBUG
-await Xui.Runtime.Browser.Actual.BrowserPlatform.InitializeAsync(".NET 10 · interpreter · Debug");
-#else
-await Xui.Runtime.Browser.Actual.BrowserPlatform.InitializeAsync(".NET 10 · interpreter / Jiterpreter · Release");
-#endif
-#endif
-
-var exitCode = new HostBuilder()
-    .UseRuntime()
-    .ConfigureServices(config => config
-        .AddScoped<MainWindow>()
-        .AddScoped<Application>())
-    .Build()
-    .Run<Application>();
-
-#if BROWSER
+await Xui.Runtime.Browser.Actual.BrowserPlatform.InitializeAsync();
+AppBootstrap.Run();
 await browserHost.RunAsync();
+return 0;
+#elif !ANDROID
+return AppBootstrap.Run();
 #endif
-return exitCode;
+
+public static class AppBootstrap
+{
+    public static int Run() => new HostBuilder()
+        .UseRuntime()
+        .ConfigureServices(services => services.AddScoped<MainWindow>().AddScoped<Application>())
+        .Build()
+        .Run<Application>();
+}

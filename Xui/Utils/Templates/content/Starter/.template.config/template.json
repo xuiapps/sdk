@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "xuiapps",
+  "classifications": [
+    "Xui",
+    "Desktop",
+    "Mobile",
+    "Cross-platform"
+  ],
+  "identity": "Xui.Templates.App",
+  "name": "Xui App",
+  "shortName": "xui",
+  "description": "A small Xui app with shared pages, mobile navigation, and a desktop sidebar.",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "BlankApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "appNamespace": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "safe_namespace",
+      "replaces": "XuiStarterNamespace"
+    },
+    "appIdName": {
+      "type": "generated",
+      "generator": "regex",
+      "parameters": {
+        "source": "name",
+        "steps": [
+          {
+            "regex": "[^a-zA-Z0-9]",
+            "replacement": ""
+          },
+          {
+            "regex": "^",
+            "replacement": "com.xuiapps.app"
+          }
+        ]
+      }
+    },
+    "appId": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": {
+        "source": "appIdName",
+        "toLower": true
+      },
+      "replaces": "com.xuiapps.BlankApp"
+    },
+    "projectName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "XuiStarterProjectName"
+    }
+  }
+}

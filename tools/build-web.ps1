@@ -17,20 +17,22 @@ try {
             if (Test-Path $generated) { Remove-Item $generated -Recurse -Force }
         }
         Invoke-Checked dotnet @('test', 'Xui/Tests/Docs/Xui.Tests.Docs.csproj', '--configuration', 'Release')
-        Invoke-Checked dotnet @('tool', 'run', 'docfx', '--', 'metadata', 'docfx.json')
         Invoke-Checked dotnet @('tool', 'run', 'docfx', '--', 'build', 'docfx.json')
     }
     # Publish does not remove old fingerprinted assets. Clean its dedicated output
     # as well as the site copy so local rebuilds match a fresh CI deployment.
-    if (Test-Path 'artifacts/testapp-wasm') { Remove-Item 'artifacts/testapp-wasm' -Recurse -Force }
-    Invoke-Checked dotnet @('publish', 'Xui/Apps/TestApp/TestApp.Browser.csproj', '--configuration', 'Release',
-        '-p:RunAOTCompilation=true', '-p:WasmStripILAfterAOT=true', '--output', 'artifacts/testapp-wasm')
+    if (Test-Path 'artifacts/demoapp-wasm') { Remove-Item 'artifacts/demoapp-wasm' -Recurse -Force }
+    Invoke-Checked dotnet @('publish', 'Xui/Apps/DemoApp/DemoApp.Browser.csproj', '--configuration', 'Release',
+        '-p:RunAOTCompilation=true', '-p:WasmStripILAfterAOT=true', '--output', 'artifacts/demoapp-wasm')
 
     # Replace generated WASM output so obsolete fingerprinted files cannot survive.
     if (Test-Path '_site/wasm') { Remove-Item '_site/wasm' -Recurse -Force }
     New-Item -ItemType Directory -Force '_site/wasm' | Out-Null
-    Copy-Item 'artifacts/testapp-wasm/wwwroot/*' '_site/wasm' -Recurse -Force
-    # Preserve existing bookmarks to the former TestApp URL.
-    Set-Content '_site/wasm/testapp.html' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><title>Xui TestApp</title><a href="./">Open TestApp</a>'
+    Copy-Item 'artifacts/demoapp-wasm/wwwroot/*' '_site/wasm' -Recurse -Force
+    # Preserve existing bookmarks across the app rename.
+    foreach ($alias in @('demoapp.html', 'testapp.html')) {
+        Set-Content "_site/wasm/$alias" '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./"><title>Xui DemoApp</title><a href="./">Open DemoApp</a>'
+    }
     New-Item -ItemType File -Force '_site/.nojekyll' | Out-Null
+    Invoke-Checked dotnet @('run', '--project', 'Xui/Docs', '--configuration', 'Release', '--', 'pages', '_site')
 } finally { Pop-Location }
