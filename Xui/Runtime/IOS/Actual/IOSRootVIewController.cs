@@ -14,6 +14,7 @@ public class IOSRootViewController : UIViewController
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate nint StatusBarStyleCallback(nint self, nint sel);
 
+    [MonoPInvokeCallback(typeof(StatusBarStyleCallback))]
     private static nint PreferredStatusBarStyle(nint self, nint sel) =>
         Marshalling.Get<IOSRootViewController>(self).Window.Appearance switch
         {

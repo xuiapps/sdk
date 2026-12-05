@@ -30,6 +30,7 @@ public class IOSWindowRootView : UIView
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate nint HitCallback(nint self, nint sel, CGPoint point, nint evt);
 
+    [MonoPInvokeCallback(typeof(HitCallback))]
     private static nint HitTest(nint self, nint sel, CGPoint point, nint evt)
     {
         var super = new Super(self, UIView.Class);
@@ -44,15 +45,19 @@ public class IOSWindowRootView : UIView
     [DllImport(LibObjCLib, EntryPoint = "objc_msgSendSuper")]
     private static extern nint HitTestSuper(ref Super super, nint sel, CGPoint point, nint evt);
 
+    [MonoPInvokeCallback(typeof(IdSelCGRect_Void))]
     public static void DrawRect(nint self, nint sel, CGRect rect) =>
         Marshalling.Get<IOSWindowRootView>(self).DrawRect(rect);
+    [MonoPInvokeCallback(typeof(IdSel_Void))]
     
     public static void SafeAreaInsetsDidChange(nint self, nint sel) =>
         Marshalling.Get<IOSWindowRootView>(self).SafeAreaInsetsDidChange(sel);
 
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     public static void TraitCollectionDidChange(nint self, nint sel, nint previousTraits) =>
         Marshalling.Get<IOSWindowRootView>(self).TraitCollectionDidChange(sel, previousTraits);
 
+    [MonoPInvokeCallback(typeof(IdSel_Void))]
     public static void LayoutSubviews(nint self, nint sel) =>
         Marshalling.Get<IOSWindowRootView>(self).LayoutSubviews(sel);
     

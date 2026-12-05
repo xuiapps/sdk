@@ -75,6 +75,7 @@ internal sealed class IOSImageFactory : IImagePipeline, IDisposable
     private static readonly nint releaseCallbackPointer = Marshal.GetFunctionPointerForDelegate(releaseCallback);
     private static readonly Dictionary<nint, GCHandle> releaseHandles = new();
 
+    [MonoPInvokeCallback(typeof(DataProviderReleaseCallback))]
     private static void OnDataProviderRelease(nint info, nint data, nuint size)
     {
         lock (releaseHandles)

@@ -32,6 +32,7 @@ internal static partial class MetalKit
         internal void SetDrawableSize(Size pixels) => UIKit.CompositionNative.SetSize(this, SizeSel, new CGSize(pixels.Width, pixels.Height));
         internal void Draw() => ObjC.objc_msgSend(this, DrawSel);
         protected virtual void DrawFrame() { }
+        [MonoPInvokeCallback(typeof(IdSelCGRect_Void))]
         private static void DrawRect(nint self, nint sel, CGRect rect) => Marshalling.Get<MTKView>(self).DrawFrame();
     }
 

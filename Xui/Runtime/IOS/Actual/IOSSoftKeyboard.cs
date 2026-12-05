@@ -367,15 +367,25 @@ public sealed unsafe class IOSSoftKeyboard : UIView
     }
     private int Hit(CGPoint point) => Client?.GetTextPosition(WindowPoint(point), Window.TextMeasureContext) ?? 0;
 
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool CanBecome(nint self, nint sel) => K(self).Client is not null;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint NextResponderStatic(nint self, nint sel) => K(self).NextResponder;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint InputView(nint self, nint sel) => K(self).Window.RootView;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Zero(nint self, nint sel) => 0;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint KeyboardType(nint self, nint sel) => UITextInputTraits.KeyboardType(K(self).Client?.InputOptions ?? default);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint ReturnKeyType(nint self, nint sel) => UITextInputTraits.ReturnKeyType(K(self).Client?.InputOptions ?? default);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint ContentType(nint self, nint sel) => UITextInputTraits.ContentType(K(self).Client);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Capitalization(nint self, nint sel) => UITextInputTraits.Capitalization(K(self).Client);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Correction(nint self, nint sel) => UITextInputTraits.PlainText(K(self).Client) ? 0 : 1;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint AccessoryView(nint self, nint sel)
     {
         var k = K(self);
@@ -384,16 +394,27 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         k.accessory.Update(k.Client.CanPerformInputAction(TextInputAction.Previous), true);
         return k.accessory;
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void PreviousInput(nint self, nint sel, nint sender) => K(self).Client?.PerformInputAction(TextInputAction.Previous);
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void NextInput(nint self, nint sel, nint sender) => K(self).Client?.PerformInputAction(TextInputAction.Next);
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void DoneInput(nint self, nint sel, nint sender) => K(self).Client?.PerformInputAction(TextInputAction.Done);
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool Secure(nint self, nint sel) => K(self).Client?.IsPassword ?? false;
+    [MonoPInvokeCallback(typeof(IdSel_Bool))]
     private static bool HasText(nint self, nint sel) => K(self).Client?.HasText ?? false;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Beginning(nint self, nint sel) => K(self).Editor is null ? 0 : K(self).PositionAt(0);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint End(nint self, nint sel) => K(self).Editor is { } e ? K(self).PositionAt(e.Text.Length) : 0;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Selected(nint self, nint sel) => K(self).Editor is { } e ? K(self).NativeRangeOf(e.Selection) : 0;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Marked(nint self, nint sel) => K(self).Editor?.MarkedRange is { } r ? K(self).NativeRangeOf(r) : 0;
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint MarkedStyle(nint self, nint sel) => K(self).markedStyle;
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void SetMarkedStyle(nint self, nint sel, nint value)
     {
         var k = K(self);
@@ -401,6 +422,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         if (k.markedStyle != 0) CFRelease(k.markedStyle);
         k.markedStyle = value;
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void Insert(nint self, nint sel, nint text)
     {
         var k = K(self);
@@ -421,12 +443,14 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         try { k.Editor?.Insert(value); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(IdSel_Void))]
     private static void Delete(nint self, nint sel)
     {
         var k = K(self); k.nativeEdit = true;
         try { k.Editor?.DeleteBackward(); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void SetSelected(nint self, nint sel, nint range)
     {
         var k = K(self);
@@ -436,6 +460,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         try { k.Editor!.Selection = k.selectionDrag.ConstrainSelection(k.Editor, r); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Id))]
     private static nint TextInRange(nint self, nint sel, nint range)
     {
         var k = K(self);
@@ -443,6 +468,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         // UITextInput must see real text even for secure entry; UIKit enforces its secure traits.
         return objc_msgSend_retIntPtr(CoreFoundation.CFString(k.Editor!.Text.AsSpan(r.Start, r.Length)), AutoreleaseSel);
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Void))]
     private static void Replace(nint self, nint sel, nint range, nint text)
     {
         var k = K(self);
@@ -451,6 +477,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         try { k.Editor!.Replace(r, CFStringRef.Marshal(text) ?? string.Empty); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(MarkedArg))]
     private static void SetMarked(nint self, nint sel, nint text, NativeRange range)
     {
         var k = K(self); var value = text == 0 ? string.Empty : CFStringRef.Marshal(text) ?? string.Empty;
@@ -460,18 +487,21 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         try { k.Editor?.SetMarkedText(value, new(start, end)); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(IdSel_Void))]
     private static void Unmark(nint self, nint sel)
     {
         var k = K(self); k.nativeEdit = true;
         try { k.Editor?.UnmarkText(); }
         finally { k.nativeEdit = false; }
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint MakeRange(nint self, nint sel, nint a, nint b)
     {
         var k = K(self);
         return k.ReadPosition(a, out int start) && k.ReadPosition(b, out int end)
             ? Range(k.session, Math.Min(start, end), Math.Max(start, end)) : 0;
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint OffsetPosition(nint self, nint sel, nint position, nint offset)
     {
         var k = K(self);
@@ -479,6 +509,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         // UITextInput offsets are UTF-16, not grapheme counts. Selection normalizes boundaries.
         return k.PositionAt(index + (int)offset);
     }
+    [MonoPInvokeCallback(typeof(ThreeArgs))]
     private static nint DirectionPosition(nint self, nint sel, nint position, nint direction, nint offset)
     {
         var k = K(self);
@@ -495,29 +526,36 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         }
         return k.PositionAt(index);
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint Compare(nint self, nint sel, nint a, nint b)
     {
         var k = K(self); return k.ReadPosition(a, out int x) && k.ReadPosition(b, out int y) ? Math.Sign(x - y) : 0;
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint Offset(nint self, nint sel, nint a, nint b)
     {
         var k = K(self); return k.ReadPosition(a, out int x) && k.ReadPosition(b, out int y) ? y - x : 0;
     }
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint GetDelegate(nint self, nint sel)
     {
         nint value = objc_loadWeakRetained(K(self).delegateSlot);
         return value == 0 ? 0 : objc_msgSend_retIntPtr(value, AutoreleaseSel);
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void SetDelegate(nint self, nint sel, nint value) => objc_storeWeak(K(self).delegateSlot, value);
+    [MonoPInvokeCallback(typeof(IdSel_Id))]
     private static nint Tokenizer(nint self, nint sel)
     {
         var k = K(self); return k.tokenizer ??= new IOSTextTokenizer(k);
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint Farthest(nint self, nint sel, nint range, nint direction)
     {
         var k = K(self);
         return k.ReadRange(range, out var r) ? k.PositionAt(direction is 3 or 4 ? r.Start : r.End) : 0;
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint Extend(nint self, nint sel, nint position, nint direction)
     {
         var k = K(self);
@@ -525,12 +563,16 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         return direction is 3 or 4 ? Range(k.session, k.Editor!.Previous(index), index)
             : Range(k.session, index, k.Editor!.Next(index));
     }
+    [MonoPInvokeCallback(typeof(IdSelIdId_Id))]
     private static nint WritingDirection(nint self, nint sel, nint position, nint direction) => 0;
+    [MonoPInvokeCallback(typeof(IdSelIdId_Void))]
     private static void SetWritingDirection(nint self, nint sel, nint direction, nint range) { } // Fixed LTR, matching canvas layout.
+    [MonoPInvokeCallback(typeof(RectArg))]
     private static CGRect CaretRect(nint self, nint sel, nint position)
     {
         var k = K(self); return k.ReadPosition(position, out int index) ? k.NativeCaret(index) : default;
     }
+    [MonoPInvokeCallback(typeof(RectArg))]
     private static CGRect RangeRect(nint self, nint sel, nint range)
     {
         var k = K(self);
@@ -542,6 +584,7 @@ public sealed unsafe class IOSSoftKeyboard : UIView
         var end = k.NativeCaret(r.End);
         return new(start.Origin.X, start.Origin.Y, end.Origin.X - start.Origin.X, start.Size.Height);
     }
+    [MonoPInvokeCallback(typeof(IdSelId_Id))]
     private static nint SelectionRects(nint self, nint sel, nint range)
     {
         var k = K(self);
@@ -549,23 +592,27 @@ public sealed unsafe class IOSSoftKeyboard : UIView
             ? objc_msgSend_retIntPtr(ArrayClass, ArrayObjectSel, SelectionRect(RangeRect(self, sel, range)))
             : objc_msgSend_retIntPtr(ArrayClass, ArraySel);
     }
+    [MonoPInvokeCallback(typeof(PointArg))]
     private static nint Closest(nint self, nint sel, CGPoint point)
     {
         // UIKit also hit-tests the stationary endpoint while dragging. Geometry
         // queries must stay independent of the drag; clamp only in SetSelected.
         var k = K(self); return k.Editor is null ? 0 : k.PositionAt(k.Hit(point));
     }
+    [MonoPInvokeCallback(typeof(PointRangeArg))]
     private static nint ClosestInRange(nint self, nint sel, CGPoint point, nint range)
     {
         var k = K(self);
         if (!k.ReadRange(range, out var r)) return 0;
         return k.PositionAt(Math.Clamp(k.Hit(point), r.Start, r.End));
     }
+    [MonoPInvokeCallback(typeof(PointArg))]
     private static nint CharacterAtPoint(nint self, nint sel, CGPoint point)
     {
         var k = K(self); if (k.Editor is null) return 0;
         int index = k.Hit(point); return Range(k.session, index, k.Editor.Next(index));
     }
+    [MonoPInvokeCallback(typeof(InteractionPoint))]
     private static bool InteractionShouldBegin(nint self, nint sel, nint interaction, CGPoint point)
     {
         var k = K(self);

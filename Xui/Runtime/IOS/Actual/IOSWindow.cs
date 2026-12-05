@@ -26,12 +26,15 @@ public class IOSWindow : UIWindow, Xui.Core.Actual.IWindow, Xui.Core.Actual.ISta
         .AddMethod("vibrationApplicationInactive:", VibrationApplicationInactive)
         .Register();
 
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     public static void SendEvent(nint self, nint sel, nint uiEvent) =>
         Marshalling.Get<IOSWindow>(self).SendEvent(new UIEventRef(uiEvent));
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     
     public static void AnimationFrame(nint self, nint sel, nint caDisplayLink) =>
         Marshalling.Get<IOSWindow>(self).AnimationFrame(caDisplayLink);
 
+    [MonoPInvokeCallback(typeof(IdSelId_Void))]
     private static void VibrationApplicationInactive(nint self, nint sel, nint notification) =>
         Marshalling.Get<IOSWindow>(self).vibration?.Stop();
     
@@ -61,6 +64,7 @@ public class IOSWindow : UIWindow, Xui.Core.Actual.IWindow, Xui.Core.Actual.ISta
     private readonly IOSHapticFeedback haptics = new();
     private IOSVibration? vibration;
     private nint notificationCenter;
+    private bool isShown;
 
     bool Xui.Core.Actual.ITextMagnifier.IsSupported => UITextLoupeSessionPtr.IsSupported;
 
@@ -79,7 +83,14 @@ public class IOSWindow : UIWindow, Xui.Core.Actual.IWindow, Xui.Core.Actual.ISta
     public ITextMeasureContext TextMeasureContext =>
         this.textMeasureContext ??= new IOSTextMeasureContext(fontSource);
 
-    public IOSWindow(Xui.Core.Abstract.IWindow @abstract, IServiceProvider nextServiceProvider) : base(Class.New())
+    private static nint CreateNativeWindow()
+    {
+        var scene = IOSApplicationDelegate.Current?.ConnectedScene ?? 0;
+        return scene == 0 ? Class.New() : ObjC.objc_msgSend_retIntPtr(
+            Class.Alloc(), new Sel("initWithWindowScene:"), scene);
+    }
+
+    public IOSWindow(Xui.Core.Abstract.IWindow @abstract, IServiceProvider nextServiceProvider) : base(CreateNativeWindow())
     {
         this.Abstract = @abstract;
         this.NextServiceProvider = nextServiceProvider;
@@ -116,6 +127,7 @@ public class IOSWindow : UIWindow, Xui.Core.Actual.IWindow, Xui.Core.Actual.ISta
         this.displayLink.PreferredFrameRateRange = new CADisplayLink.FrameRateRange(
             maximumFramesPerSecond, maximumFramesPerSecond, maximumFramesPerSecond);
         this.displayLink.AddToRunLoopForMode(NSRunLoop.MainRunLoop, NSRunLoop.Mode.Common);
+        IOSApplicationDelegate.Current?.AddWindow(this);
     }
 
     private bool requireKeyboard;
@@ -327,10 +339,41 @@ public class IOSWindow : UIWindow, Xui.Core.Actual.IWindow, Xui.Core.Actual.ISta
         this.RootView.SetNeedsDisplay();
     }
 
-    void Xui.Core.Actual.IWindow.Show() => this.MakeKeyAndVisible();
+    void Xui.Core.Actual.IWindow.Show()
+    {
+        isShown = true;
+        MakeKeyAndVisible();
+    }
+
+    internal void ConnectScene(nint scene)
+    {
+        ObjC.objc_msgSend(this, new Sel("setWindowScene:"), scene);
+        if (isShown) MakeKeyAndVisible();
+        Invalidate();
+    }
+
+    internal void DisconnectScene()
+    {
+        SetSceneActive(false);
+        ObjC.objc_msgSend(this, new Sel("setHidden:"), true);
+        ObjC.objc_msgSend(this, new Sel("setWindowScene:"), (nint)0);
+    }
+
+    internal void SetSceneActive(bool active)
+    {
+        ObjC.objc_msgSend(displayLink, new Sel("setPaused:"), !active);
+        if (active) Invalidate();
+        else
+        {
+            vibration?.Stop();
+            textLoupe.Dispose();
+        }
+    }
 
     void Xui.Core.Actual.IWindow.Close()
     {
+        IOSApplicationDelegate.Current?.RemoveWindow(this);
+        isShown = false;
         RequireKeyboard = false;
         SoftKeyboard.Close();
         textLoupe.Dispose();

@@ -135,12 +135,16 @@ jobs:
           XUI_TEMPLATE_PACKAGES: ${{ github.workspace }}/packages
           XUI_TEMPLATE_TARGETS: Desktop,Emulator,IOS
         run: dotnet test Xui/Tests/Templates/Xui.Tests.Templates.csproj --logger "console;verbosity=normal"
+      - name: Launch the packaged iOS starter
+        run: dotnet run --file Xui/Tests/Templates/SmokeIOS.cs
       - name: Upload template test logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: template-tests-apple
-          path: Xui/Tests/Templates/Artifacts/*.log
+          path: |
+            Xui/Tests/Templates/Artifacts/*.log
+            Xui/Tests/Templates/Artifacts/ios-*.png
 
   publish:
     needs: [pack, pack-android, test-apple]

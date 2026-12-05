@@ -44,6 +44,11 @@ public sealed class TemplateTests(TemplateFixture fixture) : IClassFixture<Templ
         Assert.Contains("#if MACOS", platform);
         Assert.Contains("AddSingleton<IRuntime>", platform);
         Assert.Contains("public static class AppBootstrap", File.ReadAllText(Path.Combine(app, "Program.cs")));
+        var plist = XDocument.Load(Path.Combine(app, "Platforms/iOS/Info.plist"));
+        var sceneManifest = plist.Descendants("key").Single(key => key.Value == "UIApplicationSceneManifest").ElementsAfterSelf().First();
+        Assert.Equal("dict", sceneManifest.Name.LocalName);
+        var sceneDelegate = sceneManifest.Descendants("key").Single(key => key.Value == "UISceneDelegateClassName").ElementsAfterSelf().First();
+        Assert.Equal("XUIIOSSceneDelegate", sceneDelegate.Value);
     }
 
     [Theory]

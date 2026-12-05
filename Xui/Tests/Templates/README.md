@@ -75,8 +75,17 @@ dotnet run --file Xui/Tests/Templates/Run.cs -- --target IOS --device YOUR_SIMUL
 Browser serves at `http://localhost:5082`; override with `--url`. Desktop and emulator
 open native windows. Android needs a connected device or running emulator; iOS uses
 a simulator. Toolchain environment variables from the build also apply at launch.
-Tests compile apps automatically; launching windows or installing onto devices is
-always an explicit action.
+The build tests compile apps without launching them. Apple CI then runs the iOS
+simulator smoke check explicitly:
+
+```sh
+dotnet run --file Xui/Tests/Templates/SmokeIOS.cs
+```
+
+This check creates a temporary iPhone simulator on the newest installed iOS runtime,
+installs the packaged starter, checks that it survives startup and a background/foreground
+cycle, and saves logs and screenshots in `Artifacts/`. It deletes its simulator afterwards.
+Pass a built `.app` path to check a local host instead of the generated starter.
 
 The launcher is a .NET 10 file-based C# app using `Process.Start`; no shell script
 is required. It holds a lock so tests cannot clean a running app. The generated

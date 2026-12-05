@@ -96,7 +96,9 @@ public sealed class TemplateFixture : IDisposable
             args.AddRange(AndroidProperties());
         }
         if (target == "IOS")
-            args.AddRange(["-f", "net10.0-ios", "-p:TargetFrameworks=net10.0-ios", "-p:EnableCodeSigning=false",
+            // Keep the SDK's ad-hoc simulator signing; unsigned arm64 libraries
+            // can compile successfully but are killed by dyld at launch.
+            args.AddRange(["-f", "net10.0-ios", "-p:TargetFrameworks=net10.0-ios",
                 $"-p:RuntimeIdentifier=iossimulator-{(RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64")}"]);
         Run(Path.Combine(Apps, name), args.ToArray());
     }
