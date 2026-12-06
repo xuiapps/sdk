@@ -56,6 +56,22 @@ async function preview(page, source = 'Example1.cs') {
     assert.ok(!(await page.locator('body').innerText()).includes('Invalid player'));
     return view;
 }
+async function command(page, label) {
+    // Use the explicit Save command instead of the browser's save shortcut.
+    await page.keyboard.press('F1');
+    const input = page.locator('.quick-input-widget input');
+    await input.waitFor({ state: 'visible' });
+    await input.fill('>' + label);
+    const item = page.locator('.quick-input-list a').filter({ hasText: new RegExp('^' + label + '$') });
+    await item.waitFor({ state: 'visible' });
+    const targetIndex = await item.evaluate(element => Number(element.closest('.monaco-list-row').dataset.index));
+    const selectedIndex = await page.locator('.quick-input-list .monaco-list-row.focused').evaluate(element => Number(element.dataset.index));
+    for (let step = 0; step < Math.abs(targetIndex - selectedIndex); step++)
+        await page.keyboard.press(targetIndex > selectedIndex ? 'ArrowDown' : 'ArrowUp');
+    assert.equal(await page.locator('.quick-input-list .monaco-list-row.focused a.label-name').textContent(), label);
+    await page.keyboard.press('Enter');
+    await input.waitFor({ state: 'hidden' });
+}
 try {
     for (const prefix of ['/playground/', '/sdk/playground/']) {
         const page = await newPage();
@@ -95,23 +111,20 @@ try {
             // Focus the editor's accessible input without scrolling its virtual
             // line layer (which extends outside the visible viewport).
             await page.locator('.monaco-editor [role="textbox"]').first().focus();
-            await page.keyboard.press('ControlOrMeta+f');
-            await page.keyboard.insertText('Hello, Canvas!');
+            // Code OSS chooses keybindings from the browser's user agent.
+            // Windows WebKit reports Macintosh, whereas ControlOrMeta uses
+            // the Playwright host OS and sends the wrong modifier in CI.
+            const modifier = await page.evaluate(() => navigator.userAgent.includes('Macintosh') ? 'Meta' : 'Control');
+            await page.keyboard.press(modifier + '+f');
+            const findInput = page.locator('.find-widget textarea[aria-label="Find"]');
+            await findInput.waitFor({ state: 'visible' });
+            await findInput.fill('Hello, Canvas!');
+            await page.waitForFunction(() => document.querySelector('.find-widget .matchesCount')?.textContent === '1 of 1');
             await page.keyboard.press('Escape');
+            assert.ok(await page.locator('.monaco-editor [role="textbox"]').first().evaluate(element => element === document.activeElement),
+                'Closing Find must return focus to the source editor before replacing the selected match');
             await page.keyboard.insertText('Hello from Pages!');
-            if (browserName === 'webkit') {
-                // Invoke the editor's explicit Save command so this test does
-                // not depend on WebKit's handling of browser save shortcuts.
-                await page.keyboard.press('F1');
-                await page.keyboard.insertText('File: Save');
-                const save = page.locator('.quick-input-list a').filter({ hasText: /^File: Save$/ });
-                await save.waitFor();
-                const targetIndex = await save.evaluate(element => Number(element.closest('.monaco-list-row').dataset.index));
-                const selectedIndex = await page.locator('.quick-input-list .monaco-list-row.focused').evaluate(element => Number(element.dataset.index));
-                for (let step = 0; step < Math.abs(targetIndex - selectedIndex); step++)
-                    await page.keyboard.press(targetIndex > selectedIndex ? 'ArrowDown' : 'ArrowUp');
-                await page.keyboard.press('Enter');
-            } else await page.keyboard.press('ControlOrMeta+s');
+            await command(page, 'File: Save');
             await view.waitForFunction(() => states.includes('compiling') && ['running', 'error', 'compile-error'].includes(states.at(-1)), null, { timeout: 30000 });
             assert.equal(await view.locator('#status').textContent(), 'running', await view.locator('#errors').textContent());
             const key = `xui.playground.v1:${prefix}:demos/canvas/fundamentals/example1:${config.sources[0]}`;
