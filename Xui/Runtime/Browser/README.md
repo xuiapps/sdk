@@ -93,7 +93,10 @@ enters Xui's normal window dispatch and mobile emulator routing.
 GPU surfaces use WebGL 2 with generated GLSL shaders, retained framebuffer targets,
 vertex/uniform buffers and texture uploads. Presentation blits to an offscreen
 canvas and composites in Canvas draw order without CPU readback. Explicit GPU
-readback remains available. The host tries to create a WebGL context and accepts
+readback remains available. Image uploads and GPU presentation use
+`OffscreenCanvas` when available, or a detached HTML canvas otherwise. These
+operations run on the window thread and do not require worker canvas support.
+The host tries to create a WebGL context and accepts
 success; it does not inspect GPU vendor strings or reject browser-selected drivers.
 When creation fails, `ICompositionContext.GpuSurface(..., out failure)` reports
 `GpuSurfaceFailure.NotSupported` and the cube displays “Not supported on this device”.
@@ -116,7 +119,7 @@ npm run perf -- http://127.0.0.1:5083/
 ```
 
 The smoke test mounts published output at `/wasm/` and checks startup, canvas
-navigation, text input, WebGL rendering/resource disposal and unavailable-WebGL
+navigation, text input, WebGL rendering/resource disposal with both canvas types, and unavailable-WebGL
 behavior. `XUI_EXPECT_AOT=1` additionally requires the AOT build label. Screenshots
 are written to ignored `browser-tests/artifacts/`. Set
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chrome executable.

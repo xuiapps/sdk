@@ -1,5 +1,6 @@
 import { createPlayer } from './canvas-player.js';
 import { createGpuHost } from './webgl.js';
+import { createCanvasSurface } from './canvas-surface.js';
 
 const gpu = createGpuHost();
 export function gpuInvoke(...args) { return gpu.invoke(...args); }
@@ -86,7 +87,7 @@ export function uploadImage(id, width, height, pixels) {
     for (let i = 0; i < bytes.length; i += 4) {
         const blue = bytes[i]; bytes[i] = bytes[i + 2]; bytes[i + 2] = blue;
     }
-    const source = new OffscreenCanvas(width, height);
+    const source = createCanvasSurface(width, height);
     source.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0);
     images.set(id, { source });
 }

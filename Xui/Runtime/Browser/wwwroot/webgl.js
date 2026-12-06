@@ -1,4 +1,6 @@
 // Adapted from the compiler browser GPU acceptance host. Upload views never escape a call.
+import { createCanvasSurface } from './canvas-surface.js';
+
 export function createGpuHost() {
     const recordOnly = false;
     let scratch = new Uint8Array(4096), renderer = "unavailable";
@@ -35,7 +37,7 @@ export function createGpuHost() {
     function invoke(op,handle,a,b,c,d,text) {
         if(op===0) {
             let canvas=null,gl=null;
-            if(!recordOnly){canvas=new OffscreenCanvas(1,1);gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!gl)return 0;
+            if(!recordOnly){canvas=createCanvasSurface(1,1);gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});if(!gl)return 0;
                 renderer='WebGL 2';}
             return add({kind:'device',canvas,gl,programs:new Map()});
         }
