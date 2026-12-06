@@ -77,7 +77,7 @@ try {
         const page = await newPage();
         const networkErrors = [];
         const pageErrors = [];
-        page.on('pageerror', error => pageErrors.push(error.message));
+        page.on('pageerror', error => pageErrors.push(error.stack ?? error.message));
         page.on('response', response => { if (response.status() >= 400) networkErrors.push(`${response.status()} ${response.url()}`); });
         // Block public HTTP hosts: runtime/editor assets must all be bundled.
         await page.context().route('**/*', route => {

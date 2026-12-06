@@ -127,7 +127,9 @@ async function checkAllArticles() {
                 assert.equal(svgStats.name, 'svg');
                 assert.deepEqual(svgStats.dimensions, [400, 600], `Stable preview viewport: ${svgUrl}`);
                 assert.ok(svgStats.primitives > 0, `Preview contains drawing: ${svgUrl}`);
-                const sourceUrl = await figure.locator('a').filter({ hasText: /^C# source$/ }).getAttribute('href');
+                // Caption icons are decorative; use the whitespace-normalized
+                // accessible name rather than the anchor's raw text nodes.
+                const sourceUrl = await figure.getByRole('link', { name: 'C# source', exact: true }).getAttribute('href');
                 const source = await readResource(new URL(sourceUrl, url));
                 assert.match(source.type, /text\/plain/);
                 const snippet = await figure.locator('xpath=preceding-sibling::pre[1]').innerText();
