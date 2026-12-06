@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xui.Apps.DemoApp.Docs;
@@ -10,6 +11,27 @@ namespace Xui.Tests.Docs.Builder;
 
 public sealed class ArticleDemosTest
 {
+    [Theory]
+    [InlineData("https://xuiapps.com/playground.json", "https://xuiapps.com/playground/")]
+    [InlineData("http://localhost:5080/playground.json", "http://localhost:5080/playground/")]
+    [InlineData("https://xuiapps.github.io/sdk/playground.json", "https://xuiapps.github.io/sdk/playground/")]
+    public void PlaygroundConfigurationResolvesOnTheServingSite(string configUrl, string expected)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "xui-playground-config-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            PlaygroundDemos.WriteConfiguration(directory, null);
+            using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "playground.json")));
+            Assert.Equal(expected, new Uri(new Uri(configUrl), config.RootElement.GetProperty("url").GetString()).AbsoluteUri);
+            PlaygroundDemos.WriteConfiguration(directory, "http://localhost:5093/");
+            using var custom = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "playground.json")));
+            Assert.Equal("http://localhost:5093/", custom.RootElement.GetProperty("url").GetString());
+            Assert.Throws<InvalidDataException>(() => PlaygroundDemos.WriteConfiguration(directory, "javascript:alert(1)"));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Fact]
     public void RegionsUseSyntaxDirectivesAndRequireUniqueCompleteDeclarations()
     {
@@ -47,6 +69,12 @@ public sealed class ArticleDemosTest
             var markdown = ArticleDemos.Expand(link + "\n", directory, "../../../../", "docs/canvas/fundamentals/index.md");
             Assert.Contains("```csharp", markdown);
             Assert.Contains($"../../../../wasm/?embed=1&amp;demo={id}", markdown);
+            if (PlaygroundDemos.Supports(demo))
+            {
+                Assert.Contains($"data-playground-demo=\"{id}\"", markdown);
+                Assert.Contains("Edit in VSCode Web", markdown);
+            }
+            else Assert.DoesNotContain("Edit in VSCode Web", markdown);
             Assert.DoesNotContain(link, markdown);
             Assert.DoesNotContain("// xui-demo:", markdown);
             var code = File.ReadAllText(Path.Combine(directory, stem + ".cs"));
@@ -67,6 +95,37 @@ public sealed class ArticleDemosTest
             Assert.Equal(svg, ArticleDemos.Render(demo));
             Assert.Throws<InvalidDataException>(() => ArticleDemos.Expand(
                 "[Missing](../../../../../Apps/DemoApp/Docs/Missing.cs#Example)", directory, "./", "docs/canvas/fundamentals/index.md"));
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+    }
+
+    [Theory]
+    [MemberData(nameof(DemoIds))]
+    public void PlaygroundOpensTheOriginalSourceAndCompilesTheSelectedEntryWithoutGenerators(string id)
+    {
+        var demo = DocumentationDemos.Find(id);
+        if (!PlaygroundDemos.Supports(demo))
+        {
+            Assert.Throws<InvalidOperationException>(() => PlaygroundDemos.WriteWorkspace(demo, "unused"));
+            return;
+        }
+        var directory = Path.Combine(Path.GetTempPath(), "xui-playground-docs-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            PlaygroundDemos.WriteWorkspace(demo, directory);
+            using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "xui.player.json")));
+            var sourcePath = config.RootElement.GetProperty("sources")[0].GetString()!;
+            var source = File.ReadAllText(Path.Combine(directory, sourcePath));
+            Assert.Equal(ArticleDemos.ReadSource("Xui/Apps/DemoApp/Docs/" + demo.Source), source);
+            var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+                .Where(path => path != typeof(ArticleDemos).Assembly.Location && path != typeof(Xui.CompileTime.ShaderProgramGenerator).Assembly.Location)
+                .Select(path => MetadataReference.CreateFromFile(path));
+            var compilation = CSharpCompilation.Create("PlaygroundExample", [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp13))], references,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            Assert.Empty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+            var entry = compilation.GetTypeByMetadataName(config.RootElement.GetProperty("entryType").GetString()!);
+            Assert.NotNull(entry);
+            Assert.Equal(Accessibility.Public, entry.DeclaredAccessibility);
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
     }

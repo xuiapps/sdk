@@ -1,0 +1,8 @@
+node_modules/
+media/
+*.vsix
+LICENSE.md
+THIRD-PARTY-NOTICES.txt
+.vscode-test-web/
+.test-web/
+.playground/

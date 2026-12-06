@@ -20,6 +20,7 @@ internal static class SitePages
     {
         inputs ??= AppContext.BaseDirectory;
         Directory.CreateDirectory(output);
+        PlaygroundDemos.WriteConfiguration(output, Environment.GetEnvironmentVariable("XUI_PLAYGROUND_URL"));
         foreach (var folder in new[] { "Pages", "Assets" })
             CopyDirectory(Path.Combine(inputs, folder), output);
 

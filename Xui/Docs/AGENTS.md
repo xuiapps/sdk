@@ -155,6 +155,17 @@ content in the initial frame, handle resizing, and keep the example focused on
 one skill. Do not invent an SVG stand-in for an unsupported renderer; explain the
 limitation and choose an honest supported presentation for that example.
 
+Supported demos also offer **Edit in VSCode Web**, opening the bundled static
+playground. The workspace exporter uses the original complete source file and
+the catalog's actual view type, so retain its namespace and keep the example
+self-contained. Do not copy snippets into a separate playground source tree or
+hand-maintain editor URLs in articles. The browser compiler currently omits
+shader generation; the GPU triangle consequently has no editor action.
+`dotnet run --project Xui/Docs -- players <directory>` exports these workspaces
+without generating API pages or publishing WASM. Normal docs builds include the
+editor at `playground/`; no deployment URL configuration is required. See README
+for prerequisites and the optional `XUI_PLAYGROUND_URL` override.
+
 The builder embeds `DemoApp/Docs/**/*.cs` and `Docs/Content/**/*.cs` at compilation.
 For source elsewhere, add an `EmbeddedResource` in `Xui.Docs.csproj` with logical
 name `SnippetSources/<repository-relative-path>`. Keep the compiled view and

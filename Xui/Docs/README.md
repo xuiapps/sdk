@@ -4,6 +4,9 @@ A .NET 10 console application. ASP.NET Core supplies the local static-file serve
 through a framework reference. [Markdig](https://github.com/xoofx/markdig) renders
 Markdown at build time; visitors receive ordinary static HTML.
 
+Building the bundled playground also requires Node.js 24 and the .NET 10
+`wasm-tools` workload. Visitors need only a browser.
+
 Run these commands from the repository root:
 
 ```sh
@@ -220,6 +223,47 @@ can differ slightly from the software renderer. Progress comes from actual WASM
 download events; ready/error messages are checked against the iframe and origin.
 Close removes the iframe and restores the static preview. No JavaScript means the
 SVG, snippet, downloads, and Open demo link still work.
+
+The **Edit in VSCode Web** action opens the same example's complete source file
+and starts its browser-player preview. Saving updates the preview. The editor
+uses a virtual copy, so edits do not change DemoApp's source files on disk.
+The current browser profile excludes the GPU triangle because it requires the
+shader generator.
+
+Normal `build`, `serve`, and deployment `pages` commands build and copy the
+complete static editor into `playground/`. Install Node.js 24 alongside the .NET
+and WASM prerequisites. The builder installs locked npm dependencies and bundles
+Code OSS, Xui Player, Roslyn, .NET WASM, fonts, and the editable examples. It caches
+the output in `artifacts/playground` using a source fingerprint; article-only
+edits reuse the cache. Delete `artifacts/playground.sha256` to force a rebuild.
+
+The generated `playground.json` defaults to `./playground/`, resolved relative to
+that file. Local docs open `http://localhost:5080/playground/`; the same output
+on GitHub Pages opens `https://xuiapps.com/playground/`, including support for a
+project-site prefix. No backend, account, or installed SDK is needed to edit and
+preview. Saved edits to the bundled files persist in that browser's local
+storage; they are not uploaded or committed. See
+[the static playground guide](../Utils/Player/Playground/README.md) for limits.
+
+For extension development, you can still start Microsoft's local test host:
+
+```sh
+cd Xui/Utils/Player/VSCode
+npm ci
+npm run build
+npm run dev:web
+```
+
+Set `XUI_PLAYGROUND_URL=http://localhost:5093/` before running Docs to use this
+host instead. The override accepts an absolute HTTP or HTTPS URL. The deployed
+playground uses MIT-licensed Code OSS packages, not Microsoft's test distribution.
+
+The Player build runs `dotnet run --project Xui/Docs -c Release -- players
+<directory>` to export the catalog into `.playground/demos`. Each directory
+contains `xui.player.json`, the original source under `DemoApp/Docs`, and a README.
+This command skips API analysis and DemoApp WASM publishing. Regenerate with
+`npm run build` after changing an example when using the development host. Both editors accept
+`?demo=canvas/fundamentals/example1` and rejects unknown IDs.
 
 To launch an isolated example from the repository:
 

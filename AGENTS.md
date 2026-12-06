@@ -138,6 +138,8 @@ Supporting runtimes:
   stdio subprocess checks, and opt-in native frame profiling.
 - `Xui/Tests/Docs/Xui.Tests.Docs.csproj` — documentation builder tests for Markdown,
   navigation, API outlines, LLM indexes, and embedded demos; also generates SVG figures.
+- `Xui/Tests/Player/Xui.Tests.Player.csproj` — Roslyn compiler tests; sibling JavaScript
+  suites verify browser-only compilation, preview, and the VS Code web extension.
 - `Xui/Tests/Templates/Xui.Tests.Templates.csproj` — packs and installs the starter
   template, verifies name substitution, and builds generated apps from packages.
   See its README for platform selection, generated-folder cleanup, and launching.
@@ -165,6 +167,9 @@ Debug desktop variants can insert DevTools middleware.
 - `Xui/Utils/Templates/Xui.Templates.csproj` — package staging the maintained BlankApp sources as
   `dotnet new xui`. Files below `content/` are template-specific host recipes,
   not solution projects. `Xui/Tests/Templates` verifies the packed output.
+- `Xui/Utils/Player` — browser-only Roslyn compiler, WASM preview host, and VS Code
+  web extension. `Playground/` bundles a static Code OSS editor into the Docs site.
+  Its README covers the fixed compilation profile and VSIX build.
 - `Xui/Utils/AllocationProfiler` — opt-in C++ CLR profiler for exact scoped
   allocation stacks and portable-PDB memory test snapshots.
 - `Xui/Utils/MCP/Xui.MCP.csproj` — stdio MCP server that starts or connects to

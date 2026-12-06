@@ -1,0 +1,35 @@
+{
+  "name": "xui-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@codingame/monaco-vscode-api": "40.0.0",
+    "@codingame/monaco-vscode-workbench-service-override": "40.0.0",
+    "@codingame/monaco-vscode-extensions-service-override": "40.0.0",
+    "@codingame/monaco-vscode-files-service-override": "40.0.0",
+    "@codingame/monaco-vscode-configuration-service-override": "40.0.0",
+    "@codingame/monaco-vscode-search-service-override": "40.0.0",
+    "@codingame/monaco-vscode-textmate-service-override": "40.0.0",
+    "@codingame/monaco-vscode-theme-service-override": "40.0.0",
+    "@codingame/monaco-vscode-languages-service-override": "40.0.0",
+    "@codingame/monaco-vscode-model-service-override": "40.0.0",
+    "@codingame/monaco-vscode-notifications-service-override": "40.0.0",
+    "@codingame/monaco-vscode-dialogs-service-override": "40.0.0",
+    "@codingame/monaco-vscode-explorer-service-override": "40.0.0",
+    "@codingame/monaco-vscode-output-service-override": "40.0.0",
+    "@codingame/monaco-vscode-preferences-service-override": "40.0.0",
+    "@codingame/monaco-vscode-storage-service-override": "40.0.0",
+    "@codingame/monaco-vscode-csharp-default-extension": "40.0.0",
+    "@codingame/monaco-vscode-json-default-extension": "40.0.0",
+    "@codingame/monaco-vscode-theme-defaults-default-extension": "40.0.0",
+    "@codingame/monaco-vscode-theme-seti-default-extension": "40.0.0",
+    "vscode": "npm:@codingame/monaco-vscode-extension-api@40.0.0",
+    "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@40.0.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.1"
+  }
+}

@@ -32,6 +32,8 @@
              Link="Assets/fonts/%(Filename)%(Extension)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
     <Watch Include="Pages/**/*;Assets/**/*;Content/**/*;Layouts/**/*;../Core/Fonts/Inter/*.ttf;../Core/Fonts/Inter/LICENSE.txt" />
     <Watch Include="../Apps/DemoApp/Docs/**/*.cs" />
+    <Watch Include="../Utils/Player/**/*"
+           Exclude="../Utils/Player/**/bin/**;../Utils/Player/**/obj/**;../Utils/Player/**/node_modules/**;../Utils/Player/**/media/**;../Utils/Player/**/dist/**;../Utils/Player/**/.playground/**;../Utils/Player/**/.vscode-test-web/**;../Utils/Player/**/.test-web/**;../Utils/Player/**/*.vsix;../Utils/Player/VSCode/LICENSE.md;../Utils/Player/VSCode/THIRD-PARTY-NOTICES.txt" />
     <Watch Include="api-projects.json;../Core/Core/**/*.cs;../Core/Core/*.csproj" Exclude="../Core/Core/bin/**;../Core/Core/obj/**" />
     <Watch Include="../Core/Core.DI/**/*.cs;../Core/Core.DI/*.csproj;../ToolKit/UI/**/*.cs;../ToolKit/UI/*.csproj;../Middleware/Emulator/**/*.cs;../Middleware/Emulator/*.csproj;../Runtime/**/*.cs;../Runtime/**/*.csproj;../Runtime/**/*.targets"
            Exclude="../Core/Core.DI/**/bin/**;../Core/Core.DI/**/obj/**;../ToolKit/UI/**/bin/**;../ToolKit/UI/**/obj/**;../Middleware/Emulator/**/bin/**;../Middleware/Emulator/**/obj/**;../Runtime/**/bin/**;../Runtime/**/obj/**" />

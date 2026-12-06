@@ -4,11 +4,20 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Xui.Docs;
 
+// Package browser-editable examples without API analysis or a DemoApp WASM build.
+if (args is ["players", var playersDirectory])
+{
+    PlaygroundDemos.WriteAll(Path.GetFullPath(playersDirectory));
+    Console.WriteLine($"Exported playground examples: {Path.GetFullPath(playersDirectory)}");
+    return 0;
+}
+
 // Render authored pages into an assembled deployment without publishing WASM.
 if (args is ["pages", var pagesDirectory])
 {
     var destination = Path.GetFullPath(pagesDirectory);
     await ApiReference.WriteSiteAsync(destination);
+    await PlaygroundSite.CopyToAsync(destination);
     await LlmIndex.WriteAsync(destination);
     Console.WriteLine($"Generated pages: {destination}");
     return 0;
@@ -37,6 +46,7 @@ if (commands.Length > 1 || mode is not ("build" or "serve") ||
     Console.Error.WriteLine("Usage: dotnet run --project Xui/Docs -- [build|serve] [--wasm] [--aot]");
     Console.Error.WriteLine("       dotnet run --project Xui/Docs -- llms <site-directory>");
     Console.Error.WriteLine("       dotnet run --project Xui/Docs -- pages <site-directory>");
+    Console.Error.WriteLine("       dotnet run --project Xui/Docs -- players <workspace-directory>");
     return 1;
 }
 
@@ -58,6 +68,7 @@ if (Directory.Exists(output))
     Directory.Delete(output, recursive: true);
 Directory.CreateDirectory(output);
 await ApiReference.WriteSiteAsync(output);
+await PlaygroundSite.CopyToAsync(output);
 CopyDirectory(wasm, Path.Combine(output, "wasm"));
 // Keep previously published demo bookmarks working across the app rename.
 foreach (var alias in new[] { "demoapp.html", "testapp.html" })

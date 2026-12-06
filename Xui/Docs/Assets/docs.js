@@ -58,6 +58,25 @@ document.querySelectorAll('.start-prompt').forEach(card => {
     });
 });
 
+// Open the bundled editor on this site, or an explicitly configured editor host.
+const playgroundConfigurations = new Map();
+document.querySelectorAll('[data-playground-demo]').forEach(async link => {
+    try {
+        const configUrl = new URL(link.dataset.playgroundConfig, location.href).href;
+        if (!playgroundConfigurations.has(configUrl)) playgroundConfigurations.set(configUrl,
+            fetch(configUrl).then(response => response.ok ? response.json() : null));
+        const config = await playgroundConfigurations.get(configUrl);
+        if (!config?.url) return;
+        const url = new URL(config.url, configUrl);
+        if (!['http:', 'https:'].includes(url.protocol)) return;
+        // Demo IDs remain readable paths in the query.
+        url.search = `?demo=${link.dataset.playgroundDemo}`;
+        link.href = url.href;
+        link.hidden = false;
+        link.closest('.docs-demo-editor')?.removeAttribute('hidden');
+    } catch { /* The SVG and in-page demo remain available without an editor. */ }
+});
+
 // A fresh iframe owns each live demo. Closing it releases the WASM app and its resources.
 document.querySelectorAll('.docs-demo').forEach(card => {
     const stage = card.querySelector('.docs-demo-stage');

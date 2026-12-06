@@ -1,0 +1,190 @@
+{
+  "name": "xui-player",
+  "displayName": "Xui Player",
+  "description": "Compile and preview Xui C# views entirely in your browser. No .NET SDK or C# extension required.",
+  "version": "0.1.0",
+  "publisher": "xuiapps",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xuiapps/sdk.git",
+    "directory": "Xui/Utils/Player/VSCode"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "browser": "./extension.js",
+  "capabilities": {
+    "virtualWorkspaces": true,
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onLanguageModelTool:xui_player",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "xui.preview",
+        "title": "Open Preview",
+        "category": "Xui"
+      },
+      {
+        "command": "xui.preview.run",
+        "title": "Run Preview",
+        "category": "Xui"
+      },
+      {
+        "command": "xui.preview.stop",
+        "title": "Stop Preview",
+        "category": "Xui"
+      },
+      {
+        "command": "xui.preview.createExample",
+        "title": "Create Player Example",
+        "category": "Xui",
+        "icon": "$(add)"
+      },
+      {
+        "command": "xui.preview.runProject",
+        "title": "Run Preview",
+        "category": "Xui",
+        "icon": "$(play)"
+      },
+      {
+        "command": "xui.preview.refreshProjects",
+        "title": "Refresh Players",
+        "category": "Xui",
+        "icon": "$(refresh)"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "xui.player.json",
+        "url": "./player.schema.json"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "xui_player",
+        "displayName": "Xui Player",
+        "toolReferenceName": "xuiPlayer",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Compile a Xui preview, inspect its view tree, click it, or capture a screenshot.",
+        "modelDescription": "Run Xui C# sources from xui.player.json in a browser-only preview. Returns compiler diagnostics (zero-based ranges), runtime errors, and a view tree. Inspect before interacting. Click x/y are canvas CSS pixels; view frames may be in an emulated coordinate space. Screenshot returns the preview image. This is a fixed browser profile, not MSBuild; it does not install packages or run shell commands.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "run",
+                "status",
+                "inspect",
+                "click",
+                "screenshot"
+              ]
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "xui",
+          "title": "Xui",
+          "icon": "resources/xui-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "xui": [
+        {
+          "id": "xui.projects",
+          "name": "Players",
+          "contextualTitle": "Xui"
+        }
+      ]
+    },
+    "menus": {
+      "view/item/context": [
+        {
+          "command": "xui.preview.runProject",
+          "when": "view == xui.projects && viewItem == xuiPlayerProject",
+          "group": "inline"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "xui.preview.createExample",
+          "when": "view == xui.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xui.preview.refreshProjects",
+          "when": "view == xui.projects",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "xui.preview.runProject",
+          "when": "false"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "xui.projects",
+        "contents": "Open a folder or repository to discover Xui players.",
+        "when": "workspaceFolderCount == 0"
+      },
+      {
+        "view": "xui.projects",
+        "contents": "No xui.player.json found. Add player settings to your app, or start with an example.\n[Create Player Example](command:xui.preview.createExample)",
+        "when": "workspaceFolderCount != 0"
+      }
+    ],
+    "configuration": {
+      "title": "Xui Player",
+      "properties": {
+        "xui.player.playground": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "description": "Open an example and start its preview on startup in a dedicated Xui playground workspace."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "npm run build && vsce package --no-dependencies --out xui-player.vsix",
+    "test": "node --test ../../../Tests/Player/extension.test.cjs",
+    "test:browser": "node ../../../Tests/Player/browser.mjs",
+    "test:web": "node web-dev.cjs --test",
+    "test:playground": "node ../../../Tests/Player/playground.mjs",
+    "dev:web": "node web-dev.cjs"
+  },
+  "devDependencies": {
+    "@vscode/test-web": "0.0.80",
+    "@vscode/vsce": "3.9.2",
+    "playwright": "1.65.1"
+  }
+}

@@ -1,0 +1,13 @@
+node_modules/**
+.vscode-test-web/**
+.test-web/**
+.playground/**
+*.vsix
+build.mjs
+web-dev.cjs
+package-lock.json
+.gitignore
+.vscode/**
+media/**/*.br
+media/**/*.gz
+media/**/*.pdb

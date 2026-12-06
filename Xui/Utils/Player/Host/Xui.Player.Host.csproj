@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <PublishTrimmed>false</PublishTrimmed>
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+    <IsPackable>false</IsPackable>
+    <BlazorEnableCompression>false</BlazorEnableCompression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compiler/Xui.Player.Compiler.csproj" />
+    <ProjectReference Include="../../../Core/Core.DI/Xui.Core.DI.csproj" />
+    <ProjectReference Include="../../../Core/Fonts/Xui.Core.Fonts.csproj" />
+    <ProjectReference Include="../../../ToolKit/UI/Xui.ToolKit.UI.csproj" />
+    <ProjectReference Include="../../../Middleware/Emulator/Xui.Middleware.Emulator.csproj" />
+    <ProjectReference Include="../../../Runtime/Browser/Browser.csproj" />
+  </ItemGroup>
+  <Import Project="../../../Runtime/Browser/Browser.App.targets" />
+  <!-- Roslyn consumes PE metadata, not WebCIL wrappers or assembly locations. Keep
+       the matching reference set beside the static runtime, including framework refs. -->
+  <Target Name="ExportPlayerReferences" AfterTargets="Publish">
+    <ItemGroup>
+      <PlayerReference Include="@(ReferencePath)" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <MakeDir Directories="$(PublishDir)wwwroot/references" />
+    <Copy SourceFiles="@(PlayerReference)" DestinationFolder="$(PublishDir)wwwroot/references" />
+    <WriteLinesToFile File="$(PublishDir)wwwroot/references/list.txt"
+      Lines="@(PlayerReference->'%(Filename)%(Extension)')" Overwrite="true" />
+  </Target>
+</Project>

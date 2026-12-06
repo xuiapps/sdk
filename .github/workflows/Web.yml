@@ -30,6 +30,14 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            Xui/Utils/Player/VSCode/package-lock.json
+            Xui/Utils/Player/Playground/package-lock.json
+
       - uses: actions/setup-java@v4
         with:
           distribution: microsoft
@@ -54,13 +62,21 @@ jobs:
       - name: Test Markdown and API site generation
         run: dotnet test Xui/Tests/Docs/Xui.Tests.Docs.csproj --configuration Release
 
-      - name: Build docs and published WASM DemoApp
+      - name: Build docs, static playground, and published WASM DemoApp
         shell: pwsh
         run: ./tools/build-web.ps1
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+      - name: Install playground browser
+        working-directory: Xui/Utils/Player/VSCode
+        run: npx playwright install chromium webkit
+
+      - name: Test static playground on Pages paths
+        run: node Xui/Tests/Player/static-playground.mjs "${{ github.workspace }}/_site/playground"
+
+      - name: Test static playground in WebKit
+        env:
+          XUI_PLAYER_BROWSER: webkit
+        run: node Xui/Tests/Player/static-playground.mjs "${{ github.workspace }}/_site/playground"
 
       - name: Install DemoApp browser tests
         working-directory: Xui/Runtime/Browser/browser-tests
@@ -91,6 +107,7 @@ jobs:
           name: browser-diagnostics
           path: |
             Xui/Runtime/Browser/browser-tests/artifacts
+            artifacts/player-tests
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
