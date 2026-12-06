@@ -38,7 +38,9 @@ await page.addInitScript(() => {
     const proto = CanvasRenderingContext2D.prototype;
     const reset = proto.reset, fillText = proto.fillText, drawImage = proto.drawImage;
     proto.drawImage = function (source, x, y, width, height, ...args) {
-        if (this.canvas.id === 'xui-canvas' && source instanceof OffscreenCanvas && width && height) {
+        const surface = source instanceof HTMLCanvasElement ||
+            (typeof OffscreenCanvas === 'function' && source instanceof OffscreenCanvas);
+        if (this.canvas.id === 'xui-canvas' && surface && width && height) {
             const t = this.getTransform(), r = this.canvas.getBoundingClientRect();
             const center = t.transformPoint({ x: x + width / 2, y: y + height / 2 });
             globalThis.gpuBounds = { x: r.left + center.x / devicePixelRatio,
@@ -161,12 +163,53 @@ try {
     await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));
     await page.waitForFunction(() => xuiBrowserStats.gpu.resources === 1);
 
+    // Image uploads and WebGL must also work in engines without OffscreenCanvas
+    // (notably the Windows WebKit used by the static playground CI check).
+    await page.addInitScript(() => {
+        Object.defineProperty(globalThis, 'OffscreenCanvas', { value: undefined, configurable: true });
+    });
+    await page.reload();
+    await page.waitForFunction(() => globalThis.xuiBrowserStats?.renderFps > 0 || document.querySelector('[role="alert"]'));
+    assert.equal(await page.locator('[role="alert"]').count(), 0, await page.locator('body').innerText());
+    assert.equal(await page.evaluate(() => typeof OffscreenCanvas), 'undefined');
+    const uploaded = await page.evaluate(async () => {
+        const runtime = await import('./xui-browser.js');
+        const putImageData = CanvasRenderingContext2D.prototype.putImageData;
+        let surface;
+        CanvasRenderingContext2D.prototype.putImageData = function (...args) {
+            surface = this.canvas;
+            return putImageData.apply(this, args);
+        };
+        try {
+            runtime.uploadImage(-1, 2, 1, new Uint8Array([0, 0, 255, 255, 255, 0, 0, 255]));
+            return { detached: surface instanceof HTMLCanvasElement && !surface.isConnected,
+                pixels: Array.from(surface.getContext('2d').getImageData(0, 0, 2, 1).data) };
+        } finally {
+            runtime.releaseImage(-1);
+            CanvasRenderingContext2D.prototype.putImageData = putImageData;
+        }
+    });
+    assert.deepEqual(uploaded, { detached: true, pixels: [255, 0, 0, 255, 0, 0, 255, 255] });
+    await scrollToText('3D');
+    await clickText('3D');
+    await page.waitForFunction(() => xuiBrowserStats.gpu.draws > 0 && globalThis.gpuBounds);
+    await waitForStableText('3D Rendering');
+    await page.screenshot({ path: fileURLToPath(new URL('./artifacts/gpu-html-canvas.png', import.meta.url)) });
+    await clickText('Back');
+    await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));
+    await page.waitForFunction(() => xuiBrowserStats.gpu.resources === 1);
+    assert.deepEqual(errors, []);
+
     // A browser may decline WebGL. The demo must remain usable and explain why.
     await page.addInitScript(() => {
-        const getContext = OffscreenCanvas.prototype.getContext;
-        OffscreenCanvas.prototype.getContext = function (kind, ...args) {
-            return kind === 'webgl2' ? null : getContext.call(this, kind, ...args);
-        };
+        const prototypes = [HTMLCanvasElement.prototype];
+        if (typeof OffscreenCanvas === 'function') prototypes.push(OffscreenCanvas.prototype);
+        for (const prototype of prototypes) {
+            const getContext = prototype.getContext;
+            prototype.getContext = function (kind, ...args) {
+                return kind === 'webgl2' ? null : getContext.call(this, kind, ...args);
+            };
+        }
     });
     await page.reload();
     await page.waitForFunction(() => globalThis.xuiBrowserStats?.renderFps > 0);
@@ -178,7 +221,7 @@ try {
     await clickText('Back');
     await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));
     assert.deepEqual(errors, []);
-    console.log('PASS: published startup, canvas, text input, WebGL rendering and disposal, unsupported-device fallback.');
+    console.log('PASS: published startup, canvas, text input, WebGL rendering and disposal, HTML canvas fallback, unsupported-device fallback.');
 } catch (error) {
     console.error(error);
     await page.screenshot({ path: fileURLToPath(new URL('./artifacts/failure.png', import.meta.url)) });

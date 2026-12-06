@@ -34,6 +34,17 @@ const browser = browserName === 'webkit' ? await webkit.launch({ headless: true 
 ] });
 const artifacts = path.join(root, 'artifacts/player-tests');
 await mkdir(artifacts, { recursive: true });
+async function newPage() {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    if (browserName === 'webkit') {
+        // Windows WebKit has no OffscreenCanvas. Exercise that capability set
+        // on every host, including macOS where the API would otherwise exist.
+        await page.context().addInitScript(() => {
+            Object.defineProperty(globalThis, 'OffscreenCanvas', { value: undefined, configurable: true });
+        });
+    }
+    return page;
+}
 async function preview(page, source = 'Example1.cs') {
     await page.locator('.tab').filter({ hasText: source }).first().waitFor({ timeout: 60000 });
     const isWebview = frame => /\/fake[^/]*\.html/.test(frame.url());
@@ -47,7 +58,7 @@ async function preview(page, source = 'Example1.cs') {
 }
 try {
     for (const prefix of ['/playground/', '/sdk/playground/']) {
-        const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+        const page = await newPage();
         const networkErrors = [];
         const pageErrors = [];
         page.on('pageerror', error => pageErrors.push(error.message));
@@ -66,8 +77,10 @@ try {
             let view = await preview(page);
             let tree;
             for (const frame of view.childFrames())
-                if (await frame.evaluate(() => typeof globalThis.getDotnetRuntime === 'function'))
+                if (await frame.evaluate(() => typeof globalThis.getDotnetRuntime === 'function')) {
+                    if (browserName === 'webkit') assert.equal(await frame.evaluate(() => typeof OffscreenCanvas), 'undefined');
                     tree = await frame.evaluate(async () => JSON.parse((await getDotnetRuntime(0).getAssemblyExports('Xui.Player.Host')).Xui.Player.Host.PlayerBridge.Inspect()));
+                }
             const flatten = node => [node, ...(node.children ?? []).flatMap(flatten)];
             assert.ok(tree && flatten(tree).some(node => node.type === 'Xui.Apps.DemoApp.Docs.Canvas.Fundamentals.Example1'));
             const config = JSON.parse(await readFile(path.join(output, 'examples/demos/canvas/fundamentals/example1/xui.player.json'), 'utf8'));
@@ -127,7 +140,7 @@ try {
             throw error;
         } finally { await page.close(); }
     }
-    const counter = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    const counter = await newPage();
     await counter.goto(origin + '/playground/');
     await preview(counter, 'Counter.cs');
     await counter.screenshot({ path: path.join(artifacts, 'static-counter.png') });

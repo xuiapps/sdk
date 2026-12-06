@@ -77,8 +77,9 @@ node Xui/Tests/Player/static-playground.mjs
 XUI_PLAYER_BROWSER=webkit node Xui/Tests/Player/static-playground.mjs
 ```
 
-The test uses an ordinary static server with production Chromium timer behavior
-and a WebKit variant.
+The test uses an ordinary static server with production Chromium timer behavior.
+Its WebKit variant disables `OffscreenCanvas` in every page and preview frame to
+exercise the HTML canvas fallback required by Windows WebKit, even on macOS.
 It checks root and project-prefixed URLs, automatic source/preview selection,
 configuration discovery, save/reload, browser persistence, bundled resources,
 and rejection of unknown demo IDs. The Web workflow runs this against the actual
