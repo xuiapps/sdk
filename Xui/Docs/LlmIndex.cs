@@ -10,6 +10,7 @@ internal static class LlmIndex
         ("Home", "", "Framework overview and an interactive desktop and phone gallery running DemoApp in WebAssembly."),
         ("Docs", "docs/", "Guides to building applications with Xui."),
         ("API", "api/", "Reference for Xui namespaces, types, and members."),
+        ("Playground", "playground/", "Edit C# examples and run Xui previews in the browser without an installed SDK."),
     ];
 
     public static async Task WriteAsync(string siteDirectory)

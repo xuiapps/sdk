@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <clipPath id="rounded"><rect width="24" height="24" rx="4.5" /></clipPath>
+  </defs>
+  <g clip-path="url(#rounded)">
+    <g transform="scale(0.375)">
+<!-- Exact icon.square.svg geometry, adapted to VS Code's monochrome alpha mask. -->
+  <defs>
+    <mask id="mark" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64" style="mask-type:luminance">
+      <rect width="64" height="64" fill="#fff" />
+      <path d="M 5 0  L 15 22 25 0  Z" fill="#000" />
+      <path d="M 5 64 L 15 42 25 64 Z" fill="#000" />
+      <path d="M 0 10 L 10 32 0 54 Z" fill="#000" />
+      <path d="M 25 24 L 25 35 Q 25 45.5 32 45.5 Q 39 45.5 39 35 L 39 24" stroke="#000" stroke-width="5" fill="none" />
+      <path d="M 49 24 L 49 47" stroke="#000" stroke-width="5" fill="none" />
+      <circle cx="49" cy="18" r="3" fill="#000" />
+    </mask>
+  </defs>
+  <rect width="64" height="64" fill="#fff" mask="url(#mark)" />
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="23" height="23" rx="4" fill="none"
+        stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke" />
+</svg>

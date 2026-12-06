@@ -1,0 +1,25 @@
+:root { color-scheme:light dark; font:14px system-ui,sans-serif; }
+body { margin:0; background:var(--vscode-editor-background,#faf7ff); color:var(--vscode-editor-foreground,#29253f); }
+header { display:flex; gap:12px; align-items:center; padding:12px 16px; flex-wrap:wrap; }
+button,select { font:inherit; border:1px solid #bca3d8; border-radius:6px; padding:6px 12px; background:var(--vscode-button-background,#8538ce); color:var(--vscode-button-foreground,white); }
+button { cursor:pointer; } button:disabled { opacity:.5; cursor:wait; }
+main { display:flex; height:calc(100vh - 174px); min-height:350px; gap:12px; padding:0 12px; }
+textarea { flex:1; min-width:200px; resize:none; padding:12px; border:1px solid #d5c6e7; border-radius:8px; background:var(--vscode-editor-background,white); color:inherit; font:13px/1.5 monospace; tab-size:4; }
+#preview { flex:1; min-width:280px; overflow:hidden; border:1px solid #d5c6e7; border-radius:8px; background:white; }
+#errors { white-space:pre-wrap; padding:0 16px; max-height:160px; overflow:auto; }
+.extension main { height:calc(100vh - 194px); } .extension #preview { width:100%; }
+@media(max-width:700px) { main:not(.extension main) { flex-direction:column; height:1200px; } }
+
+.player-progress { height:44px; margin:0 12px; visibility:hidden; color:var(--vscode-descriptionForeground,#675376); }
+.player-progress.is-busy { visibility:visible; }
+.progress-caption { display:flex; align-items:center; gap:8px; height:27px; font-size:12px; }
+#progress-label { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.progress-count,.progress-elapsed { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.progress-elapsed { margin-left:auto; }
+.progress-track { height:3px; border-radius:2px; overflow:hidden; background:rgba(133,56,206,.14); }
+.progress-fill { display:block; height:100%; background:#9844dc; }
+.progress-track.indeterminate .progress-fill { width:32%; animation:progress-slide 1.3s ease-in-out infinite; will-change:transform; }
+.progress-spinner { width:10px; height:10px; flex:none; border:2px solid rgba(133,56,206,.2); border-top-color:#9844dc; border-radius:50%; animation:progress-spin .8s linear infinite; will-change:transform; }
+@keyframes progress-slide { from { transform:translateX(-100%); } to { transform:translateX(415%); } }
+@keyframes progress-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .progress-spinner,.progress-track.indeterminate .progress-fill { animation:none; } }

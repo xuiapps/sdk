@@ -1,0 +1,55 @@
+name: Browser Player
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['Xui/Utils/Player/**', 'Xui/Tests/Player/**', 'Xui/Core/**', 'Xui/ToolKit/**', 'Xui/Runtime/**', 'Xui/Docs/**', 'Xui/Apps/DemoApp/Docs/**', 'Xui/CompileTime/**', 'Xui/Middleware/Emulator/**', '.github/workflows/Player.yml', 'Directory.Build.*', 'global.json']
+  push:
+    branches: [main]
+    paths: ['Xui/Utils/Player/**', 'Xui/Tests/Player/**', 'Xui/Core/**', 'Xui/ToolKit/**', 'Xui/Runtime/**', 'Xui/Docs/**', 'Xui/Apps/DemoApp/Docs/**', 'Xui/CompileTime/**', 'Xui/Middleware/Emulator/**', '.github/workflows/Player.yml', 'Directory.Build.*', 'global.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: player-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Xui/Utils/Player/VSCode/package-lock.json
+      - run: dotnet workload install wasm-tools
+      - run: dotnet test Xui/Tests/Player/Xui.Tests.Player.csproj -c Release
+      - run: npm ci
+        working-directory: Xui/Utils/Player/VSCode
+      - run: npx playwright install --with-deps chromium
+        working-directory: Xui/Utils/Player/VSCode
+      - run: npm run build
+        working-directory: Xui/Utils/Player/VSCode
+      - run: npm test && npm run test:browser && npm run test:web && npm run test:playground
+        working-directory: Xui/Utils/Player/VSCode
+      - run: npx vsce package --no-dependencies --out xui-player.vsix
+        working-directory: Xui/Utils/Player/VSCode
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: xui-player
+          path: |
+            Xui/Utils/Player/VSCode/xui-player.vsix
+            artifacts/player-tests/
+          if-no-files-found: warn
+          retention-days: 7

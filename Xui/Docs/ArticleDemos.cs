@@ -42,7 +42,7 @@ internal static class ArticleDemos
         return markdown;
     }
 
-    private static string ReadSource(string sourcePath)
+    internal static string ReadSource(string sourcePath)
     {
         var assembly = typeof(ArticleDemos).Assembly;
         var resource = assembly.GetManifestResourceNames()
@@ -79,6 +79,13 @@ internal static class ArticleDemos
         // Slashes are valid in a query value; escape each segment to keep demo paths readable.
         var demoPath = string.Join("/", demo.Id.Split('/').Select(Uri.EscapeDataString));
         var url = $"{siteRoot}wasm/?embed=1&demo={demoPath}";
+        var sourceIcon = CaptionIcon("M8 5 2 12l6 7m8-14 6 7-6 7M14 3l-4 18");
+        var svgIcon = CaptionIcon("M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 17l6-6 4 4 3-3 5 5M16 7h.01");
+        var demoIcon = CaptionIcon("M9 5l11 7-11 7ZM3 5v14");
+        var editorIcon = CaptionIcon("M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M10 14l9-9 3 3-9 9-4 1ZM17 7l3 3");
+        var playground = PlaygroundDemos.Supports(demo)
+            ? $"<span class=\"docs-demo-caption-item docs-demo-editor\" hidden> · <a class=\"docs-demo-code\" href=\"{siteRoot}playground/?demo={demoPath}\" data-playground-demo=\"{demoPath}\" data-playground-config=\"{siteRoot}playground.json\" target=\"_blank\" rel=\"noopener\" hidden>{editorIcon} Edit in VSCode Web</a></span>"
+            : "";
         // Markdown is expanded before rendering and publication, so AI readers get
         // exactly the same code and asset URLs as the HTML article.
         return $"""
@@ -97,13 +104,20 @@ internal static class ArticleDemos
             <button type="button" class="docs-demo-close" hidden>Close demo</button>
             <span class="docs-demo-status" role="status" aria-live="polite"></span>
             </div>
-            <figcaption>{title} · <a href="{stem}.cs">C# source</a> · <a href="{stem}.svg">SVG</a> · <a href="{WebUtility.HtmlEncode(url)}">Open demo</a></figcaption>
+            <figcaption>{title}
+            <span class="docs-demo-caption-item"> · <a href="{stem}.cs">{sourceIcon} C# source</a></span>
+            <span class="docs-demo-caption-item"> · <a href="{stem}.svg">{svgIcon} SVG</a></span>
+            <span class="docs-demo-caption-item"> · <a href="{WebUtility.HtmlEncode(url)}">{demoIcon} Open demo</a></span>
+            {playground}</figcaption>
             </figure>
 
             </div>
 
             """;
     }
+
+    private static string CaptionIcon(string path) =>
+        $"""<svg class="docs-demo-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{path}" /></svg>""";
 
     internal static string ExtractRegion(string source, string name)
     {

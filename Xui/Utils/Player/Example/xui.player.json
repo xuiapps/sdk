@@ -1,0 +1,5 @@
+{
+  "entryType": "MyApp.Counter",
+  "sources": ["*.cs"],
+  "mode": "phone"
+}
