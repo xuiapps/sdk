@@ -5,6 +5,9 @@ namespace Xui.Runtime.Windows;
 
 public static partial class WIC
 {
+    [LibraryImport("shlwapi.dll")]
+    private static unsafe partial void* SHCreateMemStream(byte* data, uint length);
+
     /// <summary>
     /// Wraps <c>IWICImagingFactory</c> — the entry point for all WIC operations.
     /// </summary>
@@ -31,6 +34,22 @@ public static partial class WIC
                         this, pathPtr, null, 0x80000000u, 0u, &ppv));
             }
             return new BitmapDecoder(ppv);
+        }
+
+        public BitmapDecoder CreateDecoderFromBytes(ReadOnlySpan<byte> bytes)
+        {
+            fixed (byte* data = bytes)
+            {
+                // SHCreateMemStream copies the bytes; WIC retains the stream it needs.
+                var ptr = SHCreateMemStream(data, checked((uint)bytes.Length));
+                if (ptr == null) throw new OutOfMemoryException();
+                using var stream = new COM.Unknown(ptr);
+                void* decoder;
+                Marshal.ThrowExceptionForHR(
+                    ((delegate* unmanaged[MemberFunction]<void*, void*, void*, uint, void**, int>)this[4])(
+                        this, stream, null, 0, &decoder));
+                return new BitmapDecoder(decoder);
+            }
         }
 
         /// <summary>

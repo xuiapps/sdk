@@ -50,3 +50,9 @@ jobs:
           Xui/Tests/Integration/**/*.Render.svg
         if-no-files-found: warn
         retention-days: 14
+
+  demoapp:
+    needs: test
+    uses: ./.github/workflows/DemoApp.yml
+    permissions:
+      contents: write

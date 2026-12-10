@@ -131,7 +131,12 @@ internal sealed class MacOSImageFactory : IImagePipeline, IDisposable
     private static string Resolve(string uri)
     {
         if (AssetUri.TryGetRelativePath(uri, out var assetPath))
+        {
+            var executableDir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            if (executableDir.Name == "MacOS" && executableDir.Parent?.Name == "Contents")
+                return System.IO.Path.Combine(executableDir.Parent.FullName, "Resources", "Assets", assetPath);
             return System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", assetPath);
+        }
 
         return System.IO.Path.IsPathRooted(uri)
             ? uri

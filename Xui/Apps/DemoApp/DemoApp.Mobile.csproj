@@ -1,7 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-android;net10.0-ios</TargetFrameworks>
+		<TargetFrameworks Condition="'$(XuiMobileFramework)' == ''">net10.0-android;net10.0-ios</TargetFrameworks>
+		<TargetFrameworks Condition="'$(XuiMobileFramework)' != ''">$(XuiMobileFramework)</TargetFrameworks>
+		<!-- Release CI allocates the same build number across mobile distribution channels. -->
+		<NBGV_SetMauiVersionProperties Condition="'$(XuiMobileFramework)' != ''">false</NBGV_SetMauiVersionProperties>
 		<!-- <TargetFrameworks>net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks> -->
 		<!-- <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks> -->
 		<!-- Uncomment to also build the tizen app. You will need to install tizen by following this: https://github.com/Samsung/Tizen.NET -->

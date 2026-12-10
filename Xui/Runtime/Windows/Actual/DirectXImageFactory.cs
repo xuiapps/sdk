@@ -47,7 +47,7 @@ internal sealed class DirectXImageFactory : IImagePipeline, IDisposable
         string resolved = Resolve(uri);
         try
         {
-            var (bitmap, texture, w, h) = this.Upload(resolved);
+            var (bitmap, texture, w, h) = this.Upload(uri);
             var resource = new DirectXImageResource(texture, bitmap, w, h);
             this.cache[uri] = resource;
             return resource;
@@ -124,7 +124,7 @@ internal sealed class DirectXImageFactory : IImagePipeline, IDisposable
         {
             try
             {
-                var (newBitmap, newTexture, _, _) = this.Upload(Resolve(uri));
+                var (newBitmap, newTexture, _, _) = this.Upload(uri);
                 resource.Update(newBitmap, newTexture);
             }
             catch (Exception ex)
@@ -146,9 +146,28 @@ internal sealed class DirectXImageFactory : IImagePipeline, IDisposable
             : System.IO.Path.Combine(AppContext.BaseDirectory, uri);
     }
 
-    private unsafe (D2D1.Bitmap1 bitmap, D3D11.Texture2D? texture, uint w, uint h) Upload(string resolvedPath)
+    private WIC.BitmapDecoder OpenDecoder(string uri)
     {
-        using var decoder = this.wicFactory.CreateDecoderFromFilename(resolvedPath);
+        if (AssetUri.TryGetRelativePath(uri, out var path))
+        {
+            // MSBuild RecursiveDir follows the build host's directory separator.
+            var assembly = System.Reflection.Assembly.GetEntryAssembly();
+            var name = "Assets/" + path.Replace('\\', '/');
+            using var embedded = assembly?.GetManifestResourceStream(name)
+                ?? assembly?.GetManifestResourceStream("Assets/" + path.Replace('/', '\\'));
+            if (embedded != null)
+            {
+                using var bytes = new System.IO.MemoryStream();
+                embedded.CopyTo(bytes);
+                return wicFactory.CreateDecoderFromBytes(bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length)));
+            }
+        }
+        return wicFactory.CreateDecoderFromFilename(Resolve(uri));
+    }
+
+    private unsafe (D2D1.Bitmap1 bitmap, D3D11.Texture2D? texture, uint w, uint h) Upload(string uri)
+    {
+        using var decoder = OpenDecoder(uri);
         using var frame = decoder.GetFrame(0);
         using var conv = this.wicFactory.CreateFormatConverter();
 
