@@ -14,9 +14,8 @@ public sealed class DirectXContext
 {
     private readonly IDirectXHost host;
 
-    /** 1.0 @ 100%, 2.0 @ 200% */
-    private float DpiScale = 1.0f;
-    private float InverseDpiScale = 1.0f;
+    private uint bufferWidth;
+    private uint bufferHeight;
 
     internal DirectXContext(IDirectXHost host)
     {
@@ -71,8 +70,6 @@ public sealed class DirectXContext
 
         unsafe
         {
-            this.UpdateDPI(hWnd);
-
             // Composition SwapChain
             D3D11.CreateDevice(out var d3d11Device, out var d3d11FeatureLevel, out var d3d11DeviceContext);
             this.D3D11Device = d3d11Device;
@@ -86,16 +83,11 @@ public sealed class DirectXContext
 
             hWnd.GetClientRect(out var rect);
 
-            uint logicalW = (uint)Math.Max(1, rect.Right - rect.Left);
-            uint logicalH = (uint)Math.Max(1, rect.Bottom - rect.Top);
-
-            uint physicalW = (uint)Math.Max(1, logicalW * this.DpiScale);
-            uint physicalH = (uint)Math.Max(1, logicalH * this.DpiScale);
-
+            // A per-monitor-aware HWND reports its client rectangle in physical pixels.
             SwapChainDesc1 swapChainDesc1 = new SwapChainDesc1()
             {
-                Width = physicalW,
-                Height = physicalH,
+                Width = (uint)Math.Max(1, rect.Right - rect.Left),
+                Height = (uint)Math.Max(1, rect.Bottom - rect.Top),
                 Format = Format.B8G8R8A8_UNORM,
                 Stereo = false,
                 SampleDesc = new SampleDesc()
@@ -112,6 +104,8 @@ public sealed class DirectXContext
             };
 
             this.SwapChain1 = this.DXGIFactory2.CreateSwapChainForComposition(this.DXGIDevice, swapChainDesc1);
+            this.bufferWidth = swapChainDesc1.Width;
+            this.bufferHeight = swapChainDesc1.Height;
 
             this.RefreshFrameLatencyHandle();
 
@@ -139,6 +133,9 @@ public sealed class DirectXContext
 
     public void ResizeBuffers(HWND hWnd, uint physicalW, uint physicalH)
     {
+        if (physicalW == 0 || physicalH == 0 || (physicalW == this.bufferWidth && physicalH == this.bufferHeight))
+            return;
+
         if (this.SwapChain1 != null && this.D2D1DeviceContext != null)
         {
             // Detach target before resizing
@@ -158,6 +155,11 @@ public sealed class DirectXContext
                 height: physicalH,
                 newFormat: Format.B8G8R8A8_UNORM,
                 swapChainFlags: DXGI.SwapChainFlags.FrameLatencyWaitableObject);
+
+            this.bufferWidth = physicalW;
+            this.bufferHeight = physicalH;
+            this.host.Instruments.Log(Scope.Rendering, LevelOfDetail.Diagnostic,
+                $"DXGI buffers resized to {physicalW} x {physicalH}");
 
             // Rebind backbuffer as D2D target
             this.RecreateSizeDependentTargets();
@@ -188,15 +190,16 @@ public sealed class DirectXContext
             var hWnd = this.host.Hwnd;
             hWnd.GetClientRect(out var rc);
 
-            uint logicalW = (uint)Math.Max(1, rc.Right - rc.Left);
-            uint logicalH = (uint)Math.Max(1, rc.Bottom - rc.Top);
+            uint clientW = (uint)Math.Max(1, rc.Right - rc.Left);
+            uint clientH = (uint)Math.Max(1, rc.Bottom - rc.Top);
 
             var topOffset = this.host.ExtendedFrameTopOffset;
-            var dipW = logicalW / this.DpiScale;
-            var dipH = (logicalH - topOffset) / this.DpiScale;
+            var dpiScale = (float)this.host.DpiScale;
+            var dipW = clientW / dpiScale;
+            var dipH = (clientH - topOffset) / dpiScale;
 
             this.host.Instruments.Log(Scope.Rendering, LevelOfDetail.Diagnostic,
-                $"DirectXContext.Render client=({logicalW}, {logicalH}) dpi={this.DpiScale:F2} dip=({dipW:F1}, {dipH:F1}) topOffset={topOffset}");
+                $"DirectXContext.Render client=({clientW}, {clientH}) dpi={dpiScale:F2} dip=({dipW:F1}, {dipH:F1}) topOffset={topOffset}");
 
             var frame = new FrameEventRef(this.LastNextEstimatedFrameTime, this.NextEstimatedFrameTime);
             var render = new RenderEventRef(
@@ -211,8 +214,8 @@ public sealed class DirectXContext
 
             this.D2D1DeviceContext.SetTransform(new D2D1.Matrix3X2F
             {
-                _11 = this.DpiScale,
-                _22 = this.DpiScale,
+                _11 = dpiScale,
+                _22 = dpiScale,
                 _12 = 0,
                 _21 = 0,
                 _31 = 0,
@@ -286,12 +289,5 @@ public sealed class DirectXContext
 
             this.FrameLatencyHandle = sc2.GetFrameLatencyWaitableObject();
         }
-    }
-
-    private void UpdateDPI(User32.Types.HWND hWnd)
-    {
-        var dpi = hWnd.DPI;
-        this.DpiScale = dpi / 96f;
-        this.InverseDpiScale = 1.0f / this.DpiScale;
     }
 }
