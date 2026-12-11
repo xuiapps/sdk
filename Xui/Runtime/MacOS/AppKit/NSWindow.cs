@@ -69,6 +69,13 @@ public static partial class AppKit
         private static readonly Sel ConvertRectToScreenSel = new Sel("convertRectToScreen:");
         private static readonly Prop.Bool HasShadowProp = new Prop.Bool("hasShadow", "setHasShadow:");
 
+        public CoreAnimation.CADisplayLink CreateDisplayLink(nint target, Sel selector)
+        {
+            var link = ObjC.objc_msgSend_retIntPtr(this, CoreAnimation.CADisplayLink.DisplayLinkWithTargetSelector, target, selector);
+            if (link == 0) throw new InvalidOperationException("NSWindow could not create a display link.");
+            return new CoreAnimation.CADisplayLink(CFRetain(link));
+        }
+
         public NSWindow(nint id) : base(id)
         {
         }
