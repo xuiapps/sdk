@@ -172,15 +172,14 @@ public partial class PathTesselator
             var r = rect.X + rect.Width;
             var b = rect.Y + rect.Height;
 
-            var rx = radius.TopLeft;
-            var ry = radius.TopLeft;
+            var limit = nfloat.Max(0, nfloat.Min(rect.Width, rect.Height) / 2);
+            radius = new CornerRadius(
+                nfloat.Clamp(radius.TopLeft, 0, limit),
+                nfloat.Clamp(radius.TopRight, 0, limit),
+                nfloat.Clamp(radius.BottomRight, 0, limit),
+                nfloat.Clamp(radius.BottomLeft, 0, limit));
 
-            // Clamp radii to half of width/height to prevent overlap
-            var maxRadius = nfloat.Min(rect.Width, rect.Height) / 2;
-            rx = ry = nfloat.Min(rx, maxRadius);
-
-            // Start at top-left corner after radius
-            MoveTo(new Point(l + rx, t));
+            MoveTo(new Point(l + radius.TopLeft, t));
 
             // Top edge to top-right corner
             LineTo(new Point(r - radius.TopRight, t));
