@@ -73,11 +73,27 @@ public static partial class ObjC
     [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend")]
     public static unsafe partial CGSize objc_msgSend_retCGSize(nint obj, nint sel, nint id1);
 
-    [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend")]
-    public static unsafe partial NSRect objc_msgSend_retNSRect(nint obj, nint sel);
+    public static NSRect objc_msgSend_retNSRect(nint obj, nint sel) =>
+        RuntimeInformation.ProcessArchitecture == Architecture.X64
+            ? SendRectStret(obj, sel)
+            : SendRect(obj, sel);
+
+    [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend_stret")]
+    private static partial NSRect SendRectStret(nint obj, nint sel);
 
     [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend")]
-    public static unsafe partial NSRect objc_msgSend_retNSRect(nint obj, nint sel, NSRect rect);
+    private static partial NSRect SendRect(nint obj, nint sel);
+
+    public static NSRect objc_msgSend_retNSRect(nint obj, nint sel, NSRect rect) =>
+        RuntimeInformation.ProcessArchitecture == Architecture.X64
+            ? SendRectStret(obj, sel, rect)
+            : SendRect(obj, sel, rect);
+
+    [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend_stret")]
+    private static partial NSRect SendRectStret(nint obj, nint sel, NSRect rect);
+
+    [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend")]
+    private static partial NSRect SendRect(nint obj, nint sel, NSRect rect);
 
     [LibraryImport(LibObjCLib, EntryPoint = "objc_msgSend")]
     public static partial void objc_msgSend(nint obj, nint sel);

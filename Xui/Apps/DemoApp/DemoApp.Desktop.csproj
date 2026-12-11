@@ -7,4 +7,16 @@
 
   <Import Project="Xui.targets" />
   <Import Project="DemoApp.targets" />
+  <PropertyGroup Condition="'$(XuiReleasePackage)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <OutputType Condition="'$(XuiWindows)' == 'true'">WinExe</OutputType>
+    <ApplicationIcon Condition="'$(XuiWindows)' == 'true'">Resources/AppIcon/DemoApp.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- WIC loads packaged images directly from the executable. -->
+  <ItemGroup Condition="'$(XuiReleasePackage)' == 'true' And '$(XuiWindows)' == 'true'">
+    <EmbeddedResource Include="Assets/**/*.png" LogicalName="Assets/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../Docs/Assets/preview.1200x630.png" LogicalName="Assets/Desktop/GalleryHero.png" />
+    <Content Update="@(Content)" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

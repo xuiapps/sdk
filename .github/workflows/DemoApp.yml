@@ -1,0 +1,230 @@
+name: DemoApp packages
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  app: Xui/Apps/DemoApp/DemoApp.Mobile.csproj
+  desktop: Xui/Apps/DemoApp/DemoApp.Desktop.csproj
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {rid: win-x64, runner: windows-2025}
+          - {rid: win-arm64, runner: windows-11-arm}
+          - {rid: osx-x64, runner: macos-15-intel}
+          - {rid: osx-arm64, runner: macos-15}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish "${{ env.desktop }}" -c Release -r ${{ matrix.rid }} -p:XuiReleasePackage=true -o publish
+      - name: Package and launch the standalone Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          $exe = "dist/Xui-DemoApp-${{ matrix.rid }}.exe"
+          Copy-Item publish/DemoApp.Desktop.exe $exe
+          $app = Start-Process (Resolve-Path $exe) -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              $app.Refresh()
+              if ($app.HasExited) { throw "DemoApp exited with $($app.ExitCode)" }
+              if ($app.MainWindowHandle -ne 0) { break }
+              Start-Sleep 1
+            }
+            if ($app.MainWindowHandle -eq 0) { throw "No DemoApp window" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+      - name: Package and launch the macOS bundle
+        if: runner.os == 'macOS'
+        run: |
+          mkdir dist
+          archive="dist/Xui-DemoApp-${{ matrix.rid }}.zip"
+          tools/release/package-macos.sh publish "$archive" "0.0.$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER"
+          ditto -x -k "$archive" "$RUNNER_TEMP/launch"
+          bundle="$RUNNER_TEMP/launch/Xui DemoApp.app"
+          test -s "$bundle/Contents/Resources/Assets/Desktop/GalleryHero.png"
+          # open -W stays alive until this instance exits. Launch Services can
+          # canonicalize the bundle path, so matching argv against RUNNER_TEMP is unreliable.
+          open -n -W --stderr "$RUNNER_TEMP/demoapp.stderr" "$bundle" &
+          launcher=$!
+          sleep 5
+          if ! kill -0 "$launcher" 2>/dev/null; then
+            wait "$launcher" || true
+            cat "$RUNNER_TEMP/demoapp.stderr" || true
+            find "$HOME/Library/Logs/DiagnosticReports" -name 'DemoApp.Desktop*.ips' -exec head -c 10000 {} \; || true
+            echo "::error::Packaged DemoApp exited during startup"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DemoApp-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - run: |
+          dotnet workload install maui-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;27.2.12479018"
+          dotnet publish "$app" -c Release -p:XuiMobileFramework=net10.0-android -f net10.0-android \
+            -r android-arm64 -p:AndroidPackageFormats=apk -p:RunAOTCompilation=true \
+            -p:AndroidEnableProfiledAot=false -p:UseMonoRuntime=true \
+            -p:ApplicationVersion="$GITHUB_RUN_NUMBER" -p:ApplicationDisplayVersion="0.0.$GITHUB_RUN_NUMBER" \
+            -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/27.2.12479018" -o publish
+          mkdir stage
+          cp publish/com.xuiapps.DemoApp.apk stage/candidate.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging stage/candidate.apk > "$RUNNER_TEMP/package-info"
+          grep -F "package: name='com.xuiapps.DemoApp' versionCode='$GITHUB_RUN_NUMBER'" "$RUNNER_TEMP/package-info"
+          unzip -Z1 stage/candidate.apk > "$RUNNER_TEMP/apk-files"
+          grep -Fx lib/arm64-v8a/libaot-DemoApp.Mobile.dll.so "$RUNNER_TEMP/apk-files"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-candidate
+          path: stage/candidate.apk
+
+  sign-android:
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEMOAPP_ANDROID_SIGNING == 'true'
+    runs-on: ubuntu-latest
+    environment: demoapp-signing
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: android-candidate
+      - name: Sign and check release certificate
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/demoapp.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          mkdir dist
+          apk=dist/Xui-DemoApp-android-arm64.apk
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS \
+            --key-pass env:KEY_PASS --v4-signing-enabled false --out "$apk" candidate.apk
+          report=$("$signer" verify --verbose --print-certs "$apk")
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$report")
+          expected=$(tr -d ':' <<<"$CERT_SHA256" | tr '[:upper:]' '[:lower:]')
+          test -n "$actual"
+          test "$actual" = "$expected"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DemoApp-android-arm64
+          path: dist/*.apk
+
+  ios:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.404'
+      - run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          dotnet workload install maui-ios --version 10.0.404
+          dotnet build "$app" -c Release -p:XuiMobileFramework=net10.0-ios -f net10.0-ios \
+            -r iossimulator-arm64 -p:UseInterpreter=false -p:UseMonoRuntime=true \
+            -p:ApplicationVersion="$GITHUB_RUN_NUMBER" -p:ApplicationDisplayVersion="0.0.$GITHUB_RUN_NUMBER"
+          bundle=$(find Xui/Apps/DemoApp/bin -path '*/iossimulator-arm64/*.app' -type d -prune | head -1)
+          test -d "$bundle"
+          dotnet run --file Xui/Tests/Templates/SmokeIOS.cs -- "$bundle"
+          mkdir dist
+          ditto -c -k --keepParent "$bundle" dist/Xui-DemoApp-ios-simulator-arm64.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DemoApp-ios-simulator-arm64
+          path: dist/*.zip
+
+  release:
+    needs: [desktop, sign-android, ios]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: DemoApp-*
+          merge-multiple: true
+          path: dist
+      - name: Publish complete prerelease
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TESTFLIGHT_URL: ${{ vars.DEMOAPP_TESTFLIGHT_URL }}
+        run: |
+          assets=(Xui-DemoApp-{win-x64.exe,win-arm64.exe,osx-x64.zip,osx-arm64.zip,android-arm64.apk,ios-simulator-arm64.zip})
+          sha256sum "${assets[@]}" > SHA256SUMS
+          tag="demoapp-$GITHUB_SHA"
+          if ! state=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            notes=()
+            if [[ "$TESTFLIGHT_URL" == https://testflight.apple.com/join/* ]]; then
+              notes=(--notes "iPhone and iPad testers: $TESTFLIGHT_URL")
+            fi
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+              --title "Xui DemoApp 0.0.$GITHUB_RUN_NUMBER" --generate-notes "${notes[@]}"
+          elif [[ "$state" == false ]]; then
+            exit 0
+          fi
+          gh release upload "$tag" "${assets[@]}" SHA256SUMS --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+
+  testflight:
+    needs: release
+    if: vars.DEMOAPP_TESTFLIGHT == 'true'
+    runs-on: xcode-27
+    environment: demoapp-apple
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.404'
+      - run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          dotnet workload install maui-ios --version 10.0.404
+      - run: tools/release/testflight.sh
+        env:
+          APPLE_P12: ${{ secrets.APPLE_P12_BASE64 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_PROFILE: ${{ secrets.APPLE_PROFILE_BASE64 }}
+          APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER: ${{ vars.ASC_ISSUER }}

@@ -220,7 +220,7 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
 
         this.style.ConfigureContentView(this, initialContentFrame);
 
-        this.displayLink = CADisplayLink.DisplayLink(this, AnimationFrameSel);
+        this.displayLink = CreateDisplayLink(this, AnimationFrameSel);
         this.displayLink.AddToRunLoopForMode(NSRunLoop.MainRunLoop, NSRunLoop.Mode.Common);
     }
 
