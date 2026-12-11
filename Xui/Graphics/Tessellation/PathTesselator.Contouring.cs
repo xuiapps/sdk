@@ -11,6 +11,7 @@ public partial class PathTesselator
     {
         private readonly List<ClosedContour> _contours = new();
         private readonly List<Point> _current = new();
+        private readonly System.Action<List<Point>, bool>? _emitSubpath;
         private Point _start;
         private Point _currentPos;
         private bool _open;
@@ -28,6 +29,11 @@ public partial class PathTesselator
             if (!nfloat.IsFinite(precision) || precision <= 0)
                 throw new System.ArgumentOutOfRangeException(nameof(precision));
             _precision = precision;
+        }
+
+        internal Contouring(nfloat precision, System.Action<List<Point>, bool> emitSubpath) : this(precision)
+        {
+            _emitSubpath = emitSubpath;
         }
 
         public List<ClosedContour> Result => _contours;
@@ -77,16 +83,16 @@ public partial class PathTesselator
 
         public void Arc(Point center, nfloat radius, nfloat startAngle, nfloat endAngle, Winding winding = Winding.ClockWise)
         {
-            EnsureOpen();
-            AppendFlattened(new Arc(center, radius, radius, 0, startAngle, endAngle, winding));
-            _currentPos = new Arc(center, radius, radius, 0, startAngle, endAngle, winding)[1]; // post-condition
+            Ellipse(center, radius, radius, 0, startAngle, endAngle, winding);
         }
 
         public void Ellipse(Point center, nfloat rx, nfloat ry, nfloat rotation, nfloat startAngle, nfloat endAngle, Winding winding = Winding.ClockWise)
         {
-            EnsureOpen();
-            AppendFlattened(new Arc(center, rx, ry, rotation, startAngle, endAngle, winding));
-            _currentPos = new Arc(center, rx, ry, rotation, startAngle, endAngle, winding)[1];
+            var arc = new Arc(center, rx, ry, rotation, startAngle, endAngle, winding);
+            if (!_open) MoveTo(arc[0]);
+            else if (_currentPos != arc[0]) LineTo(arc[0]);
+            AppendFlattened(arc);
+            _currentPos = arc[1];
         }
 
         public void ArcTo(Point cp1, Point cp2, nfloat radius)
@@ -115,23 +121,11 @@ public partial class PathTesselator
             }
 
             var halfAngle = angle / 2;
-            var sin = nfloat.Sin(halfAngle);
-            var segmentLength = radius / sin;
-
-            var tangentDir = ((v1 + v2) / 2).Normalized;
-            var centerOffset = tangentDir.PerpendicularCCW * radius / nfloat.Tan(halfAngle);
-
-            // Choose arc center
-            var bisector = tangentDir.PerpendicularCW;
-            var center = p1 + bisector.Normalized * (radius / nfloat.Tan(halfAngle));
-
-            // Compute start/end points on the arc
-            var start = p1 + v1.PerpendicularCW * radius;
-            var end = p1 + v2.PerpendicularCCW * radius;
-
-            // Fix winding based on cross product
-            var cross = Vector.Cross(v1, v2);
-            var winding = cross < 0 ? Winding.ClockWise : Winding.CounterClockWise;
+            var tangentDistance = radius / nfloat.Tan(halfAngle);
+            var center = p1 + (v1 + v2).Normalized * (radius / nfloat.Sin(halfAngle));
+            var start = p1 + v1 * tangentDistance;
+            var end = p1 + v2 * tangentDistance;
+            var winding = Vector.Cross(v1, v2) < 0 ? Winding.ClockWise : Winding.CounterClockWise;
 
             LineTo(start);
             AppendFlattened(new Arc(
@@ -232,19 +226,30 @@ public partial class PathTesselator
 
         public void ClosePath()
         {
+            if (!_open) return;
+            FinishSubpath(true);
+            _currentPos = _start;
+        }
+
+        private void FinishSubpath(bool closed)
+        {
             if (_open && _current.Count >= 2)
             {
-                if (_current[^1] != _start)
-                    _current.Add(_start);
-                _contours.Add(new ClosedContour(new List<Point>(_current)));
+                if (_emitSubpath is not null)
+                    _emitSubpath(_current, closed);
+                else
+                {
+                    if (_current[^1] != _start) _current.Add(_start);
+                    _contours.Add(new ClosedContour(new List<Point>(_current)));
+                }
             }
             _current.Clear();
             _open = false;
         }
 
-        private void FlushIfOpen()
+        internal void FlushIfOpen()
         {
-            if (_open) ClosePath();
+            if (_open) FinishSubpath(false);
         }
 
         private void EnsureOpen()
