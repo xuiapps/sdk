@@ -70,7 +70,7 @@ public static partial class AppKit
         public static nint GetSuperview(nint viewPtr) => objc_msgSend_retIntPtr(viewPtr, SuperviewSel);
 
         /// <summary>Gets the frame of a native view we don't own.</summary>
-        public static NSRect GetFrame(nint viewPtr) => objc_msgSend_NSRectRet(viewPtr, FrameSel);
+        public static NSRect GetFrame(nint viewPtr) => ObjC.objc_msgSend_retNSRect(viewPtr, FrameSel);
 
         /// <summary>Sets the frame of a native view we don't own.</summary>
         public static void SetFrame(nint viewPtr, NSRect rect) => Foundation.objc_msgSend(viewPtr, SetFrameSel, rect);
@@ -88,7 +88,7 @@ public static partial class AppKit
 
         public NSRect Frame
         {
-            get => objc_msgSend_NSRectRet(this, FrameSel);
+            get => ObjC.objc_msgSend_retNSRect(this, FrameSel);
             set => Foundation.objc_msgSend(this, SetFrameSel, value);
         }
 
@@ -151,9 +151,6 @@ public static partial class AppKit
         public NSPoint ConvertPointFromView(NSPoint point, NSView? view) => objc_msgSend_NSPointRet(this, ConvertPointFromViewSel, point, view == null ? 0 : view);
 
         public override NSView Autorelease() => (NSView)base.Autorelease();
-
-        [LibraryImport(ObjC.LibObjCLib, EntryPoint = "objc_msgSend")]
-        private static partial NSRect objc_msgSend_NSRectRet(nint obj, nint sel);
 
         [LibraryImport(ObjC.LibObjCLib, EntryPoint = "objc_msgSend")]
         private static partial NSSize objc_msgSend_NSSizeRet(nint obj, nint sel, NSSize size);
