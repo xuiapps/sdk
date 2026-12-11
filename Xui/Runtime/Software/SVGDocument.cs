@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
@@ -45,6 +46,20 @@ public sealed class SVGDocument
     /// <summary>Optional descriptor-first font source used in preference to <see cref="FontUris"/>.</summary>
     public IFontSource? FontSource { get; set; }
 
+    private Catalog? bitmapFonts;
+    private IFontSource? bitmapFontSource;
+
+    private Catalog BitmapFonts()
+    {
+        if (bitmapFonts is null || !ReferenceEquals(bitmapFontSource, FontSource) ||
+            FontSource is null && !bitmapFonts.Fonts().SequenceEqual(FontUris))
+        {
+            bitmapFonts = FontSource is null ? new Catalog(FontUris) : new Catalog(FontSource);
+            bitmapFontSource = FontSource;
+        }
+        return bitmapFonts;
+    }
+
     /// <summary>Controls how resolved font faces are represented in the SVG.</summary>
     public SvgDrawingContext.SvgFontResolver FontResolver { get; set; } = SvgDrawingContext.SvgFontResolver.Default;
 
@@ -80,7 +95,7 @@ public sealed class SVGDocument
         using var context = new SoftwareContext(checked((uint)nfloat.Ceiling(Size.Width * pixelScale)),
             checked((uint)nfloat.Ceiling(Size.Height * pixelScale)), pixelScale)
         {
-            Fonts = FontSource is null ? new Catalog(FontUris) : new Catalog(FontSource)
+            Fonts = BitmapFonts()
         };
         Render(context);
         context.SavePng(output);

@@ -67,6 +67,44 @@ public static class MeshRasterizer
         }
     }
 
+    /// <summary>Blends tightly packed A8 glyph rows into premultiplied RGBA pixels.</summary>
+    public static void BlitCoverage(ReadOnlySpan<byte> mask, int w, int h, int left, int top,
+        Color color, Func<Point, Color>? sampler, double opacity, MeshClip? clip,
+        int width, int height, Span<byte> rgba)
+    {
+        if (mask.Length != checked(w * h) || rgba.Length != checked(width * height * 4) ||
+            clip is not null && (clip.Width != width || clip.Height != height))
+            throw new ArgumentException("Mask, clip and destination dimensions must match their buffers.");
+        int x0 = (int)Math.Clamp(-(long)left, 0, w), x1 = (int)Math.Clamp((long)width - left, 0, w);
+        int y0 = (int)Math.Clamp(-(long)top, 0, h), y1 = (int)Math.Clamp((long)height - top, 0, h);
+        byte red = ToByte(color.Red), green = ToByte(color.Green), blue = ToByte(color.Blue);
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            int coverage = mask[y * w + x];
+            if (coverage == 0) continue;
+            int index = (top + y) * width + (left + x);
+            ushort clipBits = clip?.Masks?[index] ?? ushort.MaxValue;
+            if (clipBits == 0) continue;
+            var pixel = rgba.Slice(index * 4, 4);
+            var paint = sampler?.Invoke((left + x + 0.5f, top + y + 0.5f)) ?? color;
+            double alpha = Math.Clamp(paint.Alpha * opacity, 0, 1) * (coverage / 255.0);
+            if (clipBits != ushort.MaxValue)
+            {
+                paint.Alpha = (System.Runtime.InteropServices.NFloat)alpha;
+                BlendClipped(clip!, index, clipBits, paint, pixel);
+            }
+            else if (alpha == 1 && sampler is null)
+            {
+                pixel[0] = red;
+                pixel[1] = green;
+                pixel[2] = blue;
+                pixel[3] = 255;
+            }
+            else if (alpha > 0) Blend(pixel, paint, alpha);
+        }
+    }
+
     internal static void SampleMask(QuadraticFillMesh mesh, AffineTransform transform,
         int width, int height, Span<ushort> coverage)
     {

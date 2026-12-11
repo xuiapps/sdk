@@ -115,14 +115,14 @@ public partial class SoftwareContext : IContext
         var font = state.Font;
         var face = ResolveFont(font);
         return face is null ? default : new TextMetrics(
-            face.MeasureLine(text, font, state.Align, state.Baseline), face.Metrics(font));
+            Fonts.TextCache.Layout(face, text, font.FontSize, state.Align).LineMetrics, face.Metrics(font));
     }
     public void FillText(string text, Point pos)
     {
         var font = state.Font;
         var face = ResolveFont(font);
         if (face is null || text.Length == 0) return;
-        var layout = new TextLayout(face, text, font.FontSize);
+        var layout = Fonts.TextCache.Layout(face, text, font.FontSize);
         var metrics = face.Metrics(font);
         var dx = state.Align switch { TextAlign.Center => -layout.LineMetrics.Width / 2, TextAlign.Right => -layout.LineMetrics.Width, _ => 0 };
         var dy = state.Baseline switch
@@ -133,6 +133,7 @@ public partial class SoftwareContext : IContext
             TextBaseline.Hanging => -metrics.HangingBaseline,
             _ => 0
         };
+        if (DrawCachedText(face, layout, (pos.X + dx, pos.Y + dy), font.FontSize)) return;
         var outline = new Path2D();
         layout.Visit(outline);
         var transform = state.Transform;

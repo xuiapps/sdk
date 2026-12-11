@@ -34,7 +34,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
     private readonly EmulatorWindow? emulatorWindow;
     private readonly FixedClock? fixedClock;
     private readonly IHost host;
-    private readonly Xui.Core.Canvas.IFontSource? fontSource;
+    private readonly Catalog fonts;
     private readonly string snapshotsDir;
     private readonly List<SnapshotEntry> snapshots = new();
     private readonly List<ReportEntry> reportEntries = new();
@@ -84,7 +84,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         [CallerMemberName] string testName = "",
         Xui.Core.Canvas.IFontSource? fontSource = null)
     {
-        this.fontSource = fontSource;
+        fonts = fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource);
         this.Size = windowSize;
         this.platform = new TestPlatform();
         IRuntime runtime = this.platform;
@@ -148,7 +148,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         // Provide a software text measure context so pointer events can hit-test text positions.
         var testWindow = this.platform.Windows[this.platform.Windows.Count - 1];
         testWindow.TextMeasureContext = new SoftwareTextMeasureContext(
-            fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource));
+            fonts);
     }
 
     // ── Input ────────────────────────────────────────────────────
@@ -352,7 +352,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
 
         using (var context = new SvgDrawingContext(
             renderSize, stream,
-            fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource),
+            fonts,
             resolver: SvgFontResolver, keepOpen: true))
         {
             RenderInto(context, renderSize);
@@ -368,7 +368,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         var size = emulatorWindow?.SnapshotSize ?? Size;
         using var context = new Software.SoftwareContext(checked((uint)System.Runtime.InteropServices.NFloat.Ceiling(size.Width)), checked((uint)System.Runtime.InteropServices.NFloat.Ceiling(size.Height)))
         {
-            Fonts = fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource)
+            Fonts = fonts
         };
         context.Save();
         RenderInto(context, size);
