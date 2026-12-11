@@ -17,6 +17,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(XuiBrowser)' == 'true' And '$(WasmEnableThreads)' == 'true'">
+    <DefineConstants>$(DefineConstants);XUI_WASM_THREADS</DefineConstants>
+  </PropertyGroup>
+
   <!-- Desktop and emulator image loading resolves relative paths from the app output. -->
   <ItemGroup Condition="('$(MSBuildProjectName)' == 'DemoApp.Desktop' Or '$(XuiDesktop)' == 'true' Or '$(XuiEmulator)' == 'true') And '$(XuiBrowser)' != 'true'">
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />

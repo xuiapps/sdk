@@ -14,6 +14,38 @@ final class CanvasPlayer {
     private final float[] values = new float[9], points = new float[4], radii = new float[8];
     private final RectF rect = new RectF(), source = new RectF();
     private final Paint imagePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint spritePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private float[] spritePositions = new float[0], spriteUvs = new float[0];
+    private Bitmap spriteImage;
+    private static void quad(float[] out, int i, float l, float t, float r, float b) {
+        out[i++] = l; out[i++] = t; out[i++] = r; out[i++] = t; out[i++] = r; out[i++] = b;
+        out[i++] = l; out[i++] = t; out[i++] = r; out[i++] = b; out[i++] = l; out[i] = b;
+    }
+    private void atlas(Canvas canvas, ByteBuffer data) {
+        Bitmap image = host.image(data.getInt());
+        int count = data.getInt();
+        if (count < 0 || count > data.remaining() / 32) throw new IllegalArgumentException("Invalid atlas batch");
+        if (spriteImage != image) {
+            spritePaint.setShader(new BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            spriteImage = image;
+        }
+        spritePaint.setAlpha(Math.round(255 * clamp(state.alpha)));
+        int capacity = Math.min(count, 4096) * 12;
+        if (spritePositions.length < capacity) {
+            spritePositions = new float[capacity];
+            spriteUvs = new float[capacity];
+        }
+        while (count > 0) {
+            int n = Math.min(count, 4096);
+            for (int i = 0; i < n; i++) {
+                quad(spritePositions, i * 12, data.getFloat(), data.getFloat(), data.getFloat(), data.getFloat());
+                quad(spriteUvs, i * 12, data.getInt(), data.getInt(), data.getInt(), data.getInt());
+            }
+            canvas.drawVertices(Canvas.VertexMode.TRIANGLES, n * 12, spritePositions, 0,
+                spriteUvs, 0, null, 0, null, 0, 0, spritePaint);
+            count -= n;
+        }
+    }
     private final Paint.FontMetrics metrics = new Paint.FontMetrics();
     private final ArrayList<State> stack = new ArrayList<>();
     private final State state = new State();
@@ -189,6 +221,7 @@ final class CanvasPlayer {
                     case DrawOp.StrokePattern:pattern(state.stroke,b);break;
                     case DrawOp.Font:font(state.fill,host,b);break;
                     case DrawOp.Text:text(c,b);break;
+                    case DrawOp.Atlas: atlas(c, b); break;
                     case DrawOp.Image:case DrawOp.ImageCrop:{Bitmap image=host.image(b.getInt());if(op==DrawOp.ImageCrop)rect(b,source);else source.set(0,0,image.getWidth(),image.getHeight());rect(b,rect);float alpha=b.getFloat();imagePaint.setAlpha(Math.round(255*clamp(alpha)*clamp(state.alpha)));int imageSave=c.save();c.clipRect(rect);matrix.setRectToRect(source,rect,Matrix.ScaleToFit.FILL);c.drawBitmap(image,matrix,imagePaint);c.restoreToCount(imageSave);break;}
                     default:throw new IllegalArgumentException("Unknown Xui canvas opcode "+op);
                 }

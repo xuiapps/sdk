@@ -101,4 +101,6 @@ public enum CanvasOp
     Symbol,
     /// <summary>A box with ordered backgrounds and per-side borders.</summary>
     Box,
+    /// <summary>A batch of rectangular atlas sprites.</summary>
+    Atlas,
 }
