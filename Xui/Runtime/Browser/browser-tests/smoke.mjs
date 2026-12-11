@@ -142,6 +142,34 @@ try {
     await waitForStableText('GPU spreadsheet');
     const initialGridDraws = await page.evaluate(() => xuiBrowserStats.gpu.draws);
     await page.waitForFunction(count => xuiBrowserStats.gpu.draws > count + 2, initialGridDraws);
+    // Observe the horizontal camera used by both spreadsheet draws. At its left
+    // edge the shader maps the first column to -1 in clip space.
+    await page.evaluate(() => {
+        const proto = WebGL2RenderingContext.prototype;
+        const upload = proto.bufferData;
+        proto.bufferData = function (target, data, ...rest) {
+            if (target === this.UNIFORM_BUFFER && data?.byteLength === 16)
+                globalThis.gridCameraX = new DataView(data.buffer, data.byteOffset, 16).getFloat32(8, true);
+            return upload.call(this, target, data, ...rest);
+        };
+        globalThis.restoreGridProbe = () => { proto.bufferData = upload; };
+    });
+    const grid = await page.evaluate(() => gpuBounds);
+    await page.mouse.move(grid.x, grid.y);
+    await page.mouse.down();
+    await page.mouse.move(grid.x + 60, grid.y, { steps: 4 });
+    await page.waitForFunction(() => globalThis.gridCameraX > -1);
+    await page.mouse.up();
+    await page.waitForFunction(() => gridCameraX === -1);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) {
+        await page.mouse.move(grid.x + 60 - 10 * i, grid.y);
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    const beforeRelease = await page.evaluate(() => gridCameraX);
+    await page.mouse.up();
+    await page.waitForFunction(x => gridCameraX < x - 0.01, beforeRelease);
+    await page.evaluate(() => restoreGridProbe());
     await clickText('Back');
     await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));
     await page.waitForFunction(() => xuiBrowserStats.gpu.resources === 1);

@@ -40,6 +40,21 @@ public partial class ScrollView : View
     private nfloat viewportHeight;      // captured in ArrangeCore
     private nfloat viewportWidth;       // captured in ArrangeCore
 
+    /// <summary>Logical size of virtualized content. When supplied, the child stays viewport-sized
+    /// and uses ScrollOffset to draw visible items in its own coordinates.</summary>
+    public Size? VirtualContentSize { get; init; }
+
+    /// <summary>Move the viewport to an in-bounds position.</summary>
+    protected void SetScrollOffset(Vector position)
+    {
+        var x = Direction == ScrollDirection.Vertical ? 0 : nfloat.Clamp(position.X, 0, MaxScrollOffsetX);
+        var y = Direction == ScrollDirection.Horizontal ? 0 : nfloat.Clamp(position.Y, 0, MaxScrollOffsetY);
+        if (x == scrollOffsetX && y == scrollOffsetY) return;
+        scrollOffsetX = x;
+        scrollOffsetY = y;
+        InvalidateScrollOffset();
+    }
+
     /// <summary>Current scroll displacement, including elastic overscroll.</summary>
     public Vector ScrollOffset => new(scrollOffsetX, scrollOffsetY);
 
@@ -88,7 +103,8 @@ public partial class ScrollView : View
     private bool wheelReturn;
     private TimeSpan? wheelReturnStart;
 
-    private bool SupportsBounce => GetService(typeof(IDeviceInfo)) is IDeviceInfo
+    /// <summary>Whether gestures may stretch past an edge and spring back.</summary>
+    protected virtual bool SupportsBounce => GetService(typeof(IDeviceInfo)) is IDeviceInfo
         { Platform: DevicePlatform.iOS or DevicePlatform.MacOS or DevicePlatform.Android, PrefersReducedMotion: false };
 
     private nfloat bounceResistance = 0.55f;
@@ -180,7 +196,8 @@ public partial class ScrollView : View
                 ScrollDirection.Both       => new Size(nfloat.PositiveInfinity, nfloat.PositiveInfinity),
                 _                          => new Size(available.Width, nfloat.PositiveInfinity)
             };
-            var desired = scrollContent.Measure(measureSize, context);
+            var measured = scrollContent.Measure(VirtualContentSize.HasValue ? available : measureSize, context);
+            var desired = VirtualContentSize ?? measured;
             contentWidth = desired.Width;
             contentHeight = desired.Height;
 
@@ -213,8 +230,8 @@ public partial class ScrollView : View
 
         if (scrollContent != null)
         {
-            var contentRect = new Rect(0, 0, contentWidth, contentHeight);
-            scrollContent.Arrange(contentRect, context, new Size(contentWidth, contentHeight));
+            var size = VirtualContentSize.HasValue ? new Size(rect.Width, rect.Height) : new Size(contentWidth, contentHeight);
+            scrollContent.Arrange(new Rect(0, 0, size.Width, size.Height), context, size);
         }
         overlay?.Arrange((0, 0, rect.Width, rect.Height), context);
         NotifyScrollChanged();
