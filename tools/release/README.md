@@ -1,9 +1,9 @@
 # DemoApp releases
 
 The Tests workflow builds DemoApp after its test job passes. Pull requests get
-Actions artifacts. Until signing is enabled, main also produces CI artifacts only.
-With signing enabled, a push to main publishes a GitHub prerelease for that commit
-after all packages and the Android signer pass. Re-run failed jobs from the
+Actions artifacts. A successful desktop build on main publishes the four desktop
+packages and checksums as a GitHub prerelease. When Android signing is enabled,
+the same release also requires the signed APK and iOS simulator bundle. Re-run failed jobs from the
 original run to retain the same build number. Desktop packages use NativeAOT;
 the ARM64 Android APK and Apple Silicon iOS Simulator bundle use Mono.
 The simulator ZIP runs on a Mac with Xcode. Extract it and run

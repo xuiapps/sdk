@@ -52,6 +52,24 @@
             <noscript><p>Open the <a href="/wasm/?device=desktop">desktop gallery</a> or <a href="/wasm/?device=phone">phone gallery</a> to try Xui.</p></noscript>
         </section>
 
+        <section class="downloads-section wrap" id="install" aria-labelledby="downloads-title">
+            <h2 id="downloads-title">Install the desktop demo</h2>
+            <div class="desktop-downloads">
+                <div>
+                    <h3>macOS</h3>
+                    <p><a data-release-asset="Xui-DemoApp-osx-arm64.zip">Apple silicon ZIP</a> · <a data-release-asset="Xui-DemoApp-osx-x64.zip">Intel Mac ZIP</a></p>
+                    <p>Unzip the download, move <strong>Xui DemoApp</strong> to Applications, then open it. This preview is ad hoc signed. If macOS blocks it, open System Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong> for Xui DemoApp.</p>
+                </div>
+                <div>
+                    <h3>Windows</h3>
+                    <p><a data-release-asset="Xui-DemoApp-win-x64.exe">Intel or AMD x64 EXE</a> · <a data-release-asset="Xui-DemoApp-win-arm64.exe">Windows on Arm EXE</a></p>
+                    <p>Open the downloaded executable. It includes the runtime. If SmartScreen shows an unrecognized app warning, choose <strong>More info</strong> → <strong>Run anyway</strong> if you trust this unsigned preview.</p>
+                </div>
+            </div>
+            <p id="download-status" role="status">Find the desktop packages on GitHub Releases.</p>
+            <a class="text-link" href="https://github.com/xuiapps/sdk/releases">All releases and checksums →</a>
+        </section>
+
         <section class="craft-section wrap" aria-labelledby="craft-title">
             <div class="section-intro"><div><p class="eyebrow">A SMALL FOUNDATION. ROOM TO CREATE.</p><h2 id="craft-title">Your interface,<br>down to the last pixel.</h2></div><p>Familiar drawing primitives, flexible layouts and direct platform input. The building blocks stay small, so your ideas can be anything.</p></div>
             <div class="capabilities">
@@ -96,7 +114,6 @@
             <a class="text-link" href="/docs/architecture.html">Understand the architecture</a>
         </section>
 
-        <section class="downloads-section wrap" aria-labelledby="downloads-title"><div><p class="eyebrow">TAKE IT FURTHER</p><h2 id="downloads-title">Try it here. Build it anywhere.</h2><p>The gallery is available in your browser today. Native demo downloads for iOS, Android, Windows and macOS are planned.</p></div></section>
     </main>
     {{footer}}
     <dialog id="demo-dialog" class="demo-dialog" aria-labelledby="demo-heading"></dialog>

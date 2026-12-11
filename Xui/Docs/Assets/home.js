@@ -264,3 +264,27 @@ launchButton.addEventListener('click', () => void start());
 new ResizeObserver(fit).observe(stage);
 document.addEventListener('visibilitychange', visibility);
 select(device);
+
+
+// DemoApp builds are prereleases, which GitHub excludes from /releases/latest.
+async function resolveDesktopDownloads() {
+    const links = [...document.querySelectorAll('[data-release-asset]')];
+    const status = document.getElementById('download-status');
+    try {
+        const response = await fetch('https://api.github.com/repos/xuiapps/sdk/releases?per_page=100');
+        if (!response.ok) return;
+        for (const release of await response.json()) {
+            if (release.draft || !release.tag_name.startsWith('demoapp-')) continue;
+            const assets = new Set(release.assets.map(asset => asset.name));
+            if (!links.every(link => assets.has(link.dataset.releaseAsset))) continue;
+            const base = 'https://github.com/xuiapps/sdk/releases/download/' + encodeURIComponent(release.tag_name);
+            for (const link of links) link.href = base + '/' + link.dataset.releaseAsset;
+            status.textContent = release.name || release.tag_name;
+            return;
+        }
+        status.textContent = 'Desktop downloads will appear here when the first build is published.';
+    } catch {
+        // The release listing remains accessible if the API is offline or rate-limited.
+    }
+}
+resolveDesktopDownloads();
