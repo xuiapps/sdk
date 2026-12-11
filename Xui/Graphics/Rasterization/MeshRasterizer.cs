@@ -30,6 +30,13 @@ public static class MeshRasterizer
     public static void Fill(QuadraticFillMesh mesh, AffineTransform transform, Color color,
         LinearGradientPaint? gradient, MeshClip? clip, int width, int height, Span<byte> rgba, Span<ushort> coverage)
     {
+        FillPaint(mesh, transform, color, gradient is null ? null : gradient.Sample, 1, clip, width, height, rgba, coverage);
+    }
+
+    /// <summary>Samples paint in destination pixel coordinates after resolving geometry and clip coverage.</summary>
+    public static void FillPaint(QuadraticFillMesh mesh, AffineTransform transform, Color color,
+        Func<Point, Color>? sampler, double opacity, MeshClip? clip, int width, int height, Span<byte> rgba, Span<ushort> coverage)
+    {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentOutOfRangeException.ThrowIfNegative(width);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
@@ -48,7 +55,8 @@ public static class MeshRasterizer
             ushort mask = coverage[i];
             int samples = BitOperations.PopCount((uint)coverage[i]);
             coverage[i] = (ushort)(samples * 16);
-            var paint = gradient?.Sample((i % width + 0.5f, i / width + 0.5f)) ?? color;
+            var paint = sampler?.Invoke((i % width + 0.5f, i / width + 0.5f)) ?? color;
+            paint.Alpha *= (System.Runtime.InteropServices.NFloat)opacity;
             if (clipMask != ushort.MaxValue)
             {
                 BlendClipped(clip!, i, mask, paint, rgba.Slice(i * 4, 4));

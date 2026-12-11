@@ -15,6 +15,7 @@ public static class Platform
 #if BROWSER
             config.AddSingleton(new Desktop.DesktopDemoOptions { ShowMobileEmulator = BrowserDemoOptions.ShowMobileEmulator });
 #endif
+#if MACOS || WINDOWS || IOS || ANDROID || BROWSER
             IRuntime? runtime = null;
 #if MACOS && EMULATOR
             runtime = new Xui.Middleware.Emulator.EmulatorAppPlatform(
@@ -38,12 +39,13 @@ public static class Platform
             runtime = new Xui.Runtime.Windows.Actual.Win32Platform();
 #elif BROWSER
             runtime = new Xui.Runtime.Browser.Actual.BrowserPlatform();
-#else
-            throw new PlatformNotSupportedException();
 #endif
 #if DEVTOOLS
             runtime = new Xui.Middleware.DevTools.DevToolsPlatform(runtime);
 #endif
             config.AddSingleton<IRuntime>(runtime!);
+#else
+            throw new PlatformNotSupportedException();
+#endif
         });
 }

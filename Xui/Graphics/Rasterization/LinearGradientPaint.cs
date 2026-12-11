@@ -19,7 +19,7 @@ public sealed class LinearGradientPaint
         stops = gradient.GradientStops.ToArray();
     }
 
-    internal Color Sample(Point p)
+    public Color Sample(Point p)
     {
         if (stops.Length == 0 || lengthSquared == 0) return default;
         var t = Vector.Dot(p - start, direction) / lengthSquared;

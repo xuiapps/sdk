@@ -11,7 +11,9 @@ public sealed class MeshClip(int width, int height)
     internal int Width => width;
     internal int Height => height;
     internal ushort[]? Masks { get; private set; }
-    internal readonly Dictionary<int, byte[]> EdgeColors = new();
+    internal Dictionary<int, byte[]> EdgeColors = new();
+
+    public MeshClip Fork() => new(width, height) { Masks = Masks, EdgeColors = EdgeColors };
 
     public void Intersect(QuadraticFillMesh mesh, AffineTransform transform)
     {

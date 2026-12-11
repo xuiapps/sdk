@@ -50,10 +50,12 @@ public sealed class SoftwareImage : IImage
         Content = Resource.FromPng(stream.ToArray());
     }
 
-    internal sealed class Resource(Size size, string dataUri)
+    internal sealed class Resource(Size size, byte[] png)
     {
         public Size Size { get; } = size;
-        public string DataUri { get; } = dataUri;
+        private readonly Lazy<byte[]> pixels = new(() => PngDecoder.LoadRGBA(new MemoryStream(png), out _, out _));
+        public byte[] Pixels => pixels.Value;
+        public string DataUri { get; } = "data:image/png;base64," + Convert.ToBase64String(png);
         public static Resource FromPng(byte[] data)
         {
             if (data.Length < 33 || !data.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
@@ -62,7 +64,7 @@ public sealed class SoftwareImage : IImage
             var width = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16, 4));
             var height = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(20, 4));
             if (width <= 0 || height <= 0) throw new InvalidDataException("Invalid PNG dimensions.");
-            return new Resource(new Size(width, height), "data:image/png;base64," + Convert.ToBase64String(data));
+            return new Resource(new Size(width, height), data);
         }
     }
 }

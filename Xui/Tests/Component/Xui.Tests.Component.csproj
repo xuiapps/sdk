@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Apps/DemoApp/DemoApp.Desktop.csproj" />
+    <ProjectReference Include="../../Runtime/Test/Xui.Runtime.Test.csproj" />
     <ProjectReference Include="../../Core/Fonts/Xui.Core.Fonts.csproj" />
     <ProjectReference Include="../../Core/Core/Xui.Core.csproj" />
     <ProjectReference Include="../../Middleware/DevTools/Xui.Middleware.DevTools.csproj" />

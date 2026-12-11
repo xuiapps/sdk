@@ -133,7 +133,7 @@ public sealed class InputExamplesTest
         public string Render() => new SVGDocument
         {
             Content = Window.RootView, Size = (400, 600), FontUris = Xui.Core.Fonts.Inter.URIs
-        }.ToSVG();
+        }.RenderFigure(Window.RootView.Content?.GetType().Name ?? "input");
 
         public string[] Text() => XDocument.Parse(Render()).Descendants()
             .Where(element => element.Name.LocalName == "text").Select(element => element.Value).ToArray();

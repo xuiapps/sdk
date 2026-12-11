@@ -10,50 +10,44 @@ namespace Xui.Runtime.Software;
 
 public partial class SoftwareContext : IPathDrawing, IPathClipping
 {
-    private Color fillColor = new(0xff00ffff);
-
-    private LinearGradientPaint? fillGradient;
-    private MeshClip? clip;
     private readonly nfloat pixelScale;
-    private AffineTransform DeviceTransform => AffineTransform.Scale((pixelScale, pixelScale));
+    private AffineTransform DeviceTransform => AffineTransform.Scale((pixelScale, pixelScale)) * state.Transform;
     private nfloat Flatness => (nfloat)0.1 / pixelScale;
 
-    public void SetFill(Color color)
+    public void SetFill(Color color) => state.Fill = new(state.Filter.Apply(color), null);
+    public void SetFill(LinearGradient gradient) => state.Fill = Linear(gradient);
+    public void SetStroke(Color color) => state.Stroke = new(state.Filter.Apply(color), null);
+    public void SetStroke(LinearGradient gradient) => state.Stroke = Linear(gradient);
+
+    public void Clip() => ClipPath(path);
+
+    private void ClipPath(Path2D shape)
     {
-        fillColor = color;
-        fillGradient = null;
+        state.Clip = state.Clip?.Fork() ?? new MeshClip(checked((int)bitmap.Width), checked((int)bitmap.Height));
+        state.Clip.Intersect(PathTesselator.FillWithPatches(shape, FillRule.NonZero, Flatness), DeviceTransform);
     }
 
-    public void SetFill(LinearGradient gradient)
+    public nfloat LineWidth { get => state.Width; set => state.Width = value; }
+    public nfloat MiterLimit { get => state.Miter; set => state.Miter = value; }
+    public LineCap LineCap { get => state.Cap; set => state.Cap = value; }
+    public LineJoin LineJoin { get => state.Join; set => state.Join = value; }
+
+    public void Fill(FillRule rule = FillRule.NonZero) => FillPath(path, rule, state.Fill);
+    private void FillPath(Path2D shape, FillRule rule, Paint paint) =>
+        Draw(PathTesselator.FillWithPatches(shape, rule, Flatness), paint);
+
+    public void Stroke() => StrokePath(path);
+    private void StrokePath(Path2D shape)
     {
-        fillGradient = new LinearGradientPaint(new LinearGradient(DeviceTransform * gradient.StartPoint,
-            DeviceTransform * gradient.EndPoint, gradient.GradientStops));
+        var stroke = PathTesselator.Stroke(shape, LineWidth, LineCap, LineJoin, MiterLimit, Flatness,
+            state.Dashes, state.DashOffset);
+        Draw(new QuadraticFillMesh(stroke.Polygons, Array.Empty<QuadraticPatch>()), state.Stroke);
     }
 
-    public void Clip()
+    private void Draw(QuadraticFillMesh mesh, Paint paint)
     {
-        clip ??= new MeshClip(checked((int)bitmap.Width), checked((int)bitmap.Height));
-        clip.Intersect(PathTesselator.FillWithPatches(path, FillRule.NonZero, Flatness), DeviceTransform);
-    }
-
-    private Color strokeColor = new(0x000000ff);
-    public nfloat LineWidth { get; set; } = 1;
-    public nfloat MiterLimit { get; set; } = 10;
-    public LineCap LineCap { get; set; }
-    public LineJoin LineJoin { get; set; }
-    public void SetStroke(Color color) => strokeColor = color;
-
-    public void Fill(FillRule rule = FillRule.NonZero) => Draw(PathTesselator.FillWithPatches(path, rule, Flatness), fillColor, fillGradient);
-
-    public void Stroke()
-    {
-        var stroke = PathTesselator.Stroke(path, LineWidth, LineCap, LineJoin, MiterLimit, Flatness);
-        Draw(new QuadraticFillMesh(stroke.Polygons, Array.Empty<QuadraticPatch>()), strokeColor);
-    }
-
-    private void Draw(QuadraticFillMesh mesh, Color color, LinearGradientPaint? gradient = null)
-    {
-        MeshRasterizer.Fill(mesh, DeviceTransform, color, gradient, clip, checked((int)bitmap.Width), checked((int)bitmap.Height),
+        MeshRasterizer.FillPaint(mesh, DeviceTransform, paint.Color, paint.Sample, state.Alpha, state.Clip,
+            checked((int)bitmap.Width), checked((int)bitmap.Height),
             MemoryMarshal.AsBytes(bitmap.Pixels.AsSpan()), MemoryMarshal.Cast<_G16, ushort>(stencil.Alpha.AsSpan()));
     }
 

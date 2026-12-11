@@ -12,13 +12,64 @@ public partial class PathTesselator
 
     /// <summary>Expands a solid stroke in path coordinates and tessellates its nonzero union.</summary>
     public static PathTesselator Stroke(Path2D path, nfloat width, LineCap cap, LineJoin join,
-        nfloat miterLimit, nfloat flatness)
+        nfloat miterLimit, nfloat flatness) => Stroke(path, width, cap, join, miterLimit, flatness, [], 0);
+
+    public static PathTesselator Stroke(Path2D path, nfloat width, LineCap cap, LineJoin join,
+        nfloat miterLimit, nfloat flatness, nfloat[] dashes, nfloat offset)
     {
         ArgumentNullException.ThrowIfNull(path);
         if (!nfloat.IsFinite(width) || width < 0) throw new ArgumentOutOfRangeException(nameof(width));
         if (!nfloat.IsFinite(miterLimit) || miterLimit <= 0) throw new ArgumentOutOfRangeException(nameof(miterLimit));
         var stroke = new StrokeBuilder(width / 2, cap, join, miterLimit, flatness);
-        var visitor = new Contouring(flatness, stroke.AddSubpath);
+        nfloat period = 0;
+        foreach (var dash in dashes)
+        {
+            if (!nfloat.IsFinite(dash) || dash < 0) throw new ArgumentOutOfRangeException(nameof(dashes));
+            period += dash;
+        }
+        var visitor = new Contouring(flatness, period == 0 ? stroke.AddSubpath : AddDashed);
+        void AddDashed(List<Point> points, bool closed)
+        {
+            int steps = dashes.Length % 2 == 0 ? dashes.Length : dashes.Length * 2;
+            var cycle = steps == dashes.Length ? period : 2 * period;
+            var phase = (offset % cycle + cycle) % cycle;
+            int index = 0;
+            while (phase >= dashes[index % dashes.Length]) phase -= dashes[index++ % dashes.Length];
+            var remaining = dashes[index % dashes.Length] - phase;
+            var runs = new List<List<Point>>();
+            var run = new List<Point>();
+            for (int i = 1; i < points.Count + (closed ? 1 : 0); i++)
+            {
+                var a = points[i - 1];
+                var b = points[i % points.Count];
+                var length = (b - a).Length;
+                nfloat distance = 0;
+                while (distance < length)
+                {
+                    var next = nfloat.Min(length - distance, remaining);
+                    if (index % 2 == 0 && next > 0)
+                    {
+                        if (run.Count == 0) run.Add(Point.Lerp(a, b, distance / length));
+                        run.Add(Point.Lerp(a, b, (distance + next) / length));
+                    }
+                    distance += next;
+                    remaining -= next;
+                    if (remaining == 0)
+                    {
+                        if (run.Count > 0) { runs.Add(run); run = new(); }
+                        index = (index + 1) % steps;
+                        remaining = dashes[index % dashes.Length];
+                    }
+                }
+            }
+            if (run.Count > 0) runs.Add(run);
+            if (closed && runs.Count > 1 && runs[0][0] == runs[^1][^1])
+            {
+                runs[^1].AddRange(runs[0].GetRange(1, runs[0].Count - 1));
+                runs.RemoveAt(0);
+            }
+            foreach (var piece in runs) stroke.AddSubpath(piece, closed && piece[0] == piece[^1]);
+        }
         if (width > 0) path.Visit(visitor);
         visitor.FlushIfOpen();
         return new(stroke.Pieces, ScanlineSweep.Fill(stroke.Pieces, FillRule.NonZero));
