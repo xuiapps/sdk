@@ -152,5 +152,6 @@ This part of Xui is experimental. These articles state the supported backends an
 - **[Desktop apps](../shipping/desktop/index.md)** - Build and run on Windows and macOS, configure native windows, and understand distribution prerequisites.
 - **[Mobile apps](../shipping/mobile/index.md)** - Set up Android and iOS tooling, run on simulators and devices, and distinguish emulator behavior from native behavior.
 - **[Browser apps](../shipping/browser/index.md)** - Build WebAssembly assets, host them statically, and account for loading, browser restrictions, and deployment paths.
+- **[Build release packages](../shipping/release/index.md)** - Publish the desktop, mobile, and browser builds and locate their distributable files.
 - **[Platform support and fallbacks](../shipping/platform-support/index.md)** - Check the actual runtime implementation, design around unavailable features, and keep platform-specific code at the edge of the app.
 - **[Troubleshooting setup and builds](../shipping/troubleshooting/index.md)** - Diagnose SDK, workload, package, native toolchain, and asset-loading problems with reproducible commands.

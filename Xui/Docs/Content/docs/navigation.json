@@ -534,6 +534,11 @@
         "description": "Publish a static WebAssembly app and verify its deployment path."
       },
       {
+        "file": "shipping/release/index.md",
+        "title": "Build release packages",
+        "description": "Publish DemoApp for each platform and prepare the packages for distribution."
+      },
+      {
         "file": "shipping/platform-support/index.md",
         "title": "Platform support and fallbacks",
         "description": "Make explicit capability decisions instead of assuming platform parity."
