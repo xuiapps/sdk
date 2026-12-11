@@ -794,10 +794,6 @@ pre {
 }
 
 .downloads-section {
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    gap:70px;
     padding:42px 0 60px;
     border-bottom:1px solid var(--line);
 }
@@ -811,6 +807,18 @@ pre {
     font-size:16px;
     max-width:600px;
     margin-top:18px;
+}
+
+.desktop-downloads {
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap:28px 56px;
+    margin:24px 0;
+}
+
+.desktop-downloads a[href] {
+    color:var(--accent);
+    text-decoration:underline;
 }
 
 .site-footer {
@@ -1022,9 +1030,6 @@ pre {
         font-size:14px;
     }
     .downloads-section {
-        flex-direction:column;
-        align-items:start;
-        gap:28px;
         padding:16px 0 42px;
     }
     .downloads-section h2 {

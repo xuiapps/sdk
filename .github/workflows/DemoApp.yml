@@ -171,7 +171,10 @@ jobs:
 
   release:
     needs: [desktop, sign-android, ios]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          needs.desktop.result == 'success' && (vars.DEMOAPP_ANDROID_SIGNING != 'true' ||
+          (needs.sign-android.result == 'success' && needs.ios.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -186,9 +189,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          INCLUDE_MOBILE: ${{ vars.DEMOAPP_ANDROID_SIGNING }}
           TESTFLIGHT_URL: ${{ vars.DEMOAPP_TESTFLIGHT_URL }}
         run: |
-          assets=(Xui-DemoApp-{win-x64.exe,win-arm64.exe,osx-x64.zip,osx-arm64.zip,android-arm64.apk,ios-simulator-arm64.zip})
+          assets=(Xui-DemoApp-{win-x64.exe,win-arm64.exe,osx-x64.zip,osx-arm64.zip})
+          if [[ "$INCLUDE_MOBILE" == true ]]; then
+            assets+=(Xui-DemoApp-{android-arm64.apk,ios-simulator-arm64.zip})
+          fi
           sha256sum "${assets[@]}" > SHA256SUMS
           tag="demoapp-$GITHUB_SHA"
           if ! state=$(gh release view "$tag" --json isDraft --jq .isDraft); then
