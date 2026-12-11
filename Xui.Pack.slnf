@@ -2,6 +2,8 @@
   "solution": {
     "path": "Xui.sln",
     "projects": [
+      "Xui\\Graphics\\Rasterization\\Xui.Graphics.Rasterization.csproj",
+      "Xui\\Graphics\\Tessellation\\Xui.Graphics.Tessellation.csproj",
       "Xui\\Core\\Core\\Xui.Core.csproj",
       "Xui\\Core\\Core.DI\\Xui.Core.DI.csproj",
       "Xui\\Core\\Fonts\\Xui.Core.Fonts.csproj",

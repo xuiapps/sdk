@@ -124,6 +124,12 @@ namespace Xui.Runtime.Software
 
         public static void SaveRGBA(string path, RGBABitmap bitmap)
         {
+            using var stream = File.Create(path);
+            SaveRGBA(stream, bitmap);
+        }
+
+        public static void SaveRGBA(Stream stream, RGBABitmap bitmap)
+        {
             int width = (int)bitmap.Width;
             int height = (int)bitmap.Height;
             byte[] rgba = new byte[width * height * 4];
@@ -158,7 +164,7 @@ namespace Xui.Runtime.Software
                 }
             }
 
-            SaveRGBA(path, rgba, width, height);
+            SaveRGBA(stream, rgba, width, height);
         }
     }
 }

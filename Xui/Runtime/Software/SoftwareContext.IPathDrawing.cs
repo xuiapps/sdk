@@ -1,46 +1,27 @@
 using System;
+using System.IO;
+using System.Runtime.InteropServices;
 using Xui.Core.Canvas;
-using Xui.Runtime.Software.Rasterization;
+using Xui.Graphics.Rasterization;
+using Xui.Runtime.Software.Tessellate;
 
 namespace Xui.Runtime.Software;
 
 public partial class SoftwareContext : IPathDrawing
 {
+    private Color fillColor = new(0xff00ffff);
+
+    public void SetFill(Color color) => fillColor = color;
+
     public void Fill(FillRule rule = FillRule.NonZero)
     {
-        // Step 1: Clear the stencil buffer (important!)
-        stencil.Clear();
-
-        // Step 2: Create a rasterizer and replay the path into it
-        var rasterizer = new Rasterizer();
-        path.Visit(rasterizer);
-
-        // Step 3: Rasterize into the stencil with antialiasing
-        rasterizer.Rasterize(stencil, rule);
-
-        // Step 4: Composite the stencil onto the bitmap
-        CompositeFill();
+        var mesh = PathTesselator.Fill(path, rule);
+        MeshRasterizer.Fill(mesh.Polygons, fillColor, checked((int)bitmap.Width), checked((int)bitmap.Height),
+            MemoryMarshal.AsBytes(bitmap.Pixels.AsSpan()), MemoryMarshal.Cast<_G16, ushort>(stencil.Alpha.AsSpan()));
     }
 
-    public void Stroke()
-    {
-        throw new NotImplementedException();
-    }
+    public void SavePng(Stream destination) =>
+        PngEncoder.SaveRGBA(destination, bitmap);
 
-    private void CompositeFill()
-    {
-        for (uint y = 0; y < bitmap.Height; y++)
-        {
-            for (uint x = 0; x < bitmap.Width; x++)
-            {
-                ushort coverage = stencil[x, y].Gray; // logical 0..256
-                if (coverage > 0)
-                {
-                    byte alpha8 = (byte)Math.Min((ushort)255, coverage);
-                    var color = new _RGBA(255, 0, 255, alpha8);
-                    bitmap.Blend(x, y, color);
-                }
-            }
-        }
-    }
+    public void Stroke() => throw new NotImplementedException();
 }

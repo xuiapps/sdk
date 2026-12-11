@@ -25,6 +25,8 @@ public partial class PathTesselator
 
         public Contouring(nfloat precision)
         {
+            if (!nfloat.IsFinite(precision) || precision <= 0)
+                throw new System.ArgumentOutOfRangeException(nameof(precision));
             _precision = precision;
         }
 
@@ -34,6 +36,7 @@ public partial class PathTesselator
         {
             var contouring = new Contouring(precision);
             path.Visit(contouring);
+            contouring.FlushIfOpen();
             return contouring.Contours;
         }
 
@@ -252,26 +255,24 @@ public partial class PathTesselator
 
         private void AppendFlattened(CubicBezier curve)
         {
-            AppendFlattenedRecursive(curve, 0, 1);
+            FlattenCubic(curve, 0);
         }
 
-        private void AppendFlattenedRecursive(CubicBezier curve, nfloat t0, nfloat t1)
+        private void FlattenCubic(CubicBezier curve, int depth)
         {
-            var p0 = curve[t0];
-            var p1 = curve[t1];
-            var mid = curve[(t0 + t1) * 0.5f];
-            var linearMid = Point.Lerp(p0, p1, 0.5f);
-            var error = Point.SquaredDistance(mid, linearMid);
-
-            if (error <= _precision * _precision)
+            // Bounding the control-point deviations also catches inflections
+            // whose midpoint lies exactly on the chord.
+            var e1 = Point.SquaredDistance(curve.P1, Point.Lerp(curve.P0, curve.P3, (nfloat)(1.0 / 3)));
+            var e2 = Point.SquaredDistance(curve.P2, Point.Lerp(curve.P0, curve.P3, (nfloat)(2.0 / 3)));
+            if (depth >= 20 || nfloat.Max(e1, e2) <= _precision * _precision)
             {
-                _current.Add(p1);
+                _current.Add(curve.P3);
                 return;
             }
 
-            var tm = (t0 + t1) * 0.5f;
-            AppendFlattenedRecursive(curve, t0, tm);
-            AppendFlattenedRecursive(curve, tm, t1);
+            var (left, right) = curve.Subdivide((nfloat)0.5);
+            FlattenCubic(left, depth + 1);
+            FlattenCubic(right, depth + 1);
         }
 
         private void AppendFlattened(QuadraticBezier curve)
