@@ -40,6 +40,7 @@ internal sealed class SymbolRecorder : IContext
     public SymbolScope Symbol(scoped in SymbolOptions options) => throw new NotSupportedException("Define leaf symbols; nested symbol definitions are not supported.");
     public CompositionGroup Group(scoped in GroupOptions options) => throw new NotSupportedException("A symbol is drawing content, not a native view hierarchy.");
     public void EndGroup() => throw new NotSupportedException("A symbol cannot contain composition groups.");
+    public void DrawBox(Rect bounds, BoxDecoration decoration) => Emit(new BoxCommand(bounds), resource: decoration);
     public void DrawSymbol(SymbolContent content) => throw new NotSupportedException("Define leaf symbols; nested symbol definitions are not supported.");
     public void Save() { CheckOpen(); states.Push((font, align, baseline)); Emit(new SaveCommand()); }
     public void Restore() { CheckOpen(); if (states.Count == 0) throw new InvalidOperationException("Unbalanced symbol Restore."); (font, align, baseline) = states.Pop(); Emit(new RestoreCommand()); }
