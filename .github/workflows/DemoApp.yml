@@ -56,9 +56,18 @@ jobs:
           ditto -x -k "$archive" "$RUNNER_TEMP/launch"
           bundle="$RUNNER_TEMP/launch/Xui DemoApp.app"
           test -s "$bundle/Contents/Resources/Assets/Desktop/GalleryHero.png"
-          open -n "$bundle"
+          # open -W stays alive until this instance exits. Launch Services can
+          # canonicalize the bundle path, so matching argv against RUNNER_TEMP is unreliable.
+          open -n -W --stderr "$RUNNER_TEMP/demoapp.stderr" "$bundle" &
+          launcher=$!
           sleep 5
-          pgrep -f "$bundle/Contents/MacOS/DemoApp.Desktop"
+          if ! kill -0 "$launcher" 2>/dev/null; then
+            wait "$launcher" || true
+            cat "$RUNNER_TEMP/demoapp.stderr" || true
+            find "$HOME/Library/Logs/DiagnosticReports" -name 'DemoApp.Desktop*.ips' -exec head -c 10000 {} \; || true
+            echo "::error::Packaged DemoApp exited during startup"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v6
         with:
           name: DemoApp-${{ matrix.rid }}
