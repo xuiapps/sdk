@@ -34,7 +34,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
     private readonly EmulatorWindow? emulatorWindow;
     private readonly FixedClock? fixedClock;
     private readonly IHost host;
-    private readonly Xui.Core.Canvas.IFontSource? fontSource;
+    private readonly Catalog fonts;
     private readonly string snapshotsDir;
     private readonly List<SnapshotEntry> snapshots = new();
     private readonly List<ReportEntry> reportEntries = new();
@@ -84,7 +84,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         [CallerMemberName] string testName = "",
         Xui.Core.Canvas.IFontSource? fontSource = null)
     {
-        this.fontSource = fontSource;
+        fonts = fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource);
         this.Size = windowSize;
         this.platform = new TestPlatform();
         IRuntime runtime = this.platform;
@@ -148,7 +148,7 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         // Provide a software text measure context so pointer events can hit-test text positions.
         var testWindow = this.platform.Windows[this.platform.Windows.Count - 1];
         testWindow.TextMeasureContext = new SoftwareTextMeasureContext(
-            fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource));
+            fonts);
     }
 
     // ── Input ────────────────────────────────────────────────────
@@ -352,11 +352,37 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
 
         using (var context = new SvgDrawingContext(
             renderSize, stream,
-            fontSource is null ? new Catalog(Xui.Core.Fonts.Inter.URIs) : new Catalog(fontSource),
+            fonts,
             resolver: SvgFontResolver, keepOpen: true))
         {
-            this.platform.CurrentDrawingContext = context;
+            RenderInto(context, renderSize);
+        } // Dispose flushes SVG footer before we read the stream
 
+        stream.Position = 0;
+        return new StreamReader(stream).ReadToEnd();
+    }
+
+    /// <summary>Renders the live test window, including emulator chrome, into a PNG stream.</summary>
+    public void RenderPng(Stream output)
+    {
+        var size = emulatorWindow?.SnapshotSize ?? Size;
+        using var context = new Software.SoftwareContext(checked((uint)System.Runtime.InteropServices.NFloat.Ceiling(size.Width)), checked((uint)System.Runtime.InteropServices.NFloat.Ceiling(size.Height)))
+        {
+            Fonts = fonts
+        };
+        context.Save();
+        RenderInto(context, size);
+        context.Restore();
+        if (hasMouseInteraction)
+            DrawInputOverlay(context);
+        context.SavePng(output);
+    }
+
+    private void RenderInto(Xui.Core.Canvas.IContext context, Size renderSize)
+    {
+        this.platform.CurrentDrawingContext = context;
+        try
+        {
             var frame = new FrameEventRef(this.lastFramePrevious, this.lastFrameNext);
             var rect = new Rect(0, 0, renderSize.Width, renderSize.Height);
             var render = new RenderEventRef(rect, frame, context);
@@ -365,11 +391,8 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
             else
                 emulatorWindow.RenderSnapshot(ref render);
 
-            this.platform.CurrentDrawingContext = null;
-        } // Dispose flushes SVG footer before we read the stream
-
-        stream.Position = 0;
-        return new StreamReader(stream).ReadToEnd();
+        }
+        finally { this.platform.CurrentDrawingContext = null; }
     }
 
     // ── Snapshots ────────────────────────────────────────────────
@@ -395,6 +418,15 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
         var legacyExpectedPath = Path.Combine(this.snapshotsDir, $"{prefix}.Expected.svg");
         var diffPath = Path.Combine(this.snapshotsDir, diffFileName);
         var legacyDiffPath = Path.Combine(this.snapshotsDir, $"{prefix}.Actual.svg");
+
+        if (Environment.GetEnvironmentVariable("XUI_PNG_SNAPSHOTS") is { Length: > 0 } output)
+        {
+            var scenario = Directory.GetParent(snapshotsDir)!;
+            var target = Path.Combine(output, scenario.Parent!.Name, scenario.Name, Path.GetFileName(snapshotsDir));
+            Directory.CreateDirectory(target);
+            using var png = File.Create(Path.Combine(target, prefix + ".png"));
+            RenderPng(png);
+        }
 
         string? expectedSvg = null;
         string expectedImageFileName = expectedFileName;
@@ -544,6 +576,41 @@ public class TestSinglePageApp<TApplication, TWindow> : IDisposable
                     activeTouchContacts.Remove(touch.Index);
                     break;
             }
+        }
+    }
+
+    private void DrawInputOverlay(Software.SoftwareContext context)
+    {
+        context.GlobalAlpha = 0.9f;
+        if (emulatorWindow is null)
+        {
+            context.Translate((mousePosition.X, mousePosition.Y));
+            context.BeginPath();
+            context.MoveTo((0, 0));
+            context.LineTo((0, 12));
+            context.LineTo((3, 9));
+            context.LineTo((5, 12));
+            context.LineTo((7, 11));
+            context.LineTo((5, 8));
+            context.LineTo((9, 8));
+            context.ClosePath();
+            context.SetFill(mouseLeftPressed ? 0xffcc00ffu : 0xffffffffu);
+            context.SetStroke(0x000000ffu);
+            context.LineWidth = 0.7f;
+            context.Fill();
+            context.Stroke();
+            return;
+        }
+
+        foreach (var touch in activeTouchContacts.Values)
+        {
+            context.BeginPath();
+            context.Arc(emulatorWindow.MapEmulatorToSnapshot(touch.Position), touch.Radius * 30f, 0, (float)Math.Tau);
+            context.SetFill(0x66888888u);
+            context.SetStroke(0x88aaaaaau);
+            context.LineWidth = 3;
+            context.Fill();
+            context.Stroke();
         }
     }
 

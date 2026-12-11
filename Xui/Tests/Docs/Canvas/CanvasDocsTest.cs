@@ -40,7 +40,7 @@ public class CanvasDocsTest
             Content = view,
             Size = FigureSize,
             FontUris = Xui.Core.Fonts.Inter.URIs,
-        }.ToSVG();
+        }.RenderFigure(fileName);
         File.WriteAllText(Path.Combine(outDir, fileName), svg);
     }
 
@@ -57,7 +57,7 @@ public class CanvasDocsTest
             Size = (600, 300),
             FontUris = Xui.Core.Fonts.Inter.URIs,
             FontResolver = new DocsFontResolver(),
-        }.ToSVG();
+        }.RenderFigure("text-metrics");
         File.WriteAllText(Path.Combine(outDir, "text-metrics.svg"), svg);
 
         var fontSource = Path.Combine(repoRoot, "Xui", "Core", "Fonts", "Inter", "Inter-Regular.ttf");

@@ -829,6 +829,7 @@ public partial class Direct2DContext : IContext
 
     public void EndDraw()
     {
+        EndSpriteFrame();
         this.states.Clear();
 
         while(this.drawingStateBlocks.Count > 0)

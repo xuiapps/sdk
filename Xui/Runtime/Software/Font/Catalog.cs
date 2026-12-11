@@ -8,6 +8,8 @@ namespace Xui.Runtime.Software.Font;
 
 public class Catalog
 {
+    public SoftwareTextCache TextCache { get; } = new();
+
     private readonly IReadOnlyList<Uri> fontUris;
     private readonly IFontSource? fontSource;
 

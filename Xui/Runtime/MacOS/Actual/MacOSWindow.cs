@@ -186,7 +186,7 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
         this.style = GetStyle(@abstract);
         this.NextServiceProvider = nextServiceProvider;
         this.fontSource = nextServiceProvider.GetService(typeof(IFontSource)) as IFontSource;
-        this.drawingContext = new MacOSDrawingContext(fontSource);
+        this.drawingContext = new MacOSDrawingContext(fontSource) { WindowGpuDevice = () => GpuDevice };
         this.Title = "";
         this.Delegate = new MacOSWindowDelegate(this);
 
@@ -251,6 +251,7 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
         this.displayLink.RemoveToRunLoopForMode(NSRunLoop.MainRunLoop, NSRunLoop.Mode.Common);
         this.pendingInvalidate = false;
         this.DismissPopups();
+        drawingContext.EndGpuFrame(closing: true);
         this.Abstract.Closed();
         Super super = new Super(this, NSWindow.Class);
         objc_msgSendSuper(ref super, CloseSel);
@@ -305,6 +306,7 @@ public partial class MacOSWindow : NSWindow, Xui.Core.Actual.IWindow
         RenderEventRef render = new(area, frame, ctx);
 
         this.pendingInvalidate = false;
-        this.Abstract.Render(ref render);
+        try { this.Abstract.Render(ref render); }
+        finally { drawingContext.EndGpuFrame(); }
     }
 }

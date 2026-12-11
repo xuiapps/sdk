@@ -50,4 +50,5 @@ final class DrawOp {
     static final int ImageCrop = 45;
     static final int TextResource = 46;
     static final int Symbol = 47;
+    static final int Atlas = 48;
 }

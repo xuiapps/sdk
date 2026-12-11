@@ -344,6 +344,12 @@ internal sealed class SplicingContext(IContext real, IContext capture) : IContex
     public TextMetrics MeasureText(string text) => real.MeasureText(text);
     public TextMetrics MeasureText(ReadOnlySpan<char> text) => real.MeasureText(text);
 
+    public void DrawAtlas(IImage atlas, AtlasSpriteBatch batch)
+    {
+        real.DrawAtlas(atlas, batch);
+        capture.DrawAtlas(atlas, batch);
+    }
+
     public void DrawImage(IImage image, Rect dest)
     {
         real.DrawImage(image, dest);

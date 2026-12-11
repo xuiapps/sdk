@@ -50,4 +50,5 @@ internal enum DrawOp
     ImageCrop = 45,
     TextResource = 46,
     Symbol = 47,
+    Atlas = 48,
 }

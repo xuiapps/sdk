@@ -388,11 +388,19 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         var rect = Frame;
         var platform = (GetService(typeof(IDeviceInfo)) as IDeviceInfo)?.Platform;
         RenderChild(ctx, header);
-        DesktopStyle.Surface(ctx, workspace, Colors.White, 8);
-        ctx.Save(); ctx.BeginPath(); ctx.RoundRect(workspace, 8); ctx.Clip();
-        if (pageIntroduction is not null) RenderChild(ctx, pageIntroduction);
-        RenderChild(ctx, active);
-        ctx.Restore();
+        if (active is Pages.GpuGrid.GpuGridExample)
+        {
+            // The grid owns the whole workspace. A canvas path clip can force GPU surfaces to fall back.
+            RenderChild(ctx, active);
+        }
+        else
+        {
+            DesktopStyle.Surface(ctx, workspace, Colors.White, 8);
+            ctx.Save(); ctx.BeginPath(); ctx.RoundRect(workspace, 8); ctx.Clip();
+            if (pageIntroduction is not null) RenderChild(ctx, pageIntroduction);
+            RenderChild(ctx, active);
+            ctx.Restore();
+        }
         RenderChild(ctx, backdrop);
         if (IsCompactNavigation)
         {

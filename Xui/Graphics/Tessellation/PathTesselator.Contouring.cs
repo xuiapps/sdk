@@ -11,6 +11,8 @@ public partial class PathTesselator
     {
         private readonly List<ClosedContour> _contours = new();
         private readonly List<Point> _current = new();
+        private readonly System.Action<List<Point>, bool>? _emitSubpath;
+        private readonly System.Action<int, Polygon>? _emitQuadratic;
         private Point _start;
         private Point _currentPos;
         private bool _open;
@@ -25,7 +27,16 @@ public partial class PathTesselator
 
         public Contouring(nfloat precision)
         {
+            if (!nfloat.IsFinite(precision) || precision <= 0)
+                throw new System.ArgumentOutOfRangeException(nameof(precision));
             _precision = precision;
+        }
+
+        internal Contouring(nfloat precision, System.Action<List<Point>, bool> emitSubpath,
+            System.Action<int, Polygon>? emitQuadratic = null) : this(precision)
+        {
+            _emitSubpath = emitSubpath;
+            _emitQuadratic = emitQuadratic;
         }
 
         public List<ClosedContour> Result => _contours;
@@ -34,6 +45,7 @@ public partial class PathTesselator
         {
             var contouring = new Contouring(precision);
             path.Visit(contouring);
+            contouring.FlushIfOpen();
             return contouring.Contours;
         }
 
@@ -68,22 +80,28 @@ public partial class PathTesselator
         public void CurveTo(Point control, Point to)
         {
             EnsureOpen();
-            AppendFlattened(new QuadraticBezier(_currentPos, control, to));
+            if (_emitQuadratic is null)
+                AppendFlattened(new QuadraticBezier(_currentPos, control, to));
+            else
+            {
+                _emitQuadratic(_current.Count - 1, new Polygon(_currentPos, control, to));
+                _current.Add(to);
+            }
             _currentPos = to;
         }
 
         public void Arc(Point center, nfloat radius, nfloat startAngle, nfloat endAngle, Winding winding = Winding.ClockWise)
         {
-            EnsureOpen();
-            AppendFlattened(new Arc(center, radius, radius, 0, startAngle, endAngle, winding));
-            _currentPos = new Arc(center, radius, radius, 0, startAngle, endAngle, winding)[1]; // post-condition
+            Ellipse(center, radius, radius, 0, startAngle, endAngle, winding);
         }
 
         public void Ellipse(Point center, nfloat rx, nfloat ry, nfloat rotation, nfloat startAngle, nfloat endAngle, Winding winding = Winding.ClockWise)
         {
-            EnsureOpen();
-            AppendFlattened(new Arc(center, rx, ry, rotation, startAngle, endAngle, winding));
-            _currentPos = new Arc(center, rx, ry, rotation, startAngle, endAngle, winding)[1];
+            var arc = new Arc(center, rx, ry, rotation, startAngle, endAngle, winding);
+            if (!_open) MoveTo(arc[0]);
+            else if (_currentPos != arc[0]) LineTo(arc[0]);
+            AppendFlattened(arc);
+            _currentPos = arc[1];
         }
 
         public void ArcTo(Point cp1, Point cp2, nfloat radius)
@@ -112,23 +130,11 @@ public partial class PathTesselator
             }
 
             var halfAngle = angle / 2;
-            var sin = nfloat.Sin(halfAngle);
-            var segmentLength = radius / sin;
-
-            var tangentDir = ((v1 + v2) / 2).Normalized;
-            var centerOffset = tangentDir.PerpendicularCCW * radius / nfloat.Tan(halfAngle);
-
-            // Choose arc center
-            var bisector = tangentDir.PerpendicularCW;
-            var center = p1 + bisector.Normalized * (radius / nfloat.Tan(halfAngle));
-
-            // Compute start/end points on the arc
-            var start = p1 + v1.PerpendicularCW * radius;
-            var end = p1 + v2.PerpendicularCCW * radius;
-
-            // Fix winding based on cross product
-            var cross = Vector.Cross(v1, v2);
-            var winding = cross < 0 ? Winding.ClockWise : Winding.CounterClockWise;
+            var tangentDistance = radius / nfloat.Tan(halfAngle);
+            var center = p1 + (v1 + v2).Normalized * (radius / nfloat.Sin(halfAngle));
+            var start = p1 + v1 * tangentDistance;
+            var end = p1 + v2 * tangentDistance;
+            var winding = Vector.Cross(v1, v2) < 0 ? Winding.ClockWise : Winding.CounterClockWise;
 
             LineTo(start);
             AppendFlattened(new Arc(
@@ -166,15 +172,14 @@ public partial class PathTesselator
             var r = rect.X + rect.Width;
             var b = rect.Y + rect.Height;
 
-            var rx = radius.TopLeft;
-            var ry = radius.TopLeft;
+            var limit = nfloat.Max(0, nfloat.Min(rect.Width, rect.Height) / 2);
+            radius = new CornerRadius(
+                nfloat.Clamp(radius.TopLeft, 0, limit),
+                nfloat.Clamp(radius.TopRight, 0, limit),
+                nfloat.Clamp(radius.BottomRight, 0, limit),
+                nfloat.Clamp(radius.BottomLeft, 0, limit));
 
-            // Clamp radii to half of width/height to prevent overlap
-            var maxRadius = nfloat.Min(rect.Width, rect.Height) / 2;
-            rx = ry = nfloat.Min(rx, maxRadius);
-
-            // Start at top-left corner after radius
-            MoveTo(new Point(l + rx, t));
+            MoveTo(new Point(l + radius.TopLeft, t));
 
             // Top edge to top-right corner
             LineTo(new Point(r - radius.TopRight, t));
@@ -229,19 +234,30 @@ public partial class PathTesselator
 
         public void ClosePath()
         {
+            if (!_open) return;
+            FinishSubpath(true);
+            _currentPos = _start;
+        }
+
+        private void FinishSubpath(bool closed)
+        {
             if (_open && _current.Count >= 2)
             {
-                if (_current[^1] != _start)
-                    _current.Add(_start);
-                _contours.Add(new ClosedContour(new List<Point>(_current)));
+                if (_emitSubpath is not null)
+                    _emitSubpath(_current, closed);
+                else
+                {
+                    if (_current[^1] != _start) _current.Add(_start);
+                    _contours.Add(new ClosedContour(new List<Point>(_current)));
+                }
             }
             _current.Clear();
             _open = false;
         }
 
-        private void FlushIfOpen()
+        internal void FlushIfOpen()
         {
-            if (_open) ClosePath();
+            if (_open) FinishSubpath(false);
         }
 
         private void EnsureOpen()
@@ -252,26 +268,24 @@ public partial class PathTesselator
 
         private void AppendFlattened(CubicBezier curve)
         {
-            AppendFlattenedRecursive(curve, 0, 1);
+            FlattenCubic(curve, 0);
         }
 
-        private void AppendFlattenedRecursive(CubicBezier curve, nfloat t0, nfloat t1)
+        private void FlattenCubic(CubicBezier curve, int depth)
         {
-            var p0 = curve[t0];
-            var p1 = curve[t1];
-            var mid = curve[(t0 + t1) * 0.5f];
-            var linearMid = Point.Lerp(p0, p1, 0.5f);
-            var error = Point.SquaredDistance(mid, linearMid);
-
-            if (error <= _precision * _precision)
+            // Bounding the control-point deviations also catches inflections
+            // whose midpoint lies exactly on the chord.
+            var e1 = Point.SquaredDistance(curve.P1, Point.Lerp(curve.P0, curve.P3, (nfloat)(1.0 / 3)));
+            var e2 = Point.SquaredDistance(curve.P2, Point.Lerp(curve.P0, curve.P3, (nfloat)(2.0 / 3)));
+            if (depth >= 20 || nfloat.Max(e1, e2) <= _precision * _precision)
             {
-                _current.Add(p1);
+                _current.Add(curve.P3);
                 return;
             }
 
-            var tm = (t0 + t1) * 0.5f;
-            AppendFlattenedRecursive(curve, t0, tm);
-            AppendFlattenedRecursive(curve, tm, t1);
+            var (left, right) = curve.Subdivide((nfloat)0.5);
+            FlattenCubic(left, depth + 1);
+            FlattenCubic(right, depth + 1);
         }
 
         private void AppendFlattened(QuadraticBezier curve)

@@ -92,6 +92,7 @@ internal sealed class ImageContext(IContext inner, bool capture = false) : ICont
     public TextMetrics MeasureText(string text) => inner.MeasureText(text);
     public TextMetrics MeasureText(ReadOnlySpan<char> text) => inner.MeasureText(text);
 
+    public void DrawAtlas(IImage atlas, AtlasSpriteBatch batch) => inner.DrawAtlas(Image(atlas), batch);
     public void DrawImage(IImage image, Rect dest) => inner.DrawImage(Image(image), dest);
     public void DrawImage(IImage image, Rect dest, nfloat opacity) => inner.DrawImage(Image(image), dest, opacity);
     public void DrawImage(IImage image, Rect src, Rect dest, nfloat op) => inner.DrawImage(Image(image), src, dest, op);

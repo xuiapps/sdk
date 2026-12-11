@@ -99,4 +99,8 @@ public enum CanvasOp
     TextResource,
     /// <summary>A placement of immutable reusable vector content.</summary>
     Symbol,
+    /// <summary>A box with ordered backgrounds and per-side borders.</summary>
+    Box,
+    /// <summary>A batch of rectangular atlas sprites.</summary>
+    Atlas,
 }

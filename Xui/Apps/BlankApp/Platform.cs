@@ -10,6 +10,7 @@ public static class Platform
         @this.ConfigureServices(config =>
         {
             config.AddSingleton<Xui.Core.Canvas.IFontSource>(Xui.Core.Fonts.Inter.Source);
+#if MACOS || WINDOWS || IOS || ANDROID || BROWSER
             IRuntime runtime =
 #if MACOS && EMULATOR
                 new Xui.Middleware.Emulator.EmulatorAppPlatform(
@@ -30,12 +31,13 @@ public static class Platform
                 new Xui.Runtime.Windows.Actual.Win32Platform();
 #elif BROWSER
                 new Xui.Runtime.Browser.Actual.BrowserPlatform();
-#else
-                throw new PlatformNotSupportedException();
 #endif
 #if DEVTOOLS
             runtime = new Xui.Middleware.DevTools.DevToolsPlatform(runtime);
 #endif
             config.AddSingleton<IRuntime>(runtime);
+#else
+            throw new PlatformNotSupportedException();
+#endif
         });
 }
