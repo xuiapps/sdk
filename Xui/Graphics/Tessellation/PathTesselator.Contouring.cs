@@ -12,6 +12,7 @@ public partial class PathTesselator
         private readonly List<ClosedContour> _contours = new();
         private readonly List<Point> _current = new();
         private readonly System.Action<List<Point>, bool>? _emitSubpath;
+        private readonly System.Action<int, Polygon>? _emitQuadratic;
         private Point _start;
         private Point _currentPos;
         private bool _open;
@@ -31,9 +32,11 @@ public partial class PathTesselator
             _precision = precision;
         }
 
-        internal Contouring(nfloat precision, System.Action<List<Point>, bool> emitSubpath) : this(precision)
+        internal Contouring(nfloat precision, System.Action<List<Point>, bool> emitSubpath,
+            System.Action<int, Polygon>? emitQuadratic = null) : this(precision)
         {
             _emitSubpath = emitSubpath;
+            _emitQuadratic = emitQuadratic;
         }
 
         public List<ClosedContour> Result => _contours;
@@ -77,7 +80,13 @@ public partial class PathTesselator
         public void CurveTo(Point control, Point to)
         {
             EnsureOpen();
-            AppendFlattened(new QuadraticBezier(_currentPos, control, to));
+            if (_emitQuadratic is null)
+                AppendFlattened(new QuadraticBezier(_currentPos, control, to));
+            else
+            {
+                _emitQuadratic(_current.Count - 1, new Polygon(_currentPos, control, to));
+                _current.Add(to);
+            }
             _currentPos = to;
         }
 
