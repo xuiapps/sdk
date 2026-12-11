@@ -129,7 +129,7 @@ try {
     async function scrollToText(text) {
         for (let attempt = 0; attempt < 12; attempt++) {
             const target = await page.evaluate(text => drawnText.find(x => x.text === text), text);
-            if (target && target.y > 300 && target.y < 850) return;
+            if (target && target.y > 300 && target.y < 950) return;
             const bounds = await page.locator('#xui-canvas').boundingBox();
             await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
             await page.mouse.wheel(0, target && target.y < 300 ? -300 : 300);
