@@ -1,7 +1,8 @@
 # DemoApp releases
 
 The Tests workflow builds DemoApp after its test job passes. Pull requests get
-Actions artifacts. A push to main publishes a GitHub prerelease for that commit
+Actions artifacts. Until signing is enabled, main also produces CI artifacts only.
+With signing enabled, a push to main publishes a GitHub prerelease for that commit
 after all packages and the Android signer pass. Re-run failed jobs from the
 original run to retain the same build number. Desktop packages use NativeAOT;
 the ARM64 Android APK and Apple Silicon iOS Simulator bundle use Mono.
@@ -13,7 +14,7 @@ Public Developer ID distribution additionally requires a Developer ID Applicatio
 certificate, notarization and stapling. Windows Authenticode and Apple Developer ID
 signing can be added independently of the Android signing setup.
 
-## Configure Android signing before the first merge
+## Enable Android signing for public prereleases
 
 Create a GitHub environment called `demoapp-signing` in xuiapps/sdk and restrict
 deployments to the main branch. Generate the **app signing key** on a trusted
@@ -38,6 +39,8 @@ gh variable set ANDROID_KEY_ALIAS -R xuiapps/sdk --env demoapp-signing --body de
 gh variable set ANDROID_CERT_SHA256 -R xuiapps/sdk --env demoapp-signing
 ```
 
+After configuring the secrets and fingerprint, set the repository Actions variable
+`DEMOAPP_ANDROID_SIGNING` to `true` to enable signing on subsequent main builds.
 The signing job verifies the final APK certificate against that fingerprint.
 On Play enrollment, choose the option to provide the existing app signing key
 and follow Play Console's encrypted key export instructions. Register a separate

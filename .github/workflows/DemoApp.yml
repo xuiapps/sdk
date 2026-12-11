@@ -109,7 +109,7 @@ jobs:
 
   sign-android:
     needs: android
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEMOAPP_ANDROID_SIGNING == 'true'
     runs-on: ubuntu-latest
     environment: demoapp-signing
     steps:
