@@ -26,6 +26,8 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         private IShaderBackend? backend;
         private IImage? image;
         private bool checkedDevice, running;
+        private bool reportFirstFrame = OperatingSystem.IsMacOS() &&
+            Environment.GetCommandLineArgs().Contains("--gpu-spreadsheet");
         private double x, y;
         private int pointer = -1;
         private Point last;
@@ -79,7 +81,11 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
                 if (device is not null) backend = GetService(typeof(IShaderBackend)) as IShaderBackend;
                 checkedDevice = true;
             }
-            if (device is not null && backend is not null && ctx.GpuSurface(new GroupOptions { Key = this, Bounds = Frame, HasUpdates = true })) return;
+            if (device is not null && backend is not null && ctx.GpuSurface(new GroupOptions { Key = this, Bounds = Frame, HasUpdates = true }))
+            {
+                ReportFrame("GPU");
+                return;
+            }
 
             if (image is null && GetService(typeof(IImage)) is IImage nextImage)
             {
@@ -95,8 +101,16 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
                 ctx.DrawAtlas(image, geometry.Sprites);
                 ctx.Translate((0, (NFloat)OffsetY));
                 ctx.DrawAtlas(image, geometry.Headers);
+                ReportFrame(device is null ? "canvas (no GPU device)" : "canvas (GPU surface unavailable)");
             }
             finally { ctx.Restore(); }
+        }
+
+        private void ReportFrame(string backendName)
+        {
+            if (!reportFirstFrame) return;
+            reportFirstFrame = false;
+            Console.Error.WriteLine($"GPU spreadsheet frame: {backendName}");
         }
 
         private double OffsetX => x % (GridGeometry.CellWidth * GridGeometry.BlockColumns);

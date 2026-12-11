@@ -58,9 +58,13 @@ jobs:
           test -s "$bundle/Contents/Resources/Assets/Desktop/GalleryHero.png"
           # open -W stays alive until this instance exits. Launch Services can
           # canonicalize the bundle path, so matching argv against RUNNER_TEMP is unreliable.
-          open -n -W --stderr "$RUNNER_TEMP/demoapp.stderr" "$bundle" &
+          open -n -W --stderr "$RUNNER_TEMP/demoapp.stderr" "$bundle" --args --gpu-spreadsheet &
           launcher=$!
-          sleep 5
+          for attempt in {1..60}; do
+            grep -q '^GPU spreadsheet frame:' "$RUNNER_TEMP/demoapp.stderr" 2>/dev/null && break
+            kill -0 "$launcher" 2>/dev/null || break
+            sleep 1
+          done
           if ! kill -0 "$launcher" 2>/dev/null; then
             wait "$launcher" || true
             cat "$RUNNER_TEMP/demoapp.stderr" || true
@@ -68,6 +72,8 @@ jobs:
             echo "::error::Packaged DemoApp exited during startup"
             exit 1
           fi
+          cat "$RUNNER_TEMP/demoapp.stderr"
+          grep -Ex 'GPU spreadsheet frame: (GPU|canvas \(no GPU device\))' "$RUNNER_TEMP/demoapp.stderr"
       - uses: actions/upload-artifact@v6
         with:
           name: DemoApp-${{ matrix.rid }}

@@ -89,6 +89,10 @@ public sealed class DesktopDemoShell : ViewCollection, IExampleNavigation
         settings = GetService(typeof(ExampleSettings)) as ExampleSettings;
         if (settings is not null) settings.Changed += OnSettingsChanged;
         RebuildMenu();
+#if MACOS
+        if (Environment.GetCommandLineArgs().Contains("--gpu-spreadsheet"))
+            SelectDemo("GpuGrid");
+#endif
     }
 
     protected override void OnDeactivate()

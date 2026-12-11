@@ -64,9 +64,16 @@ async Task<string> Run(string executable, params string[] arguments)
     using var process = Process.Start(start) ?? throw new InvalidOperationException($"Cannot start {executable}.");
     var stdout = process.StandardOutput.ReadToEndAsync();
     var stderr = process.StandardError.ReadToEndAsync();
-    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+    // A freshly created simulator can spend several minutes initializing system services.
+    var limit = TimeSpan.FromMinutes(arguments.Contains("bootstatus") ? 15 : 5);
+    using var timeout = new CancellationTokenSource(limit);
     try { await process.WaitForExitAsync(timeout.Token); }
-    catch (OperationCanceledException) { process.Kill(entireProcessTree: true); throw; }
+    catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+    {
+        if (!process.HasExited) process.Kill(entireProcessTree: true);
+        await process.WaitForExitAsync();
+        throw new TimeoutException($"{executable} {string.Join(' ', arguments)} exceeded {limit}.\n{await stdout}{await stderr}");
+    }
     var output = await stdout;
     var error = await stderr;
     await File.AppendAllTextAsync(Path.Combine(artifacts, "ios-smoke.log"),
