@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../Xui/Runtime/Software/Software.csproj" />
+    <ProjectReference Include="../../Xui/Graphics/Tessellation/Xui.Graphics.Tessellation.csproj" />
   </ItemGroup>
 
 </Project>

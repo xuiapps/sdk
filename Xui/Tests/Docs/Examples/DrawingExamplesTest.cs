@@ -161,5 +161,5 @@ internal static class DrawingTestRendering
     internal static string RenderWithSoftwareForTest(this View view) => new SVGDocument
     {
         Content = view, Size = (400, 600), FontUris = Xui.Core.Fonts.Inter.URIs
-    }.ToSVG();
+    }.RenderFigure(view.GetType().Name);
 }

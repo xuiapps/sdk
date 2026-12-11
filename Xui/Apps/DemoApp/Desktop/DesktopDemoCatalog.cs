@@ -44,6 +44,7 @@ internal static class DesktopDemoCatalog
         new("MarketPulse", "Market Pulse", "PERFORMANCE", "5,000 simulated stocks, sparklines and interactive price histories.", MobileDemoIcon.Market, () => new DesktopMarketExample()),
         new("OfficeFloorplan", "Office Floorplan", "PERFORMANCE", "Explore a detailed vector map. Pan with a drag or trackpad scroll; zoom with a pinch or mouse wheel.", MobileDemoIcon.Basics, () => new FloorplanExample()),
         new("FloorplanGpu", "Floorplan GPU", "PERFORMANCE", "The same space, rendered with a hardware graphics pipeline.", MobileDemoIcon.Cube, () => new FloorplanGpuExample()),
+        new("GpuGrid", "GPU spreadsheet", "PERFORMANCE", "Pan a virtual spreadsheet rendered from a glyph atlas.", MobileDemoIcon.Basics, () => new Pages.GpuGrid.GpuGridExample()),
         new("CanvasFundamentals", "Canvas Fundamentals", DocsGroup, "The live view used by the Canvas fundamentals article.", MobileDemoIcon.Drawing, () => new CanvasFundamentalsExample()),
         new("Docs.first-app.first-page", "Build your first page", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsFirstAppFirstPageExample()),
         new("Docs.navigation.pages", "Connect pages with NavigationShell", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsNavigationPagesExample()),

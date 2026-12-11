@@ -7,6 +7,14 @@ namespace Xui.Core.Canvas.Composition.Commands;
 
 public sealed partial class RetainedCanvasContext
 {
+    public void DrawAtlas(IImage atlas, AtlasSpriteBatch batch) =>
+        Emit(new AtlasCommand(), resource: new AtlasContent(atlas, batch));
+    public void DrawBox(Rect bounds, BoxDecoration decoration)
+    {
+        Emit(new BoxCommand(bounds), resource: decoration);
+        // Child groups replay the inherited path state independently of the drawing commands.
+        current.State.Add(new BeginPathCommand());
+    }
     public void DrawSymbol(Xui.Core.Canvas.Symbols.SymbolContent content) => Emit(new SymbolCommand(), resource: content);
     public void Save() => Emit(new SaveCommand());
     public void Restore() => Emit(new RestoreCommand());

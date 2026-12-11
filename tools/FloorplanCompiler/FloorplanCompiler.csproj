@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Xui/Graphics/Tessellation/Xui.Graphics.Tessellation.csproj" />
     <ProjectReference Include="../../Xui/Core/Core/Xui.Core.csproj" />
     <ProjectReference Include="../../Xui/Core/Fonts/Xui.Core.Fonts.csproj" />
     <ProjectReference Include="../../Xui/Runtime/IOS/IOS.csproj" />

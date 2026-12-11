@@ -14,6 +14,7 @@ public interface IContext :
     IPenContext,               // Controls stroke/fill styles, line width, caps, joins, etc.
     IPathDrawingContext,       // Handles path creation and stroking/filling
     IRectDrawingContext,       // Shortcut methods for drawing and clearing rectangles
+    IBoxDrawingContext,        // Layered backgrounds and per-side borders
     ITextDrawingContext,       // Text rendering, alignment, font settings
     IImageDrawingContext,      // Drawing images, bitmaps, or image-like data
     ITransformContext,         // Transform matrix manipulation (translate, scale, rotate, etc.)

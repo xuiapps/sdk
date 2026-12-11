@@ -156,6 +156,7 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         var gpu = panel.AddExample<Pages.FloorplanGpu.FloorplanGpuExample>("FloorplanGpu", "Floorplan GPU", MobileDemoIcon.Basics);
         gpu.ClickMaybe += Pages.FloorplanGpu.FloorplanGpuModel.Preload;
         gpu.ClickFarFetch += Pages.FloorplanGpu.FloorplanGpuModel.Preload;
+        panel.AddExample<Pages.GpuGrid.GpuGridExample>("GpuGrid", "GPU spreadsheet", MobileDemoIcon.Basics);
     }
 
     private MobileDemoCategoryPanel AddPanel(string heading)

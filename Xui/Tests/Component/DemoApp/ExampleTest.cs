@@ -18,6 +18,8 @@ public class NestedStacksExampleTest
         var view = (View)Activator.CreateInstance(type)!;
         var actual = Render(view);
 
+        SoftwareGalleryTest.CaptureSnapshot(name, (View)Activator.CreateInstance(type)!, TimeSpan.Zero);
+
         var expectedPath = GetSnapshotPath($"Snapshots/{name}.svg");
         var actualPath = GetSnapshotPath($"Snapshots/{name}.Actual.svg");
 

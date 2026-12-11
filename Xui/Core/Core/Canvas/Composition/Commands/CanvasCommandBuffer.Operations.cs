@@ -12,6 +12,20 @@ public sealed partial class CanvasCommandBuffer
     {
         switch (CommandLayout.Op(in command))
         {
+            case CanvasOp.Atlas:
+            {
+                var c = new AtlasCommand { Batch = RetainResource(resource) };
+                Write(in c);
+                break;
+            }
+            case CanvasOp.Box:
+            {
+                var c = CommandLayout.Read<BoxCommand, T>(in command);
+                ArgumentNullException.ThrowIfNull(resource);
+                c.Decoration = RetainResource(resource);
+                Write(in c);
+                break;
+            }
             case CanvasOp.Symbol:
             {
                 var c = CommandLayout.Read<SymbolCommand, T>(in command);
@@ -103,6 +117,8 @@ public sealed partial class CanvasCommandBuffer
     {
         switch (MemoryMarshal.Read<Command>(record).Op)
         {
+            case CanvasOp.Atlas: resourceCount = MemoryMarshal.Read<AtlasCommand>(record).Batch.Id + 1; break;
+            case CanvasOp.Box: resourceCount = MemoryMarshal.Read<BoxCommand>(record).Decoration.Id + 1; break;
             case CanvasOp.Symbol: { var c=MemoryMarshal.Read<SymbolCommand>(record); resourceCount=c.Content.Id+1; break; }
             case CanvasOp.TextResource: { var c=MemoryMarshal.Read<TextResourceCommand>(record); resourceCount=c.Text.Id+1; break; }
             case CanvasOp.Font: { var c=MemoryMarshal.Read<FontCommand>(record); resourceCount=c.Family.Id+1; break; }
@@ -117,6 +133,14 @@ public sealed partial class CanvasCommandBuffer
     {
         switch (op)
         {
+            case CanvasOp.Atlas: return MemoryMarshal.Read<AtlasCommand>(left).Batch.Id == MemoryMarshal.Read<AtlasCommand>(right).Batch.Id;
+            case CanvasOp.Box:
+            {
+                var a = MemoryMarshal.Read<BoxCommand>(left);
+                var b = MemoryMarshal.Read<BoxCommand>(right);
+                return a.Decoration.Id == b.Decoration.Id && a.Bounds.X.Equals(b.Bounds.X) &&
+                    a.Bounds.Y.Equals(b.Bounds.Y) && a.Bounds.Width.Equals(b.Bounds.Width) && a.Bounds.Height.Equals(b.Bounds.Height);
+            }
             case CanvasOp.Symbol: return MemoryMarshal.Read<SymbolCommand>(left).Content.Id == MemoryMarshal.Read<SymbolCommand>(right).Content.Id;
             case CanvasOp.Save: return true;
             case CanvasOp.Restore: return true;
@@ -383,6 +407,18 @@ public sealed partial class CanvasCommandBuffer
                 var op = MemoryMarshal.Read<Command>(remaining).Op;
                 switch (op)
                 {
+                    case CanvasOp.Atlas:
+                    {
+                        var batch = (AtlasContent)GetResource(MemoryMarshal.Read<AtlasCommand>(remaining).Batch)!;
+                        target.DrawAtlas(batch.Image, batch.Sprites);
+                        break;
+                    }
+                    case CanvasOp.Box:
+                    {
+                        var c = MemoryMarshal.Read<BoxCommand>(remaining);
+                        target.DrawBox(c.Bounds, (BoxDecoration)GetResource(c.Decoration)!);
+                        break;
+                    }
                     case CanvasOp.Symbol:
                     {
                         var c=MemoryMarshal.Read<SymbolCommand>(remaining);

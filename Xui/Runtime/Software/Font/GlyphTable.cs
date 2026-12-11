@@ -34,7 +34,7 @@ public class GlyfTable
             return false;
         }
 
-        shape = new GlyphShape(_data.Span.Slice(offset, length));
+        shape = new GlyphShape(_data.Span.Slice(offset, length), this);
         return true;
     }
 

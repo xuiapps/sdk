@@ -129,7 +129,7 @@ try {
     async function scrollToText(text) {
         for (let attempt = 0; attempt < 12; attempt++) {
             const target = await page.evaluate(text => drawnText.find(x => x.text === text), text);
-            if (target && target.y > 300 && target.y < 850) return;
+            if (target && target.y > 300 && target.y < 950) return;
             const bounds = await page.locator('#xui-canvas').boundingBox();
             await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
             await page.mouse.wheel(0, target && target.y < 300 ? -300 : 300);
@@ -137,6 +137,14 @@ try {
         }
         throw new Error(`Cannot scroll '${text}' into the phone viewport`);
     }
+    await scrollToText('GPU spreadsheet');
+    await clickText('GPU spreadsheet');
+    await waitForStableText('GPU spreadsheet');
+    const initialGridDraws = await page.evaluate(() => xuiBrowserStats.gpu.draws);
+    await page.waitForFunction(count => xuiBrowserStats.gpu.draws > count + 2, initialGridDraws);
+    await clickText('Back');
+    await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));
+    await page.waitForFunction(() => xuiBrowserStats.gpu.resources === 1);
     await scrollToText('3D');
     await clickText('3D');
     await page.waitForFunction(() => drawnText.some(x => x.text.includes('WebGL 2')) || document.querySelector('[role="alert"]'));

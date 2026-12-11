@@ -69,6 +69,20 @@ internal sealed class AndroidCommandWriter(WireBuffer buffer, IAndroidResources 
     public void FillText(string text, Point position) => FillText(text.AsSpan(), position);
     public void FillText(ReadOnlySpan<char> text, Point position) { Op(DrawOp.Text); buffer.Point(position); buffer.Text(text); }
     public void SetLineDash(ReadOnlySpan<NFloat> segments) { Op(DrawOp.Dashes); buffer.Int(segments.Length); foreach (var segment in segments) buffer.Float(segment); }
+    public void DrawAtlas(IImage atlas, AtlasSpriteBatch batch)
+    {
+        Op(DrawOp.Atlas);
+        buffer.Int(resources.Image(atlas));
+        buffer.Int(batch.Sprites.Length);
+        foreach (var sprite in batch.Sprites)
+        {
+            buffer.Float(sprite.Left); buffer.Float(sprite.Top);
+            buffer.Float(sprite.Right); buffer.Float(sprite.Bottom);
+            buffer.Int((int)sprite.SourceLeft); buffer.Int((int)sprite.SourceTop);
+            buffer.Int((int)sprite.SourceRight); buffer.Int((int)sprite.SourceBottom);
+        }
+    }
+
     public void DrawImage(IImage image, Rect dest) => DrawImage(image, dest, 1);
     public void DrawImage(IImage image, Rect dest, NFloat opacity) { Op(DrawOp.Image); buffer.Int(resources.Image(image)); buffer.Rect(dest); buffer.Float(opacity); }
     public void DrawImage(IImage image, Rect source, Rect dest, NFloat opacity) { Op(DrawOp.ImageCrop); buffer.Int(resources.Image(image)); buffer.Rect(source); buffer.Rect(dest); buffer.Float(opacity); }

@@ -1,5 +1,7 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 
@@ -11,6 +13,7 @@ namespace Xui.Runtime.Software.Font;
 public ref struct GlyphShape
 {
     private readonly ReadOnlySpan<byte> _data;
+    private readonly GlyfTable? table;
 
     /// <summary>
     /// Gets the unscaled bounding box of the glyph in font units.
@@ -28,73 +31,55 @@ public ref struct GlyphShape
         }
     }
 
-    public GlyphShape(ReadOnlySpan<byte> data)
+    public GlyphShape(ReadOnlySpan<byte> data) : this(data, null) { }
+
+    internal GlyphShape(ReadOnlySpan<byte> data, GlyfTable? table)
     {
         _data = data;
+        this.table = table;
     }
 
     public void Visit(IGlyphPathBuilder builder)
     {
-        /*
-        TrueType Simple Glyph Format Layout
-        -----------------------------------
+        var points = new List<OutlinePoint>();
+        var ends = new List<int>();
+        int components = 0;
+        Expand(points, ends, 0, ref components);
+        int start = 0;
+        foreach (int end in ends)
+        {
+            var first = points[start];
+            var last = points[end];
+            var origin = first.OnCurve ? first.Position : last.OnCurve ? last.Position :
+                Point.Lerp(first.Position, last.Position, (nfloat)0.5);
+            builder.MoveTo(origin);
+            Point? control = null;
+            for (int i = first.OnCurve ? start + 1 : start; i <= end; i++)
+            {
+                var point = points[i];
+                if (control is { } cp)
+                    builder.CurveTo(cp, point.OnCurve ? point.Position : Point.Lerp(cp, point.Position, (nfloat)0.5));
+                else if (point.OnCurve) builder.LineTo(point.Position);
+                control = point.OnCurve ? null : point.Position;
+            }
+            if (control is { } final) builder.CurveTo(final, origin);
+            builder.ClosePath();
+            start = end + 1;
+        }
+    }
 
-        After the 10-byte glyph header, a simple glyph is laid out as follows:
+    private readonly record struct OutlinePoint(Point Position, bool OnCurve);
 
-        Offset (from start)         Field
-        ----------------------      ----------------------------------------------
-        +0                          Glyph Header (10 bytes total):
-                                    - int16 numberOfContours
-                                    - int16 xMin
-                                    - int16 yMin
-                                    - int16 xMax
-                                    - int16 yMax
-
-        +10                         endPtsOfContours[] (2 bytes each)
-                                    - Count: numberOfContours
-                                    - Each entry gives the last point index of a contour
-
-        +10 + (2 * numberOfContours) instructionLength (2 bytes)
-                                    - Length of instructions that follow
-
-        +...                        instructions[] (instructionLength bytes)
-                                    - Hinting instructions (can be ignored)
-
-        +...                        flags[] (variable length)
-                                    - One flag per point, compressed using REPEAT_FLAG
-                                    - Bits:
-                                        Bit 0: ON_CURVE_POINT
-                                        Bit 1: X_SHORT_VECTOR
-                                        Bit 2: Y_SHORT_VECTOR
-                                        Bit 3: REPEAT_FLAG
-                                        Bit 4: X_IS_SAME_OR_POSITIVE_X_SHORT_VECTOR
-                                        Bit 5: Y_IS_SAME_OR_POSITIVE_Y_SHORT_VECTOR
-
-        +...                        xCoordinates[] (variable length)
-                                    - Delta-encoded using flags
-                                    - Uses 1 or 2 bytes per point depending on flags
-
-        +...                        yCoordinates[] (variable length)
-                                    - Delta-encoded using flags
-                                    - Uses 1 or 2 bytes per point depending on flags
-
-        Notes:
-        - The total number of points = endPtsOfContours[numberOfContours - 1] + 1
-        - Points must be reconstructed by walking flags and applying deltas
-        */
-
-        short numberOfContours = BinaryPrimitives.ReadInt16BigEndian(_data.Slice(0, 2));
-        short xMin = BinaryPrimitives.ReadInt16BigEndian(_data.Slice(2, 2));
-        short yMin = BinaryPrimitives.ReadInt16BigEndian(_data.Slice(4, 2));
-        short xMax = BinaryPrimitives.ReadInt16BigEndian(_data.Slice(6, 2));
-        short yMax = BinaryPrimitives.ReadInt16BigEndian(_data.Slice(8, 2));
-
+    private void Expand(List<OutlinePoint> points, List<int> ends, int depth, ref int components)
+    {
+        if (depth > 32 || ++components > 65535) throw new InvalidDataException("Invalid composite glyph.");
+        int numberOfContours = BinaryPrimitives.ReadInt16BigEndian(_data);
         if (numberOfContours < 0)
         {
-            // Composite glyphs not yet supported
+            ExpandComponents(points, ends, depth, ref components);
             return;
         }
-
+        if (numberOfContours == 0) return;
         int instructionOffset = 10 + numberOfContours * 2;
         ushort instructionLength = BinaryPrimitives.ReadUInt16BigEndian(_data.Slice(instructionOffset, 2));
         int flagsOffset = instructionOffset + 2 + instructionLength;
@@ -102,6 +87,7 @@ public ref struct GlyphShape
         int lastEndPtOffset = 10 + (numberOfContours - 1) * 2;
         int pointCount = BinaryPrimitives.ReadUInt16BigEndian(_data.Slice(lastEndPtOffset, 2)) + 1;
 
+        if (points.Count > 65536 - pointCount) throw new InvalidDataException("Too many glyph points.");
         CalculateCoordinateByteSizes(_data, flagsOffset, pointCount, out int flagsByteLen, out int xCoordBytes, out int yCoordBytes);
         int xCoordOffset = flagsOffset + flagsByteLen;
         int yCoordOffset = xCoordOffset + xCoordBytes;
@@ -113,130 +99,71 @@ public ref struct GlyphShape
         {
             var contourEnd = BinaryPrimitives.ReadUInt16BigEndian(_data.Slice(10 + contourIndex * 2, 2));
 
-            var path = new GlyphPath(builder);
-            for (int contourStart = pointIndex; pointIndex <= contourEnd; pointIndex++)
+            for (; pointIndex <= contourEnd; pointIndex++)
             {
                 byte flag = flagReader.Next();
-                Point currentPoint = pointDecoder.Next(flag);
-                bool isOffCurve = (flag & (byte)Flags.OnCurve) == 0;
-
-                path.Push(currentPoint, isOffCurve);
+                var point = pointDecoder.Next(flag);
+                points.Add(new(new Point(point.X, -point.Y), (flag & (byte)Flags.OnCurve) != 0));
             }
-
-            path.End();
+            ends.Add(points.Count - 1);
         }
     }
 
-    private ref struct GlyphPath
+    private void ExpandComponents(List<OutlinePoint> points, List<int> ends, int depth, ref int components)
     {
-        private readonly IGlyphPathBuilder builder;
-
-        private Point? firstOff;
-        private Point? startOnPoint;
-        private Point? lastPointOff;
-
-        uint index;
-
-        public GlyphPath(IGlyphPathBuilder builder)
+        if (table is null) throw new InvalidDataException("Composite outline requires its glyph table.");
+        int cursor = 10, parentStart = points.Count;
+        ushort flags;
+        do
         {
-            this.builder = builder;
-            firstOff = null;
-            startOnPoint = null;
-            lastPointOff = null;
-            index = 0;
-        }
-
-        public void Push(Point p, bool isOff)
-        {
-            // Flip Y to convert from font-space (Y-up) to canvas-space (Y-down)
-            p = new Point(p.X, -p.Y);
-
-            if (index == 0)
+            flags = BinaryPrimitives.ReadUInt16BigEndian(_data[cursor..]);
+            int id = BinaryPrimitives.ReadUInt16BigEndian(_data[(cursor + 2)..]);
+            cursor += 4;
+            bool offset = (flags & 2) != 0;
+            int x = ReadArgument(ref cursor, flags, offset);
+            int y = ReadArgument(ref cursor, flags, offset);
+            nfloat a = 1, b = 0, c = 0, d = 1;
+            if ((flags & 8) != 0) a = d = ReadScale(ref cursor);
+            else if ((flags & 64) != 0) { a = ReadScale(ref cursor); d = ReadScale(ref cursor); }
+            else if ((flags & 128) != 0)
             {
-                if (isOff)
-                {
-                    firstOff = p;
-                }
-                else
-                {
-                    builder.MoveTo(p);
-                    startOnPoint = p;
-                }
+                a = ReadScale(ref cursor); b = -ReadScale(ref cursor);
+                c = -ReadScale(ref cursor); d = ReadScale(ref cursor);
             }
-            else if (index == 1 && firstOff is not null)
+            int componentStart = points.Count;
+            if (!table.TryGetGlyph(id, out var glyph)) continue;
+            glyph.Expand(points, ends, depth + 1, ref components);
+            var matrix = new AffineTransform(a, b, c, d, 0, 0);
+            Vector translation;
+            if (offset)
             {
-                var mid = Point.Lerp(firstOff.Value, p, (nfloat).5);
-                startOnPoint = mid;
-                builder.MoveTo(mid);
-                lastPointOff = p;
+                translation = (x, -y);
+                if ((flags & 0x0800) != 0) translation = matrix * translation;
             }
             else
             {
-                if (isOff)
-                {
-                    if (lastPointOff is not null)
-                    {
-                        var mid = Point.Lerp(lastPointOff.Value, p, (nfloat).5);
-                        builder.CurveTo(lastPointOff.Value, mid);
-                    }
-                    lastPointOff = p;
-                }
-                else
-                {
-                    if (lastPointOff is not null)
-                    {
-                        builder.CurveTo(lastPointOff.Value, p);
-                        lastPointOff = null;
-                    }
-                    else
-                    {
-                        builder.LineTo(p);
-                    }
-                }
+                if (parentStart + x >= componentStart || componentStart + y >= points.Count)
+                    throw new InvalidDataException("Invalid composite attachment points.");
+                translation = points[parentStart + x].Position - matrix * points[componentStart + y].Position;
             }
+            for (int i = componentStart; i < points.Count; i++)
+                points[i] = points[i] with { Position = matrix * points[i].Position + translation };
+        } while ((flags & 32) != 0);
+    }
 
-            index++;
-        }
+    private int ReadArgument(ref int cursor, ushort flags, bool signed)
+    {
+        if ((flags & 1) == 0) return signed ? (sbyte)_data[cursor++] : _data[cursor++];
+        var word = BinaryPrimitives.ReadUInt16BigEndian(_data[cursor..]);
+        cursor += 2;
+        return signed ? (short)word : word;
+    }
 
-        public void End()
-        {
-            if (lastPointOff is null)
-            {
-                if (firstOff is null)
-                {
-                    builder.ClosePath();
-                }
-                else
-                {
-                    if (startOnPoint is not null)
-                    {
-                        builder.CurveTo(firstOff.Value, startOnPoint.Value);
-                        builder.ClosePath();
-                    }
-                }
-            }
-            else
-            {
-                if (firstOff is null)
-                {
-                    if (startOnPoint is not null)
-                    {
-                        builder.CurveTo(lastPointOff.Value, startOnPoint.Value);
-                        builder.ClosePath();
-                    }
-                }
-                else
-                {
-                    var mid = Point.Lerp(lastPointOff.Value, firstOff.Value, (nfloat).5);
-                    if (startOnPoint.HasValue)
-                    {
-                        builder.CurveTo(lastPointOff.Value, mid);
-                        builder.CurveTo(firstOff.Value, startOnPoint.Value);
-                        builder.ClosePath();
-                    }
-                }
-            }
-        }
+    private nfloat ReadScale(ref int cursor)
+    {
+        var value = BinaryPrimitives.ReadInt16BigEndian(_data[cursor..]);
+        cursor += 2;
+        return value / (nfloat)16384;
     }
 
     private static void CalculateCoordinateByteSizes(

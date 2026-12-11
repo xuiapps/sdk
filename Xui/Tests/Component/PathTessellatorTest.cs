@@ -6,6 +6,21 @@ namespace Xui.Tests.Component;
 
 public class PathTessellatorTest
 {
+    [Fact]
+    public void OversizedRoundRectCornersStayInsideTheSwitchBounds()
+    {
+        var path = new Path2D();
+        path.RoundRect((12, 8, 56, 28), new CornerRadius(999));
+        var triangles = PathTesselator.Fill(path, FillRule.NonZero).Polygons;
+        Assert.NotEmpty(triangles);
+        foreach (var triangle in triangles)
+        foreach (var point in triangle)
+        {
+            Assert.InRange((double)point.X, 12 - 1e-8, 68 + 1e-8);
+            Assert.InRange((double)point.Y, 8 - 1e-8, 36 + 1e-8);
+        }
+    }
+
     [Theory]
     [InlineData(FillRule.NonZero, true, 84)]
     [InlineData(FillRule.NonZero, false, 100)]

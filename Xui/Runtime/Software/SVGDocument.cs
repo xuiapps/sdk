@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
@@ -45,6 +46,20 @@ public sealed class SVGDocument
     /// <summary>Optional descriptor-first font source used in preference to <see cref="FontUris"/>.</summary>
     public IFontSource? FontSource { get; set; }
 
+    private Catalog? bitmapFonts;
+    private IFontSource? bitmapFontSource;
+
+    private Catalog BitmapFonts()
+    {
+        if (bitmapFonts is null || !ReferenceEquals(bitmapFontSource, FontSource) ||
+            FontSource is null && !bitmapFonts.Fonts().SequenceEqual(FontUris))
+        {
+            bitmapFonts = FontSource is null ? new Catalog(FontUris) : new Catalog(FontSource);
+            bitmapFontSource = FontSource;
+        }
+        return bitmapFonts;
+    }
+
     /// <summary>Controls how resolved font faces are represented in the SVG.</summary>
     public SvgDrawingContext.SvgFontResolver FontResolver { get; set; } = SvgDrawingContext.SvgFontResolver.Default;
 
@@ -65,15 +80,35 @@ public sealed class SVGDocument
             numericFormat: this.NumericFormat,
             keepOpen: true))
         {
-            var frame = new LayoutFrameContext(this.Time, this.Time, context, context, default);
-            var update = new LayoutUpdate(
-                LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
-                new MeasureConstraints(this.Size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
-                new ArrangeConstraints(this.Size, default, (0, 0)));
-            LayoutMeasurements measurements = default;
-            this.Content?.Update(in frame, in update, ref measurements);
+            Render(context);
         }
 
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>Renders the same view layout to a transparent PNG at the requested device density.</summary>
+    public void WritePng(Stream output) => WritePng(output, 1);
+
+    public void WritePng(Stream output, nfloat pixelScale)
+    {
+        if (!nfloat.IsFinite(pixelScale) || pixelScale <= 0) throw new ArgumentOutOfRangeException(nameof(pixelScale));
+        using var context = new SoftwareContext(checked((uint)nfloat.Ceiling(Size.Width * pixelScale)),
+            checked((uint)nfloat.Ceiling(Size.Height * pixelScale)), pixelScale)
+        {
+            Fonts = BitmapFonts()
+        };
+        Render(context);
+        context.SavePng(output);
+    }
+
+    private void Render(IContext context)
+    {
+        var frame = new LayoutFrameContext(this.Time, this.Time, context, context, default);
+        var update = new LayoutUpdate(
+            LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
+            new MeasureConstraints(this.Size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
+            new ArrangeConstraints(this.Size, default, (0, 0)));
+        LayoutMeasurements measurements = default;
+        this.Content?.Update(in frame, in update, ref measurements);
     }
 }

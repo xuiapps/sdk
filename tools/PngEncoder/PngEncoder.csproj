@@ -8,13 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Build.Locator" Version="1.9.1" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.13.0" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="4.13.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="../../Xui/Runtime/Software/Software.csproj" />
+    <Compile Include="../../Xui/Apps/DemoApp/Pages/Floorplan/SvgPathReader.cs" Link="SvgPathReader.cs" />
+    <ProjectReference Include="../../Xui/Runtime/Software/Xui.Runtime.Software.csproj" />
   </ItemGroup>
 
 </Project>

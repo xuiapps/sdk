@@ -9,6 +9,13 @@ namespace Xui.Core.Canvas;
 /// </summary>
 public interface IImageDrawingContext
 {
+    /// <summary>Draws a painter-ordered batch from one atlas. Backends can submit the whole span at once.</summary>
+    void DrawAtlas(IImage atlas, AtlasSpriteBatch batch)
+    {
+        foreach (var sprite in batch.Sprites)
+            DrawImage(atlas, sprite.Source, sprite.Destination, 1);
+    }
+
     /// <summary>
     /// Draws the entire <paramref name="image"/> scaled to fit <paramref name="dest"/> at full opacity.
     /// </summary>
