@@ -19,6 +19,25 @@ public class SoftwareGalleryTest
                 typeof(ViewCollectionAlignmentExample), typeof(AnimatedHeartExample)])
             .OrderBy(t => t.Name).Select(t => new object[] { t });
 
+    internal static void CaptureSnapshot(string name, View view, TimeSpan time)
+    {
+        if (Environment.GetEnvironmentVariable("XUI_PNG_SNAPSHOTS") is not { Length: > 0 } root)
+            return;
+
+        var size = new Xui.Core.Math2D.Size(600, 400);
+        using var context = new SoftwareContext(600, 400) { Fonts = new(Xui.Core.Fonts.Inter.URIs) };
+        var frame = new LayoutFrameContext(TimeSpan.Zero, time, context, context, default);
+        var update = new LayoutUpdate(LayoutPass.Animate | LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
+            new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
+            new ArrangeConstraints(size, default, (0, 0)));
+        LayoutMeasurements measurements = default;
+        view.Update(in frame, in update, ref measurements);
+        var folder = Path.Combine(root, "Component", "DemoApp", "Snapshots");
+        Directory.CreateDirectory(folder);
+        using var stream = File.Create(Path.Combine(folder, name + ".png"));
+        context.SavePng(stream);
+    }
+
     [Theory]
     [MemberData(nameof(Views))]
     public void RenderViewToBitmap(Type type)

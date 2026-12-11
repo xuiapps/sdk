@@ -29,6 +29,8 @@ public class AnimatedHeartExampleTest
         var view = new AnimatedHeartExample();
         var actual = RenderAtTime(view, TimeSpan.FromSeconds(timeSeconds));
 
+        SoftwareGalleryTest.CaptureSnapshot(name, new AnimatedHeartExample(), TimeSpan.FromSeconds(timeSeconds));
+
         var expectedPath = GetSnapshotPath($"Snapshots/{name}.svg");
         var actualPath = GetSnapshotPath($"Snapshots/{name}.Actual.svg");
 
