@@ -273,7 +273,9 @@ async function resolveDesktopDownloads() {
     try {
         const response = await fetch('https://api.github.com/repos/xuiapps/sdk/releases?per_page=100');
         if (!response.ok) return;
-        for (const release of await response.json()) {
+        const releases = await response.json();
+        releases.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+        for (const release of releases) {
             if (release.draft || !release.tag_name.startsWith('demoapp-')) continue;
             const assets = new Set(release.assets.map(asset => asset.name));
             if (!links.every(link => assets.has(link.dataset.releaseAsset))) continue;
