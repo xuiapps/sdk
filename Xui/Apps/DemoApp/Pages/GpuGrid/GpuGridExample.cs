@@ -26,11 +26,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         public GridScrollView()
         {
             Direction = ScrollDirection.Both;
-            VirtualContentSize = new((NFloat)((double)CellCount * GridGeometry.CellWidth),
-                (NFloat)(((double)CellCount + 1) * GridGeometry.CellHeight));
-            var sheet = new Sheet();
-            Content = sheet;
-            ScrollChanged += sheet.SetOffset;
+            Content = new Sheet();
         }
 
         protected override bool SupportsBounce =>
@@ -65,7 +61,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         }
     }
 
-    private sealed class Sheet : View, IGpuSurface2DContent
+    private sealed class Sheet : View, IScrollContent, IGpuSurface2DContent
     {
         private readonly GridRenderer renderer = new();
         private Task<GridAtlas>? preparation;
@@ -76,15 +72,33 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         private bool checkedDevice;
         private bool reportFirstFrame = OperatingSystem.IsMacOS() &&
             Environment.GetCommandLineArgs().Contains("--gpu-spreadsheet");
-        private double x, y;
-        public void SetOffset(Vector offset)
+        public Size ContentSize => new((NFloat)((double)CellCount * GridGeometry.CellWidth),
+            (NFloat)(((double)CellCount + 1) * GridGeometry.CellHeight));
+        // The inventory has a fixed logical extent.
+        public event Action? ContentSizeChanges { add { } remove { } }
+
+        private Vector offset;
+        public Vector Offset
         {
-            x = offset.X;
-            y = offset.Y;
-            InvalidateRender();
+            get => offset;
+            set
+            {
+                if (offset == value) return;
+                offset = value;
+                if (geometry is null || geometry.FirstColumn != FirstColumn || geometry.FirstRow != FirstRow)
+                    InvalidateArrange();
+                InvalidateRender();
+            }
         }
 
         public Sheet() => Id = "GpuGrid.Sheet";
+
+        protected override void OnActivate()
+        {
+            base.OnActivate();
+            InvalidateArrange();
+        }
+
         protected override Size MeasureCore(Size available, IMeasureContext context)
         {
             preparation ??= GridAtlas.Prepare();
@@ -93,31 +107,42 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
 
         protected override void AnimateCore(TimeSpan previous, TimeSpan current)
         {
-            if (preparation is { IsCompleted: true }) InvalidateRender();
+            if (preparation is { IsCompleted: true })
+            {
+                InvalidateArrange();
+                InvalidateRender();
+            }
             else RequestAnimationFrame();
         }
 
-        protected override void RenderCore(IContext ctx)
+        protected override void ArrangeCore(Rect rect, IMeasureContext context)
         {
             preparation ??= GridAtlas.Prepare();
-            if (Frame.Width <= 0 || Frame.Height <= 0) return;
+            if (rect.Width <= 0 || rect.Height <= 0) return;
             if (!preparation.IsCompleted)
             {
-                ctx.SetFill(Colors.White); ctx.FillRect(Frame);
-                RequestAnimationFrame(); return;
+                RequestAnimationFrame();
+                return;
             }
             var atlas = preparation.GetAwaiter().GetResult();
-            int col = Math.Clamp((int)(x / GridGeometry.CellWidth), 0, CellCount - 1);
-            int row = Math.Clamp((int)(y / GridGeometry.CellHeight), 0, CellCount - 1);
-            col -= col % GridGeometry.BlockColumns;
-            row -= row % GridGeometry.BlockRows;
-            int cols = checked((int)Math.Ceiling(Frame.Width / GridGeometry.CellWidth) + GridGeometry.BlockColumns);
-            int rows = checked((int)Math.Ceiling(Frame.Height / GridGeometry.CellHeight) + GridGeometry.BlockRows);
+            int col = FirstColumn, row = FirstRow;
+            int cols = checked((int)Math.Ceiling(rect.Width / GridGeometry.CellWidth) + GridGeometry.BlockColumns);
+            int rows = checked((int)Math.Ceiling(rect.Height / GridGeometry.CellHeight) + GridGeometry.BlockRows);
             cols = Math.Min(cols, CellCount - col);
             rows = Math.Min(rows, CellCount - row);
             if (geometry is null || geometry.FirstRow != row || geometry.FirstColumn != col || geometry.Rows != rows || geometry.Columns != cols)
                 geometry = new GridGeometry(atlas, row, col, rows, cols);
+        }
 
+        protected override void RenderCore(IContext ctx)
+        {
+            if (Frame.Width <= 0 || Frame.Height <= 0) return;
+            if (geometry is null)
+            {
+                ctx.SetFill(Colors.White);
+                ctx.FillRect(Frame);
+                return;
+            }
             if (!checkedDevice)
             {
                 // Windows and Android already own a hardware 2D target. Keep the batch in that pass.
@@ -134,7 +159,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
 
             if (image is null && GetService(typeof(IImage)) is IImage nextImage)
             {
-                nextImage.LoadPixels(GridAtlas.Width, GridAtlas.Height, atlas.Pixels);
+                nextImage.LoadPixels(GridAtlas.Width, GridAtlas.Height, preparation!.GetAwaiter().GetResult().Pixels);
                 image = nextImage;
             }
             if (image is null) return;
@@ -159,8 +184,17 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
             Console.Error.WriteLine($"GPU spreadsheet frame: {backendName}");
         }
 
-        private double OffsetX => x - (double)geometry!.FirstColumn * GridGeometry.CellWidth;
-        private double OffsetY => y - (double)geometry!.FirstRow * GridGeometry.CellHeight;
+        private int FirstColumn => BlockStart(offset.X, GridGeometry.CellWidth, GridGeometry.BlockColumns);
+        private int FirstRow => BlockStart(offset.Y, GridGeometry.CellHeight, GridGeometry.BlockRows);
+
+        private static int BlockStart(NFloat position, int cellSize, int blockSize)
+        {
+            int cell = Math.Clamp((int)(position / cellSize), 0, CellCount - 1);
+            return cell - cell % blockSize;
+        }
+
+        private double OffsetX => offset.X - (double)geometry!.FirstColumn * GridGeometry.CellWidth;
+        private double OffsetY => offset.Y - (double)geometry!.FirstRow * GridGeometry.CellHeight;
 
         void IGpuSurfaceContent.Render(IGpuRenderTarget target) => renderer.Render(device!, backend!, target,
             preparation!.GetAwaiter().GetResult(), geometry!, (float)Frame.Width, (float)Frame.Height, (float)OffsetX, (float)OffsetY);
