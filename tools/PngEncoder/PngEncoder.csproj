@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../Xui/Apps/DemoApp/Pages/Floorplan/SvgPathReader.cs" Link="SvgPathReader.cs" />
     <ProjectReference Include="../../Xui/Runtime/Software/Xui.Runtime.Software.csproj" />
   </ItemGroup>
 

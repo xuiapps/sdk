@@ -2,6 +2,14 @@ using Xui.Core.Canvas;
 using Xui.Runtime.Software;
 using Xui.Runtime.Software.Actual;
 
+if (args is ["--logo", var source, var logoDirectory])
+{
+    Directory.CreateDirectory(logoDirectory);
+    foreach (uint size in new uint[] { 48, 512 })
+        LogoExample.Render(source, Path.Combine(logoDirectory, $"xui-squircle-{size}.png"), size);
+    return;
+}
+
 var directory = args.Length == 0 ? "." : args[0];
 Directory.CreateDirectory(directory);
 foreach (int scale in new[] { 1, 2 })

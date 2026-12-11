@@ -24,7 +24,11 @@ public static class MeshRasterizer
 
     /// <summary>Transforms and samples interior triangles and quadratic patches into a single coverage mask.</summary>
     public static void Fill(QuadraticFillMesh mesh, AffineTransform transform, Color color,
-        int width, int height, Span<byte> rgba, Span<ushort> coverage)
+        int width, int height, Span<byte> rgba, Span<ushort> coverage) =>
+        Fill(mesh, transform, color, null, null, width, height, rgba, coverage);
+
+    public static void Fill(QuadraticFillMesh mesh, AffineTransform transform, Color color,
+        LinearGradientPaint? gradient, MeshClip? clip, int width, int height, Span<byte> rgba, Span<ushort> coverage)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentOutOfRangeException.ThrowIfNegative(width);
@@ -33,19 +37,55 @@ public static class MeshRasterizer
         if (coverage.Length != pixels || rgba.Length != checked(pixels * 4))
             throw new ArgumentException("Buffer dimensions must match the target size.");
 
+        if (clip is not null && (width != clip.Width || height != clip.Height))
+            throw new ArgumentException("Clip dimensions must match the target size.");
+        SampleMask(mesh, transform, width, height, coverage);
+        for (int i = 0; i < pixels; i++)
+        {
+            ushort clipMask = clip?.Masks?[i] ?? ushort.MaxValue;
+            coverage[i] &= clipMask;
+            if (coverage[i] == 0) continue;
+            ushort mask = coverage[i];
+            int samples = BitOperations.PopCount((uint)coverage[i]);
+            coverage[i] = (ushort)(samples * 16);
+            var paint = gradient?.Sample((i % width + 0.5f, i / width + 0.5f)) ?? color;
+            if (clipMask != ushort.MaxValue)
+            {
+                BlendClipped(clip!, i, mask, paint, rgba.Slice(i * 4, 4));
+                continue;
+            }
+            double alpha = Math.Clamp((double)paint.Alpha, 0, 1) * samples / 16;
+            if (alpha > 0) Blend(rgba.Slice(i * 4, 4), paint, alpha);
+        }
+    }
+
+    internal static void SampleMask(QuadraticFillMesh mesh, AffineTransform transform,
+        int width, int height, Span<ushort> coverage)
+    {
         coverage.Clear();
         foreach (var triangle in mesh.Interior)
             AddSamples(triangle, transform, null, width, height, coverage);
         foreach (var patch in mesh.Patches)
             AddSamples(patch.Triangle, transform, patch.ChordSide, width, height, coverage);
+    }
 
-        for (int i = 0; i < pixels; i++)
+    private static void BlendClipped(MeshClip clip, int index, ushort mask, Color paint, Span<byte> pixel)
+    {
+        // Resolving a clip edge between draws would apply its opacity again on each layer.
+        if (!clip.EdgeColors.TryGetValue(index, out var samples))
         {
-            if (coverage[i] == 0) continue;
-            int samples = BitOperations.PopCount((uint)coverage[i]);
-            coverage[i] = (ushort)(samples * 16);
-            double alpha = Math.Clamp((double)color.Alpha, 0, 1) * samples / 16;
-            if (alpha > 0) Blend(rgba.Slice(i * 4, 4), color, alpha);
+            samples = new byte[16 * 4];
+            for (int s = 0; s < 16; s++) pixel.CopyTo(samples.AsSpan(s * 4, 4));
+            clip.EdgeColors.Add(index, samples);
+        }
+        for (int s = 0; s < 16; s++)
+            if ((mask & (1 << s)) != 0)
+                Blend(samples.AsSpan(s * 4, 4), paint, Math.Clamp((double)paint.Alpha, 0, 1));
+        for (int c = 0; c < 4; c++)
+        {
+            int sum = 0;
+            for (int s = 0; s < 16; s++) sum += samples[s * 4 + c];
+            pixel[c] = (byte)Math.Round(sum / 16.0);
         }
     }
 
