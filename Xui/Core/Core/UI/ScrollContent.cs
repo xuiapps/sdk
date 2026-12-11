@@ -21,6 +21,11 @@ internal sealed class ScrollContent : TransformView
     public void UpdateTransform()
     {
         var offset = this.owner.ScrollOffset;
+        if (Content is IScrollContent child)
+        {
+            if (child.Offset != offset) child.Offset = offset;
+            return;
+        }
         this.Transform = AffineTransform.Translate(new Vector(-offset.X, -offset.Y));
     }
 

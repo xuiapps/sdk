@@ -40,6 +40,17 @@ public partial class ScrollView : View
     private nfloat viewportHeight;      // captured in ArrangeCore
     private nfloat viewportWidth;       // captured in ArrangeCore
 
+    /// <summary>Move the viewport to an in-bounds position.</summary>
+    protected void SetScrollOffset(Vector position)
+    {
+        var x = Direction == ScrollDirection.Vertical ? 0 : nfloat.Clamp(position.X, 0, MaxScrollOffsetX);
+        var y = Direction == ScrollDirection.Horizontal ? 0 : nfloat.Clamp(position.Y, 0, MaxScrollOffsetY);
+        if (x == scrollOffsetX && y == scrollOffsetY) return;
+        scrollOffsetX = x;
+        scrollOffsetY = y;
+        InvalidateScrollOffset();
+    }
+
     /// <summary>Current scroll displacement, including elastic overscroll.</summary>
     public Vector ScrollOffset => new(scrollOffsetX, scrollOffsetY);
 
@@ -88,7 +99,8 @@ public partial class ScrollView : View
     private bool wheelReturn;
     private TimeSpan? wheelReturnStart;
 
-    private bool SupportsBounce => GetService(typeof(IDeviceInfo)) is IDeviceInfo
+    /// <summary>Whether gestures may stretch past an edge and spring back.</summary>
+    protected virtual bool SupportsBounce => GetService(typeof(IDeviceInfo)) is IDeviceInfo
         { Platform: DevicePlatform.iOS or DevicePlatform.MacOS or DevicePlatform.Android, PrefersReducedMotion: false };
 
     private nfloat bounceResistance = 0.55f;
@@ -141,8 +153,10 @@ public partial class ScrollView : View
             if (ReferenceEquals(value, scrollContent?.Content))
                 return;
 
+            if (Content is IScrollContent previous) previous.ContentSizeChanges -= Invalidate;
             scrollContent?.ClearContent();
             SetProtectedChild(ref scrollContent, value is null ? null : new ScrollContent(this, value));
+            if (value is IScrollContent next) next.ContentSizeChanges += Invalidate;
             scrollContent?.UpdateTransform();
         }
     }
@@ -180,7 +194,9 @@ public partial class ScrollView : View
                 ScrollDirection.Both       => new Size(nfloat.PositiveInfinity, nfloat.PositiveInfinity),
                 _                          => new Size(available.Width, nfloat.PositiveInfinity)
             };
-            var desired = scrollContent.Measure(measureSize, context);
+            var virtualChild = Content as IScrollContent;
+            var measured = scrollContent.Measure(virtualChild is null ? measureSize : available, context);
+            var desired = virtualChild?.ContentSize ?? measured;
             contentWidth = desired.Width;
             contentHeight = desired.Height;
 
@@ -206,6 +222,12 @@ public partial class ScrollView : View
     {
         viewportHeight = rect.Height;
         viewportWidth = rect.Width;
+        if (Content is IScrollContent virtualChild)
+        {
+            var extent = virtualChild.ContentSize;
+            contentWidth = extent.Width;
+            contentHeight = extent.Height;
+        }
         // A layout pass during a pull must not discard its presentation offset.
         if (activePointer == -1 && !wheelGestureActive && springX is null && springY is null && !returnX && !returnY)
             ClampScrollOffset();
@@ -213,8 +235,8 @@ public partial class ScrollView : View
 
         if (scrollContent != null)
         {
-            var contentRect = new Rect(0, 0, contentWidth, contentHeight);
-            scrollContent.Arrange(contentRect, context, new Size(contentWidth, contentHeight));
+            var size = Content is IScrollContent ? new Size(rect.Width, rect.Height) : new Size(contentWidth, contentHeight);
+            scrollContent.Arrange(new Rect(0, 0, size.Width, size.Height), context, size);
         }
         overlay?.Arrange((0, 0, rect.Width, rect.Height), context);
         NotifyScrollChanged();

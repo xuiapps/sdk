@@ -16,8 +16,52 @@ namespace Xui.Apps.DemoApp.Pages.GpuGrid;
 
 public sealed class GpuGridExample : Example, IDesktopFullPage
 {
-    public GpuGridExample() { Title = "GPU spreadsheet"; Content = new Sheet(); }
-    private sealed class Sheet : View, IGpuSurface2DContent
+    public GpuGridExample() { Title = "GPU spreadsheet"; Content = new GridScrollView(); }
+    private const int CellCount = 1_000_000_000;
+
+    private sealed class GridScrollView : ScrollView
+    {
+        private bool autoScroll;
+
+        public GridScrollView()
+        {
+            Direction = ScrollDirection.Both;
+            Content = new Sheet();
+        }
+
+        protected override bool SupportsBounce =>
+            GetService(typeof(IDeviceInfo)) is not IDeviceInfo { PrefersReducedMotion: true };
+
+        protected override void OnActivate()
+        {
+            base.OnActivate();
+            autoScroll = SupportsBounce;
+            if (autoScroll) RequestAnimationFrame();
+        }
+
+        protected override void AnimateCore(TimeSpan previous, TimeSpan current)
+        {
+            base.AnimateCore(previous, current);
+            if (!autoScroll) return;
+            var step = (NFloat)(180 * Math.Clamp((current - previous).TotalSeconds, 0, 0.1));
+            SetScrollOffset(new(ScrollOffset.X, ScrollOffset.Y + step));
+            RequestAnimationFrame();
+        }
+
+        public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
+        {
+            if (e.Type == PointerEventType.Down) autoScroll = false;
+            base.OnPointerEvent(ref e, phase);
+        }
+
+        public override void OnScrollWheel(ref ScrollWheelEventRef e)
+        {
+            autoScroll = false;
+            base.OnScrollWheel(ref e);
+        }
+    }
+
+    private sealed class Sheet : View, IScrollContent, IGpuSurface2DContent
     {
         private readonly GridRenderer renderer = new();
         private Task<GridAtlas>? preparation;
@@ -25,54 +69,80 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         private IGpuResourceDevice? device;
         private IShaderBackend? backend;
         private IImage? image;
-        private bool checkedDevice, running;
+        private bool checkedDevice;
         private bool reportFirstFrame = OperatingSystem.IsMacOS() &&
             Environment.GetCommandLineArgs().Contains("--gpu-spreadsheet");
-        private double x, y;
-        private int pointer = -1;
-        private Point last;
+        public Size ContentSize => new((NFloat)((double)CellCount * GridGeometry.CellWidth),
+            (NFloat)(((double)CellCount + 1) * GridGeometry.CellHeight));
+        // The inventory has a fixed logical extent.
+        public event Action? ContentSizeChanges { add { } remove { } }
+
+        private Vector offset;
+        public Vector Offset
+        {
+            get => offset;
+            set
+            {
+                if (offset == value) return;
+                offset = value;
+                if (geometry is null || geometry.FirstColumn != FirstColumn || geometry.FirstRow != FirstRow)
+                    InvalidateArrange();
+                InvalidateRender();
+            }
+        }
 
         public Sheet() => Id = "GpuGrid.Sheet";
+
+        protected override void OnActivate()
+        {
+            base.OnActivate();
+            InvalidateArrange();
+        }
+
         protected override Size MeasureCore(Size available, IMeasureContext context)
         {
             preparation ??= GridAtlas.Prepare();
             return base.MeasureCore(available, context);
         }
 
-        protected override void OnActivate()
-        {
-            base.OnActivate();
-            running = GetService(typeof(IDeviceInfo)) is not IDeviceInfo { PrefersReducedMotion: true };
-            RequestAnimationFrame();
-        }
-
         protected override void AnimateCore(TimeSpan previous, TimeSpan current)
         {
-            if (preparation is null || !preparation.IsCompleted) { RequestAnimationFrame(); return; }
-            if (geometry is null) InvalidateRender();
-            if (!running) return;
-            Pan(0, 180 * Math.Clamp((current - previous).TotalSeconds, 0, 0.1));
-            RequestAnimationFrame();
+            if (preparation is { IsCompleted: true })
+            {
+                InvalidateArrange();
+                InvalidateRender();
+            }
+            else RequestAnimationFrame();
+        }
+
+        protected override void ArrangeCore(Rect rect, IMeasureContext context)
+        {
+            preparation ??= GridAtlas.Prepare();
+            if (rect.Width <= 0 || rect.Height <= 0) return;
+            if (!preparation.IsCompleted)
+            {
+                RequestAnimationFrame();
+                return;
+            }
+            var atlas = preparation.GetAwaiter().GetResult();
+            int col = FirstColumn, row = FirstRow;
+            int cols = checked((int)Math.Ceiling(rect.Width / GridGeometry.CellWidth) + GridGeometry.BlockColumns);
+            int rows = checked((int)Math.Ceiling(rect.Height / GridGeometry.CellHeight) + GridGeometry.BlockRows);
+            cols = Math.Min(cols, CellCount - col);
+            rows = Math.Min(rows, CellCount - row);
+            if (geometry is null || geometry.FirstRow != row || geometry.FirstColumn != col || geometry.Rows != rows || geometry.Columns != cols)
+                geometry = new GridGeometry(atlas, row, col, rows, cols);
         }
 
         protected override void RenderCore(IContext ctx)
         {
-            preparation ??= GridAtlas.Prepare();
             if (Frame.Width <= 0 || Frame.Height <= 0) return;
-            if (!preparation.IsCompleted)
+            if (geometry is null)
             {
-                ctx.SetFill(Colors.White); ctx.FillRect(Frame);
-                RequestAnimationFrame(); return;
+                ctx.SetFill(Colors.White);
+                ctx.FillRect(Frame);
+                return;
             }
-            var atlas = preparation.GetAwaiter().GetResult();
-            int col = (int)(x / GridGeometry.CellWidth), row = (int)(y / GridGeometry.CellHeight);
-            col -= col % GridGeometry.BlockColumns;
-            row -= row % GridGeometry.BlockRows;
-            int cols = checked((int)Math.Ceiling(Frame.Width / GridGeometry.CellWidth) + GridGeometry.BlockColumns);
-            int rows = checked((int)Math.Ceiling(Frame.Height / GridGeometry.CellHeight) + GridGeometry.BlockRows);
-            if (geometry is null || geometry.FirstRow != row || geometry.FirstColumn != col || geometry.Rows != rows || geometry.Columns != cols)
-                geometry = new GridGeometry(atlas, row, col, rows, cols);
-
             if (!checkedDevice)
             {
                 // Windows and Android already own a hardware 2D target. Keep the batch in that pass.
@@ -89,7 +159,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
 
             if (image is null && GetService(typeof(IImage)) is IImage nextImage)
             {
-                nextImage.LoadPixels(GridAtlas.Width, GridAtlas.Height, atlas.Pixels);
+                nextImage.LoadPixels(GridAtlas.Width, GridAtlas.Height, preparation!.GetAwaiter().GetResult().Pixels);
                 image = nextImage;
             }
             if (image is null) return;
@@ -97,6 +167,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
             try
             {
                 ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
+                ctx.SetFill(Colors.White); ctx.FillRect(Frame);
                 ctx.Translate((Frame.X - (NFloat)OffsetX, Frame.Y - (NFloat)OffsetY));
                 ctx.DrawAtlas(image, geometry.Sprites);
                 ctx.Translate((0, (NFloat)OffsetY));
@@ -113,50 +184,23 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
             Console.Error.WriteLine($"GPU spreadsheet frame: {backendName}");
         }
 
-        private double OffsetX => x % (GridGeometry.CellWidth * GridGeometry.BlockColumns);
-        private double OffsetY => y % (GridGeometry.CellHeight * GridGeometry.BlockRows);
+        private int FirstColumn => BlockStart(offset.X, GridGeometry.CellWidth, GridGeometry.BlockColumns);
+        private int FirstRow => BlockStart(offset.Y, GridGeometry.CellHeight, GridGeometry.BlockRows);
+
+        private static int BlockStart(NFloat position, int cellSize, int blockSize)
+        {
+            int cell = Math.Clamp((int)(position / cellSize), 0, CellCount - 1);
+            return cell - cell % blockSize;
+        }
+
+        private double OffsetX => offset.X - (double)geometry!.FirstColumn * GridGeometry.CellWidth;
+        private double OffsetY => offset.Y - (double)geometry!.FirstRow * GridGeometry.CellHeight;
 
         void IGpuSurfaceContent.Render(IGpuRenderTarget target) => renderer.Render(device!, backend!, target,
             preparation!.GetAwaiter().GetResult(), geometry!, (float)Frame.Width, (float)Frame.Height, (float)OffsetX, (float)OffsetY);
 
-        private void Pan(double dx, double dy)
-        {
-            x = Math.Clamp(x + dx, 0, 1_000_000_000d * GridGeometry.CellWidth);
-            y = Math.Clamp(y + dy, 0, 1_000_000_000d * GridGeometry.CellHeight);
-            InvalidateRender();
-        }
-
-        public override void OnScrollWheel(ref ScrollWheelEventRef e)
-        {
-            running = false; Pan(-e.Delta.X, -e.Delta.Y); e.Handled = true;
-        }
-
-        public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
-        {
-            if (phase != EventPhase.Bubble) return;
-            if (pointer == -1 && e.Type == PointerEventType.Down)
-            {
-                running = false; pointer = e.PointerId; last = e.State.Position;
-                CapturePointer(pointer, PointerGestures.Drag);
-            }
-            else if (e.PointerId == pointer)
-            {
-                if (e.Type == PointerEventType.Move)
-                {
-                    var delta = last - e.State.Position; last = e.State.Position; Pan(delta.X, delta.Y);
-                }
-                else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
-                {
-                    pointer = -1;
-                    if (e.Type != PointerEventType.LostCapture) ReleasePointer(e.PointerId);
-                }
-            }
-        }
-
         protected override void OnDeactivate()
         {
-            running = false;
-            if (pointer >= 0) { int id = pointer; pointer = -1; ReleasePointer(id); }
             renderer.Dispose(); geometry = null; device = null; backend = null; checkedDevice = false;
             (image as IDisposable)?.Dispose(); image = null;
             base.OnDeactivate();
