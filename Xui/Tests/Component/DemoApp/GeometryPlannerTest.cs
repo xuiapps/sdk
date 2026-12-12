@@ -115,7 +115,7 @@ public class GeometryPlannerTest
     }
 
     [Fact]
-    public void TempleDistancesAreMeasuredIn3DAndForeheadHeightsAreMeasuredVertically()
+    public void TempleOffsetsFollowTheSurfaceAndEyeSectionsUseVerticalHeight()
     {
         var points = new List<Vector3>();
         for (int x = -86; x <= 86; x += 2)
@@ -125,7 +125,7 @@ public class GeometryPlannerTest
             points.Add(new(x, .25f, z));
         }
         foreach (var eye in new[] { Left, Right })
-        for (int y = 2; y <= (eye == Left ? 80 : 54); y += 2)
+        for (int y = -42; y <= (eye == Left ? 80 : 54); y += 2)
         {
             points.Add(eye + new Vector3(-.25f, y, 15 + y / 2f));
             points.Add(eye + new Vector3(.25f, y, 15 + y / 2f));
@@ -138,17 +138,22 @@ public class GeometryPlannerTest
         {
             var first = plan.TempleLandmarks[i];
             var second = plan.TempleLandmarks[i + 1];
-            Assert.Equal(25f, Vector3.Distance(i == 0 ? Left : Right, first), 3);
-            Assert.Equal(52f, Math.Abs(first.X), 3);
-            Assert.Equal(30f, Vector3.Distance(first, second), 3);
+            // The original inner point has x = ±52, z = 15. The outer was 30 mm along
+            // the sloping temple from there. Both new positions must stay on the slope.
+            float outerZ = 15 - 30 * 1.5f / MathF.Sqrt(1 + 1.5f * 1.5f);
+            Assert.Equal(5f, first.Z, 3);
+            Assert.Equal(52 + 10 / 1.5f, Math.Abs(first.X), 3);
+            Assert.Equal(outerZ - 5, second.Z, 3);
             Assert.True(second.Z < first.Z && Math.Abs(second.X) > Math.Abs(first.X));
             Assert.Equal(15 - (Math.Abs(second.X) - 52) * 1.5f, second.Z, 3);
         }
-        Assert.Equal(new Vector3[] { new(-32,30,30), new(-32,70,50), new(32,30,30), new(32,54,42) },
-            plan.ForeheadLandmarks);
-        var gaps = Build(points.Where(p => Math.Abs(p.X) is < 50 or > 54 && p.Y != 46));
+        Assert.Equal(new Vector3[] { new(-32, -40, -5), new(-32, -20, 5),
+            new(-32, 25, 27.5f), new(-32, 60, 45), new(32, -40, -5), new(32, -20, 5),
+            new(32, 25, 27.5f), new(32, 44, 37) },
+            plan.VerticalLandmarks);
+        var gaps = Build(points.Where(p => Math.Abs(p.X) is < 50 or > 54 && p.Y is not (46 or -20)));
         Assert.Empty(gaps.TempleLandmarks);
-        Assert.Equal(new float[] { 30, 44, 30, 44 }, gaps.ForeheadLandmarks.Select(p => p.Y));
+        Assert.Equal(new float[] { -40, 25, 34, -40, 25, 34 }, gaps.VerticalLandmarks.Select(p => p.Y));
     }
 
     [Fact]
@@ -162,7 +167,7 @@ public class GeometryPlannerTest
         var page = new GeometryPlannerExample(cloud);
         var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
         Assert.Equal(4, plan.TempleLandmarks.Length);
-        Assert.Equal(4, plan.ForeheadLandmarks.Length);
+        Assert.Equal(8, plan.VerticalLandmarks.Length);
         page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = page, BackgroundColor = Colors.White } };

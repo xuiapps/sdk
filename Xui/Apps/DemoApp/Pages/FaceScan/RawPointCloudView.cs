@@ -229,7 +229,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         foreach (var run in geometry.RightSection) Line(run, vertical, 2);
         foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
         foreach (var point in geometry.TempleLandmarks) Mark(point, horizontal, 7);
-        foreach (var point in geometry.ForeheadLandmarks) Mark(point, vertical, 7);
+        foreach (var point in geometry.VerticalLandmarks) Mark(point, vertical, 7);
         Line(geometry.Ridge, ridge, 3);
         foreach (var run in geometry.UpperRidge) Line(run, ridge, 3);
         if (geometry.Tip is { } tip) Mark(tip, ridge, 8);

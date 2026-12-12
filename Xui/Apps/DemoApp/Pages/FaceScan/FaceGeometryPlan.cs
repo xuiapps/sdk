@@ -15,7 +15,7 @@ public sealed class FaceGeometryPlan
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] TempleLandmarks { get; private set; } = [];
-    public Vector3[] ForeheadLandmarks { get; private set; } = [];
+    public Vector3[] VerticalLandmarks { get; private set; } = [];
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }
@@ -66,7 +66,7 @@ public sealed class FaceGeometryPlan
         plan.RightSection = Sections(right, (y, z) => new(half, y, z));
         plan.EyeLevel = Sections(horizontal, (x, z) => new(x, 0, z));
         plan.TempleLandmarks = [.. TemplePoints(plan.EyeLevel, -half), .. TemplePoints(plan.EyeLevel, half)];
-        plan.ForeheadLandmarks = [.. ForeheadPoints(plan.LeftSection), .. ForeheadPoints(plan.RightSection)];
+        plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
         return plan;
     }
@@ -134,7 +134,19 @@ public sealed class FaceGeometryPlan
                 if (t is < 0 or > 1) continue;
                 var point = a + t * d;
                 if (direction * (point.X - origin.X) < 0) continue;
-                yield return point;
+                // Slide each reference back independently on its measured temple contour.
+                float targetZ = point.Z - (radius == 25 ? 10 : 5);
+                var start = point;
+                for (int k = j; k >= 0 && k < run.Length; k += direction)
+                {
+                    var end = run[k];
+                    if (end.Z <= targetZ)
+                    {
+                        yield return Vector3.Lerp(start, end, (targetZ - start.Z) / (end.Z - start.Z));
+                        break;
+                    }
+                    start = end;
+                }
                 if (radius == 30) yield break;
                 origin = point;
                 radius = 30;
@@ -142,18 +154,28 @@ public sealed class FaceGeometryPlan
         }
     }
 
-    private static IEnumerable<Vector3> ForeheadPoints(Vector3[][] runs)
+    private static IEnumerable<Vector3> VerticalPoints(Vector3[][] runs)
     {
-        // Section samples are on a 2 mm grid in the eye frame, including +30 and +70.
         foreach (var run in runs)
         {
-            int first = Array.FindIndex(run, p => p.Y == 30);
-            if (first < 0) continue;
-            yield return run[first];
-            int last = Math.Min(first + (int)(40 / Step), run.Length - 1);
-            if (last > first) yield return run[last];
-            yield break;
+            foreach (float height in new[] { -40f, -20f, 25f })
+                if (AtHeight(run, height) is { } mark) yield return mark;
+
+            // Move the previous upper landmark down even when coverage capped its height.
+            if (run[0].Y <= 30 && run[^1].Y >= 30)
+            {
+                float height = Math.Min(70, run[^1].Y) - 10;
+                if (height > 25 && AtHeight(run, height) is { } upper) yield return upper;
+            }
         }
+    }
+
+    private static Vector3? AtHeight(Vector3[] run, float height)
+    {
+        if (height < run[0].Y || height > run[^1].Y) return null;
+        float index = (height - run[0].Y) / Step;
+        int lower = (int)index;
+        return Vector3.Lerp(run[lower], run[(int)MathF.Ceiling(index)], index - lower);
     }
 
     private void Trace(Dictionary<(int X, int Y), List<float>> bins)
