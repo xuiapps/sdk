@@ -238,6 +238,29 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void MissingInnerBridgeDepthLeavesEstimatedJoinsAtTheUpperNoseAnchor()
+    {
+        var points = OffsetBridge();
+        var reference = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        var anchor = reference.NoseAnchors!.Value.Upper;
+        var weights = points.Select(p => MathF.Abs(p.X - anchor.X) < 14 && MathF.Abs(p.Y - anchor.Y) < 14
+            ? (byte)0 : byte.MaxValue).ToArray();
+        var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
+            Left, Right, new(0, 0, 250), default, weights);
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [shot]);
+        var flanks = plan.Contours.InnerArcs.Where(a => a.FromStation == 0 || a.ToStation == 0).ToArray();
+        Assert.Equal(2, flanks.Length);
+        foreach (var flank in flanks)
+        {
+            float side = flank.FromStation == 0 ? 1 : -1;
+            Assert.All(flank.Segments, e =>
+                Assert.True(side * (e.A.X - anchor.X) >= -.001f && side * (e.B.X - anchor.X) >= -.001f));
+            Assert.Contains(flank.Estimated, e => e.A == anchor || e.B == anchor);
+            Assert.DoesNotContain(flank.Segments, e => e.A == anchor || e.B == anchor);
+        }
+    }
+
+    [Fact]
     public void PlannerRendersFittedMaskAndLandmarksDuringRotation()
     {
         var points = OffsetBridge().Select(p =>
@@ -276,22 +299,28 @@ public class GeometryPlannerTest
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
-        Assert.Equal(8, plan.Contours.Arcs.Length);
-        foreach (var arc in plan.Contours.Arcs)
+        Assert.Equal(plan.NoseAnchors.Value.Upper, plan.Contours.InnerArcs[0].From);
+        Assert.Equal(plan.NoseAnchors.Value.Lower, plan.Contours.Arcs[0].From);
+        foreach (var rim in new[] { plan.Contours.Arcs, plan.Contours.InnerArcs })
         {
-            var samples = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
-            var edges = arc.Segments.Concat(arc.Estimated).ToArray();
-            Assert.Contains(edges, e => e.A == arc.From);
-            Assert.Contains(edges, e => e.B == arc.To);
-            Assert.Equal(arc.To, plan.Contours.Arcs[(arc.FromStation + 1) % 8].From);
-            Assert.NotEmpty(samples);
-            Assert.All(samples, p =>
+            Assert.Equal(8, rim.Length);
+            foreach (var arc in rim)
             {
-                float dg = Vector3.Distance(p, arc.From), db = Vector3.Distance(p, arc.To);
-                float r = new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
-                Assert.InRange(Math.Abs(r - float.Lerp(arc.FromRadius, arc.ToRadius, dg / (dg + db))), 0, .6f);
-            });
+                var samples = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
+                var edges = arc.Segments.Concat(arc.Estimated).ToArray();
+                Assert.Contains(edges, e => e.A == arc.From);
+                Assert.Contains(edges, e => e.B == arc.To);
+                Assert.Equal(arc.To, rim[(arc.FromStation + 1) % 8].From);
+                Assert.NotEmpty(samples);
+                Assert.All(samples, p =>
+                {
+                    float dg = Vector3.Distance(p, arc.From), db = Vector3.Distance(p, arc.To);
+                    float r = new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
+                    Assert.InRange(Math.Abs(r - float.Lerp(arc.FromRadius, arc.ToRadius, dg / (dg + db))), 0, .6f);
+                });
+            }
         }
+        Assert.Contains("#FFDC48", doc.ToSVG());
         Assert.Contains("#FF39D8", doc.ToSVG());
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerContours.png"))) doc.WritePng(png);
         page.ShowContours(false);

@@ -9,32 +9,44 @@ public sealed class EllipseContours
         float FromRadius, float ToRadius, Segment[] Segments, Segment[] Estimated);
     public Segment[][] Levels { get; private set; } = [];
     public RimArc[] Arcs { get; private set; } = [];
+    public RimArc[] InnerArcs { get; private set; } = [];
 
     // A supported triangular height field allows several crossings at the same angle,
     // including the two flanks of a protruding nose. Empty depth cells stay empty.
     private const float Step = 3;
     private readonly record struct Node(Vector3 Point, float Radius);
 
-    internal static EllipseContours Build(FaceGeometryPlan plan, MaskSurface surface, Vector3? left, Vector3? right,
+    internal static EllipseContours Build(FaceGeometryPlan plan, MaskSurface surface,
+        (Vector3? Inner, Vector3? Outer) left, (Vector3? Inner, Vector3? Outer) right,
         CancellationToken token)
     {
         float Radius(Vector3 p) => MathF.Sqrt(RawDepthPoints.EllipticalRadiusSquared(plan.ToHead(p) - plan.Origin));
         var grid = DepthGrid(surface, token);
         var nodes = grid.ToDictionary(kv => kv.Key, kv => new Node(kv.Value, Radius(kv.Value)));
         var levels = Enumerable.Range(1, 5).Select(_ => new List<Segment>()).ToArray();
-        var stations = plan.RimStations(true, left, right);
-        var known = Enumerable.Range(0, stations.Length).Where(i => stations[i].HasValue).ToArray();
-        var arcs = new List<(RimArc Arc, List<Segment> Edges)>();
-        for (int i = 0; i < known.Length; i++)
+        var arcs = new List<(RimArc Arc, Vector3 Pivot, List<Segment> Edges)>();
+        void AddRim(bool outer, Vector3? leftTemple, Vector3? rightTemple)
         {
-            int from = known[i], to = known[(i + 1) % known.Length];
-            var a = stations[from]!.Value;
-            var b = stations[to]!.Value;
-            // A high or asymmetric nose can turn a local sector clockwise. Only
-            // bridge nonadjacent landmarks if their counterclockwise sector is unambiguous.
-            if (Cross(a, b) <= 0 && (from + 1) % stations.Length != to) continue;
-            arcs.Add((new(from, to, a, b, Radius(a), Radius(b), [], []), []));
+            var stations = plan.RimStations(outer, leftTemple, rightTemple);
+            var known = Enumerable.Range(0, stations.Length).Where(i => stations[i].HasValue).ToArray();
+            for (int i = 0; i < known.Length; i++)
+            {
+                int from = known[i], to = known[(i + 1) % known.Length];
+                var a = stations[from]!.Value;
+                var b = stations[to]!.Value;
+                // The inner bridge can lie above eye level. Sweep each nose flank
+                // about its own eye so the search stays under and beside that eye.
+                // The ellipsoidal radius itself always uses the midpoint of both eyes.
+                var pivot = Vector3.Zero;
+                if (!outer && (from, to) is (0, 1) or (7, 0))
+                    pivot.X = (from == 0 ? 1 : -1) * plan.EyeSpan / 2;
+                if (Cross(a - pivot, b - pivot) <= 0 && (from + 1) % stations.Length != to) continue;
+                arcs.Add((new(from, to, a, b, Radius(a), Radius(b), [], []), pivot, []));
+            }
         }
+        AddRim(true, left.Outer, right.Outer);
+        int outerCount = arcs.Count;
+        AddRim(false, left.Inner, right.Inner);
 
         void Triangle(Node a, Node b, Node c)
         {
@@ -46,12 +58,13 @@ public sealed class EllipseContours
                 if (Crossing(a.Point, b.Point, c.Point, a.Radius - target, b.Radius - target,
                     c.Radius - target) is { } s) levels[i].Add(s);
             }
-            foreach (var (arc, edges) in arcs)
+            for (int index = 0; index < arcs.Count; index++)
             {
-                float direction = Math.Sign(Cross(arc.From, arc.To));
+                var (arc, pivot, edges) = arcs[index];
+                float direction = Math.Sign(Cross(arc.From - pivot, arc.To - pivot));
                 if (direction == 0) continue;
-                float StartPlane(Vector3 p) => direction * Cross(arc.From, p);
-                float EndPlane(Vector3 p) => direction * Cross(p, arc.To);
+                float StartPlane(Vector3 p) => direction * Cross(arc.From - pivot, p - pivot);
+                float EndPlane(Vector3 p) => direction * Cross(p - pivot, arc.To - pivot);
                 if (StartPlane(a.Point) < 0 && StartPlane(b.Point) < 0 && StartPlane(c.Point) < 0 ||
                     EndPlane(a.Point) < 0 && EndPlane(b.Point) < 0 && EndPlane(c.Point) < 0) continue;
                 float Residual(Node n)
@@ -59,9 +72,37 @@ public sealed class EllipseContours
                     float d1 = Vector3.Distance(n.Point, arc.From), d2 = Vector3.Distance(n.Point, arc.To);
                     return n.Radius - float.Lerp(arc.FromRadius, arc.ToRadius, d1 / (d1 + d2));
                 }
-                if (Crossing(a.Point, b.Point, c.Point, Residual(a), Residual(b), Residual(c)) is not { } edge) continue;
-                if (Clip(ref edge, StartPlane(edge.A), StartPlane(edge.B)) &&
-                    Clip(ref edge, EndPlane(edge.A), EndPlane(edge.B))) edges.Add(edge);
+                void Cut(Node u, Node v, Node w, int refinements)
+                {
+                    if (Crossing(u.Point, v.Point, w.Point, Residual(u), Residual(v), Residual(w)) is not { } edge) return;
+                    if (!Clip(ref edge, StartPlane(edge.A), StartPlane(edge.B)) ||
+                        !Clip(ref edge, EndPlane(edge.A), EndPlane(edge.B))) return;
+                    if (pivot.X != 0)
+                    {
+                        // When a flank is missing, its ray may still hit the opposite
+                        // cheek. Stop at this scan's bridge instead of borrowing that hit.
+                        float bridgeX = arc.FromStation == 0 ? arc.From.X : arc.To.X;
+                        float side = Math.Sign(pivot.X);
+                        if (!Clip(ref edge, side * (edge.A.X - bridgeX), side * (edge.B.X - bridgeX))) return;
+                    }
+                    // The interpolated radius can bend sharply at an inner landmark.
+                    // Subdivide on the measured plane until the crossing matches it.
+                    Node At(Vector3 p) => new(p, Radius(p));
+                    if (refinements > 0 && (Math.Abs(Residual(At(edge.A))) > .12f ||
+                        Math.Abs(Residual(At(edge.B))) > .12f ||
+                        Math.Abs(Residual(At((edge.A + edge.B) / 2))) > .12f))
+                    {
+                        var uv = At((u.Point + v.Point) / 2);
+                        var vw = At((v.Point + w.Point) / 2);
+                        var wu = At((w.Point + u.Point) / 2);
+                        Cut(u, uv, wu, refinements - 1);
+                        Cut(uv, v, vw, refinements - 1);
+                        Cut(wu, vw, w, refinements - 1);
+                        Cut(uv, vw, wu, refinements - 1);
+                    }
+                    else edges.Add(edge);
+                }
+                Cut(a, b, c, index < outerCount ? 0 : 3);
             }
         }
 
@@ -93,22 +134,25 @@ public sealed class EllipseContours
             if (!nodes.ContainsKey((x - 1, y)) && nodes.TryGetValue((x, y + 1), out var d) &&
                 nodes.TryGetValue((x - 1, y + 1), out var c)) Triangle(b, d, c);
 
+        var traced = arcs.Select(pair => Trace(pair.Arc, pair.Pivot, pair.Edges)).ToArray();
         return new() { Levels = levels.Select(l => l.ToArray()).ToArray(),
-            Arcs = arcs.Select(pair => Trace(pair.Arc, pair.Edges, stations.Length)).ToArray() };
+            Arcs = traced[..outerCount], InnerArcs = traced[outerCount..] };
     }
 
     private static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
 
     // March around the rim in order. A shell can cross both nose flanks on the same
     // ray; retain the continuous branch leading between the two known landmarks.
-    private static RimArc Trace(RimArc arc, List<Segment> edges, int stationCount)
+    private static RimArc Trace(RimArc arc, Vector3 pivot, List<Segment> edges)
     {
-        float start = MathF.Atan2(arc.From.Y, arc.From.X);
-        float sweep = MathF.Atan2(Cross(arc.From, arc.To), arc.From.X * arc.To.X + arc.From.Y * arc.To.Y);
+        var from = arc.From - pivot;
+        var to = arc.To - pivot;
+        float start = MathF.Atan2(from.Y, from.X);
+        float sweep = MathF.Atan2(Cross(from, to), from.X * to.X + from.Y * to.Y);
         int steps = Math.Max(2, (int)MathF.Ceiling(Math.Abs(sweep) * 90 / MathF.PI));
         var measured = new List<Segment>();
         var estimated = new List<Segment>();
-        bool inferredStation = (arc.FromStation + 1) % stationCount != arc.ToStation;
+        bool inferredStation = (arc.FromStation + 1) % 8 != arc.ToStation;
         var last = arc.From;
         int previous = 0;
         bool Observed(Vector3 p) => edges.Any(e => Vector3.DistanceSquared(p, e.A) < Step * Step * 4 ||
@@ -126,7 +170,7 @@ public sealed class EllipseContours
                 float best = float.PositiveInfinity;
                 foreach (var e in edges)
                 {
-                    float a = Cross(ray, e.A), b = Cross(ray, e.B);
+                    float a = Cross(ray, e.A - pivot), b = Cross(ray, e.B - pivot);
                     if (a * b > 0 || a == b) continue;
                     var point = Vector3.Lerp(e.A, e.B, a / (a - b));
                     float score = Vector3.DistanceSquared(point, last) + .25f * Vector3.DistanceSquared(point, guide);

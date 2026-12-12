@@ -63,7 +63,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         contours = show;
         cloud.ShowContours(show);
         switchView.Text = show ? "Show mask wireframe" : "Show ellipse contours";
-        legend.Text = show ? "Aqua · 20–100% radii     Dashed · estimated" :
+        legend.Text = show ? "Aqua · 20–100%    Gold · inner    Dashed · estimated" :
             "Gold · fitted mask     Dashed · estimated contour";
         if (!show) { detail.Text = "Green · temples    Blue · cheeks and forehead"; return; }
         var readings = geometry?.Contours.Arcs

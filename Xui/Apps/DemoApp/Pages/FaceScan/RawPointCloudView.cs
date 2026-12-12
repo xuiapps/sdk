@@ -251,13 +251,18 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         if (ellipseContours)
         {
             foreach (var level in geometry.Contours.Levels) Segments(level, new Color(0x71DFDEFF), 1.4f);
-            foreach (var arc in geometry.Contours.Arcs)
+            void Rim(EllipseContours.RimArc[] arcs, Color measured, Color estimated)
             {
-                Segments(arc.Segments, new Color(0xFF39D8FF), 3);
-                ctx.SetLineDash([3, 3]);
-                Segments(arc.Estimated, new Color(0xFFA3E9FF), 2);
-                ctx.SetLineDash([]);
+                foreach (var arc in arcs)
+                {
+                    Segments(arc.Segments, measured, 3);
+                    ctx.SetLineDash([3, 3]);
+                    Segments(arc.Estimated, estimated, 2);
+                    ctx.SetLineDash([]);
+                }
             }
+            Rim(geometry.Contours.Arcs, new Color(0xFF39D8FF), new Color(0xFFA3E9FF));
+            Rim(geometry.Contours.InnerArcs, new Color(0xFFDC48FF), new Color(0xFFEAB0FF));
         }
         else foreach (var wire in geometry.Mask)
         {

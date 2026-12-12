@@ -83,7 +83,7 @@ public sealed class FaceGeometryPlan
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
         plan.Mask = MaskWire.Build(plan, leftTemple, rightTemple, surface, token);
-        plan.Contours = EllipseContours.Build(plan, surface, leftTemple.Outer, rightTemple.Outer, token);
+        plan.Contours = EllipseContours.Build(plan, surface, leftTemple, rightTemple, token);
         return plan;
     }
 
