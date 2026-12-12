@@ -118,7 +118,8 @@ public sealed class FaceScanExample : Example, INavigationAware
                 var shotsBefore = sequence.Photos.Count;
                 sequence.Observe(capture.AnchorId, capture.Timestamp, capture.CameraInFaceMm, surface, TakePhoto);
                 status.Text = sequence.Prompt;
-                preview.Surface = surface with { Observations = capture.LiveObservations };
+                preview.LiveRegion = sequence.ActiveRegion;
+                preview.Surface = preview.LiveRegion.HasValue ? surface with { Observations = capture.LiveObservations } : null;
                 recentIpd.Enqueue(surface.Ipd);
                 if (recentIpd.Count > 8) recentIpd.Dequeue();
                 measurement.Text = $"IPD estimate {recentIpd.Average():F1} mm · range {recentIpd.Max() - recentIpd.Min():F1} mm";

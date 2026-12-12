@@ -116,7 +116,7 @@ public class FaceSurfaceTest
         Touch(TouchPhase.End, start);
     }
 
-    private static FaceSurface SyntheticSurface()
+    internal static FaceSurface SyntheticSurface()
     {
         // Three rows across the bridge, with a central ridge and two unobserved corners.
         Vector3[] mesh = [
@@ -127,6 +127,9 @@ public class FaceSurfaceTest
             [null, mesh[1], null, mesh[3], mesh[4], mesh[5], mesh[6], mesh[7], mesh[8]],
             new(-32, 12, 0), new(32, 12, 0))
         {
+            Regions = [DominoMask.Region.RightTurn, DominoMask.Region.Front, DominoMask.Region.LeftTurn,
+                DominoMask.Region.RightTurn, DominoMask.Region.Nose, DominoMask.Region.LeftTurn,
+                DominoMask.Region.RightTurn, DominoMask.Region.Front, DominoMask.Region.LeftTurn],
             // Offset the face from center so a centered orthographic overlay cannot pass.
             FaceToClip = Matrix4x4.CreateScale(0.001f) * Matrix4x4.CreateTranslation(0.018f, 0.012f, -0.3f)
                 * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, 0.75f, 0.01f, 10)

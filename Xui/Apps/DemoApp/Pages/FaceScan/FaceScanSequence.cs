@@ -21,6 +21,29 @@ public sealed class FaceScanSequence
     public IReadOnlyList<IImage> Photos => photos;
     public bool Complete => photos.Count == 3;
     public float? YawDegrees { get; private set; }
+    public float? DistanceCm { get; private set; }
+
+    // After the front shot, a side becomes the closest pose beyond the halfway angle.
+    private int? TargetAngle
+    {
+        get
+        {
+            if (YawDegrees is not float yaw || Complete) return null;
+            if (photos.Count == 0) return 0;
+            int side = yaw < 0 ? -30 : 30;
+            return Math.Abs(yaw) > 15 && !HasShot(side) ? side : null;
+        }
+    }
+
+    public DominoMask.Region? ActiveRegion => TargetAngle is int target ? RegionFor(target) : null;
+
+    private static DominoMask.Region RegionFor(int angle) => angle switch
+    {
+        -30 => DominoMask.Region.LeftTurn,
+        30 => DominoMask.Region.RightTurn,
+        _ => DominoMask.Region.Front
+    };
+
     public FaceSurface? Result { get; private set; }
     public string Prompt => photos.Count switch
     {
@@ -45,32 +68,29 @@ public sealed class FaceScanSequence
         float lateral = Vector3.Dot(toCamera, right);
         float yaw = MathF.Atan2(-lateral, toCamera.Z) * 180 / MathF.PI;
         float pitch = MathF.Atan2(toCamera.Y, MathF.Sqrt(lateral * lateral + toCamera.Z * toCamera.Z)) * 180 / MathF.PI;
-        if (toCamera.Z <= 0 || !float.IsFinite(yaw) || !float.IsFinite(pitch))
+        float distanceCm = toCamera.Length() / 10;
+        if (!float.IsFinite(distanceCm) || toCamera.Z <= 0 || !float.IsFinite(yaw) || !float.IsFinite(pitch))
         {
             LostTracking();
             return;
         }
         YawDegrees = yaw;
+        DistanceCm = distanceCm;
         if (time - lastFrame > 0.25 || time <= lastFrame) holdStart = null;
         lastFrame = time;
-        int target = photos.Count == 0 ? 0 : yaw < 0 ? -30 : 30;
+        var target = TargetAngle;
         if (target != holdAngle) holdStart = null;
         holdAngle = target;
-        if (HasShot(target) || Math.Abs(yaw - target) > 5 || Math.Abs(pitch) > 12)
+        if (target is not int angle || Math.Abs(yaw - angle) > 5 || Math.Abs(pitch) > 12)
         {
             holdStart = null;
             return;
         }
-        var region = target switch
-        {
-            -30 => DominoMask.Region.LeftTurn,
-            30 => DominoMask.Region.RightTurn,
-            _ => DominoMask.Region.Front
-        };
+        var region = RegionFor(angle);
         if (!HasStableDepth(face, region, time)) return;
 
         photos.Add(takePhoto());
-        capturedAngles.Add(target);
+        capturedAngles.Add(angle);
         // Keep the frontal mesh. Prefer each temple’s own shot and fill holes elsewhere.
         if (Result is null) Result = face with { Observations = (Vector3?[])face.Observations.Clone(), FaceToClip = null };
         else
@@ -125,6 +145,7 @@ public sealed class FaceScanSequence
     public void LostTracking()
     {
         YawDegrees = null;
+        DistanceCm = null;
         holdStart = null;
     }
 

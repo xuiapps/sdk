@@ -8,10 +8,15 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 public sealed class FaceScanGuide(FaceScanSequence sequence) : View
 {
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : 88);
+    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : 144);
 
     protected override void RenderCore(IContext ctx)
     {
+        if (!sequence.Complete)
+        {
+            ctx.SetFill(PaleBlue);
+            ctx.FillRect(Frame);
+        }
         var center = new Point(Frame.Center.X, Frame.Top + 44);
         const int radius = 27;
         Point Position(float yaw)
@@ -40,7 +45,11 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
             ctx.SetStroke(Blue); ctx.LineWidth = 2.5f;
             Circle(Position(yaw), 13); ctx.Stroke();
         }
-        if (!sequence.Complete) return;
+        if (!sequence.Complete)
+        {
+            DrawDistance(ctx);
+            return;
+        }
         var width = NFloat.Min(48, (Frame.Width - 12) / 3);
         if (width <= 0) return;
         var x = center.X - (3 * width + 12) / 2;
@@ -49,5 +58,46 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
             ctx.DrawImage(photo, new Rect(x, Frame.Top + 90, width, width * 4 / 3));
             x += width + 6;
         }
+    }
+
+    private void DrawDistance(IContext ctx)
+    {
+        var width = NFloat.Min(250, Frame.Width - 24);
+        if (width <= 0) return;
+        var left = Frame.Center.X - width / 2;
+        var y = Frame.Top + 111;
+        const int ideal = 25, low = 22, high = 28;
+        NFloat X(float cm) => Frame.Center.X + width * Math.Clamp((cm - ideal) / 20, -0.5f, 0.5f);
+        var distance = sequence.DistanceCm;
+        string status = distance switch
+        {
+            null => "Finding face…",
+            < low => "Move farther",
+            > high => "Move closer",
+            _ => "Good"
+        };
+        bool good = distance is >= low and <= high;
+        ctx.SetFont(new Font(13, "Inter"));
+        ctx.TextBaseline = TextBaseline.Middle;
+        ctx.TextAlign = TextAlign.Left;
+        ctx.SetFill(Ink);
+        ctx.FillText("Distance", new(left, y - 18));
+        ctx.TextAlign = TextAlign.Right;
+        ctx.SetFill(good ? Teal : Ink);
+        ctx.FillText(distance is float cm ? $"{cm:F1} cm · {status}" : status, new(left + width, y - 18));
+
+        ctx.SetFill(new Color(0xB6BFCCFF));
+        ctx.FillRect(new Rect(left, y, width, 3));
+        ctx.SetFill(Teal);
+        ctx.FillRect(new Rect(X(low), y, X(high) - X(low), 3));
+        ctx.FillRect(new Rect(X(ideal) - 0.75f, y - 3, 1.5f, 10));
+        if (distance is float measured)
+        {
+            ctx.SetFill(good ? Teal : Ink);
+            ctx.BeginPath(); ctx.Arc(new(X(measured), y + 1.5f), 5, 0, MathF.Tau); ctx.Fill();
+        }
+        ctx.TextAlign = TextAlign.Center;
+        ctx.SetFill(Ink);
+        ctx.FillText("25 cm", new(X(ideal), y + 19));
     }
 }

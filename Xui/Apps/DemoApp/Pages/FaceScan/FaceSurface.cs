@@ -33,6 +33,7 @@ public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Obs
 public sealed class FaceSurfaceView : View
 {
     public FaceSurface? Surface { get; set; }
+    public DominoMask.Region? LiveRegion { get; set; }
     private IImage? cameraImage;
     public IImage? CameraImage
     {
@@ -151,11 +152,16 @@ public sealed class FaceSurfaceView : View
             return new(bounds.Center.X + scale * rotated.X, bounds.Center.Y - scale * rotated.Y);
         }
 
+        var region = projection.HasValue ? LiveRegion : null;
+        bool Visible(int index) => region is null || face.Regions[index] == region ||
+            (region == DominoMask.Region.Front && face.Regions[index] == DominoMask.Region.Nose);
+
         ctx.SetStroke(projection.HasValue ? new Color(0xE2E9F19F) : Muted);
         ctx.LineWidth = 0.5f;
         ctx.BeginPath();
         for (var i = 0; i < face.Indices.Length; i += 3)
         {
+            if (!Visible(face.Indices[i]) || !Visible(face.Indices[i + 1]) || !Visible(face.Indices[i + 2])) continue;
             var a = face.Mesh[face.Indices[i]];
             var b = face.Mesh[face.Indices[i + 1]];
             var c = face.Mesh[face.Indices[i + 2]];
@@ -181,20 +187,20 @@ public sealed class FaceSurfaceView : View
         {
             ctx.SetFill(new Color(0xE59A3AFF));
             for (int i = 0; i < face.Mesh.Length; i++)
-                if (face.Observations[i] is null && face.InContactBand(face.Mesh[i]))
+                if (Visible(i) && face.Observations[i] is null && face.InContactBand(face.Mesh[i]))
                 {
                     var p = Project(face.Mesh[i]);
                     ctx.FillRect(new Rect(p.X - 1.5f, p.Y - 1.5f, 3, 3));
                 }
         }
         ctx.SetFill(Teal);
-        foreach (var sample in face.Observations)
-            if (sample is Vector3 p && (SectionHeight is not int y || Math.Abs(p.Y - y) <= 2))
+        for (int i = 0; i < face.Observations.Length; i++)
+            if (Visible(i) && face.Observations[i] is Vector3 p && (SectionHeight is not int y || Math.Abs(p.Y - y) <= 2))
             {
                 var point = Project(p);
                 ctx.FillRect(new Rect(point.X - 1, point.Y - 1, 2, 2));
             }
-        if (SectionHeight.HasValue) return;
+        if (SectionHeight.HasValue || region.HasValue) return;
         ctx.SetFill(Blue);
         foreach (var eye in new[] { face.LeftEye, face.RightEye })
         {
