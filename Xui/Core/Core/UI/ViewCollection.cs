@@ -71,6 +71,18 @@ public class ViewCollection : View
         }
     }
 
+    /// <summary>Moves an existing child within this collection while preserving its lifecycle and focus.</summary>
+    public void Move(int from, int to)
+    {
+        if ((uint)to >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(to));
+        var child = children[from];
+        if (from == to) return;
+        children.RemoveAt(from);
+        children.Insert(to, child);
+        Invalidate();
+        InvalidateHitTest();
+    }
+
     /// <summary>
     /// Removes all child views from this container.
     /// </summary>

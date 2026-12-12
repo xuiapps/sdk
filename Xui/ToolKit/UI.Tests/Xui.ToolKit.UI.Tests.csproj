@@ -15,6 +15,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../CompileTime/Xui.CompileTime.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../Runtime/Test/Xui.Runtime.Test.csproj" />
+    <Compile Include="../../Apps/DemoApp/Docs/State/PartsExample.cs" Link="Examples/PartsExample.cs" />
     <ProjectReference Include="../UI/Xui.ToolKit.UI.csproj" />
   </ItemGroup>
 

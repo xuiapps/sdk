@@ -10,11 +10,11 @@ internal static class PlaygroundDemos
 
     // The browser player does not run shader generators. Do not offer a launch
     // that would fail on the generated TriangleShader members.
-    internal static bool Supports(DocumentationDemo demo) => demo.Id != "gpu/triangle";
+    internal static bool Supports(DocumentationDemo demo) => demo.Id is not ("gpu/triangle" or "state/parts");
 
     internal static void WriteWorkspace(DocumentationDemo demo, string directory)
     {
-        if (!Supports(demo)) throw new InvalidOperationException($"{demo.Id} requires shader generation, which the browser player does not support.");
+        if (!Supports(demo)) throw new InvalidOperationException($"{demo.Id} requires source generation, which the browser player does not support.");
         var sourcePath = "DemoApp/Docs/" + demo.Source;
         var source = ArticleDemos.ReadSource("Xui/Apps/" + sourcePath);
         var destination = Path.Combine(directory, sourcePath);

@@ -86,7 +86,8 @@ public sealed class ArticleDemosTest
             var compilation = CSharpCompilation.Create("StandaloneSnippet", [CSharpSyntaxTree.ParseText(code)], references,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             // GPU snippets use the same shader generator as apps; verify generated members too.
-            GeneratorDriver driver = CSharpGeneratorDriver.Create(new Xui.CompileTime.ShaderProgramGenerator());
+            GeneratorDriver driver = CSharpGeneratorDriver.Create(new Xui.CompileTime.ShaderProgramGenerator().AsSourceGenerator(),
+                new Xui.CompileTime.ControllerGenerator().AsSourceGenerator());
             driver.RunGeneratorsAndUpdateCompilation(compilation, out var generated, out var generatorDiagnostics);
             Assert.Empty(generatorDiagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
             Assert.Empty(generated.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
