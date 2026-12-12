@@ -22,15 +22,21 @@ public sealed class PointCloudAlignment
     private const float Cell = 3;
     private readonly Dictionary<(int X, int Y), (Vector3 Point, Vector3 Normal)> target = [];
     private readonly Vector3 center;
+    private readonly Matrix4x4 viewToHead, headToView;
     private static int Bin(float x) => (int)MathF.Floor(x / Cell);
 
-    public PointCloudAlignment(Vector3[] front, Vector3 center)
+    public PointCloudAlignment(Vector3[] front, Vector3 center, Vector3? toCamera = null)
     {
         this.center = center;
+        // Index visible surfaces in the chosen reference camera's plane, including oblique references.
+        var axis = toCamera ?? Vector3.UnitZ;
+        var up = Math.Abs(axis.Y) < .99f ? Vector3.UnitY : Vector3.UnitX;
+        viewToHead = Matrix4x4.CreateWorld(Vector3.Zero, -axis, up);
+        headToView = Matrix4x4.Transpose(viewToHead);
         var grid = new Dictionary<(int, int), Vector3>();
         foreach (var sample in front)
         {
-            var p = sample - center;
+            var p = Vector3.Transform(sample - center, headToView);
             var key = (Bin(p.X), Bin(p.Y));
             if (!grid.TryGetValue(key, out var existing) || p.Z > existing.Z) grid[key] = p;
         }
@@ -51,7 +57,7 @@ public sealed class PointCloudAlignment
         var samples = new List<Vector3>();
         foreach (var sample in side)
         {
-            var p = sample - center;
+            var p = Vector3.Transform(sample - center, headToView);
             if (voxels.Add((Bin(p.X), Bin(p.Y), Bin(p.Z)))) samples.Add(p);
         }
         Matrix4x4 pose = Matrix4x4.Identity;
@@ -94,7 +100,8 @@ public sealed class PointCloudAlignment
             {
                 bool reliable = rms <= 3 && radians < .005f && shift.Length() < .35f &&
                     pose.Translation.Length() <= 15 && Math.Abs(rotation.W) >= MathF.Cos(MathF.PI / 24);
-                return new(rotation, pose.Translation, overlap, rms, reliable);
+                var headPose = headToView * pose * viewToHead;
+                return new(Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(headPose)), headPose.Translation, overlap, rms, reliable);
             }
             if (radians > 0)
                 pose *= Matrix4x4.CreateFromAxisAngle(angle / radians, radians);

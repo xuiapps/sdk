@@ -19,7 +19,7 @@ public class RawDepthTest
         float[] depth = [.25f, .25f, .25f, .25f, .25f, .25f, .25f, float.NaN, 0, float.PositiveInfinity];
         var headPose = Matrix4x4.CreateTranslation(.01f, 0, .25f);
         var cloud = RawDepthPoints.Read(depth, 4, 2, 5, new(8, 4), new(10, 10), new(0, 0),
-            default, [], headPose, new(10, 0, 0));
+            default, [], headPose, new(-20, 0, 0), new(40, 0, 0));
         Assert.Equal(5, cloud.Length);
         Assert.Equal(new Vector3(110, 0, 0), cloud[2]);
         Assert.InRange(Vector3.Distance(cloud[3], new(10, -50, 0)), 0, .001f);
@@ -27,15 +27,31 @@ public class RawDepthTest
     }
 
     [Fact]
-    public void VerticalRadiusIncludesSixtyMillimetersAboveAndBelowTheEyeMidpoint()
+    public void VerticalRadiusIncludesEightyAboveAndSixtyBelowTheEyeMidpoint()
     {
-        // One millimeter per row, spanning +61 to -61 mm at the eye midpoint.
-        var depth = Enumerable.Repeat(.25f, 123).ToArray();
-        var cloud = RawDepthPoints.Read(depth, 1, 123, 1, new(1, 123), new(250, 250), new(0, 61),
-            default, [], Matrix4x4.CreateTranslation(0, 0, .25f), Vector3.Zero);
-        Assert.Equal(121, cloud.Length);
-        Assert.Equal(60f, cloud[0].Y, 3);
+        // One millimeter per row, spanning +81 to -61 mm at the eye midpoint.
+        var depth = Enumerable.Repeat(.25f, 143).ToArray();
+        var cloud = RawDepthPoints.Read(depth, 1, 143, 1, new(1, 143), new(250, 250), new(0, 81),
+            default, [], Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0));
+        Assert.Equal(141, cloud.Length);
+        Assert.Equal(80f, cloud[0].Y, 3);
         Assert.Equal(-60f, cloud[^1].Y, 3);
+    }
+
+    [Fact]
+    public void EyeSpheresExcludeClosePointsAndKeepTheBridgeAndPointsInFrontOfTheEyes()
+    {
+        // One sample per millimeter from -60 to +60. Eye centers are at ±32.
+        Vector3[] Read(float z) => RawDepthPoints.Read(Enumerable.Repeat(.25f, 121).ToArray(),
+            121, 1, 121, new(121, 1), new(250, 250), new(60, 0), default, [],
+            Matrix4x4.CreateTranslation(0, 0, .25f + z), new(-32, 0, 0), new(32, 0, 0));
+        var cloud = Read(0);
+        Assert.Contains(cloud, p => p.X == 0);
+        foreach (float x in new[] { -49f, -32f, -15f, 15f, 32f, 49f })
+            Assert.DoesNotContain(cloud, p => Math.Abs(p.X - x) < .01f);
+        foreach (float x in new[] { -51f, -13f, 13f, 51f })
+            Assert.Contains(cloud, p => Math.Abs(p.X - x) < .01f);
+        Assert.Equal(121, Read(.019f).Length);
     }
 
     [Fact]
@@ -43,7 +59,7 @@ public class RawDepthTest
     {
         Vector3[] Read(Matrix4x4 cameraToHead, int principalX) =>
             RawDepthPoints.Read([.25f], 1, 1, 1, new(1, 1), new(10, 10), new(principalX, 0),
-                default, [], cameraToHead, Vector3.Zero);
+                default, [], cameraToHead, new(-50, 0, 0), new(50, 0, 0));
         var a = Read(Matrix4x4.CreateTranslation(0, 0, .25f), -1);
         var b = Read(Matrix4x4.CreateRotationZ(MathF.PI) * Matrix4x4.CreateTranslation(0, 0, .25f), 1);
         Assert.InRange(Vector3.Distance(Assert.Single(a), Assert.Single(b)), 0, .001f);

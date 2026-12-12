@@ -49,6 +49,19 @@ public class PointCloudAlignmentTest
     }
 
     [Fact]
+    public void ObliqueReferenceReturnsTheCorrectionInHeadCoordinates()
+    {
+        var rotation = Matrix4x4.CreateRotationX(.24f) * Matrix4x4.CreateRotationY(.8f);
+        var reference = Front().Select(p => Vector3.Transform(p, rotation)).ToArray();
+        var axis = Vector3.TransformNormal(Vector3.UnitZ, rotation);
+        var moving = reference.Select(p => p + new Vector3(3, -2, 1)).ToArray();
+        var fit = new PointCloudAlignment(reference, default, axis).Align(moving);
+        Assert.True(fit.Accepted);
+        float mean = moving.Zip(reference, (p, truth) => Vector3.Distance(Vector3.Transform(p, fit.At(1)), truth)).Average();
+        Assert.InRange(mean, 0, .8f);
+    }
+
+    [Fact]
     public void FlatAndNonoverlappingSurfacesKeepOriginalPose()
     {
         var front = Front();
@@ -75,8 +88,8 @@ public class PointCloudAlignmentTest
         {
             var fit = solver.Align(points);
             Assert.True(fit.Accepted);
-            view.SetAlignment(isLeft, fit, 1);
-            var slider = new CloudAlignmentSlider(isLeft, fit, v => view.SetAlignment(isLeft, fit, v));
+            view.SetAlignment(isLeft ? 1 : 2, fit, 1);
+            var slider = new CloudAlignmentSlider(isLeft ? 1 : 2, isLeft ? "#2 · −30°" : "#3 · +30°", fit, v => view.SetAlignment(isLeft ? 1 : 2, fit, v));
             layout.Add(slider);
             return slider;
         }

@@ -7,9 +7,11 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class CloudAlignmentSlider(bool left, CloudFit fit, Action<float> changed) : View
+public sealed class CloudAlignmentSlider(int index, string title, CloudFit fit, Action<float> changed) : View
 {
     private int pointer = -1;
+    private Point startPosition;
+    private bool dragging;
     public NFloat Value { get; private set; } = fit.Accepted ? 1 : 0;
     private NFloat TrackWidth => NFloat.Max(1, Frame.Width - 24);
 
@@ -21,10 +23,19 @@ public sealed class CloudAlignmentSlider(bool left, CloudFit fit, Action<float> 
         if (e.Type == PointerEventType.Down && pointer < 0)
         {
             pointer = e.PointerId;
-            CapturePointer(pointer, PointerGestures.Drag);
+            startPosition = e.State.Position;
+            dragging = false;
+            CapturePointer(pointer, PointerGestures.DragHorizontalTentative);
         }
         if (pointer != e.PointerId) return;
-        if (e.Type is PointerEventType.Down or PointerEventType.Move or PointerEventType.Up)
+        if (!dragging && e.Type == PointerEventType.Move)
+        {
+            var delta = e.State.Position - startPosition;
+            if (NFloat.Abs(delta.X) <= 5 || NFloat.Abs(delta.X) <= NFloat.Abs(delta.Y)) return;
+            dragging = true;
+            CapturePointer(pointer, PointerGestures.Drag);
+        }
+        if (e.Type is PointerEventType.Move or PointerEventType.Up)
         {
             Value = NFloat.Clamp((e.State.Position.X - Frame.Left - 12) / TrackWidth, 0, 1);
             changed((float)Value);
@@ -41,7 +52,13 @@ public sealed class CloudAlignmentSlider(bool left, CloudFit fit, Action<float> 
     {
         ctx.SetFill(PaleBlue);
         ctx.FillRect(Frame);
-        var accent = left ? new Color(0x157C83FF) : new Color(0xAA592AFF);
+        var accent = ((index - 1) % 4) switch
+        {
+            0 => new Color(0x157C83FF),
+            1 => new Color(0xAA592AFF),
+            2 => new Color(0x925087FF),
+            _ => new Color(0x4F7837FF)
+        };
         var y = Frame.Top + 35;
         var start = Frame.Left + 12;
         var thumb = start + Value * TrackWidth;
@@ -49,11 +66,11 @@ public sealed class CloudAlignmentSlider(bool left, CloudFit fit, Action<float> 
         ctx.SetFill(accent);
         ctx.TextBaseline = TextBaseline.Middle;
         ctx.TextAlign = TextAlign.Left;
-        ctx.FillText(left ? "Left" : "Right", new(start, Frame.Top + 12));
+        ctx.FillText(title, new(start, Frame.Top + 12));
         ctx.TextAlign = TextAlign.Right;
         ctx.SetFill(Ink);
         string label = !fit.Accepted ? "Fit uncertain · original" : Value == 0 ? "Original" :
-            Value == 1 ? $"Aligned · {fit.Overlap:P0} overlap · {fit.ErrorMm:F1} mm RMS" : $"{Value:P0} aligned";
+            Value == 1 ? $"{fit.Overlap:P0} overlap · {fit.ErrorMm:F1} mm RMS" : $"{Value:P0} aligned";
         ctx.FillText(label, new(Frame.Right - 12, Frame.Top + 12));
         ctx.SetFill(Muted);
         ctx.FillRect(new Rect(start, y - 1, TrackWidth, 2));

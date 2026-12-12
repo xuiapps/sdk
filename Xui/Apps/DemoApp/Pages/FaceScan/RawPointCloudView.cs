@@ -18,11 +18,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
     private byte[] pixels = [];
     private bool dirty = true;
     private float[] depths = [];
-    private readonly Matrix4x4[] sideTransforms = [Matrix4x4.Identity, Matrix4x4.Identity];
+    private readonly Matrix4x4[] transforms = Enumerable.Repeat(Matrix4x4.Identity, captures.Count).ToArray();
 
-    public void SetAlignment(bool left, CloudFit fit, float fraction)
+    public void SetAlignment(int index, CloudFit fit, float fraction)
     {
-        sideTransforms[left ? 0 : 1] = fit.At(fraction);
+        transforms[index] = fit.At(fraction);
         dirty = true;
         InvalidateRender();
     }
@@ -89,7 +89,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
                 Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
             for (int i = 0; i < captures.Count; i++)
             {
-                var transform = i is 1 or 2 ? sideTransforms[i - 1] * rotation : rotation;
+                var transform = transforms[i] * rotation;
                 foreach (var sample in captures[i])
                 {
                     var point = Vector3.Transform(sample - center, transform);
@@ -100,10 +100,12 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
                     if (point.Z <= depths[pixel]) continue;
                     depths[pixel] = point.Z;
                     uint tone = (uint)Math.Clamp(165 + point.Z, 70, 235);
-                    colors[pixel] = i switch
+                    colors[pixel] = (i == 0 ? 0 : 1 + (i - 1) % 4) switch
                     {
                         1 => 0xFF000000 | tone / 3 << 16 | tone << 8 | (tone + 10),
                         2 => 0xFF000000 | (tone + 15) << 16 | (tone * 2 / 3) << 8 | tone / 3,
+                        3 => 0xFF000000 | tone << 16 | (tone / 2) << 8 | tone,
+                        4 => 0xFF000000 | (tone / 2) << 16 | tone << 8 | tone / 3,
                         _ => 0xFF000000 | tone << 16 | tone << 8 | tone
                     };
                 }

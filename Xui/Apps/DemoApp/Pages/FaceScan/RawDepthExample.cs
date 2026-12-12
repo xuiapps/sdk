@@ -1,5 +1,5 @@
 #if IOS
-using System.Numerics;
+using GameController;
 using AVFoundation;
 using CoreFoundation;
 using Xui.Core.Canvas;
@@ -16,15 +16,15 @@ public sealed class RawDepthExample : Example, INavigationAware
     private readonly FaceSurfaceView preview = new() { ShowHeadOrigin = true };
     private readonly Border stage = new();
     private readonly Label status = Text("Opening TrueDepth camera…", 15);
-    private readonly Label count = Text("0 captures", 14);
+    private readonly Label count = Text("0 / 12 captures", 14);
     private readonly FlexBox actions = new() { ColumnGap = 12 };
-    private readonly List<Vector3[]> captures = new(3);
-    private static readonly int[] Angles = [0, -30, 30];
-    private static readonly string[] Poses = ["front", "left 30°", "right 30°"];
-    private readonly Button shutter = new() { Text = "Capture front", MinimumHeight = 44 };
+    private readonly RawCaptureSet captures = new();
+    private readonly RawCaptureGuide guide;
+    private readonly Border controls = new();
+    private readonly Button shutter = new() { Text = "Capture", MinimumHeight = 44 };
     private readonly VerticalStack sliders = new();
     private CancellationTokenSource? alignment;
-    private Vector3 center;
+    private bool spaceDown, reviewAfterShot;
     private RawDepthCapture? capture;
     private FaceCameraPreview? cameraPreview;
     private int generation;
@@ -42,12 +42,17 @@ public sealed class RawDepthExample : Example, INavigationAware
         stage[FlexBox.Basis] = 0;
         var rows = new FlexBox { FlexDirection = FlexBox.Direction.Column, Margin = 12, RowGap = 8 };
         rows.Add(stage);
+        guide = new(captures);
+        controls.Content = guide;
+        rows.Add(controls);
         rows.Add(status);
         rows.Add(count);
-        rows.Add(sliders);
         shutter.Clicked = RequestShot;
         shutter[FlexBox.Grow] = 1;
         actions.Add(shutter);
+        var next = new Button { Text = "Next", Clicked = Next, MinimumHeight = 44 };
+        next[FlexBox.Grow] = 1;
+        actions.Add(next);
         rows.Add(actions);
         Content = rows;
     }
@@ -73,9 +78,8 @@ public sealed class RawDepthExample : Example, INavigationAware
 
     private void RequestShot()
     {
-        if (deadline.HasValue || capture is not { Probing: false, Markers: not null }) return;
+        if (finished || captures.Full || deadline.HasValue || capture is not { Probing: false, Angle: not null }) return;
         feedback = null;
-        if (!capture.InPose(Angles[captures.Count])) return;
         deadline = clock + TimeSpan.FromSeconds(2);
         status.Text = "Capturing depth…";
     }
@@ -87,25 +91,34 @@ public sealed class RawDepthExample : Example, INavigationAware
         if (capture is null || cameraPreview is null) return;
         if (capture.Error is string error)
         {
+            bool pending = reviewAfterShot;
             Stop();
             status.Text = error;
+            if (pending && captures.Shots.Count > 0) Next();
             return;
         }
-        if (capture.Update(cameraPreview, deadline.HasValue ? Angles[captures.Count] : null, out var shot))
+        bool pressed = GCKeyboard.CoalescedKeyboard?.KeyboardInput?.GetButton(GCKeyCode.Spacebar)?.IsPressed == true;
+        if (pressed && !spaceDown) RequestShot();
+        spaceDown = pressed;
+        if (capture.Update(cameraPreview, deadline.HasValue, out var shot))
         {
             preview.Surface = capture.Markers;
             preview.InvalidateRender();
         }
+        if (guide.Current != capture.Angle)
+        {
+            guide.Current = capture.Angle;
+            guide.InvalidateRender();
+        }
         if (shot is not null)
         {
             deadline = null;
-            if (shot.Length > 0)
+            if (captures.Add(shot))
             {
-                if (captures.Count == 0) center = capture.CaptureCenter;
-                captures.Add(shot);
-                total += shot.Length;
-                if (captures.Count < 3) shutter.Text = $"Capture {Poses[captures.Count]}";
-                count.Text = $"{captures.Count} capture{(captures.Count == 1 ? "" : "s")} · {total:N0} points";
+                total += shot.Points.Length;
+                count.Text = $"{captures.Shots.Count} / {RawCaptureSet.Limit} captures · {total:N0} points";
+                guide.InvalidateRender();
+                if (captures.Full) actions.Remove(shutter);
             }
             else feedback = "No depth in the capture area. Tap to retry.";
         }
@@ -114,67 +127,97 @@ public sealed class RawDepthExample : Example, INavigationAware
             deadline = null;
             feedback = "Depth frame missed. Tap Capture to retry.";
         }
-        if (captures.Count == 3) { Review(); return; }
+        if (reviewAfterShot && !deadline.HasValue)
+        {
+            reviewAfterShot = false;
+            Next();
+            if (finished) return;
+        }
         var (width, height) = capture.Resolution;
         status.Text = capture.Probing ? "Checking available depth resolutions…" :
-            deadline.HasValue ? "Capturing depth…" :
-            capture.Yaw is not float yaw ? "Looking for eyes…" : width == 0 ? "Waiting for depth…" :
-            $"{width} × {height} · {Math.Abs(yaw):F0}° {(yaw < -1 ? "left" : yaw > 1 ? "right" : "front")} · " +
-            (feedback ?? (capture.InPose(Angles[captures.Count]) ? "Ready to capture" : $"Face {Poses[captures.Count]}"));
+            captures.Full ? "12 captures · tap Next to review" :
+            deadline.HasValue ? "Capturing depth…" : feedback ??
+            (capture.Angle is not { } angle ? "Looking for eyes…" : width == 0 ? "Waiting for depth…" :
+            $"{width} × {height} · {Math.Abs(angle.Yaw):F0}° {(angle.Yaw < -1 ? "left" : angle.Yaw > 1 ? "right" : "front")}");
         RequestAnimationFrame();
     }
 
-    private void Review()
+    private void Next()
     {
+        if (finished) return;
+        if (deadline.HasValue) { reviewAfterShot = true; return; }
+        if (captures.Shots.Count == 0)
+        {
+            feedback = "Take a capture first.";
+            return;
+        }
         finished = true;
         Stop();
         actions.Clear();
-        status.Text = "Aligning both sides to the front…";
+        controls.Content = null;
         if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Point viewer unavailable."; return; }
-        var shots = captures.ToArray();
-        var viewer = new RawPointCloudView(image, shots, center);
+        int reference = captures.ReferenceIndex;
+        // Put the fixed cloud first in the viewer. Keep original shot numbers for the controls.
+        var order = Enumerable.Range(0, captures.Shots.Count).OrderBy(i => i == reference ? 0 : 1).ToArray();
+        var shots = order.Select(i => captures.Shots[i]).ToArray();
+        var anchor = shots[0];
+        var viewer = new RawPointCloudView(image, shots.Select(s => s.Points).ToArray(), anchor.Center);
         stage.Content = viewer;
+        count.Text = $"Reference · shot {reference + 1} · {total:N0} points";
+        if (shots.Length == 1) { FinishReview(); return; }
+        status.Text = $"Aligning {shots.Length - 1} to the reference…";
         alignment = new CancellationTokenSource();
-        _ = FitSides(viewer, shots, center, alignment.Token);
+        _ = FitClouds(viewer, shots, order, alignment.Token);
     }
 
-    private async Task FitSides(RawPointCloudView viewer, Vector3[][] shots, Vector3 pivot, CancellationToken token)
+    private async Task FitClouds(RawPointCloudView viewer, RawDepthShot[] shots, int[] order, CancellationToken token)
     {
         try
         {
             var fits = await Task.Run(() =>
             {
-                var front = new PointCloudAlignment(shots[0], pivot);
-                return (Left: front.Align(shots[1], token), Right: front.Align(shots[2], token));
+                var anchor = shots[0];
+                var solver = new PointCloudAlignment(anchor.Points, anchor.Center, anchor.ToCamera);
+                return shots.Skip(1).Select(s => solver.Align(s.Points, token)).ToArray();
             }, token).ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested) return;
-                AddSlider(true, fits.Left);
-                AddSlider(false, fits.Right);
-                status.Text = "Drag to rotate · pinch to zoom";
-                var next = new Button { Text = "Next", MinimumHeight = 44 };
-                next.Clicked = () =>
+                for (int i = 1; i < shots.Length; i++)
                 {
-                    status.Text = "VR headset geometry · planned";
-                    actions.Clear();
-                };
-                next[FlexBox.Grow] = 1;
-                actions.Add(next);
+                    int index = i;
+                    var fit = fits[i - 1];
+                    viewer.SetAlignment(i, fit, 1);
+                    var title = $"#{order[i] + 1} · {shots[i].Angle.Yaw:+0;-0;0}°";
+                    sliders.Add(new CloudAlignmentSlider(index, title, fit, f => viewer.SetAlignment(index, fit, f)));
+                }
+                var height = Math.Min(150, fits.Length * 50);
+                controls.Content = new ScrollView { Content = sliders, MinimumHeight = height, MaximumHeight = height };
+                FinishReview();
             });
-            void AddSlider(bool left, CloudFit fit)
-            {
-                viewer.SetAlignment(left, fit, 1);
-                sliders.Add(new CloudAlignmentSlider(left, fit, fraction => viewer.SetAlignment(left, fit, fraction)));
-            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void FinishReview()
+    {
+        status.Text = "Drag to rotate · pinch to zoom";
+        var next = new Button { Text = "Next", MinimumHeight = 44 };
+        next.Clicked = () =>
+        {
+            status.Text = "VR headset geometry · planned";
+            actions.Clear();
+        };
+        next[FlexBox.Grow] = 1;
+        actions.Add(next);
     }
 
     private void Stop()
     {
         generation++;
         deadline = null;
+        reviewAfterShot = false;
+        spaceDown = false;
         capture?.Dispose();
         capture = null;
         preview.Surface = null;
