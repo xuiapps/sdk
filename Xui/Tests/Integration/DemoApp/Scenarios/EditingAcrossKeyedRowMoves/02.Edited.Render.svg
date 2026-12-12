@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="270" viewBox="0 0 420 270">
+  <path d="M 12.47 0 H 80.84 A 12.47 12.47 0 0 1 93.31 12.47 V 12.47 A 12.47 12.47 0 0 1 80.84 24.94 H 12.47 A 12.47 12.47 0 0 1 0 12.47 V 12.47 A 12.47 12.47 0 0 1 12.47 0 Z " fill="#9142DA" fill-rule="nonzero" />
+  <text x="12" y="17.56" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Insert part</text>
+  <path d="M 12.47 24.94 H 123.16 A 12.47 12.47 0 0 1 135.63 37.41 V 37.41 A 12.47 12.47 0 0 1 123.16 49.88 H 12.47 A 12.47 12.47 0 0 1 0 37.41 V 37.41 A 12.47 12.47 0 0 1 12.47 24.94 Z " fill="#9142DA" fill-rule="nonzero" />
+  <text x="12" y="42.74" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Move last to first</text>
+  <path d="M 12.47 49.88 H 89.52 A 12.47 12.47 0 0 1 101.99 62.35 V 62.35 A 12.47 12.47 0 0 1 89.52 74.82 H 12.47 A 12.47 12.47 0 0 1 0 62.35 V 62.35 A 12.47 12.47 0 0 1 12.47 49.88 Z " fill="#9142DA" fill-rule="nonzero" />
+  <text x="12" y="67.68" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Left spindle</text>
+  <rect x="102.99" y="50.88" width="158" height="24.15" fill="#FFFFFF" />
+  <text x="105.99" y="53.88" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="15" font-family="Inter" xml:space="preserve">draft A</text>
+  <rect x="153.76" y="53.88" width="1" height="18.15" fill="#000000" />
+  <rect x="102.49" y="50.38" width="159" height="25.15" fill="none" stroke="#0000FF" />
+  <path d="M 12.47 76.03 H 101.91 A 12.47 12.47 0 0 1 114.38 88.5 V 88.5 A 12.47 12.47 0 0 1 101.91 100.97 H 12.47 A 12.47 12.47 0 0 1 0 88.5 V 88.5 A 12.47 12.47 0 0 1 12.47 76.03 Z " fill="#9142DA" fill-rule="nonzero" />
+  <text x="12" y="93.8" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Return spring</text>
+  <rect x="115.38" y="77.03" width="158" height="24.15" fill="#FFFFFF" />
+  <text x="118.38" y="80.03" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="15" font-family="Inter" xml:space="preserve">Return spring</text>
+  <rect x="114.88" y="76.53" width="159" height="25.15" fill="none" stroke="#808080" />
+  <text x="0" y="102.18" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="15" font-family="Inter" xml:space="preserve">Select a part to see its details.</text>
+</svg>

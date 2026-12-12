@@ -48,7 +48,7 @@ public sealed partial class PartsList : ViewController
                 Content =
                 [
                     new Button { Text = part.Name, Clicked = () => Catalog.Select(part) },
-                    new TextBox { Text = part.Name }
+                    new TextBox { Text = part.Name, MaximumWidth = 160 }
                 ]
             }),
             Catalog.Selected is { } selected
