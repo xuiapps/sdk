@@ -11,6 +11,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Observations,
     Vector3 LeftEye, Vector3 RightEye)
 {
+    /// <summary>Projects face-local millimeters into clip space for the matching live camera frame.</summary>
+    public Matrix4x4? FaceToClip { get; init; }
+
     // Approximate contact guide around brow, outer cheeks and bridge, scaled to this face.
     public bool InContactBand(Vector3 vertex)
     {
@@ -27,8 +30,24 @@ public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Obs
 public sealed class FaceSurfaceView : View
 {
     public FaceSurface? Surface { get; set; }
-    public IImage? CameraImage { get; set; }
-    internal Rect CameraBounds => new(Frame.X, Frame.Y, Frame.Width * (NFloat)0.55, Frame.Height);
+    private IImage? cameraImage;
+    public IImage? CameraImage
+    {
+        get => cameraImage;
+        set
+        {
+            if (cameraImage == value) return;
+            cameraImage = value;
+            InvalidateMeasure();
+            InvalidateRender();
+        }
+    }
+
+    protected override Size MeasureCore(Size available, IMeasureContext context) =>
+        cameraImage is not null && NFloat.IsFinite(available.Width)
+            ? new Size(available.Width, available.Width * 4 / 3)
+            : base.MeasureCore(available, context);
+
     public int YawDegrees { get; set; }
     public int? SectionHeight { get; set; }
 
@@ -36,22 +55,40 @@ public sealed class FaceSurfaceView : View
     {
         ctx.SetFill(PaleBlue);
         ctx.FillRect(Frame);
-        var surfaceBounds = Frame;
         if (CameraImage is { } camera)
         {
-            var cameraBounds = CameraBounds;
-            if (camera.Size != Size.Empty) ctx.DrawImage(camera, cameraBounds);
-            surfaceBounds = new Rect(cameraBounds.Right, Frame.Y, Frame.Width - cameraBounds.Width, Frame.Height);
+            var width = NFloat.Min(Frame.Width, Frame.Height * 3 / 4);
+            var height = width * 4 / 3;
+            var bounds = new Rect(Frame.Center.X - width / 2, Frame.Center.Y - height / 2, width, height);
+            if (camera.Size == Size.Empty) return;
+            ctx.DrawImage(camera, bounds);
+            if (Surface?.FaceToClip is not { } projection) return;
+            ctx.Save();
+            ctx.BeginPath(); ctx.Rect(bounds); ctx.Clip();
+            DrawSurface(ctx, Surface, bounds, projection);
+            ctx.Restore();
         }
-        if (Surface is not { } face) return;
+        else if (Surface is { } face) DrawSurface(ctx, face, Frame, null);
+    }
 
-        var scale = (float)Math.Min((double)surfaceBounds.Width / 220, (double)surfaceBounds.Height / 240);
+    private void DrawSurface(IContext ctx, FaceSurface face, Rect bounds, Matrix4x4? projection)
+    {
+        var scale = (float)Math.Min((double)bounds.Width / 220, (double)bounds.Height / 240);
         var yaw = YawDegrees * MathF.PI / 180;
-        Point Project(Vector3 p) => new(surfaceBounds.Center.X + scale * (SectionHeight.HasValue
-            ? p.X : p.X * MathF.Cos(yaw) + p.Z * MathF.Sin(yaw)),
-            surfaceBounds.Center.Y - scale * (SectionHeight.HasValue ? p.Z : p.Y));
+        Point Project(Vector3 p)
+        {
+            if (projection is { } matrix)
+            {
+                var clip = Vector4.Transform(new Vector4(p, 1), matrix);
+                return new(bounds.Center.X + bounds.Width * (clip.X / clip.W) / 2,
+                    bounds.Center.Y - bounds.Height * (clip.Y / clip.W) / 2);
+            }
+            return new(bounds.Center.X + scale * (SectionHeight.HasValue
+                ? p.X : p.X * MathF.Cos(yaw) + p.Z * MathF.Sin(yaw)),
+                bounds.Center.Y - scale * (SectionHeight.HasValue ? p.Z : p.Y));
+        }
 
-        ctx.SetStroke(Muted);
+        ctx.SetStroke(projection.HasValue ? new Color(0xE2E9F19F) : Muted);
         ctx.LineWidth = 0.5f;
         ctx.BeginPath();
         for (var i = 0; i < face.Indices.Length; i += 3)

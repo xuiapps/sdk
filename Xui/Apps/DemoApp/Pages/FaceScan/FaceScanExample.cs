@@ -17,7 +17,6 @@ public sealed class FaceScanExample : Example, INavigationAware
     private readonly VerticalStack actions = new();
     private FaceCapture? capture;
     private FaceCameraPreview? cameraPreview;
-    private TimeSpan lastPreview;
     private TimeSpan lastRead;
     private int generation;
     private readonly Queue<float> recentIpd = new();
@@ -101,15 +100,10 @@ public sealed class FaceScanExample : Example, INavigationAware
             status.Text = error;
             return;
         }
-        if (cameraPreview is not null && currentTime - lastPreview >= TimeSpan.FromMilliseconds(66))
-        {
-            lastPreview = currentTime;
-            if (capture.UpdatePreview(cameraPreview, preview.CameraBounds.Size)) preview.InvalidateRender();
-        }
-        if (currentTime - lastRead >= TimeSpan.FromMilliseconds(125))
+        if (currentTime - lastRead >= TimeSpan.FromMilliseconds(66) && capture.TryRead(cameraPreview, out var surface))
         {
             lastRead = currentTime;
-            var surface = capture.Read();
+            preview.InvalidateRender();
             if (surface is not null)
             {
                 recentIpd.Enqueue(surface.Ipd);
@@ -123,12 +117,10 @@ public sealed class FaceScanExample : Example, INavigationAware
                 coverage.Text = observed == 0 ? "Waiting for measured depth…" : $"{observed} measured depth points";
                 preview.Surface = surface;
                 measurement.Text = $"IPD estimate {recentIpd.Average():F1} mm · range {recentIpd.Max() - recentIpd.Min():F1} mm";
-                preview.InvalidateRender();
             }
             else if (preview.Surface is not null)
             {
                 preview.Surface = null;
-                preview.InvalidateRender();
                 measurement.Text = "Finding face…";
                 coverage.Text = "";
                 recentIpd.Clear();

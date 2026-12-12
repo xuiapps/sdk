@@ -37,19 +37,17 @@ internal sealed class FaceCapture : ARSessionDelegate
     public override void DidFail(ARSession session, NSError error) => Error = error.LocalizedDescription;
     public override void WasInterrupted(ARSession session) => Error = "Scan interrupted. Start again when ready.";
 
-    internal bool UpdatePreview(FaceCameraPreview preview, Xui.Core.Math2D.Size size)
+    internal bool TryRead(FaceCameraPreview? preview, out FaceSurface? surface)
     {
+        surface = null;
         using var frame = session.CurrentFrame;
-        return frame is not null && preview.Update(frame, size);
-    }
-
-    internal FaceSurface? Read()
-    {
-        using var frame = session.CurrentFrame;
-        if (frame is null || lastFrame == frame.Timestamp) return null;
+        if (frame is null || lastFrame == frame.Timestamp) return false;
         lastFrame = frame.Timestamp;
+        // Present the image, pose, and geometry from a single frame, even during head motion.
+        if (preview is not null && !preview.Update(frame)) return false;
         var face = frame.Anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
-        if (face is null) return null;
+        if (face is null) return true;
+        using var camera = frame.Camera;
         using var geometry = face.Geometry;
         var mesh = Array.ConvertAll(geometry.GetVertices(), p => new Vector3(p.X, p.Y, p.Z) * 1000);
         var id = new Guid(face.Identifier.AsString());
@@ -63,11 +61,16 @@ internal sealed class FaceCapture : ARSessionDelegate
             Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) <= 0.035)
         {
             lastDepth = frame.CapturedDepthDataTimestamp;
-            using var camera = frame.Camera;
             Accumulate(depth, camera, face.Transform, mesh);
         }
-        return new(mesh, geometry.GetTriangleIndices(), observations,
-            Eye(face.LeftEyeTransform), Eye(face.RightEyeTransform));
+        surface = new(mesh, geometry.GetTriangleIndices(), observations,
+            Eye(face.LeftEyeTransform), Eye(face.RightEyeTransform))
+        {
+            FaceToClip = Matrix4x4.CreateScale(0.001f) * Numerics(face.Transform)
+                * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
+                * Numerics(camera.GetProjectionMatrix(FaceCameraPreview.Orientation, FaceCameraPreview.Viewport, 0.01f, 10))
+        };
+        return true;
     }
 
     private static Vector3 Eye(NMatrix4 transform) =>

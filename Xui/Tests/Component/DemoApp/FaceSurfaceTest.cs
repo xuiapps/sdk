@@ -23,21 +23,20 @@ public class FaceSurfaceTest
             new(-50, -20, 8), new(0, -20, 22), new(50, -20, 8)];
         var surface = new FaceSurface(mesh, [0,1,3, 1,4,3, 1,2,4, 2,5,4, 3,4,6, 4,7,6, 4,5,7, 5,8,7],
             [null, mesh[1], null, mesh[3], mesh[4], mesh[5], mesh[6], mesh[7], mesh[8]],
-            new(-32, 12, 0), new(32, 12, 0));
+            new(-32, 12, 0), new(32, 12, 0))
+        {
+            // Offset the face from center so a centered orthographic overlay cannot pass.
+            FaceToClip = Matrix4x4.CreateScale(0.001f) * Matrix4x4.CreateTranslation(0.018f, 0.012f, -0.3f)
+                * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, 0.75f, 0.01f, 10)
+        };
         Assert.Equal(64f, surface.Ipd);
         var view = new FaceSurfaceView { Surface = tracked ? surface : null, SectionHeight = section ? 0 : null };
-        if (liveCamera)
-        {
-            var camera = new SoftwareImagePipeline().CreateImage();
-            // Asymmetric color chart stands in for the oriented camera pixels.
-            camera.LoadPixels(2, 2, [54, 72, 179, 255, 87, 181, 232, 255,
-                                     152, 100, 54, 255, 137, 167, 76, 255]);
-            view.CameraImage = camera;
-        }
-        var size = new Size(320, 280);
+        if (liveCamera) view.CameraImage = SyntheticCameraImage();
+        var size = liveCamera && tracked ? new Size(240, 320) : new Size(320, 280);
         using var stream = new MemoryStream();
         using (var ctx = new SvgDrawingContext(size, stream, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
         {
+            if (liveCamera) Assert.Equal(new Size(240, 320), view.Measure(new Size(240, float.PositiveInfinity), ctx));
             var frame = new LayoutFrameContext(default, default, ctx, ctx, default);
             var update = new LayoutUpdate(LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
                 new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
@@ -55,14 +54,51 @@ public class FaceSurfaceTest
         if (liveCamera)
         {
             var pane = Assert.Single(cameraPanes);
-            Assert.Equal("176", (string?)pane.Attribute("width"));
-            Assert.Equal("280", (string?)pane.Attribute("height"));
+            double width = (double)pane.Attribute("width")!, height = (double)pane.Attribute("height")!;
+            Assert.Equal(0.75, width / height, 5);
+            Assert.Equal(((double)size.Width - width) / 2, (double)pane.Attribute("x")!, 5);
             Assert.Contains(pane.Descendants(), e => e.Name.LocalName == "use");
-            Assert.All(samples, e => Assert.True((double)e.Attribute("x")! > 176));
+            if (tracked)
+            {
+                // The bridge tip is 18 mm right and 12 mm up at 270 mm camera depth.
+                // Compare with its independent pinhole projection in the 240 × 320 image.
+                double focal = 160 / Math.Tan(Math.PI / 6);
+                var tip = samples[2]; // Observed vertices start at mesh indices 1, 3, 4.
+                Assert.Equal(120 + focal * 18 / 270, (double)tip.Attribute("x")! + 1, 1);
+                Assert.Equal(160 - focal * 12 / 270, (double)tip.Attribute("y")! + 1, 1);
+                Assert.True(XNode.DocumentOrderComparer.Compare(pane, tip) < 0);
+            }
         }
         else Assert.Empty(cameraPanes);
         var file = liveCamera ? (tracked ? "FaceLive.svg" : "FaceFinding.svg")
             : (section ? "FaceSection.svg" : "FaceSurface.svg");
         svg.Save(Path.Combine(AppContext.BaseDirectory, file));
+    }
+
+    private static Xui.Core.Canvas.IImage SyntheticCameraImage()
+    {
+        // A drawn face with two eye targets at the synthetic camera's projected eye centers.
+        const int width = 120, height = 160;
+        byte[] bgra = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            bool Oval(double cx, double cy, double rx, double ry) =>
+                Math.Pow((x - cx) / rx, 2) + Math.Pow((y - cy) / ry, 2) <= 1;
+            int rgb = 0x384F61;
+            if (Oval(68, 163, 57, 34)) rgb = 0x528994;
+            if (Oval(68, 123, 13, 23)) rgb = 0xBD8E71;
+            if (Oval(68, 77, 34, 52)) rgb = y < 46 ? 0x543F3D : 0xD5A78B;
+            if (Oval(53.5, 69, 6, 2.7) || Oval(83, 69, 6, 2.7)) rgb = 0xF5E9DC;
+            if (Oval(53.5, 69, 2, 2) || Oval(83, 69, 2, 2)) rgb = 0x493E40;
+            if (Oval(69, 76, 2, 5)) rgb = 0xBA896E;
+            if (Oval(68, 99, 8, 1.5)) rgb = 0xA36860;
+            var i = (y * width + x) * 4;
+            bgra[i] = (byte)rgb; bgra[i + 1] = (byte)(rgb >> 8);
+            bgra[i + 2] = (byte)(rgb >> 16); bgra[i + 3] = 255;
+        }
+        var image = new SoftwareImagePipeline().CreateImage();
+        image.LoadPixels(width, height, bgra);
+        return image;
     }
 }
