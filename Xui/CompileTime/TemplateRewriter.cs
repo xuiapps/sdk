@@ -12,12 +12,23 @@ internal sealed class TemplateRewriter(SemanticModel model, bool auto, SourcePro
 
     private string Rewrite(ExpressionSyntax expression) => Visit(expression)!.NormalizeWhitespace().ToFullString();
 
+    // A following property access records its specific name on this receiver.
+    // A value handed to a child or an opaque method may expose any property.
+    private string TrackResult(ExpressionSyntax expression)
+    {
+        if (expression.Parent is MemberAccessExpressionSyntax access && access.Expression == expression &&
+            model.GetSymbolInfo(access).Symbol is IPropertySymbol) return "ObserveCollection";
+        if (expression.Parent is ConditionalAccessExpressionSyntax conditional && conditional.Expression == expression)
+            return "ObserveCollection";
+        return "Observe";
+    }
+
     public override SyntaxNode? VisitConditionalAccessExpression(ConditionalAccessExpressionSyntax node)
     {
         if (node.WhenNotNull is MemberBindingExpressionSyntax binding &&
             model.GetSymbolInfo(binding).Symbol is IPropertySymbol property)
         {
-            return ParseExpression($"ObserveCollection(Observe({Rewrite(node.Expression)}, \"{property.Name}\")?.{binding.Name})");
+            return ParseExpression($"{TrackResult(node)}(Observe({Rewrite(node.Expression)}, \"{property.Name}\")?.{binding.Name})");
         }
         Error(node, "Split a conditional access chain into individual property reads to track its dependencies.");
         return node;
@@ -29,7 +40,7 @@ internal sealed class TemplateRewriter(SemanticModel model, bool auto, SourcePro
             node.Parent is AssignmentExpressionSyntax a && a.Left == node ||
             node.Expression is BaseExpressionSyntax || model.GetTypeInfo(node.Expression).Type?.IsReferenceType != true)
             return base.VisitMemberAccessExpression(node);
-        return ParseExpression($"ObserveCollection(Observe({Rewrite(node.Expression)}, \"{property.Name}\").{node.Name})");
+        return ParseExpression($"{TrackResult(node)}(Observe({Rewrite(node.Expression)}, \"{property.Name}\").{node.Name})");
     }
 
     public override SyntaxNode? VisitIdentifierName(IdentifierNameSyntax node)
@@ -39,7 +50,7 @@ internal sealed class TemplateRewriter(SemanticModel model, bool auto, SourcePro
             model.GetSymbolInfo(node).Symbol is not IPropertySymbol { IsStatic: false } ||
             node.Parent is MemberBindingExpressionSyntax)
             return base.VisitIdentifierName(node);
-        return ParseExpression($"ObserveCollection(this.{node.Identifier.Text})");
+        return ParseExpression($"{TrackResult(node)}(this.{node.Identifier.Text})");
     }
 
     public override SyntaxNode? VisitInvocationExpression(InvocationExpressionSyntax node)
