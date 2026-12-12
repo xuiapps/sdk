@@ -25,6 +25,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal bool Probing { get; private set; } = true;
     internal string? Error { get; private set; }
     internal (int Width, int Height) Resolution { get; private set; }
+    internal float? Yaw { get; private set; }
     internal FaceSurface? Markers { get; private set; }
 
     internal void Start()
@@ -39,6 +40,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         index = i;
         lastDepth = lastFrame = lastPreview = -1;
         Markers = null;
+        Yaw = null;
         Resolution = default;
         session = new ARSession { Delegate = this };
         using var config = new ARFaceTrackingConfiguration { VideoFormat = formats[i] };
@@ -58,7 +60,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         else if (index != bestIndex) RunFormat(bestIndex);
     }
 
-    internal bool Update(FaceCameraPreview preview, bool requested, out Vector3[]? shot)
+    internal bool Update(FaceCameraPreview preview, int? requestedYaw, out Vector3[]? shot)
     {
         shot = null;
         if (Probing && probeClock.Elapsed.TotalSeconds >= 4) { NextFormat(); return false; }
@@ -71,6 +73,19 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         {
             var face = anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
             var headPose = face is null ? default : FaceCapture.Numerics(face.Transform);
+            Matrix4x4 cameraToHead = default;
+            Vector3 center = default;
+            Yaw = null;
+            if (face is not null && Matrix4x4.Invert(headPose, out var worldToHead))
+            {
+                cameraToHead = FaceCapture.Numerics(camera.Transform) * worldToHead;
+                var left = FaceCapture.Eye(face.LeftEyeTransform);
+                var right = FaceCapture.Eye(face.RightEyeTransform);
+                center = (left + right) / 2;
+                var direction = cameraToHead.Translation * 1000 - center;
+                float lateral = Vector3.Dot(direction, Vector3.Normalize(right - left));
+                if (direction.Z > 0) Yaw = MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI;
+            }
             bool refresh = frame.Timestamp - lastPreview >= 1.0 / 24;
             if (refresh)
             {
@@ -92,16 +107,17 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 NextFormat();
                 return true;
             }
-            if (requested && face is not null && Matrix4x4.Invert(headPose, out var worldToHead))
+            if (requestedYaw is int target && InPose(target))
             {
-                var center = (FaceCapture.Eye(face.LeftEyeTransform) + FaceCapture.Eye(face.RightEyeTransform)) / 2;
-                shot = ReadPoints(depth, camera, FaceCapture.Numerics(camera.Transform) * worldToHead, center);
+                shot = ReadPoints(depth, camera, cameraToHead, center);
                 if (shot is not null) CaptureCenter = center;
             }
             return refresh || shot is not null;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
+
+    internal bool InPose(int degrees) => Yaw is float yaw && Math.Abs(yaw - degrees) <= 8;
 
     internal Vector3 CaptureCenter { get; private set; }
 

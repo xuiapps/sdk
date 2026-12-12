@@ -29,7 +29,9 @@ public static class RawDepthPoints
                 }
                 var ray = (pixel - principal) / focal;
                 var head = Vector3.Transform(new Vector3(ray.X * z, -ray.Y * z, -z), cameraToHead) * 1000;
-                if (Vector3.DistanceSquared(head, eyeMidpointMm) <= 100 * 100)
+                var fromEyes = head - eyeMidpointMm;
+                fromEyes.Y *= 2; // The eye-centered ellipsoid has radii 100 × 50 × 100 mm.
+                if (fromEyes.LengthSquared() <= 100 * 100)
                     points.Add(head);
             }
         }

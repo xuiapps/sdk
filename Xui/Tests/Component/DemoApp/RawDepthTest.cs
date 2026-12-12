@@ -14,15 +14,15 @@ namespace Xui.Tests.DemoApp.Example;
 public class RawDepthTest
 {
     [Fact]
-    public void ReadsEveryValidPixelInsideTheEyeSphereIncludingBoundaryAndSkipsRowPadding()
+    public void ReadsEveryValidPixelInsideTheEyeEllipsoidIncludingBoundaryAndSkipsRowPadding()
     {
         float[] depth = [.25f, .25f, .25f, .25f, .25f, .25f, .25f, float.NaN, 0, float.PositiveInfinity];
         var headPose = Matrix4x4.CreateTranslation(.01f, 0, .25f);
         var cloud = RawDepthPoints.Read(depth, 4, 2, 5, new(8, 4), new(10, 10), new(0, 0),
             default, [], headPose, new(10, 0, 0));
-        Assert.Equal(5, cloud.Length);
+        Assert.Equal(4, cloud.Length);
         Assert.Equal(new Vector3(110, 0, 0), cloud[2]);
-        Assert.InRange(Vector3.Distance(cloud[4], new(60, -50, 0)), 0, .001f);
+        Assert.InRange(Vector3.Distance(cloud[3], new(10, -50, 0)), 0, .001f);
     }
 
     [Fact]

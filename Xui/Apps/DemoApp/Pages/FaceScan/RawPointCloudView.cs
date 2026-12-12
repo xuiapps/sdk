@@ -17,6 +17,15 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
     private int width, height;
     private byte[] pixels = [];
     private bool dirty = true;
+    private float[] depths = [];
+    private readonly Matrix4x4[] sideTransforms = [Matrix4x4.Identity, Matrix4x4.Identity];
+
+    public void SetAlignment(bool left, CloudFit fit, float fraction)
+    {
+        sideTransforms[left ? 0 : 1] = fit.At(fraction);
+        dirty = true;
+        InvalidateRender();
+    }
 
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
     {
@@ -67,28 +76,37 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
         {
             (width, height) = (w, h);
             pixels = new byte[checked(w * h * 4)];
+            depths = new float[w * h];
             dirty = true;
         }
         if (dirty)
         {
-            // Increasing luminance encodes proximity. Taking the brightest point at
-            // each pixel also resolves occlusion without sorting or altering the cloud.
+            Array.Fill(depths, float.NegativeInfinity);
             var colors = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
             colors.Fill(0xFF14232D);
             float scale = (float)Zoom * Math.Min(w, h) / 210;
             var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
                 Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
-            foreach (var cloud in captures)
-            foreach (var sample in cloud)
+            for (int i = 0; i < captures.Count; i++)
             {
-                var point = Vector3.Transform(sample - center, rotation);
-                int x = (int)MathF.Round(w * .5f + point.X * scale);
-                int y = (int)MathF.Round(h * .5f - point.Y * scale);
-                if ((uint)x >= w || (uint)y >= h) continue;
-                uint tone = (uint)Math.Clamp(136 + point.Z, 40, 232);
-                uint color = 0xFF000000 | (tone - 14) << 16 | (tone + 20) << 8 | (tone + 17);
-                int pixel = y * w + x;
-                colors[pixel] = Math.Max(colors[pixel], color);
+                var transform = i is 1 or 2 ? sideTransforms[i - 1] * rotation : rotation;
+                foreach (var sample in captures[i])
+                {
+                    var point = Vector3.Transform(sample - center, transform);
+                    int x = (int)MathF.Round(w * .5f + point.X * scale);
+                    int y = (int)MathF.Round(h * .5f - point.Y * scale);
+                    if ((uint)x >= w || (uint)y >= h) continue;
+                    int pixel = y * w + x;
+                    if (point.Z <= depths[pixel]) continue;
+                    depths[pixel] = point.Z;
+                    uint tone = (uint)Math.Clamp(165 + point.Z, 70, 235);
+                    colors[pixel] = i switch
+                    {
+                        1 => 0xFF000000 | tone / 3 << 16 | tone << 8 | (tone + 10),
+                        2 => 0xFF000000 | (tone + 15) << 16 | (tone * 2 / 3) << 8 | tone / 3,
+                        _ => 0xFF000000 | tone << 16 | tone << 8 | tone
+                    };
+                }
             }
             image.LoadPixels(w, h, pixels);
             dirty = false;
@@ -104,6 +122,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
         if (oldSecond >= 0) ReleasePointer(oldSecond);
         image.LoadPixels(1, 1, [0, 0, 0, 0]);
         pixels = [];
+        depths = [];
         width = height = 0;
         base.OnDeactivate();
     }
