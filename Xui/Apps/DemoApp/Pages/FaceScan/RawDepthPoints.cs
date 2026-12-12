@@ -5,6 +5,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
 public static class RawDepthPoints
 {
+    private const float HorizontalRadiusMm = 100;
+    private const float VerticalRadiusMm = 60;
+
     public static Vector3[] Read(ReadOnlySpan<float> depth, int width, int height, int stride,
         Vector2 referenceSize, Vector2 focal, Vector2 principal, Vector2 distortionCenter,
         ReadOnlySpan<float> inverseDistortion, Matrix4x4 cameraToHead, Vector3 eyeMidpointMm)
@@ -30,8 +33,8 @@ public static class RawDepthPoints
                 var ray = (pixel - principal) / focal;
                 var head = Vector3.Transform(new Vector3(ray.X * z, -ray.Y * z, -z), cameraToHead) * 1000;
                 var fromEyes = head - eyeMidpointMm;
-                fromEyes.Y *= 2; // The eye-centered ellipsoid has radii 100 × 50 × 100 mm.
-                if (fromEyes.LengthSquared() <= 100 * 100)
+                fromEyes.Y *= HorizontalRadiusMm / VerticalRadiusMm;
+                if (fromEyes.LengthSquared() <= HorizontalRadiusMm * HorizontalRadiusMm)
                     points.Add(head);
             }
         }

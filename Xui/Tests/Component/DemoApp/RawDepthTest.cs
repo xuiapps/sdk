@@ -20,9 +20,22 @@ public class RawDepthTest
         var headPose = Matrix4x4.CreateTranslation(.01f, 0, .25f);
         var cloud = RawDepthPoints.Read(depth, 4, 2, 5, new(8, 4), new(10, 10), new(0, 0),
             default, [], headPose, new(10, 0, 0));
-        Assert.Equal(4, cloud.Length);
+        Assert.Equal(5, cloud.Length);
         Assert.Equal(new Vector3(110, 0, 0), cloud[2]);
         Assert.InRange(Vector3.Distance(cloud[3], new(10, -50, 0)), 0, .001f);
+        Assert.InRange(Vector3.Distance(cloud[4], new(60, -50, 0)), 0, .001f);
+    }
+
+    [Fact]
+    public void VerticalRadiusIncludesSixtyMillimetersAboveAndBelowTheEyeMidpoint()
+    {
+        // One millimeter per row, spanning +61 to -61 mm at the eye midpoint.
+        var depth = Enumerable.Repeat(.25f, 123).ToArray();
+        var cloud = RawDepthPoints.Read(depth, 1, 123, 1, new(1, 123), new(250, 250), new(0, 61),
+            default, [], Matrix4x4.CreateTranslation(0, 0, .25f), Vector3.Zero);
+        Assert.Equal(121, cloud.Length);
+        Assert.Equal(60f, cloud[0].Y, 3);
+        Assert.Equal(-60f, cloud[^1].Y, 3);
     }
 
     [Fact]
