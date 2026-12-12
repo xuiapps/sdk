@@ -10,7 +10,7 @@ internal static class PlaygroundDemos
 
     // The browser player does not run shader generators. Do not offer a launch
     // that would fail on the generated TriangleShader members.
-    internal static bool Supports(DocumentationDemo demo) => demo.Id is not ("gpu/triangle" or "state/parts");
+    internal static bool Supports(DocumentationDemo demo) => demo.Id is not ("gpu/triangle" or "state/parts" or "state/gift-box");
 
     internal static void WriteWorkspace(DocumentationDemo demo, string directory)
     {

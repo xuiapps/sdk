@@ -93,6 +93,26 @@ public sealed class DocsNavigationOverlayExample : Example
     }
 }
 
+public sealed class GiftBoxExample : Example, Xui.Apps.DemoApp.Desktop.IDesktopFullPage
+{
+    public GiftBoxExample()
+    {
+        var demo = DocumentationDemos.Find("state/gift-box");
+        Title = demo.Title;
+        Content = demo.Create();
+    }
+}
+
+public sealed class DocsPartsExample : Example
+{
+    public DocsPartsExample()
+    {
+        var demo = DocumentationDemos.Find("state/parts");
+        Title = demo.Title;
+        Content = demo.Create();
+    }
+}
+
 public sealed class DocsStateCounterExample : Example
 {
     public DocsStateCounterExample()

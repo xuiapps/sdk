@@ -76,6 +76,8 @@ internal static class DesktopDemoCatalog
         new("NestedStacks", "Nested Stacks", DocsGroup, "Rows and columns composed into a view hierarchy.", MobileDemoIcon.Basics, () => new NestedStacksExample()),
         new("ViewCollectionAlignment", "Alignment", DocsGroup, "Inspect the alignment behavior of a collection of views.", MobileDemoIcon.Flexbox, () => new ViewCollectionAlignmentExample()),
         new("Layers", "Layers & Overlays", DocsGroup, "Borders, composed controls and overlays in the retained view tree.", MobileDemoIcon.Basics, () => new LayersExample()),
+        new("Docs.state.gift-box", "Gift box builder", DocsGroup, "Pack a gift, pair themes and discover combinations.", MobileDemoIcon.Design, () => new GiftBoxExample()),
+        new("Docs.state.parts", "Editable parts list", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsPartsExample()),
         new("ScrollRows", "Scroll Rows", TestingGroup, "Forty rows for checking scrolling, clipping, and overscroll.", MobileDemoIcon.Basics, () => new ScrollRowsExample()),
         new("HoverCards", "Hover Cards", TestingGroup, "Pointer hover, press feedback, and reversible animation.", MobileDemoIcon.Gestures, () => new HoverCardsExample()),
         new("CanvasLoad", "Canvas Load", TestingGroup, "A continuously scrolling grid with FPS and per-frame allocation samples.", MobileDemoIcon.Market, () => new CanvasLoadExample()),

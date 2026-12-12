@@ -236,6 +236,12 @@ async function exerciseDemo(id, page, frame, canvas) {
         await canvas.click({ position: { x: target.x, y: target.y }, delay: 50 });
     }
     switch (id) {
+        case 'state/gift-box':
+            await clickText('Letterbox · 4');
+            await expectText('Glass match jar · Too tall for Letterbox');
+            await clickText('Swap for slim matches');
+            await expectText('Slim matches');
+            break;
         case 'first-app/first-page':
             await clickText('Count a click');
             await expectText('You clicked 1 times.');
