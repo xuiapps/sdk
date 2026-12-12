@@ -12,6 +12,9 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private readonly RawDepthShot[] clouds = captures.ToArray();
     private Vector3[][]? smoothed;
     private Vector3 center = initialCenter;
+    // Keep scale at the eye midpoint. Perspective makes changes in depth visible from the front too.
+    private readonly float reviewDistance = captures.Count == 0 ? 0 :
+        Math.Max(1, Vector3.Distance(captures[0].Camera, initialCenter));
     private RawDepthShot? live;
     private Matrix4x4 liveRotation = Matrix4x4.Identity;
     private int selected = -1;
@@ -132,8 +135,10 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 for (int j = 0; j < points.Length; j++)
                 {
                     var point = Vector3.Transform(points[j] - center, transform);
-                    int x = (int)MathF.Round(w * .5f + point.X * scale);
-                    int y = (int)MathF.Round(h * .5f - point.Y * scale);
+                    if (live is null && point.Z >= reviewDistance - 1) continue;
+                    float projectedScale = live is null ? scale * reviewDistance / (reviewDistance - point.Z) : scale;
+                    int x = (int)MathF.Round(w * .5f + point.X * projectedScale);
+                    int y = (int)MathF.Round(h * .5f - point.Y * projectedScale);
                     if ((uint)x >= w || (uint)y >= h) continue;
                     int pixel = y * w + x;
                     if (point.Z <= depths[pixel]) continue;

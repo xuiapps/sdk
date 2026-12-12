@@ -11,6 +11,7 @@ public sealed class SmoothingSlider(Action<float> changed) : View
 {
     private int pointer = -1;
     public bool Updating { get; set; }
+    public float RmsShiftMm { get; set; }
 
     private Point startPosition;
     private bool dragging;
@@ -66,10 +67,10 @@ public sealed class SmoothingSlider(Action<float> changed) : View
         ctx.SetFill(Blue);
         ctx.TextBaseline = TextBaseline.Middle;
         ctx.TextAlign = TextAlign.Left;
-        ctx.FillText("Smoothing · all scans", new(start, Frame.Top + 12));
+        ctx.FillText($"Smooth all · {Value:F1} mm", new(start, Frame.Top + 12));
         ctx.TextAlign = TextAlign.Right;
         ctx.SetFill(Ink);
-        ctx.FillText(Updating ? $"{Value:F1} mm · applying…" : $"{Value:F1} mm", new(Frame.Right - 12, Frame.Top + 12));
+        ctx.FillText(Updating ? "Applying…" : $"RMS shift {RmsShiftMm:F2} mm", new(Frame.Right - 12, Frame.Top + 12));
         ctx.SetFill(Muted);
         ctx.FillRect(new Rect(start, y - 1, TrackWidth, 2));
         ctx.SetFill(Blue);

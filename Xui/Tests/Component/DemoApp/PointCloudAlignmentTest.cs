@@ -95,10 +95,16 @@ public class PointCloudAlignmentTest
         var selections = new List<int>();
         var selector = new ScanSelection(shots, i => { selections.Add(i); view.SelectCloud(i); });
         layout.Add(selector);
-        var slider = new SmoothingSlider(radius => view.ShowSmoothed(
-            shots.Select(shot => CloudSmoothing.Apply(shot, radius)).ToArray()));
+        SmoothingSlider? slider = null;
+        void Smooth(float radius)
+        {
+            var (positions, shift) = CloudSmoothing.ApplyAll(shots, radius);
+            view.ShowSmoothed(positions);
+            slider!.RmsShiftMm = shift;
+        }
+        slider = new SmoothingSlider(Smooth);
         layout.Add(slider);
-        view.ShowSmoothed(shots.Select(shot => CloudSmoothing.Apply(shot, (float)slider.Value)).ToArray());
+        Smooth((float)slider.Value);
 
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 320, 406), Content = layout };

@@ -252,6 +252,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         smoothing = null;
         if (smoothingSlider is null) return;
         smoothingSlider.Updating = radius != 0;
+        if (radius == 0) smoothingSlider.RmsShiftMm = 0;
         smoothingSlider.InvalidateRender();
         if (radius == 0) { viewer?.ShowSmoothed(null); return; }
         smoothing = new();
@@ -263,12 +264,13 @@ public sealed class RawDepthExample : Example, INavigationAware
         try
         {
             await Task.Delay(80, token).ConfigureAwait(false);
-            var positions = await Task.Run(() => shots.Select(s => CloudSmoothing.Apply(s, radius, token)).ToArray(), token)
+            var (positions, shift) = await Task.Run(() => CloudSmoothing.ApplyAll(shots, radius, token), token)
                 .ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested || smoothingSlider is null) return;
                 viewer?.ShowSmoothed(positions);
+                smoothingSlider.RmsShiftMm = shift;
                 smoothingSlider.Updating = false;
                 smoothingSlider.InvalidateRender();
             });
