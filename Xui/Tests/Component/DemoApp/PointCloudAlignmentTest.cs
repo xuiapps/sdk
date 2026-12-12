@@ -83,7 +83,8 @@ public class PointCloudAlignmentTest
             var indices = Enumerable.Range(0, front.Points.Length).Where(i => sign * front.Points[i].X > -8).ToArray();
             return new(indices.Select(i => front.Points[i] + new Vector3(sign * 2, 1, 2)).ToArray(),
                 indices.Select(i => front.Normals[i]).ToArray(), front.LeftEye, front.RightEye,
-                new(sign * 125, 0, 216), new(sign * 30, 0));
+                new(sign * 125, 0, 216), new(sign * 30, 0), grid: front.Grid! with
+                { Pixels = indices.Select(i => front.Grid!.Pixels[i]).ToArray() });
         }
         RawDepthShot[] shots = [Side(-1), front, Side(1)];
         var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), shots, front.Center) { MinimumHeight = 180 };
@@ -96,7 +97,7 @@ public class PointCloudAlignmentTest
         var selector = new ScanSelection(shots, i => { selections.Add(i); view.SelectCloud(i); });
         layout.Add(selector);
         SmoothingSlider? slider = null;
-        void Smooth(float radius)
+        void Smooth(int radius)
         {
             var (positions, shift) = CloudSmoothing.ApplyAll(shots, radius);
             view.ShowSmoothed(positions);
@@ -104,7 +105,7 @@ public class PointCloudAlignmentTest
         }
         slider = new SmoothingSlider(Smooth);
         layout.Add(slider);
-        Smooth((float)slider.Value);
+        Smooth((int)slider.Value);
 
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 320, 406), Content = layout };

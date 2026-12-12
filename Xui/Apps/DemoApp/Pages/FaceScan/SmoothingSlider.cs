@@ -7,15 +7,16 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class SmoothingSlider(Action<float> changed) : View
+public sealed class SmoothingSlider(Action<int> changed) : View
 {
     private int pointer = -1;
+    public bool Estimated { get; set; }
     public bool Updating { get; set; }
     public float RmsShiftMm { get; set; }
 
     private Point startPosition;
     private bool dragging;
-    public NFloat Value { get; private set; } = CloudSmoothing.DefaultRadiusMm;
+    public NFloat Value { get; private set; } = CloudSmoothing.DefaultRadiusPixels;
     private NFloat TrackWidth => NFloat.Max(1, Frame.Width - 24);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(140, 50);
@@ -41,11 +42,11 @@ public sealed class SmoothingSlider(Action<float> changed) : View
         if (e.Type is PointerEventType.Move or PointerEventType.Up)
         {
             var radius = NFloat.Round(NFloat.Clamp((e.State.Position.X - Frame.Left - 12) / TrackWidth, 0, 1)
-                * CloudSmoothing.MaxRadiusMm * 10) / 10;
+                * CloudSmoothing.MaxRadiusPixels);
             if (Value != radius)
             {
                 Value = radius;
-                changed((float)Value);
+                changed((int)Value);
             }
             InvalidateRender();
         }
@@ -62,12 +63,12 @@ public sealed class SmoothingSlider(Action<float> changed) : View
         ctx.FillRect(Frame);
         var y = Frame.Top + 35;
         var start = Frame.Left + 12;
-        var thumb = start + Value / CloudSmoothing.MaxRadiusMm * TrackWidth;
+        var thumb = start + Value / CloudSmoothing.MaxRadiusPixels * TrackWidth;
         ctx.SetFont(new Font(13, "Inter"));
         ctx.SetFill(Blue);
         ctx.TextBaseline = TextBaseline.Middle;
         ctx.TextAlign = TextAlign.Left;
-        ctx.FillText($"Smooth all · {Value:F1} mm", new(start, Frame.Top + 12));
+        ctx.FillText(Estimated ? $"Smooth all · ≈{Value:F0} px" : $"Smooth all · {Value:F0} px", new(start, Frame.Top + 12));
         ctx.TextAlign = TextAlign.Right;
         ctx.SetFill(Ink);
         ctx.FillText(Updating ? "Applying…" : $"RMS shift {RmsShiftMm:F2} mm", new(Frame.Right - 12, Frame.Top + 12));

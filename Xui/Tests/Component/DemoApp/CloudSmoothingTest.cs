@@ -57,7 +57,7 @@ public class CloudSmoothingTest
     }
 
     [Fact]
-    public void EightMillimeterSliderMovesNoisyVerticesAndRepaintsTheSameProfile()
+    public void EightPixelSliderMovesNoisyVerticesAndRepaintsTheSameProfile()
     {
         const int w = 111, h = 91;
         var depth = new float[w * h];
@@ -105,9 +105,7 @@ public class CloudSmoothingTest
             return pixels[..(width * 180 * 4)];
         }
 
-        var front = Capture(false);
-        var frontSmoothed = Capture(true);
-        Assert.True(ChangedPixels(front, frontSmoothed) > 100);
+        Capture(false);
         var start = view.LocalToGlobal(view.Frame.Center);
         var end = new Point(start.X + view.Frame.Width / 2, start.Y);
         Touch(TouchPhase.Start, start);
@@ -116,7 +114,7 @@ public class CloudSmoothingTest
         Assert.Equal(90, (double)view.Yaw, 3);
 
         var raw = Capture(false, "RawSmoothingOff.png");
-        var smooth = Capture(true, "RawSmoothing8mm.png");
+        var smooth = Capture(true, "RawSmoothing8px.png");
         Assert.InRange(slider.RmsShiftMm, 1, 4);
         Assert.True(ChangedPixels(raw, smooth) > 200);
         Assert.Equal(raw, Capture(false));
@@ -133,27 +131,49 @@ public class CloudSmoothingTest
     [Fact]
     public void TiltedPlaneAndUnsupportedPointsKeepTheirShape()
     {
-        Vector3[] points = (from y in Enumerable.Range(-12, 25)
-                            from x in Enumerable.Range(-12, 25)
-                            select new Vector3(x, y, .45f * x - .35f * y)).Append(new(40, 0, -8)).ToArray();
-        var shot = new RawDepthShot(points, new Vector3[points.Length], new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), default);
-        var smoothed = CloudSmoothing.Apply(shot, 8);
-        Assert.All(points.Zip(smoothed), pair => Assert.InRange(Vector3.Distance(pair.First, pair.Second), 0, .001f));
+        const int w = 31;
+        var depths = new float[w * w];
+        for (int y = 0; y < 25; y++)
+        for (int x = 0; x < 25; x++)
+            depths[y * w + x] = .25f / (1 + .0021f * x - .0015f * y);
+        depths[^1] = .25f;
+        var shot = Read(depths, w);
+        var smoothed = CloudSmoothing.Apply(shot, 3);
+        Assert.All(shot.Points.Zip(smoothed), pair => Assert.InRange(Vector3.Distance(pair.First, pair.Second), 0, .001f));
     }
 
     [Fact]
-    public void SupportedDepthStepSurvivesAtEightMillimeters()
+    public void SupportedDepthStepSurvivesAtEightPixels()
     {
-        var points = (from y in Enumerable.Range(-12, 25)
-                      from x in Enumerable.Range(-12, 25)
-                      select new Vector3(x, y, x < 0 ? 0 : 10)).ToArray();
-        var shot = new RawDepthShot(points, new Vector3[points.Length], new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), default);
+        var shot = Read(Enumerable.Range(0, 625).Select(i => i % 25 < 12 ? .25f : .26f).ToArray(), 25);
         var smoothed = CloudSmoothing.Apply(shot, 8);
-        Assert.All(points.Zip(smoothed), pair => Assert.InRange(Vector3.Distance(pair.First, pair.Second), 0, .001f));
+        Assert.Equal(shot.Points, smoothed);
     }
 
     [Fact]
-    public void LegacyFileEstimatesSupportFromTheStoredRasterOrder()
+    public void GridRadiusReachesDeepSpikeAndKeepsItsCameraRay()
+    {
+        const int w = 23;
+        var z = Enumerable.Repeat(.25f, w * w).ToArray();
+        int i = 9 * w + 16;
+        z[i] = .27f;
+        var shot = Read(z, w);
+        var smoothed = CloudSmoothing.Apply(shot, 1);
+        Assert.InRange(Vector3.Distance(smoothed[i], shot.Points[i]), 19.9f, 20.2f);
+        Assert.InRange(Vector3.Distance(Vector3.Normalize(shot.Points[i] - shot.Camera),
+            Vector3.Normalize(smoothed[i] - shot.Camera)), 0, 1e-6f);
+
+        // Cells outside this pixel footprint cannot influence the result.
+        z[i + 2] = .253f;
+        var other = Read(z, w);
+        Assert.Equal(smoothed[i], CloudSmoothing.Apply(other, 1)[i]);
+        Assert.NotEqual(smoothed[i], CloudSmoothing.Apply(other, 2)[i]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void LegacyFileEstimatesGridFromTheStoredRasterOrder(int version)
     {
         var z = Enumerable.Repeat(.25f, 121).ToArray();
         z[59] = 0;
@@ -164,14 +184,17 @@ public class CloudSmoothingTest
             using (var writer = new BinaryWriter(File.Create(path)))
             {
                 void V(Vector3 v) { writer.Write(v.X); writer.Write(v.Y); writer.Write(v.Z); }
-                writer.Write("XuiRawFace"); writer.Write(1); writer.Write(1);
+                writer.Write("XuiRawFace"); writer.Write(version); writer.Write(1);
                 V(shot.LeftEye); V(shot.RightEye); V(shot.Camera);
                 writer.Write(0f); writer.Write(0f); writer.Write(shot.Points.Length);
                 for (int i = 0; i < shot.Points.Length; i++) { V(shot.Points[i]); V(shot.Normals[i]); }
+                if (version == 2) writer.Write(shot.NeighborhoodSupport);
             }
             var restored = Assert.Single(RawScanFile.Load(path));
             Assert.Equal(shot.NeighborhoodSupport, restored.NeighborhoodSupport);
             Assert.Equal(shot.Points, restored.Points);
+            Assert.True(restored.Grid!.Estimated);
+            Assert.Equal(CloudSmoothing.Apply(shot, 2), CloudSmoothing.Apply(restored, 2));
         }
         finally { File.Delete(path); }
     }

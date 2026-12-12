@@ -3,10 +3,14 @@ using System.Buffers;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
+/// <summary>Depth image address for each retained point, plus its camera depth axis in head coordinates.</summary>
+public sealed record DepthPixelGrid(int Width, int Height, int[] Pixels, Vector3 Forward, bool Estimated = false);
+
 /// <summary>One unaligned snapshot with capture-time geometry in head coordinates (millimeters).</summary>
 public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye,
-    Vector3 camera, CaptureAngle angle, byte[]? support = null)
+    Vector3 camera, CaptureAngle angle, byte[]? support = null, DepthPixelGrid? grid = null)
 {
+    public DepthPixelGrid? Grid { get; } = grid;
     public Vector3[] Points { get; } = points;
     public Vector3[] Normals { get; } = normals;
     public Vector3 LeftEye { get; } = leftEye;
@@ -109,7 +113,8 @@ public static class RawDepthPoints
                 int i = indices[j];
                 support[j] = NeighborhoodWeight(depths, columns, rows, i % columns, i / columns);
             }
-            return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle, support);
+            return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle, support,
+                new(columns, rows, indices.ToArray(), Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, cameraToHead))));
         }
         finally { ArrayPool<Vector3>.Shared.Return(grid, clearArray: true); }
     }

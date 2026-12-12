@@ -74,6 +74,10 @@ public class WeightInspectionTest
             Assert.Equal(shot.Normals, loaded[1].Normals);
             Assert.Equal(shot.Weights, loaded[1].Weights);
             Assert.Equal(shot.Camera, loaded[1].Camera);
+            Assert.False(loaded[1].Grid!.Estimated);
+            Assert.Equal(shot.Grid!.Pixels, loaded[1].Grid!.Pixels);
+            Assert.Equal(shot.Grid.Forward, loaded[1].Grid!.Forward);
+            Assert.Equal(CloudSmoothing.Apply(shot, 2), CloudSmoothing.Apply(loaded[1], 2));
             RawScanFile.Save(path, [shot]);
             Assert.Single(RawScanFile.Load(path));
         }

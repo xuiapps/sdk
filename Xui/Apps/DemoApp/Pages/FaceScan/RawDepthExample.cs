@@ -229,10 +229,10 @@ public sealed class RawDepthExample : Example, INavigationAware
                 $"Scan {index + 1} · {shots[index].Points.Length:N0} points · dark gray 0 to white 1";
         }
         var selection = new ScanSelection(shots, Select);
-        smoothingSlider = new(radius => Smooth(shots, radius));
+        smoothingSlider = new(radius => Smooth(shots, radius)) { Estimated = shots.Any(s => s.Grid?.Estimated == true) };
         selection.Add(smoothingSlider);
         controls.Content = selection;
-        Smooth(shots, CloudSmoothing.DefaultRadiusMm);
+        Smooth(shots, CloudSmoothing.DefaultRadiusPixels);
         Select(-1);
         ActionButton("Save Scan", () => _ = SaveAsync());
         ActionButton("Next", () => status.Text = "VR headset geometry · planned");
@@ -245,7 +245,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         else status.Text = "Drag to rotate · pinch to zoom";
     }
 
-    private void Smooth(RawDepthShot[] shots, float radius)
+    private void Smooth(RawDepthShot[] shots, int radius)
     {
         smoothing?.Cancel();
         smoothing?.Dispose();
@@ -259,7 +259,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         _ = SmoothAsync(shots, radius, smoothing.Token);
     }
 
-    private async Task SmoothAsync(RawDepthShot[] shots, float radius, CancellationToken token)
+    private async Task SmoothAsync(RawDepthShot[] shots, int radius, CancellationToken token)
     {
         try
         {
