@@ -25,6 +25,16 @@ public sealed class PointCloudAlignment
     private readonly Matrix4x4 viewToHead, headToView;
     private static int Bin(float x) => (int)MathF.Floor(x / Cell);
 
+    public static CloudFit[] AlignCaptures(IReadOnlyList<RawDepthShot> shots, int reference, CancellationToken token = default)
+    {
+        var anchor = shots[reference];
+        var solver = new PointCloudAlignment(anchor.Points, anchor.Center, anchor.ToCamera);
+        var fits = new CloudFit[shots.Count];
+        for (int i = 0; i < shots.Count; i++)
+            if (i != reference) fits[i] = solver.Align(shots[i].Points, token);
+        return fits;
+    }
+
     public PointCloudAlignment(Vector3[] front, Vector3 center, Vector3? toCamera = null)
     {
         this.center = center;

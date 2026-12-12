@@ -43,7 +43,7 @@ public class RawCaptureGuideTest
         var guide = new RawCaptureGuide(set) { Current = new(25, -7) };
         Assert.InRange(new CaptureAngle(30, 0).OnDisk().X, .85f, .86f);
         Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
-        var camera = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [Array.Empty<Vector3>()], default) { MinimumHeight = 250 };
+        var camera = new RawPointCloudView(new SoftwareImagePipeline().CreateImage()) { MinimumHeight = 250 };
         camera.ShowLive(WeightInspectionTest.SyntheticShot());
         var content = new VerticalStack();
         content.Add(camera); content.Add(guide);

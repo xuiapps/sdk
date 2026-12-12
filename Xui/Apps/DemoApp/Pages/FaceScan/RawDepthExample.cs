@@ -1,7 +1,6 @@
 #if IOS
 using GameController;
 using Foundation;
-using System.Numerics;
 using AVFoundation;
 using CoreFoundation;
 using Xui.Core.Canvas;
@@ -24,15 +23,9 @@ public sealed class RawDepthExample : Example, INavigationAware
     private readonly RawCaptureGuide guide;
     private readonly Border controls = new();
     private readonly Button shutter = new() { Text = "Capture", MinimumHeight = 44 };
-    private readonly VerticalStack selection = new();
     private readonly string scanDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RawDepthScans");
     private string ScanPath => Path.Combine(scanDir, "previous.xuiscan");
     private bool capturing, busy;
-    private RawDepthShot[] shots = [];
-    private int[] order = [];
-    private CloudFit[] fits = [];
-    private float[] fractions = [];
-    private int selected = -1;
     private RawPointCloudView? viewer;
     private CancellationTokenSource? alignment;
     private bool spaceDown, reviewAfterShot;
@@ -133,7 +126,7 @@ public sealed class RawDepthExample : Example, INavigationAware
                 if (request != generation || finished) return;
                 if (!granted) { status.Text = "Allow camera access in Settings, then reopen."; return; }
                 if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Camera preview unavailable."; return; }
-                preview = new RawPointCloudView(image, [Array.Empty<Vector3>()], default);
+                preview = new RawPointCloudView(image);
                 stage.Content = preview;
                 capture = new RawDepthCapture();
                 capture.Start();
@@ -222,82 +215,39 @@ public sealed class RawDepthExample : Example, INavigationAware
         controls.Content = null;
         if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Point viewer unavailable."; return; }
         int reference = captures.ReferenceIndex;
-        // Put the fixed cloud first in the viewer. Keep original shot numbers for the controls.
-        order = Enumerable.Range(0, captures.Shots.Count).OrderBy(i => i == reference ? 0 : 1).ToArray();
-        shots = order.Select(i => captures.Shots[i]).ToArray();
-        var anchor = shots[0];
-        viewer = new RawPointCloudView(image, shots.Select(s => s.Points).ToArray(), anchor.Center);
+        var shots = captures.Shots.ToArray();
+        viewer = new RawPointCloudView(image, shots, shots[reference].Center);
         stage.MaximumHeight = Math.Clamp((float)Frame.Width * 9 / 16, 110, 260);
         stage.Content = viewer;
-        controls.Content = selection;
-        fits = new CloudFit[shots.Length];
-        fractions = Enumerable.Repeat(1f, shots.Length).ToArray();
-        selected = shots.Length == 1 ? 0 : -1;
-        RenderSelection();
+        void Select(int index)
+        {
+            viewer.SelectCloud(index);
+            count.Text = index < 0 ? $"Reference · Scan {reference + 1} · {total:N0} points" :
+                $"Scan {index + 1} · {shots[index].Points.Length:N0} points · dark gray 0 to white 1";
+        }
+        controls.Content = new ScanSelection(shots, Select);
+        Select(-1);
         ActionButton("Save Scan", () => _ = SaveAsync());
         ActionButton("Next", () => status.Text = "VR headset geometry · planned");
         if (shots.Length > 1)
         {
-            status.Text = "Aligning high-weight points…";
+            status.Text = "Aligning point clouds…";
             alignment = new CancellationTokenSource();
-            _ = FitClouds(shots, alignment.Token);
+            _ = FitClouds(shots, reference, alignment.Token);
         }
         else status.Text = "Drag to rotate · pinch to zoom";
     }
 
-    private void RenderSelection()
-    {
-        if (viewer is null) return;
-        selection.Clear();
-        var row = new FlexBox { ColumnGap = 8 };
-        void Step(int delta)
-        {
-            int choices = shots.Length + 1;
-            selected = (selected + 1 + delta + choices) % choices - 1;
-            RenderSelection();
-        }
-        row.Add(new Button { Text = "‹", MinimumWidth = 48, MinimumHeight = 44, Clicked = () => Step(-1) });
-        string title = selected < 0 ? $"All {shots.Length} clouds" : $"Shot {order[selected] + 1} · {shots[selected].Angle.Yaw:+0;-0;0}°";
-        var label = Text(title, 16);
-        label[FlexBox.Grow] = 1;
-        row.Add(label);
-        row.Add(new Button { Text = "›", MinimumWidth = 48, MinimumHeight = 44, Clicked = () => Step(1) });
-        selection.Add(row);
-        viewer.SelectCloud(selected, selected < 0 ? [] : shots[selected].Weights);
-        count.Text = selected < 0 ? $"Reference · shot {order[0] + 1} · {total:N0} points" :
-            $"Weight 0 · dark gray     1 · white     {shots[selected].Points.Length:N0} points";
-        if (selected > 0 && alignmentReady)
-        {
-            int index = selected;
-            selection.Add(new CloudAlignmentSlider(index, "Alignment", fits[index], f =>
-            {
-                fractions[index] = f;
-                viewer.SetAlignment(index, fits[index], f);
-            }, fractions[index]));
-        }
-    }
-
-    private bool alignmentReady;
-    private async Task FitClouds(RawDepthShot[] clouds, CancellationToken token)
+    private async Task FitClouds(RawDepthShot[] clouds, int reference, CancellationToken token)
     {
         try
         {
-            var results = await Task.Run(() =>
-            {
-                var anchor = clouds[0];
-                var solver = new PointCloudAlignment(anchor.AlignmentPoints(), anchor.Center, anchor.ToCamera);
-                return clouds.Skip(1).Select(s => solver.Align(s.AlignmentPoints(), token)).ToArray();
-            }, token).ConfigureAwait(false);
+            var results = await Task.Run(() => PointCloudAlignment.AlignCaptures(clouds, reference, token), token).ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested || viewer is null) return;
-                for (int i = 1; i < clouds.Length; i++)
-                {
-                    fits[i] = results[i - 1];
-                    viewer.SetAlignment(i, fits[i], 1);
-                }
-                alignmentReady = true;
-                RenderSelection();
+                for (int i = 0; i < clouds.Length; i++)
+                    if (i != reference) viewer.SetAlignment(i, results[i]);
                 if (!busy) status.Text = "Drag to rotate · pinch to zoom";
             });
         }
@@ -358,8 +308,7 @@ public sealed class RawDepthExample : Example, INavigationAware
             captures.Clear();
             if (finished)
             {
-                selection.Clear();
-                shots = [];
+                controls.Content = null;
                 viewer = null;
                 actions.Clear();
                 stage.Content = null;

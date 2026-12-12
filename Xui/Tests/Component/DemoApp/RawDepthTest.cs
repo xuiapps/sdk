@@ -48,7 +48,7 @@ public class RawDepthTest
         foreach (int x in new[] { -49, -32, -15, 15, 32, 49 })
             Assert.Equal(0, shot.Weights[2 * 121 + 60 + x]);
         Assert.Equal(255, shot.Weights[2 * 121 + 60]);
-        Assert.DoesNotContain(shot.AlignmentPoints(), p => Math.Abs(p.X - 32) < 1);
+        Assert.Contains(shot.Points, p => Math.Abs(p.X - 32) < 1);
     }
 
     [Fact]
@@ -91,7 +91,10 @@ public class RawDepthTest
             (x < 0 ? left : right).Add(new(x, y, 44 * MathF.Sqrt(oval) + nose - eye));
         }
         var image = new SoftwareImagePipeline().CreateImage();
-        var view = new RawPointCloudView(image, [left.ToArray(), right.ToArray()], Vector3.Zero);
+        RawDepthShot Shot(List<Vector3> points) => new(points.ToArray(), points.Select(p =>
+            Vector3.Normalize(new Vector3(p.X / 64, p.Y / 78, p.Z / 44))).ToArray(),
+            new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), default);
+        var view = new RawPointCloudView(image, [Shot(left), Shot(right)], Vector3.Zero);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 300, 320), Content = view };
         var doc = new SVGDocument { Content = window.RootView, Size = (300, 320), FontUris = Xui.Core.Fonts.Inter.URIs };

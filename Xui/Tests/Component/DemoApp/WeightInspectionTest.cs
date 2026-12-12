@@ -9,10 +9,13 @@ public class WeightInspectionTest
 {
     [Theory]
     [InlineData(18, 90, 0)]
-    [InlineData(20, 70, 255)]
-    [InlineData(20, 60, 0)]
-    [InlineData(19, 65, 64)]
-    [InlineData(18.5, 62.5, 6)]
+    [InlineData(20, 90, 255)]
+    [InlineData(20, 20, 0)]
+    [InlineData(19, 30, 64)]
+    [InlineData(18.5, 25, 6)]
+    [InlineData(20, 40, 255)]
+    [InlineData(20, 65, 255)]
+    [InlineData(20, 10, 0)]
     public void EyeAndIncidenceUseMultipliedSmoothstepRamps(float distance, float degrees, int expected)
     {
         float a = degrees * MathF.PI / 180;
@@ -40,17 +43,20 @@ public class WeightInspectionTest
     }
 
     [Fact]
-    public void RegistrationUsesOnlyHighWeightSupportOnBothClouds()
+    public void RegistrationRecoversGeometryEvenWhenAllPaintWeightsAreZero()
     {
         var anchor = SyntheticShot();
         var delta = new Vector3(1, -2, 1);
-        var moved = anchor.Points.Select((p, i) => p + delta + (anchor.Weights[i] == 0 ? new Vector3(0, 0, 8) : default)).ToArray();
-        var side = new RawDepthShot(moved, anchor.Normals, anchor.LeftEye + delta, anchor.RightEye + delta, anchor.Camera + delta, anchor.Angle);
-        var support = anchor.AlignmentPoints();
-        Assert.InRange(support.Length, 40, anchor.Points.Length - 1);
-        var fit = new PointCloudAlignment(support, anchor.Center, anchor.ToCamera).Align(side.AlignmentPoints());
+        var zeroNormals = new Vector3[anchor.Points.Length];
+        var moved = anchor.Points.Select(p => p + delta).ToArray();
+        RawDepthShot Shot(Vector3[] points) => new(points, zeroNormals, anchor.LeftEye, anchor.RightEye, anchor.Camera, default);
+        var side = Shot(moved);
+        var reference = Shot(anchor.Points);
+        Assert.All(side.Weights, w => Assert.Equal(0, w));
+        Assert.All(reference.Weights, w => Assert.Equal(0, w));
+        var fit = PointCloudAlignment.AlignCaptures([side, reference], 1)[0];
         Assert.True(fit.Accepted);
-        float mean = support.Average(p => Vector3.Distance(Vector3.Transform(p + delta - anchor.Center, fit.At(1)) + anchor.Center, p));
+        float mean = anchor.Points.Average(p => Vector3.Distance(Vector3.Transform(p + delta - anchor.Center, fit.At(1)) + anchor.Center, p));
         Assert.InRange(mean, 0, 1);
     }
 
@@ -81,8 +87,8 @@ public class WeightInspectionTest
         Assert.Contains((byte)0, shot.Weights);
         Assert.Contains((byte)255, shot.Weights);
         Assert.Contains(shot.Weights, w => w is > 80 and < 175);
-        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot.Points], shot.Center);
-        view.SelectCloud(0, shot.Weights);
+        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
+        view.SelectCloud(0);
         var doc = new SVGDocument { Content = view, Size = (384, 216), FontUris = Xui.Core.Fonts.Inter.URIs };
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthWeights.png"));
         doc.WritePng(png);

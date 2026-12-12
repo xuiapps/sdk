@@ -16,8 +16,6 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
     public Vector3 ToCamera => Vector3.Normalize(Camera - Center);
     public CaptureAngle Angle { get; } = angle;
     public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera);
-
-    public Vector3[] AlignmentPoints() => Points.Where((_, i) => Weights[i] >= 204).ToArray();
 }
 
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
@@ -42,7 +40,7 @@ public static class RawDepthPoints
             float cosine = Vector3.Dot(normals[i], toCamera);
             if (!float.IsFinite(cosine) || cosine <= 0) continue;
             float elevation = MathF.Asin(Math.Clamp(cosine, 0, 1)) * (180 / MathF.PI);
-            float weight = Smooth((eyeDistance - 18) / 2) * Smooth((elevation - 60) / 10);
+            float weight = Smooth((eyeDistance - 18) / 2) * Smooth((elevation - 20) / 20);
             weights[i] = (byte)MathF.Round(255 * weight);
         }
         return weights;

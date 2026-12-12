@@ -7,19 +7,18 @@ using Xui.Core.UI.Input;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> captures, Vector3 initialCenter) : View
+public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> captures, Vector3 initialCenter) : View
 {
-    private readonly Vector3[][] clouds = captures.ToArray();
+    private readonly RawDepthShot[] clouds = captures.ToArray();
     private Vector3 center = initialCenter;
     private RawDepthShot? live;
     private Matrix4x4 liveRotation = Matrix4x4.Identity;
     private int selected = -1;
-    private byte[] weights = [];
+    public RawPointCloudView(IImage image) : this(image, [], default) { }
 
     public void ShowLive(RawDepthShot? frame)
     {
         live = frame;
-        clouds[0] = frame?.Points ?? [];
         if (frame is not null)
         {
             center = frame.Center;
@@ -30,10 +29,9 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
         InvalidateRender();
     }
 
-    public void SelectCloud(int index, byte[] captureWeights)
+    public void SelectCloud(int index)
     {
         selected = index;
-        weights = captureWeights;
         dirty = true;
         InvalidateRender();
     }
@@ -50,9 +48,9 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
     private float[] depths = [];
     private readonly Matrix4x4[] transforms = Enumerable.Repeat(Matrix4x4.Identity, captures.Count).ToArray();
 
-    public void SetAlignment(int index, CloudFit fit, float fraction)
+    public void SetAlignment(int index, CloudFit fit)
     {
-        transforms[index] = fit.At(fraction);
+        transforms[index] = fit.At(1);
         dirty = true;
         InvalidateRender();
     }
@@ -117,41 +115,29 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
             float scale = PixelsPerMm;
             var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
                 Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
-            for (int i = 0; i < clouds.Length; i++)
+            for (int i = 0; i < (live is null ? clouds.Length : 1); i++)
             {
                 if (selected >= 0 && selected != i) continue;
-                var transform = transforms[i] * liveRotation * rotation;
-                for (int j = 0; j < clouds[i].Length; j++)
+                var shot = live ?? clouds[i];
+                var transform = live is null ? transforms[i] * rotation : liveRotation;
+                for (int j = 0; j < shot.Points.Length; j++)
                 {
-                    var point = Vector3.Transform(clouds[i][j] - center, transform);
+                    var point = Vector3.Transform(shot.Points[j] - center, transform);
                     int x = (int)MathF.Round(w * .5f + point.X * scale);
                     int y = (int)MathF.Round(h * .5f - point.Y * scale);
                     if ((uint)x >= w || (uint)y >= h) continue;
                     int pixel = y * w + x;
                     if (point.Z <= depths[pixel]) continue;
                     depths[pixel] = point.Z;
-                    if (selected >= 0)
-                    {
-                        uint gray = 54 + (uint)weights[j] * 201 / 255;
-                        colors[pixel] = 0xFF000000 | gray * 0x010101;
-                        continue;
-                    }
-                    uint tone = (uint)Math.Clamp(165 + point.Z, 70, 235);
-                    colors[pixel] = (i == 0 ? 0 : 1 + (i - 1) % 4) switch
-                    {
-                        1 => 0xFF000000 | tone / 3 << 16 | tone << 8 | (tone + 10),
-                        2 => 0xFF000000 | (tone + 15) << 16 | (tone * 2 / 3) << 8 | tone / 3,
-                        3 => 0xFF000000 | tone << 16 | (tone / 2) << 8 | tone,
-                        4 => 0xFF000000 | (tone / 2) << 16 | tone << 8 | tone / 3,
-                        _ => 0xFF000000 | tone << 16 | tone << 8 | tone
-                    };
+                    uint gray = 54 + (uint)shot.Weights[j] * 201 / 255;
+                    colors[pixel] = 0xFF000000 | gray * 0x010101;
                 }
             }
             image.LoadPixels(w, h, pixels);
             dirty = false;
         }
         ctx.DrawImage(image, Frame);
-        if (live is { } shot)
+        if (live is { } frame)
         {
             var scale = PixelsPerMm;
             void Marker(Vector3 p, Color color, int radius)
@@ -161,8 +147,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> cap
                 ctx.Arc(new(Frame.Center.X + v.X * scale, Frame.Center.Y - v.Y * scale), radius, 0, MathF.Tau);
                 ctx.Stroke();
             }
-            Marker(shot.LeftEye, new Color(0x779EFFFF), 3);
-            Marker(shot.RightEye, new Color(0x779EFFFF), 3);
+            Marker(frame.LeftEye, new Color(0x779EFFFF), 3);
+            Marker(frame.RightEye, new Color(0x779EFFFF), 3);
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
         }
     }

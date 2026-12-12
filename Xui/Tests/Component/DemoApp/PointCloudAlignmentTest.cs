@@ -75,29 +75,29 @@ public class PointCloudAlignmentTest
     }
 
     [Fact]
-    public void SlidersIndependentlyBlendSidePosesInTheRotatableViewer()
+    public void TappingScanRowsAndShowAllPreservesViewerRotation()
     {
-        var front = Front();
-        var left = front.Where(p => p.X < 8).Select(p => p + new Vector3(-4, 2, 3)).ToArray();
-        var right = front.Where(p => p.X > -8).Select(p => p + new Vector3(4, -2, 3)).ToArray();
-        var solver = new PointCloudAlignment(front, default);
-        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [front, left, right], default) { MinimumHeight = 250 };
+        var front = WeightInspectionTest.SyntheticShot();
+        RawDepthShot Side(int sign)
+        {
+            var indices = Enumerable.Range(0, front.Points.Length).Where(i => sign * front.Points[i].X > -8).ToArray();
+            return new(indices.Select(i => front.Points[i] + new Vector3(sign * 2, 1, 2)).ToArray(),
+                indices.Select(i => front.Normals[i]).ToArray(), front.LeftEye, front.RightEye,
+                new(sign * 125, 0, 216), new(sign * 30, 0));
+        }
+        RawDepthShot[] shots = [Side(-1), front, Side(1)];
+        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), shots, front.Center) { MinimumHeight = 180 };
         var layout = new VerticalStack();
         layout.Add(view);
-        CloudAlignmentSlider Add(bool isLeft, Vector3[] points)
-        {
-            var fit = solver.Align(points);
-            Assert.True(fit.Accepted);
-            view.SetAlignment(isLeft ? 1 : 2, fit, 1);
-            var slider = new CloudAlignmentSlider(isLeft ? 1 : 2, isLeft ? "#2 · −30°" : "#3 · +30°", fit, v => view.SetAlignment(isLeft ? 1 : 2, fit, v));
-            layout.Add(slider);
-            return slider;
-        }
-        var a = Add(true, left);
-        var b = Add(false, right);
+        var fits = PointCloudAlignment.AlignCaptures(shots, 1);
+        view.SetAlignment(0, fits[0]);
+        view.SetAlignment(2, fits[2]);
+        var selections = new List<int>();
+        var selector = new ScanSelection(shots, i => { selections.Add(i); view.SelectCloud(i); });
+        layout.Add(selector);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 350), Content = layout };
-        var doc = new SVGDocument { Content = window.RootView, Size = (320, 350), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 356), Content = layout };
+        var doc = new SVGDocument { Content = window.RootView, Size = (320, 356), FontUris = Xui.Core.Fonts.Inter.URIs };
         doc.ToSVG();
         void Touch(TouchPhase phase, Point position)
         {
@@ -108,16 +108,18 @@ public class PointCloudAlignmentTest
         Touch(TouchPhase.Start, center);
         Touch(TouchPhase.Move, new(center.X + 32, center.Y));
         Touch(TouchPhase.End, new(center.X + 32, center.Y));
-        void Set(CloudAlignmentSlider slider, float fraction)
+        void TapRow(int row)
         {
-            var point = slider.LocalToGlobal(new(slider.Frame.Left + 12 + fraction * (slider.Frame.Width - 24), slider.Frame.Center.Y));
+            var point = new Point(50, 180 + 44 * row + 22);
             Touch(TouchPhase.Start, point);
             Touch(TouchPhase.End, point);
         }
-        Set(a, 0);
-        Set(b, .5f);
-        Assert.Equal(0, (double)a.Value);
-        Assert.Equal(.5, (double)b.Value, 3);
+        var all = doc.ToSVG();
+        TapRow(2);
+        Assert.NotEqual(all, doc.ToSVG());
+        TapRow(3);
+        TapRow(0);
+        Assert.Equal(new[] { 2, -1, 0 }, selections);
         Assert.Equal(18, (double)view.Yaw, 3);
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthAlignment.png"));
         doc.WritePng(png);
