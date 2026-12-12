@@ -5,7 +5,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 /// <summary>Face-local domino mask, scaled by eye separation. Left and right denote head turns.</summary>
 public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
 {
-    public enum Region { Outside, Front, Transition, LeftTurn, RightTurn }
+    public enum Region { Outside, Front, Transition, LeftTurn, RightTurn, Nose }
 
     private readonly Vector3 center = (leftEye + rightEye) / 2;
     private readonly Vector3 towardRight = Vector3.Normalize(rightEye - leftEye);
@@ -18,26 +18,41 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
         var lateral = Vector3.Dot(offset, towardRight);
         var x = Math.Abs(lateral);
         var y = offset.Y;
-        // Two lobes cover the brow and upper cheek, joined across the bridge. Leave eye openings.
         static float Squared(float value) => value * value;
-        bool lobe = Squared((x - 0.52f) / 0.60f) + Squared((y + 0.015f) / 0.38f) <= 1;
-        bool bridge = x <= 0.22f && y >= -0.26f && y <= 0.23f;
         bool eyeOpening = Squared((x - 0.5f) / 0.27f) + Squared(y / 0.15f) < 1;
-        if ((!lobe && !bridge) || eyeOpening || offset.Z < -0.5f) return Region.Outside;
-        if (x <= 0.47f) return Region.Front;
-        if (x < 0.78f) return Region.Transition;
+        if (eyeOpening) return Region.Outside;
+
+        // The lower edge dips on either side of the bridge, following the inner cheek.
+        float bridgeFloor = -0.22f - 0.21f * Math.Clamp(x / 0.35f, 0, 1);
+        if (y < bridgeFloor && Squared(x / 0.54f) + Squared((y + 0.34f) / 0.39f) <= 1)
+            return Region.Nose;
+
+        // A wide forehead cap tapers into the bridge and flares under the inner eye rims.
+        float frontWidth = 0.20f + 0.39f * Math.Clamp((y - 0.13f) / 0.40f, 0, 1)
+            + 0.23f * Math.Clamp((-y - 0.02f) / 0.31f, 0, 1);
+        if (x <= frontWidth && y >= bridgeFloor && y <= 0.91f - 0.12f * Squared(x / 0.59f))
+            return Region.Front;
+
+        // The temple band opens toward the outer mesh edge, including its receding surface.
+        float templeTop = 0.32f + 0.75f * Math.Clamp((x - 0.64f) / 0.47f, 0, 1);
+        float cheekFloor = -0.30f - 0.19f * Math.Clamp((x - 0.45f) / 0.65f, 0, 1);
+        if (x < frontWidth || y < cheekFloor || y > templeTop) return Region.Outside;
+        if (x < frontWidth + 0.16f) return Region.Transition;
         return lateral > 0 ? Region.LeftTurn : Region.RightTurn;
     }
 
     // Keep source vertex indices for later ARKit frames, and reindex the wireframe onto those vertices.
-    public (int[] Vertices, short[] Triangles) Select(Vector3[] mesh, short[] triangles)
+    public (int[] Vertices, short[] Triangles, Region[] Regions) Select(Vector3[] mesh, short[] triangles)
     {
         var vertices = new List<int>();
+        var regions = new List<Region>();
         var remap = new short[mesh.Length];
         Array.Fill(remap, (short)-1);
         for (int i = 0; i < mesh.Length; i++)
         {
-            if (RegionAt(mesh[i]) == Region.Outside) continue;
+            var region = RegionAt(mesh[i]);
+            if (region == Region.Outside) continue;
+            regions.Add(region);
             remap[i] = checked((short)vertices.Count);
             vertices.Add(i);
         }
@@ -48,6 +63,6 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
             if (a < 0 || b < 0 || c < 0) continue;
             selected.Add(a); selected.Add(b); selected.Add(c);
         }
-        return (vertices.ToArray(), selected.ToArray());
+        return (vertices.ToArray(), selected.ToArray(), regions.ToArray());
     }
 }

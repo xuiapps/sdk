@@ -15,6 +15,7 @@ internal sealed class FaceCapture : ARSessionDelegate
     private double lastDepth = -1;
     private int sourceVertexCount;
     private int[] maskVertices = [];
+    private DominoMask.Region[] maskRegions = [];
     private short[] maskTriangles = [];
     private Vector3?[] frameObservations = [];
     internal Vector3?[] LiveObservations { get; private set; } = [];
@@ -65,7 +66,7 @@ internal sealed class FaceCapture : ARSessionDelegate
             AnchorId = id;
             sourceVertexCount = vertices.Length;
             var fullMesh = Array.ConvertAll(vertices, p => new Vector3(p.X, p.Y, p.Z) * 1000);
-            (maskVertices, maskTriangles) = new DominoMask(leftEye, rightEye).Select(fullMesh, geometry.GetTriangleIndices());
+            (maskVertices, maskTriangles, maskRegions) = new DominoMask(leftEye, rightEye).Select(fullMesh, geometry.GetTriangleIndices());
             frameObservations = new Vector3?[maskVertices.Length];
             LiveObservations = new Vector3?[maskVertices.Length];
         }
@@ -88,6 +89,7 @@ internal sealed class FaceCapture : ARSessionDelegate
         }
         surface = new(mesh, maskTriangles, frameObservations, leftEye, rightEye)
         {
+            Regions = maskRegions,
             FaceToClip = Matrix4x4.CreateScale(0.001f) * facePose
                 * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
                 * Numerics(camera.GetProjectionMatrix(FaceCameraPreview.Orientation, FaceCameraPreview.Viewport, 0.01f, 10))

@@ -12,6 +12,8 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Observations,
     Vector3 LeftEye, Vector3 RightEye)
 {
+    public DominoMask.Region[] Regions { get; init; } = [];
+
     /// <summary>Projects face-local millimeters into clip space for the matching live camera frame.</summary>
     public Matrix4x4? FaceToClip { get; init; }
 

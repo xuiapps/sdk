@@ -13,10 +13,13 @@ public class FaceScanSequenceTest
     private Guid anchor = Guid.NewGuid();
     private double time;
     private readonly FaceSurface face = new([new(-30, 0, 0), new(0, 0, 20), new(30, 0, 0), new(0, 20, 0)],
-        [0, 1, 3, 1, 2, 3], new Vector3?[4], new(32, 0, 0), new(-32, 0, 0));
+        [0, 1, 3, 1, 2, 3], new Vector3?[4], new(32, 0, 0), new(-32, 0, 0))
+    {
+        Regions = [DominoMask.Region.LeftTurn, DominoMask.Region.Front, DominoMask.Region.RightTurn, DominoMask.Region.Nose]
+    };
 
     // Camera moves toward the subject's right eye when the subject turns to their left.
-    private void Observe(float yaw, int frames = 1, bool depth = true, float pitch = 0)
+    private void Observe(float yaw, int frames = 1, bool depth = true, float pitch = 0, Vector3?[]? observations = null)
     {
         var angle = yaw * MathF.PI / 180;
         var camera = 350 * new Vector3(MathF.Sin(angle), MathF.Tan(pitch * MathF.PI / 180), MathF.Cos(angle));
@@ -26,7 +29,7 @@ public class FaceScanSequenceTest
             int vertex = yaw < -10 ? 0 : yaw > 10 ? 2 : 1;
             samples[vertex] = face.Mesh[vertex];
         }
-        var frame = face with { Observations = samples };
+        var frame = face with { Observations = observations ?? samples };
         for (int i = 0; i < frames; i++)
         {
             time += 0.1;
@@ -65,6 +68,58 @@ public class FaceScanSequenceTest
         Assert.Equal(new Vector3?[] { face.Mesh[0], face.Mesh[1], face.Mesh[2], null }, scan.Result!.Observations);
         Observe(30, 8);
         Assert.Equal(3, scan.Photos.Count);
+    }
+
+    [Fact]
+    public void OnlyTheMarkedPoseRegionTimesTheShutterAndItsOwnShotWins()
+    {
+        Vector3?[] samples = [new(-30, 0, 4), null, null, new(0, -30, 40)];
+        Observe(0, 6, observations: samples);
+        Assert.Empty(scan.Photos);
+        samples[1] = face.Mesh[1];
+        for (int i = 0; i < 5; i++)
+        {
+            samples[3] = new(0, -30, i % 2 == 0 ? 40 : 45);
+            Observe(0, observations: samples);
+        }
+        Assert.Single(scan.Photos);
+        Assert.Equal(samples[3], scan.Result!.Observations[3]);
+        samples[3] = null;
+        Observe(30, 6, observations: samples);
+        Assert.Single(scan.Photos);
+        for (int i = 0; i < 8; i++)
+        {
+            samples[2] = new(30, 0, i % 2 == 0 ? 2 : 8);
+            Observe(30, observations: samples);
+        }
+        Assert.Single(scan.Photos);
+        Observe(30, 5, observations: samples);
+        Assert.True(scan.HasShot(30));
+        samples[0] = face.Mesh[0];
+        Observe(-30, 5, observations: samples);
+        Assert.True(scan.Complete);
+        Assert.Equal(face.Mesh[0], scan.Result.Observations[0]);
+        Assert.Equal(new Vector3(0, -30, 40), scan.Result.Observations[3]);
+    }
+
+    [Fact]
+    public void SparseSamplesAndColorOnlyFramesCannotReleaseTheShutter()
+    {
+        var regions = face.Regions;
+        Array.Fill(regions, DominoMask.Region.Front);
+        Observe(0, 7); // Only one of four marked vertices measured.
+        Assert.Empty(scan.Photos);
+        Vector3?[] samples = [face.Mesh[0], face.Mesh[1], null, null];
+        Observe(0, 3, observations: samples);
+        Observe(0, 4, depth: false);
+        Observe(0, 1, observations: samples);
+        Assert.Empty(scan.Photos);
+        Observe(0, 2, observations: samples);
+        Observe(0, 1, depth: false);
+        Assert.Empty(scan.Photos);
+        Observe(0, 1, observations: samples);
+        Assert.Single(scan.Photos);
+        Assert.Null(scan.Result!.Observations[3]);
     }
 
     [Fact]
