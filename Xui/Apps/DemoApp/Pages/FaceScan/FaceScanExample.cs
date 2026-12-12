@@ -19,17 +19,22 @@ public sealed class FaceScanExample : Example, INavigationAware
     private FaceCameraPreview? cameraPreview;
     private TimeSpan lastRead;
     private int generation;
+    private string frontMeasurement = "";
     private readonly Queue<float> recentIpd = new();
     private readonly Label coverage = Text("", 14);
-    private bool canAccept;
+    private readonly FaceScanSequence sequence = new();
+    private readonly FaceScanGuide guide;
+    private readonly VerticalStack guideRow = new();
 
     public FaceScanExample()
     {
+        guide = new FaceScanGuide(sequence);
         Title = "Face interface scan";
         var rows = new VerticalStack { Margin = 16 };
         rows.Add(Heading("TRUEDEPTH  /  FACE INTERFACE"));
         rows.Add(status);
         rows.Add(preview);
+        rows.Add(guideRow);
         rows.Add(measurement);
         rows.Add(coverage);
         rows.Add(Text("Gray mesh · teal depth samples · blue eyes", 13));
@@ -73,17 +78,21 @@ public sealed class FaceScanExample : Example, INavigationAware
                 preview.SectionHeight = null;
                 preview.YawDegrees = 0;
                 preview.InvalidateRender();
-                canAccept = false;
+                ResetGuide();
+                guideRow.Add(guide);
                 recentIpd.Clear();
                 coverage.Text = "";
-                capture = new FaceCapture();
-                if (GetService(typeof(IImage)) is IImage image)
+                if (GetService(typeof(IImage)) is not IImage image)
                 {
-                    cameraPreview = new FaceCameraPreview(image);
-                    preview.CameraImage = image;
+                    Cancel();
+                    status.Text = "Camera preview is unavailable.";
+                    return;
                 }
+                cameraPreview = new FaceCameraPreview(image);
+                preview.CameraImage = image;
+                capture = new FaceCapture();
                 capture.Start();
-                status.Text = "Look ahead, then slowly turn to each side.";
+                status.Text = sequence.Prompt;
                 measurement.Text = "Finding face…";
                 ActionButton("Cancel scan", Cancel);
                 RequestAnimationFrame();
@@ -93,7 +102,7 @@ public sealed class FaceScanExample : Example, INavigationAware
     protected override void AnimateCore(TimeSpan previousTime, TimeSpan currentTime)
     {
         base.AnimateCore(previousTime, currentTime);
-        if (capture is null) return;
+        if (capture is null || cameraPreview is null) return;
         if (capture.Error is string error)
         {
             Cancel();
@@ -106,30 +115,45 @@ public sealed class FaceScanExample : Example, INavigationAware
             preview.InvalidateRender();
             if (surface is not null)
             {
+                var shotsBefore = sequence.Photos.Count;
+                sequence.Observe(capture.AnchorId, capture.Timestamp, capture.CameraInFaceMm, surface, TakePhoto);
+                status.Text = sequence.Prompt;
+                preview.Surface = surface with { Observations = capture.LiveObservations };
                 recentIpd.Enqueue(surface.Ipd);
                 if (recentIpd.Count > 8) recentIpd.Dequeue();
-                int observed = surface.Observations.Count(p => p.HasValue);
-                if (!canAccept && observed > 0 && recentIpd.Count >= 4)
-                {
-                    canAccept = true;
-                    ActionButton("Accept scan", Freeze);
-                }
-                coverage.Text = observed == 0 ? "Waiting for measured depth…" : $"{observed} measured depth points";
-                preview.Surface = surface;
                 measurement.Text = $"IPD estimate {recentIpd.Average():F1} mm · range {recentIpd.Max() - recentIpd.Min():F1} mm";
+                if (shotsBefore == 0 && sequence.Photos.Count == 1) frontMeasurement = measurement.Text;
+                if (sequence.Complete)
+                {
+                    Freeze();
+                    return;
+                }
+                coverage.Text = $"{sequence.Photos.Count} of 3 shots captured";
             }
-            else if (preview.Surface is not null)
+            else
             {
+                sequence.LostTracking();
                 preview.Surface = null;
                 measurement.Text = "Finding face…";
-                coverage.Text = "";
                 recentIpd.Clear();
-                canAccept = false;
-                ClearActions();
-                ActionButton("Cancel scan", Cancel);
             }
+            guide.InvalidateRender();
         }
         RequestAnimationFrame();
+    }
+
+    private IImage TakePhoto()
+    {
+        var image = (IImage)GetService(typeof(IImage))!;
+        cameraPreview!.CopyPhotoTo(image);
+        return image;
+    }
+
+    private void ResetGuide()
+    {
+        guideRow.Clear();
+        sequence.Reset();
+        guide.InvalidateMeasure();
     }
 
     private void Stop()
@@ -148,9 +172,14 @@ public sealed class FaceScanExample : Example, INavigationAware
 
     private void Freeze()
     {
-        if (preview.Surface is null) return;
         Stop();
-        status.Text = "Frozen face surface · camera off";
+        preview.Surface = sequence.Result;
+        preview.InvalidateRender();
+        guide.InvalidateMeasure();
+        guide.InvalidateRender();
+        status.Text = sequence.Prompt;
+        coverage.Text = $"{sequence.Result!.Observations.Count(p => p.HasValue)} measured depth points";
+        measurement.Text = frontMeasurement;
         ClearActions();
         ActionButton("Rotate 30°", () =>
         {
@@ -171,6 +200,7 @@ public sealed class FaceScanExample : Example, INavigationAware
     private void Cancel()
     {
         Stop();
+        ResetGuide();
         preview.Surface = null;
         preview.InvalidateRender();
         coverage.Text = "";
@@ -181,12 +211,13 @@ public sealed class FaceScanExample : Example, INavigationAware
 
     public void OnNavigationStateChanged(in NavigationStateChange change)
     {
-        if (change.Phase == NavigationPhase.WillDisappear) Stop();
+        if (change.Phase == NavigationPhase.WillDisappear) Cancel();
     }
 
     protected override void OnDeactivate()
     {
         Stop();
+        ResetGuide();
         base.OnDeactivate();
     }
 }

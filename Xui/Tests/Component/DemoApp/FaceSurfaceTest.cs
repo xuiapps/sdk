@@ -75,7 +75,7 @@ public class FaceSurfaceTest
         svg.Save(Path.Combine(AppContext.BaseDirectory, file));
     }
 
-    private static Xui.Core.Canvas.IImage SyntheticCameraImage()
+    internal static Xui.Core.Canvas.IImage SyntheticCameraImage(int turn = 0)
     {
         // A drawn face with two eye targets at the synthetic camera's projected eye centers.
         const int width = 120, height = 160;
@@ -89,10 +89,10 @@ public class FaceSurfaceTest
             if (Oval(68, 163, 57, 34)) rgb = 0x528994;
             if (Oval(68, 123, 13, 23)) rgb = 0xBD8E71;
             if (Oval(68, 77, 34, 52)) rgb = y < 46 ? 0x543F3D : 0xD5A78B;
-            if (Oval(53.5, 69, 6, 2.7) || Oval(83, 69, 6, 2.7)) rgb = 0xF5E9DC;
-            if (Oval(53.5, 69, 2, 2) || Oval(83, 69, 2, 2)) rgb = 0x493E40;
-            if (Oval(69, 76, 2, 5)) rgb = 0xBA896E;
-            if (Oval(68, 99, 8, 1.5)) rgb = 0xA36860;
+            if (Oval(53.5 + turn, 69, 6, 2.7) || Oval(83 + turn, 69, 6, 2.7)) rgb = 0xF5E9DC;
+            if (Oval(53.5 + turn, 69, 2, 2) || Oval(83 + turn, 69, 2, 2)) rgb = 0x493E40;
+            if (Oval(69 + turn * 1.4, 76, 2, 5)) rgb = 0xBA896E;
+            if (Oval(68 + turn, 99, 8, 1.5)) rgb = 0xA36860;
             var i = (y * width + x) * 4;
             bgra[i] = (byte)rgb; bgra[i + 1] = (byte)(rgb >> 8);
             bgra[i + 2] = (byte)(rgb >> 16); bgra[i + 3] = 255;

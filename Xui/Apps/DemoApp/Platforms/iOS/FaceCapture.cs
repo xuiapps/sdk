@@ -13,8 +13,11 @@ internal sealed class FaceCapture : ARSessionDelegate
     private readonly ARSession session = new();
     private double lastFrame = -1;
     private double lastDepth = -1;
-    private Vector3?[] observations = [];
-    private Guid? anchorId;
+    private Vector3?[] frameObservations = [];
+    internal Vector3?[] LiveObservations { get; private set; } = [];
+    internal Guid AnchorId { get; private set; }
+    internal Vector3 CameraInFaceMm { get; private set; }
+    internal double Timestamp => lastFrame;
     internal string? Error { get; private set; }
 
     internal static bool Supported
@@ -37,36 +40,42 @@ internal sealed class FaceCapture : ARSessionDelegate
     public override void DidFail(ARSession session, NSError error) => Error = error.LocalizedDescription;
     public override void WasInterrupted(ARSession session) => Error = "Scan interrupted. Start again when ready.";
 
-    internal bool TryRead(FaceCameraPreview? preview, out FaceSurface? surface)
+    internal bool TryRead(FaceCameraPreview preview, out FaceSurface? surface)
     {
         surface = null;
         using var frame = session.CurrentFrame;
         if (frame is null || lastFrame == frame.Timestamp) return false;
         lastFrame = frame.Timestamp;
         // Present the image, pose, and geometry from a single frame, even during head motion.
-        if (preview is not null && !preview.Update(frame)) return false;
+        if (!preview.Update(frame)) return false;
         var face = frame.Anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
         if (face is null) return true;
         using var camera = frame.Camera;
         using var geometry = face.Geometry;
         var mesh = Array.ConvertAll(geometry.GetVertices(), p => new Vector3(p.X, p.Y, p.Z) * 1000);
-        var id = new Guid(face.Identifier.AsString());
-        if (anchorId != id || observations.Length != mesh.Length)
+        using var identifier = face.Identifier;
+        var id = new Guid(identifier.AsString());
+        if (AnchorId != id || frameObservations.Length != mesh.Length)
         {
-            anchorId = id;
-            observations = new Vector3?[mesh.Length];
+            AnchorId = id;
+            frameObservations = new Vector3?[mesh.Length];
+            LiveObservations = new Vector3?[mesh.Length];
         }
+        else Array.Clear(frameObservations);
+        var facePose = Numerics(face.Transform);
+        if (!Matrix4x4.Invert(facePose, out var worldToFace)) return true;
+        CameraInFaceMm = Vector3.Transform(Numerics(camera.Transform).Translation, worldToFace) * 1000;
         using var depth = frame.CapturedDepthData;
         if (depth is not null && lastDepth != frame.CapturedDepthDataTimestamp &&
             Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) <= 0.035)
         {
             lastDepth = frame.CapturedDepthDataTimestamp;
-            Accumulate(depth, camera, face.Transform, mesh);
+            ReadDepth(depth, camera, facePose, mesh);
         }
-        surface = new(mesh, geometry.GetTriangleIndices(), observations,
+        surface = new(mesh, geometry.GetTriangleIndices(), frameObservations,
             Eye(face.LeftEyeTransform), Eye(face.RightEyeTransform))
         {
-            FaceToClip = Matrix4x4.CreateScale(0.001f) * Numerics(face.Transform)
+            FaceToClip = Matrix4x4.CreateScale(0.001f) * facePose
                 * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
                 * Numerics(camera.GetProjectionMatrix(FaceCameraPreview.Orientation, FaceCameraPreview.Viewport, 0.01f, 10))
         };
@@ -81,10 +90,10 @@ internal sealed class FaceCapture : ARSessionDelegate
         m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42,
         m.M13, m.M23, m.M33, m.M43, m.M14, m.M24, m.M34, m.M44);
 
-    private unsafe void Accumulate(AVDepthData depth, ARCamera camera, NMatrix4 facePose, Vector3[] mesh)
+    private unsafe void ReadDepth(AVDepthData depth, ARCamera camera, Matrix4x4 facePose, Vector3[] mesh)
     {
         if (!Matrix4x4.Invert(Numerics(camera.Transform), out var worldToCamera)) return;
-        var faceToCamera = Numerics(facePose) * worldToCamera;
+        var faceToCamera = facePose * worldToCamera;
         if (!Matrix4x4.Invert(faceToCamera, out var cameraToFace)) return;
         using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
         using var map = metric.DepthDataMap;
@@ -107,7 +116,9 @@ internal sealed class FaceCapture : ARSessionDelegate
                 if (!float.IsFinite(z) || z <= 0 || Math.Abs(z - forward) > 0.012f) continue;
                 var measured = new Vector3((x / sx - k.M13) * z / k.M11,
                     (k.M23 - y / sy) * z / k.M22, -z);
-                observations[i] = Vector3.Transform(measured, cameraToFace) * 1000;
+                var sample = Vector3.Transform(measured, cameraToFace) * 1000;
+                frameObservations[i] = sample;
+                LiveObservations[i] = sample;
             }
         }
         finally { map.Unlock(CVPixelBufferLock.ReadOnly); }

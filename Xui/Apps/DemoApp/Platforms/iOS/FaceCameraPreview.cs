@@ -40,6 +40,8 @@ internal sealed class FaceCameraPreview(IImage image) : IDisposable
         return true;
     }
 
+    internal void CopyPhotoTo(IImage photo) => photo.LoadPixels(Width, Height, pixels);
+
     public void Dispose()
     {
         // Retained drawing commands may still reference this handle until the next render.
