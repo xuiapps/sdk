@@ -7,15 +7,16 @@
   <g>
     <g clip-path="url(#clip0)">
       <g>
-        <text x="24" y="16" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="28" font-family="Inter" font-weight="600" xml:space="preserve">Your gift</text>
-        <path d="M 28 49.88 H 872 A 12 12 0 0 1 884 61.88 V 267.88 A 12 12 0 0 1 872 279.88 H 28 A 12 12 0 0 1 16 267.88 V 61.88 A 12 12 0 0 1 28 49.88 Z " fill="#513161" fill-rule="nonzero" />
-        <path d="M 28 51.88 H 872 A 10 10 0 0 1 882 61.88 V 72.88 A 10 10 0 0 1 872 82.88 H 28 A 10 10 0 0 1 18 72.88 V 61.88 A 10 10 0 0 1 28 51.88 Z " fill="#FFC7AB" fill-rule="nonzero" />
-        <path d="M 33 85.88 H 441 A 8 8 0 0 1 449 93.88 V 166.88 A 8 8 0 0 1 441 174.88 H 33 A 8 8 0 0 1 25 166.88 V 93.88 A 8 8 0 0 1 33 85.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <path d="M 459 85.88 H 867 A 8 8 0 0 1 875 93.88 V 166.88 A 8 8 0 0 1 867 174.88 H 459 A 8 8 0 0 1 451 166.88 V 93.88 A 8 8 0 0 1 459 85.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <path d="M 33 176.88 H 441 A 8 8 0 0 1 449 184.88 V 257.88 A 8 8 0 0 1 441 265.88 H 33 A 8 8 0 0 1 25 257.88 V 184.88 A 8 8 0 0 1 33 176.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <path d="M 459 176.88 H 867 A 8 8 0 0 1 875 184.88 V 257.88 A 8 8 0 0 1 867 265.88 H 459 A 8 8 0 0 1 451 257.88 V 184.88 A 8 8 0 0 1 459 176.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <path d="M 33 87.88 H 440 A 8 8 0 0 1 448 95.88 V 163.88 A 8 8 0 0 1 440 171.88 H 33 A 8 8 0 0 1 25 163.88 V 95.88 A 8 8 0 0 1 33 87.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <g transform="translate(199,89.88)">
+        <text x="16" y="26" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="28" font-family="Inter" font-weight="600" xml:space="preserve">Your gift</text>
+        <path d="M 28 69.88 L 872 69.88 L 882 103.88 L 18 103.88 Z " fill="#FFC7AB" fill-rule="nonzero" />
+        <path d="M 28 69.88 L 872 69.88 L 882 103.88 L 18 103.88 Z " fill="none" stroke="#513161" stroke-width="2" />
+        <path d="M 24 101.88 H 876 A 8 8 0 0 1 884 109.88 V 289.88 A 8 8 0 0 1 876 297.88 H 24 A 8 8 0 0 1 16 289.88 V 109.88 A 8 8 0 0 1 24 101.88 Z " fill="#513161" fill-rule="nonzero" />
+        <path d="M 33 103.88 H 441 A 8 8 0 0 1 449 111.88 V 184.88 A 8 8 0 0 1 441 192.88 H 33 A 8 8 0 0 1 25 184.88 V 111.88 A 8 8 0 0 1 33 103.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 459 103.88 H 867 A 8 8 0 0 1 875 111.88 V 184.88 A 8 8 0 0 1 867 192.88 H 459 A 8 8 0 0 1 451 184.88 V 111.88 A 8 8 0 0 1 459 103.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 33 194.88 H 441 A 8 8 0 0 1 449 202.88 V 275.88 A 8 8 0 0 1 441 283.88 H 33 A 8 8 0 0 1 25 275.88 V 202.88 A 8 8 0 0 1 33 194.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 459 194.88 H 867 A 8 8 0 0 1 875 202.88 V 275.88 A 8 8 0 0 1 867 283.88 H 459 A 8 8 0 0 1 451 275.88 V 202.88 A 8 8 0 0 1 459 194.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 33 105.88 H 440 A 8 8 0 0 1 448 113.88 V 181.88 A 8 8 0 0 1 440 189.88 H 33 A 8 8 0 0 1 25 181.88 V 113.88 A 8 8 0 0 1 33 105.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(199,107.88)">
           <g>
             <path d="M 18 17 H 58 A 8 8 0 0 1 66 25 V 37 A 8 8 0 0 1 58 45 H 18 A 8 8 0 0 1 10 37 V 25 A 8 8 0 0 1 18 17 Z " fill="#513161" fill-rule="nonzero" />
             <path d="M 19 17 H 57 A 7 7 0 0 1 64 24 V 35 A 7 7 0 0 1 57 42 H 19 A 7 7 0 0 1 12 35 V 24 A 7 7 0 0 1 19 17 Z " fill="#9142DA" fill-rule="nonzero" />
@@ -25,9 +26,9 @@
             <path d="M 38 24 L 40.02 29.22 L 45.61 29.53 L 41.27 33.06 L 42.7 38.47 L 38 35.44 L 33.3 38.47 L 34.73 33.06 L 30.39 29.53 L 35.98 29.22 Z " fill="#FFCE69" fill-rule="nonzero" />
           </g>
         </g>
-        <text x="237" y="148.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Candle tin</text>
-        <path d="M 459 87.88 H 866 A 8 8 0 0 1 874 95.88 V 163.88 A 8 8 0 0 1 866 171.88 H 459 A 8 8 0 0 1 451 163.88 V 95.88 A 8 8 0 0 1 459 87.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <g transform="translate(625,89.88)">
+        <text x="237" y="166.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Candle tin</text>
+        <path d="M 459 105.88 H 866 A 8 8 0 0 1 874 113.88 V 181.88 A 8 8 0 0 1 866 189.88 H 459 A 8 8 0 0 1 451 181.88 V 113.88 A 8 8 0 0 1 459 105.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(625,107.88)">
           <g>
             <path d="M 20 5 H 56 A 5 5 0 0 1 61 10 V 44 A 5 5 0 0 1 56 49 H 20 A 5 5 0 0 1 15 44 V 10 A 5 5 0 0 1 20 5 Z " fill="#513161" fill-rule="nonzero" />
             <path d="M 20 7 H 56 A 3 3 0 0 1 59 10 V 42 A 3 3 0 0 1 56 45 H 20 A 3 3 0 0 1 17 42 V 10 A 3 3 0 0 1 20 7 Z " fill="#FFC7AB" fill-rule="nonzero" />
@@ -36,9 +37,9 @@
             <path d="M 33 17 L 35.02 22.22 L 40.61 22.53 L 36.27 26.06 L 37.7 31.47 L 33 28.44 L 28.3 31.47 L 29.73 26.06 L 25.39 22.53 L 30.98 22.22 Z " fill="#FFCE69" fill-rule="nonzero" />
           </g>
         </g>
-        <text x="663" y="148.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Slim matches</text>
-        <path d="M 33 178.88 H 440 A 8 8 0 0 1 448 186.88 V 254.88 A 8 8 0 0 1 440 262.88 H 33 A 8 8 0 0 1 25 254.88 V 186.88 A 8 8 0 0 1 33 178.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <g transform="translate(199,180.88)">
+        <text x="663" y="166.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Slim matches</text>
+        <path d="M 33 196.88 H 440 A 8 8 0 0 1 448 204.88 V 272.88 A 8 8 0 0 1 440 280.88 H 33 A 8 8 0 0 1 25 272.88 V 204.88 A 8 8 0 0 1 33 196.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(199,198.88)">
           <g>
             <path d="M 20 5 H 56 A 5 5 0 0 1 61 10 V 44 A 5 5 0 0 1 56 49 H 20 A 5 5 0 0 1 15 44 V 10 A 5 5 0 0 1 20 5 Z " fill="#513161" fill-rule="nonzero" />
             <path d="M 20 7 H 56 A 3 3 0 0 1 59 10 V 42 A 3 3 0 0 1 56 45 H 20 A 3 3 0 0 1 17 42 V 10 A 3 3 0 0 1 20 7 Z " fill="#9142DA" fill-rule="nonzero" />
@@ -47,9 +48,9 @@
             <path d="M 33 17 L 35.02 22.22 L 40.61 22.53 L 36.27 26.06 L 37.7 31.47 L 33 28.44 L 28.3 31.47 L 29.73 26.06 L 25.39 22.53 L 30.98 22.22 Z " fill="#FFCE69" fill-rule="nonzero" />
           </g>
         </g>
-        <text x="237" y="239.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Pocket notebook</text>
-        <path d="M 459 178.88 H 866 A 8 8 0 0 1 874 186.88 V 254.88 A 8 8 0 0 1 866 262.88 H 459 A 8 8 0 0 1 451 254.88 V 186.88 A 8 8 0 0 1 459 178.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
-        <g transform="translate(625,180.88)">
+        <text x="237" y="257.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Pocket notebook</text>
+        <path d="M 459 196.88 H 866 A 8 8 0 0 1 874 204.88 V 272.88 A 8 8 0 0 1 866 280.88 H 459 A 8 8 0 0 1 451 272.88 V 204.88 A 8 8 0 0 1 459 196.88 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(625,198.88)">
           <g>
             <path d="M 20 5 H 63 A 3 3 0 0 1 66 8 V 34 A 3 3 0 0 1 63 37 H 20 A 3 3 0 0 1 17 34 V 8 A 3 3 0 0 1 20 5 Z " fill="#513161" fill-rule="nonzero" />
             <path d="M 21 7 H 62 A 2 2 0 0 1 64 9 V 33 A 2 2 0 0 1 62 35 H 21 A 2 2 0 0 1 19 33 V 9 A 2 2 0 0 1 21 7 Z " fill="#FFC7AB" fill-rule="nonzero" />
@@ -58,14 +59,14 @@
             <path d="M 33 21 L 35.78 28.17 L 43.46 28.6 L 37.5 33.46 L 39.47 40.9 L 33 36.73 L 26.53 40.9 L 28.5 33.46 L 22.54 28.6 L 30.22 28.17 Z " fill="#FFCE69" fill-rule="nonzero" />
           </g>
         </g>
-        <text x="663" y="239.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Writing prompt deck</text>
-        <text x="24" y="287.88" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="17" font-family="Inter" xml:space="preserve">Open on a rainy Sunday</text>
-        <path d="M 28.47 316.45 H 134.4 A 12.47 12.47 0 0 1 146.87 328.92 V 328.92 A 12.47 12.47 0 0 1 134.4 341.39 H 28.47 A 12.47 12.47 0 0 1 16 328.92 V 328.92 A 12.47 12.47 0 0 1 28.47 316.45 Z " fill="none" stroke="#9142DA" />
-        <text x="28" y="334.22" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Back to packing</text>
+        <text x="663" y="257.88" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Writing prompt deck</text>
+        <text x="24" y="305.88" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="17" font-family="Inter" xml:space="preserve">Open on a rainy Sunday</text>
+        <path d="M 28.47 334.45 H 134.4 A 12.47 12.47 0 0 1 146.87 346.92 V 346.92 A 12.47 12.47 0 0 1 134.4 359.39 H 28.47 A 12.47 12.47 0 0 1 16 346.92 V 346.92 A 12.47 12.47 0 0 1 28.47 334.45 Z " fill="none" stroke="#9142DA" />
+        <text x="28" y="352.22" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Back to packing</text>
       </g>
     </g>
   </g>
-  <g transform="translate(58.7685546875 268.91796875)" opacity="0.9">
+  <g transform="translate(58.7685546875 286.91796875)" opacity="0.9">
     <polygon points="0,0 0,12 3,9 5,12 7,11 5,8 9,8" fill="white" stroke="black" stroke-width="0.7"/>
   </g>
 </svg>

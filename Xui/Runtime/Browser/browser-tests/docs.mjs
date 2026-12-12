@@ -358,7 +358,9 @@ try {
         return !!target && scrollY > 0 && target.getBoundingClientRect().top < innerHeight;
     })).toBe(true);
     const otherNamespace = page.locator('.api-namespace').filter({ has: page.locator('summary', { hasText: /^Xui\.Core\.Canvas$/ }) });
-    await otherNamespace.locator(':scope > summary > a').click({ position: { x: 10, y: 12 } });
+    const namespaceLink = otherNamespace.locator(':scope > summary > a');
+    await namespaceLink.evaluate(link => link.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await namespaceLink.click({ position: { x: 10, y: 12 } });
     await page.waitForURL('**/api/xui-core/xui-core-canvas/');
     assert.ok(await otherNamespace.evaluate(e => e.open), 'Unselected namespace chevron navigates and expands');
     await otherNamespace.locator('.api-types a', { hasText: /^interface IContext$/ }).click();
