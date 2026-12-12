@@ -33,6 +33,7 @@ public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Obs
 public sealed class FaceSurfaceView : View
 {
     public FaceSurface? Surface { get; set; }
+    public bool ShowHeadOrigin { get; init; }
     public DominoMask.Region? LiveRegion { get; set; }
     private IImage? cameraImage;
     public IImage? CameraImage
@@ -200,6 +201,17 @@ public sealed class FaceSurfaceView : View
                 ctx.FillRect(new Rect(point.X - 1, point.Y - 1, 2, 2));
             }
         if (SectionHeight.HasValue || region.HasValue) return;
+        if (ShowHeadOrigin && projection.HasValue)
+        {
+            var origin = Project(Vector3.Zero);
+            ctx.SetStroke(new Color(0xFFCC55FF));
+            ctx.LineWidth = 2;
+            ctx.BeginPath();
+            ctx.Arc(origin, 6, 0, MathF.Tau);
+            ctx.MoveTo(origin);
+            ctx.LineTo(Project(new Vector3(0, 0, 25)));
+            ctx.Stroke();
+        }
         ctx.SetFill(Blue);
         foreach (var eye in new[] { face.LeftEye, face.RightEye })
         {

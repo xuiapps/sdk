@@ -1,0 +1,110 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Xui.Core.Canvas;
+using Xui.Core.Math2D;
+using Xui.Core.UI;
+using Xui.Core.UI.Input;
+
+namespace Xui.Apps.DemoApp.Pages.FaceScan;
+
+public sealed class RawPointCloudView(IImage image, IReadOnlyList<Vector3[]> captures, Vector3 center) : View
+{
+    private int first = -1, second = -1;
+    private Point a, b;
+    public NFloat Zoom { get; private set; } = 1;
+    public NFloat Yaw { get; private set; }
+    public NFloat Pitch { get; private set; }
+    private int width, height;
+    private byte[] pixels = [];
+    private bool dirty = true;
+
+    public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
+    {
+        if (phase != EventPhase.Bubble) return;
+        var id = e.PointerId;
+        var position = e.State.Position;
+        if (e.Type == PointerEventType.Down)
+        {
+            if (first < 0) (first, a) = (id, position);
+            else if (second < 0 && first != id) (second, b) = (id, position);
+            else return;
+            CapturePointer(id, PointerGestures.Drag);
+        }
+        else if (id == first || id == second)
+        {
+            if (e.Type == PointerEventType.Move)
+            {
+                if (second < 0)
+                {
+                    var delta = position - a;
+                    Yaw = (Yaw + 180 * delta.X / NFloat.Max(1, Frame.Width)) % 360;
+                    Pitch = NFloat.Clamp(Pitch + 180 * delta.Y / NFloat.Max(1, Frame.Height), -90, 90);
+                    a = position;
+                }
+                else
+                {
+                    var before = (a - b).Magnitude;
+                    if (id == first) a = position; else b = position;
+                    if (before > 1) Zoom = NFloat.Clamp(Zoom * (a - b).Magnitude / before, 0.25f, 8);
+                }
+                dirty = true;
+                InvalidateRender();
+            }
+            else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
+            {
+                if (id == first) (first, a) = (second, b);
+                second = -1;
+                if (e.Type != PointerEventType.LostCapture) ReleasePointer(id);
+            }
+        }
+    }
+
+    protected override void RenderCore(IContext ctx)
+    {
+        int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
+        if (w <= 0 || h <= 0) return;
+        if (w != width || h != height)
+        {
+            (width, height) = (w, h);
+            pixels = new byte[checked(w * h * 4)];
+            dirty = true;
+        }
+        if (dirty)
+        {
+            // Increasing luminance encodes proximity. Taking the brightest point at
+            // each pixel also resolves occlusion without sorting or altering the cloud.
+            var colors = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
+            colors.Fill(0xFF14232D);
+            float scale = (float)Zoom * Math.Min(w, h) / 210;
+            var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
+                Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
+            foreach (var cloud in captures)
+            foreach (var sample in cloud)
+            {
+                var point = Vector3.Transform(sample - center, rotation);
+                int x = (int)MathF.Round(w * .5f + point.X * scale);
+                int y = (int)MathF.Round(h * .5f - point.Y * scale);
+                if ((uint)x >= w || (uint)y >= h) continue;
+                uint tone = (uint)Math.Clamp(136 + point.Z, 40, 232);
+                uint color = 0xFF000000 | (tone - 14) << 16 | (tone + 20) << 8 | (tone + 17);
+                int pixel = y * w + x;
+                colors[pixel] = Math.Max(colors[pixel], color);
+            }
+            image.LoadPixels(w, h, pixels);
+            dirty = false;
+        }
+        ctx.DrawImage(image, Frame);
+    }
+
+    protected override void OnDeactivate()
+    {
+        int oldFirst = first, oldSecond = second;
+        first = second = -1;
+        if (oldFirst >= 0) ReleasePointer(oldFirst);
+        if (oldSecond >= 0) ReleasePointer(oldSecond);
+        image.LoadPixels(1, 1, [0, 0, 0, 0]);
+        pixels = [];
+        width = height = 0;
+        base.OnDeactivate();
+    }
+}

@@ -93,18 +93,21 @@ internal sealed class FaceCapture : ARSessionDelegate
         surface = new(mesh, maskTriangles, frameObservations, leftEye, rightEye)
         {
             Regions = maskRegions,
-            FaceToClip = Matrix4x4.CreateScale(0.001f) * facePose
-                * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
-                * Numerics(camera.GetProjectionMatrix(FaceCameraPreview.Orientation, FaceCameraPreview.Viewport, 0.01f, 10))
+            FaceToClip = FaceToClip(camera, facePose)
         };
         return true;
     }
 
-    private static Vector3 Eye(NMatrix4 transform) =>
+    internal static Matrix4x4 FaceToClip(ARCamera camera, Matrix4x4 facePose) =>
+        Matrix4x4.CreateScale(0.001f) * facePose
+        * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
+        * Numerics(camera.GetProjectionMatrix(FaceCameraPreview.Orientation, FaceCameraPreview.Viewport, 0.01f, 10));
+
+    internal static Vector3 Eye(NMatrix4 transform) =>
         new Vector3(transform.M14, transform.M24, transform.M34) * 1000;
 
     // Numerics transforms row vectors. Apple's SIMD matrices transform column vectors.
-    private static Matrix4x4 Numerics(NMatrix4 m) => new(
+    internal static Matrix4x4 Numerics(NMatrix4 m) => new(
         m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42,
         m.M13, m.M23, m.M33, m.M43, m.M14, m.M24, m.M34, m.M44);
 
