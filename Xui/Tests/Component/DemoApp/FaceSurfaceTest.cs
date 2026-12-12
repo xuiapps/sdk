@@ -1,5 +1,11 @@
 using System.Numerics;
 using System.Xml.Linq;
+using Microsoft.Extensions.DependencyInjection;
+using Xui.Core.Abstract;
+using Xui.Core.Abstract.Events;
+using Xui.Core.Actual;
+using Xui.Runtime.Software;
+using Xui.Runtime.Test.Actual;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -16,19 +22,7 @@ public class FaceSurfaceTest
     [InlineData(false, true, false)]
     public void RenderSyntheticContactSurface(bool section, bool liveCamera, bool tracked)
     {
-        // Three rows across the bridge, with a central ridge and two unobserved corners.
-        Vector3[] mesh = [
-            new(-50, 20, 0), new(0, 20, 12), new(50, 20, 0),
-            new(-50, 0, 5), new(0, 0, 30), new(50, 0, 5),
-            new(-50, -20, 8), new(0, -20, 22), new(50, -20, 8)];
-        var surface = new FaceSurface(mesh, [0,1,3, 1,4,3, 1,2,4, 2,5,4, 3,4,6, 4,7,6, 4,5,7, 5,8,7],
-            [null, mesh[1], null, mesh[3], mesh[4], mesh[5], mesh[6], mesh[7], mesh[8]],
-            new(-32, 12, 0), new(32, 12, 0))
-        {
-            // Offset the face from center so a centered orthographic overlay cannot pass.
-            FaceToClip = Matrix4x4.CreateScale(0.001f) * Matrix4x4.CreateTranslation(0.018f, 0.012f, -0.3f)
-                * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, 0.75f, 0.01f, 10)
-        };
+        var surface = SyntheticSurface();
         Assert.Equal(64f, surface.Ipd);
         var view = new FaceSurfaceView { Surface = tracked ? surface : null, SectionHeight = section ? 0 : null };
         if (liveCamera) view.CameraImage = SyntheticCameraImage();
@@ -73,6 +67,70 @@ public class FaceSurfaceTest
         var file = liveCamera ? (tracked ? "FaceLive.svg" : "FaceFinding.svg")
             : (section ? "FaceSection.svg" : "FaceSurface.svg");
         svg.Save(Path.Combine(AppContext.BaseDirectory, file));
+    }
+
+    [Fact]
+    public void DragRotatesFrozenMeshInsideScrollView()
+    {
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        var face = new FaceSurfaceView { Surface = SyntheticSurface(), MinimumHeight = 250 };
+        var rows = new VerticalStack();
+        rows.Add(face);
+        rows.Add(new View { MinimumHeight = 400 });
+        var scroll = new ScrollView { Content = rows, Direction = ScrollDirection.Vertical };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 320), Content = scroll };
+        var document = new SVGDocument { Content = window.RootView, Size = (320, 320), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var front = document.ToSVG();
+        Point start = face.LocalToGlobal(face.Frame.Center);
+        Point offset = new(start.X + 63, start.Y + 31);
+        void Touch(TouchPhase phase, Point position, int id = 1)
+        {
+            var input = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = position }]);
+            window.OnTouch(ref input);
+        }
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "FaceDragBefore.png"))) document.WritePng(png);
+        face.SectionHeight = 0;
+        Touch(TouchPhase.Start, start);
+        Assert.Same(face, window.RootView.EventRouter.GetCapturedView(1));
+        Touch(TouchPhase.Move, offset);
+        Assert.Null(face.SectionHeight);
+        Assert.Equal(180 * 63 / 320d, (double)face.YawDegrees, 4);
+        Assert.Equal(180 * 31 / 250d, (double)face.PitchDegrees, 4);
+        var rotated = document.ToSVG();
+        static string Mesh(string svg) => XDocument.Parse(svg.TrimStart('\uFEFF')).Descendants().First(e =>
+            e.Name.LocalName == "path" && (string?)e.Attribute("stroke") == "#727B8D").Attribute("d")!.Value;
+        Assert.NotEqual(Mesh(front), Mesh(rotated));
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "FaceDragAfter.png"))) document.WritePng(png);
+        Assert.Equal(0, (double)scroll.ScrollOffset.Y);
+        Touch(TouchPhase.End, offset);
+        Assert.Null(window.RootView.EventRouter.GetCapturedView(1));
+        Touch(TouchPhase.Start, offset);
+        Touch(TouchPhase.Move, start);
+        Touch(TouchPhase.Cancel, start);
+        Assert.Equal(0, (double)face.YawDegrees, 4);
+        Assert.Equal(0, (double)face.PitchDegrees, 4);
+        Assert.Equal(Mesh(front), Mesh(document.ToSVG()));
+        face.CameraImage = SyntheticCameraImage();
+        Touch(TouchPhase.Start, start);
+        Assert.Same(scroll, window.RootView.EventRouter.GetCapturedView(1));
+        Touch(TouchPhase.End, start);
+    }
+
+    private static FaceSurface SyntheticSurface()
+    {
+        // Three rows across the bridge, with a central ridge and two unobserved corners.
+        Vector3[] mesh = [
+            new(-50, 20, 0), new(0, 20, 12), new(50, 20, 0),
+            new(-50, 0, 5), new(0, 0, 30), new(50, 0, 5),
+            new(-50, -20, 8), new(0, -20, 22), new(50, -20, 8)];
+        return new FaceSurface(mesh, [0,1,3, 1,4,3, 1,2,4, 2,5,4, 3,4,6, 4,7,6, 4,5,7, 5,8,7],
+            [null, mesh[1], null, mesh[3], mesh[4], mesh[5], mesh[6], mesh[7], mesh[8]],
+            new(-32, 12, 0), new(32, 12, 0))
+        {
+            // Offset the face from center so a centered orthographic overlay cannot pass.
+            FaceToClip = Matrix4x4.CreateScale(0.001f) * Matrix4x4.CreateTranslation(0.018f, 0.012f, -0.3f)
+                * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, 0.75f, 0.01f, 10)
+        };
     }
 
     internal static Xui.Core.Canvas.IImage SyntheticCameraImage(int turn = 0)

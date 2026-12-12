@@ -3,6 +3,7 @@ using System.Numerics;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
+using Xui.Core.UI.Input;
 using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
@@ -48,7 +49,66 @@ public sealed class FaceSurfaceView : View
             ? new Size(available.Width, available.Width * 4 / 3)
             : base.MeasureCore(available, context);
 
-    public int YawDegrees { get; set; }
+    public NFloat YawDegrees { get; private set; }
+    public NFloat PitchDegrees { get; private set; }
+    public event Action? SectionClosed;
+    private int dragPointer = -1;
+    private Point lastPoint;
+
+    public void ResetRotation()
+    {
+        EndDrag();
+        YawDegrees = PitchDegrees = 0;
+        InvalidateRender();
+    }
+
+    public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
+    {
+        if (phase != EventPhase.Bubble) return;
+        if (e.Type == PointerEventType.Down && dragPointer == -1 && Surface is not null && CameraImage is null)
+        {
+            dragPointer = e.PointerId;
+            lastPoint = e.State.Position;
+            CapturePointer(dragPointer, PointerGestures.Drag);
+        }
+        else if (e.PointerId == dragPointer)
+        {
+            if ((e.Type is PointerEventType.Move or PointerEventType.Up) && CameraImage is null && Surface is not null)
+                RotateTo(e.State.Position);
+            if (e.Type is PointerEventType.Up or PointerEventType.Cancel) EndDrag();
+            else if (e.Type == PointerEventType.LostCapture) dragPointer = -1;
+        }
+    }
+
+    protected override void OnDeactivate()
+    {
+        EndDrag();
+        base.OnDeactivate();
+    }
+
+    private void EndDrag()
+    {
+        if (dragPointer == -1) return;
+        int pointer = dragPointer;
+        dragPointer = -1;
+        ReleasePointer(pointer);
+    }
+
+    private void RotateTo(Point point)
+    {
+        var delta = point - lastPoint;
+        lastPoint = point;
+        if ((delta.X == 0 && delta.Y == 0) || Frame.Width <= 0 || Frame.Height <= 0) return;
+        YawDegrees = (YawDegrees + 180 * delta.X / Frame.Width) % 360;
+        PitchDegrees = NFloat.Clamp(PitchDegrees + 180 * delta.Y / Frame.Height, -85, 85);
+        if (SectionHeight.HasValue)
+        {
+            SectionHeight = null;
+            SectionClosed?.Invoke();
+        }
+        InvalidateRender();
+    }
+
     public int? SectionHeight { get; set; }
 
     protected override void RenderCore(IContext ctx)
@@ -74,7 +134,8 @@ public sealed class FaceSurfaceView : View
     private void DrawSurface(IContext ctx, FaceSurface face, Rect bounds, Matrix4x4? projection)
     {
         var scale = (float)Math.Min((double)bounds.Width / 220, (double)bounds.Height / 240);
-        var yaw = YawDegrees * MathF.PI / 180;
+        var rotation = Matrix4x4.CreateRotationY((float)YawDegrees * MathF.PI / 180)
+            * Matrix4x4.CreateRotationX((float)PitchDegrees * MathF.PI / 180);
         Point Project(Vector3 p)
         {
             if (projection is { } matrix)
@@ -83,9 +144,9 @@ public sealed class FaceSurfaceView : View
                 return new(bounds.Center.X + bounds.Width * (clip.X / clip.W) / 2,
                     bounds.Center.Y - bounds.Height * (clip.Y / clip.W) / 2);
             }
-            return new(bounds.Center.X + scale * (SectionHeight.HasValue
-                ? p.X : p.X * MathF.Cos(yaw) + p.Z * MathF.Sin(yaw)),
-                bounds.Center.Y - scale * (SectionHeight.HasValue ? p.Z : p.Y));
+            if (SectionHeight.HasValue) return new(bounds.Center.X + scale * p.X, bounds.Center.Y - scale * p.Z);
+            var rotated = Vector3.Transform(p, rotation);
+            return new(bounds.Center.X + scale * rotated.X, bounds.Center.Y - scale * rotated.Y);
         }
 
         ctx.SetStroke(projection.HasValue ? new Color(0xE2E9F19F) : Muted);

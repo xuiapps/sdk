@@ -29,6 +29,7 @@ public sealed class FaceScanExample : Example, INavigationAware
     public FaceScanExample()
     {
         guide = new FaceScanGuide(sequence);
+        preview.SectionClosed += () => status.Text = "Drag the face to rotate.";
         Title = "Face interface scan";
         var rows = new VerticalStack { Margin = 16 };
         rows.Add(Heading("TRUEDEPTH  /  FACE INTERFACE"));
@@ -76,8 +77,7 @@ public sealed class FaceScanExample : Example, INavigationAware
                 }
                 preview.Surface = null;
                 preview.SectionHeight = null;
-                preview.YawDegrees = 0;
-                preview.InvalidateRender();
+                preview.ResetRotation();
                 ResetGuide();
                 guideRow.Add(guide);
                 recentIpd.Clear();
@@ -177,21 +177,14 @@ public sealed class FaceScanExample : Example, INavigationAware
         preview.InvalidateRender();
         guide.InvalidateMeasure();
         guide.InvalidateRender();
-        status.Text = sequence.Prompt;
+        status.Text = $"{sequence.Prompt} Drag the face to rotate.";
         coverage.Text = $"{sequence.Result!.Observations.Count(p => p.HasValue)} measured depth points";
         measurement.Text = frontMeasurement;
         ClearActions();
-        ActionButton("Rotate 30°", () =>
-        {
-            preview.SectionHeight = null;
-            preview.YawDegrees = (preview.YawDegrees + 30) % 360;
-            status.Text = $"Frozen face surface · {preview.YawDegrees}°";
-            preview.InvalidateRender();
-        });
         ActionButton("Move horizontal section", () =>
         {
             preview.SectionHeight = preview.SectionHeight is null or >= 40 ? -40 : preview.SectionHeight + 10;
-            status.Text = $"Horizontal section · {preview.SectionHeight} mm";
+            status.Text = $"Horizontal section · {preview.SectionHeight} mm. Drag to return to 3D.";
             preview.InvalidateRender();
         });
         ActionButton("New scan", Start);
