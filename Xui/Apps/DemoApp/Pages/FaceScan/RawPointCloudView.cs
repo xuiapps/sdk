@@ -10,6 +10,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> captures, Vector3 initialCenter) : View
 {
     private readonly RawDepthShot[] clouds = captures.ToArray();
+    private Vector3[][]? smoothed;
     private Vector3 center = initialCenter;
     private RawDepthShot? live;
     private Matrix4x4 liveRotation = Matrix4x4.Identity;
@@ -47,6 +48,13 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private float PixelsPerMm => (float)Zoom * Math.Min(width / 210f, height / (width > height ? 150f : 210f));
     private float[] depths = [];
     private readonly Matrix4x4[] transforms = Enumerable.Repeat(Matrix4x4.Identity, captures.Count).ToArray();
+
+    public void ShowSmoothed(Vector3[][]? positions)
+    {
+        smoothed = positions;
+        dirty = true;
+        InvalidateRender();
+    }
 
     public void SetAlignment(int index, CloudFit fit)
     {
@@ -120,9 +128,10 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 if (selected >= 0 && selected != i) continue;
                 var shot = live ?? clouds[i];
                 var transform = live is null ? transforms[i] * rotation : liveRotation;
-                for (int j = 0; j < shot.Points.Length; j++)
+                var points = smoothed?[i] ?? shot.Points;
+                for (int j = 0; j < points.Length; j++)
                 {
-                    var point = Vector3.Transform(shot.Points[j] - center, transform);
+                    var point = Vector3.Transform(points[j] - center, transform);
                     int x = (int)MathF.Round(w * .5f + point.X * scale);
                     int y = (int)MathF.Round(h * .5f - point.Y * scale);
                     if ((uint)x >= w || (uint)y >= h) continue;

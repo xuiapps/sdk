@@ -41,13 +41,13 @@ public class RawDepthTest
     [Fact]
     public void PointsInsideEitherEyeAreRetainedWithZeroWeight()
     {
-        var shot = RawDepthPoints.Read(Enumerable.Repeat(.25f, 121 * 5).ToArray(),
-            121, 5, 121, new(121, 5), new(250, 250), new(60, 2), default, [],
+        var shot = RawDepthPoints.Read(Enumerable.Repeat(.25f, 121 * 7).ToArray(),
+            121, 7, 121, new(121, 7), new(250, 250), new(60, 3), default, [],
             Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0));
-        Assert.Equal(605, shot.Points.Length);
+        Assert.Equal(847, shot.Points.Length);
         foreach (int x in new[] { -49, -32, -15, 15, 32, 49 })
-            Assert.Equal(0, shot.Weights[2 * 121 + 60 + x]);
-        Assert.Equal(255, shot.Weights[2 * 121 + 60]);
+            Assert.Equal(0, shot.Weights[3 * 121 + 60 + x]);
+        Assert.Equal(255, shot.Weights[3 * 121 + 60]);
         Assert.Contains(shot.Points, p => Math.Abs(p.X - 32) < 1);
     }
 

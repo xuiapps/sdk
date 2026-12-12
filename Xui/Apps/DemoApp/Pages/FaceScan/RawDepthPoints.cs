@@ -5,7 +5,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 /// <summary>One unaligned snapshot with capture-time geometry in head coordinates (millimeters).</summary>
 public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye,
-    Vector3 camera, CaptureAngle angle)
+    Vector3 camera, CaptureAngle angle, byte[]? support = null)
 {
     public Vector3[] Points { get; } = points;
     public Vector3[] Normals { get; } = normals;
@@ -15,7 +15,8 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
     public Vector3 Center => (LeftEye + RightEye) / 2;
     public Vector3 ToCamera => Vector3.Normalize(Camera - Center);
     public CaptureAngle Angle { get; } = angle;
-    public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera);
+    public byte[] NeighborhoodSupport { get; } = support ?? Enumerable.Repeat(byte.MaxValue, points.Length).ToArray();
+    public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera, support);
 }
 
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
@@ -24,7 +25,7 @@ public static class RawDepthPoints
     private const float HorizontalRadiusMm = 100;
     private const float UpperRadiusMm = 80, LowerRadiusMm = 60;
 
-    public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye, Vector3 camera)
+    public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye, Vector3 camera, byte[]? support = null)
     {
         static float Smooth(float x)
         {
@@ -41,7 +42,7 @@ public static class RawDepthPoints
             if (!float.IsFinite(cosine) || cosine <= 0) continue;
             float elevation = MathF.Asin(Math.Clamp(cosine, 0, 1)) * (180 / MathF.PI);
             float weight = Smooth((eyeDistance - 18) / 2) * Smooth((elevation - 20) / 20);
-            weights[i] = (byte)MathF.Round(255 * weight);
+            weights[i] = (byte)MathF.Round((support?[i] ?? 255) * weight);
         }
         return weights;
     }
@@ -55,6 +56,7 @@ public static class RawDepthPoints
         var grid = ArrayPool<Vector3>.Shared.Rent(columns * rows);
         try
         {
+            var indices = new List<int>();
             var points = new List<Vector3>();
             var normals = new List<Vector3>();
             var pixelScale = referenceSize / new Vector2(width, height);
@@ -82,6 +84,7 @@ public static class RawDepthPoints
                     var fromEyes = head - eyeMidpointMm;
                     fromEyes.Y *= HorizontalRadiusMm / (fromEyes.Y > 0 ? UpperRadiusMm : LowerRadiusMm);
                     if (fromEyes.LengthSquared() > HorizontalRadiusMm * HorizontalRadiusMm) continue;
+                    indices.Add(i);
                     // Estimate the normal in the organized depth frame. Never bridge a depth step.
                     int span = step == 1 ? 2 : 1;
                     var dx = Tangent(p, grid[y * columns + Math.Max(0, x - span)], grid[y * columns + Math.Min(columns - 1, x + span)]);
@@ -97,9 +100,31 @@ public static class RawDepthPoints
                     normals.Add(n);
                 }
             }
-            return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle);
+            // Use only samples retained by the capture crop. Zero is an unobserved cell.
+            var depths = new float[columns * rows];
+            foreach (int i in indices) depths[i] = -grid[i].Z * 1000;
+            var support = new byte[indices.Count];
+            for (int j = 0; j < indices.Count; j++)
+            {
+                int i = indices[j];
+                support[j] = NeighborhoodWeight(depths, columns, rows, i % columns, i / columns);
+            }
+            return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle, support);
         }
         finally { ArrayPool<Vector3>.Shared.Return(grid, clearArray: true); }
+    }
+
+    internal static byte NeighborhoodWeight(float[] depths, int width, int height, int cx, int cy)
+    {
+        float center = depths[cy * width + cx];
+        int missing = 0;
+        for (int y = cy - 3; y <= cy + 3; y++)
+        for (int x = cx - 3; x <= cx + 3; x++)
+        {
+            float depth = (uint)x < width && (uint)y < height ? depths[y * width + x] : 0;
+            if ((depth == 0 || Math.Abs(depth - center) > 5) && ++missing == 8) return 0;
+        }
+        return (byte)MathF.Round(255 * (1 - missing / 8f));
     }
 
     internal static Vector3 Deproject(int x, int y, float z, Vector2 pixelScale, Vector2 focal,

@@ -95,9 +95,14 @@ public class PointCloudAlignmentTest
         var selections = new List<int>();
         var selector = new ScanSelection(shots, i => { selections.Add(i); view.SelectCloud(i); });
         layout.Add(selector);
+        var slider = new SmoothingSlider(radius => view.ShowSmoothed(
+            shots.Select(shot => CloudSmoothing.Apply(shot, radius)).ToArray()));
+        layout.Add(slider);
+        view.ShowSmoothed(shots.Select(shot => CloudSmoothing.Apply(shot, (float)slider.Value)).ToArray());
+
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 356), Content = layout };
-        var doc = new SVGDocument { Content = window.RootView, Size = (320, 356), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 406), Content = layout };
+        var doc = new SVGDocument { Content = window.RootView, Size = (320, 406), FontUris = Xui.Core.Fonts.Inter.URIs };
         doc.ToSVG();
         void Touch(TouchPhase phase, Point position)
         {
@@ -121,6 +126,21 @@ public class PointCloudAlignmentTest
         TapRow(0);
         Assert.Equal(new[] { 2, -1, 0 }, selections);
         Assert.Equal(18, (double)view.Yaw, 3);
+        Assert.Equal(2, (double)slider.Value);
+        void SetRadius(double fraction)
+        {
+            var position = slider.LocalToGlobal(new(slider.Frame.Left + 12 +
+                (slider.Frame.Width - 24) * (float)fraction, slider.Frame.Center.Y));
+            Touch(TouchPhase.Start, position);
+            Touch(TouchPhase.End, position);
+        }
+        SetRadius(1);
+        Assert.Equal(8, (double)slider.Value);
+        TapRow(3);
+        Assert.Equal(8, (double)slider.Value);
+        SetRadius(0);
+        Assert.Equal(0, (double)slider.Value);
+        SetRadius(.25);
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthAlignment.png"));
         doc.WritePng(png);
     }

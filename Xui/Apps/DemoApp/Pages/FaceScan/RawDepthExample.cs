@@ -27,7 +27,8 @@ public sealed class RawDepthExample : Example, INavigationAware
     private string ScanPath => Path.Combine(scanDir, "previous.xuiscan");
     private bool capturing, busy;
     private RawPointCloudView? viewer;
-    private CancellationTokenSource? alignment;
+    private CancellationTokenSource? alignment, smoothing;
+    private SmoothingSlider? smoothingSlider;
     private bool spaceDown, reviewAfterShot;
     private RawDepthCapture? capture;
 
@@ -227,7 +228,11 @@ public sealed class RawDepthExample : Example, INavigationAware
             count.Text = index < 0 ? $"Reference · Scan {reference + 1} · {total:N0} points" :
                 $"Scan {index + 1} · {shots[index].Points.Length:N0} points · dark gray 0 to white 1";
         }
-        controls.Content = new ScanSelection(shots, Select);
+        var selection = new ScanSelection(shots, Select);
+        smoothingSlider = new(radius => Smooth(shots, radius));
+        selection.Add(smoothingSlider);
+        controls.Content = selection;
+        Smooth(shots, CloudSmoothing.DefaultRadiusMm);
         Select(-1);
         ActionButton("Save Scan", () => _ = SaveAsync());
         ActionButton("Next", () => status.Text = "VR headset geometry · planned");
@@ -238,6 +243,37 @@ public sealed class RawDepthExample : Example, INavigationAware
             _ = FitClouds(shots, reference, alignment.Token);
         }
         else status.Text = "Drag to rotate · pinch to zoom";
+    }
+
+    private void Smooth(RawDepthShot[] shots, float radius)
+    {
+        smoothing?.Cancel();
+        smoothing?.Dispose();
+        smoothing = null;
+        if (smoothingSlider is null) return;
+        smoothingSlider.Updating = radius != 0;
+        smoothingSlider.InvalidateRender();
+        if (radius == 0) { viewer?.ShowSmoothed(null); return; }
+        smoothing = new();
+        _ = SmoothAsync(shots, radius, smoothing.Token);
+    }
+
+    private async Task SmoothAsync(RawDepthShot[] shots, float radius, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(80, token).ConfigureAwait(false);
+            var positions = await Task.Run(() => shots.Select(s => CloudSmoothing.Apply(s, radius, token)).ToArray(), token)
+                .ConfigureAwait(false);
+            DispatchQueue.MainQueue.DispatchAsync(() =>
+            {
+                if (token.IsCancellationRequested || smoothingSlider is null) return;
+                viewer?.ShowSmoothed(positions);
+                smoothingSlider.Updating = false;
+                smoothingSlider.InvalidateRender();
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     private async Task FitClouds(RawDepthShot[] clouds, int reference, CancellationToken token)
@@ -304,6 +340,9 @@ public sealed class RawDepthExample : Example, INavigationAware
         if (change.Phase == NavigationPhase.WillDisappear) Stop();
         if (change.Phase == NavigationPhase.Disappeared)
         {
+            smoothing?.Cancel();
+            smoothing?.Dispose();
+            smoothing = null;
             alignment?.Cancel();
             alignment?.Dispose();
             alignment = null;
@@ -311,6 +350,7 @@ public sealed class RawDepthExample : Example, INavigationAware
             if (finished)
             {
                 controls.Content = null;
+                smoothingSlider = null;
                 viewer = null;
                 actions.Clear();
                 stage.Content = null;
