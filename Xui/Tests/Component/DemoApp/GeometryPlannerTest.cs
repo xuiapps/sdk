@@ -115,14 +115,55 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void TempleDistancesAreMeasuredIn3DAndForeheadHeightsAreMeasuredVertically()
+    {
+        var points = new List<Vector3>();
+        for (int x = -86; x <= 86; x += 2)
+        {
+            float z = 15 - Math.Max(0, Math.Abs(x) - 52) * 1.5f;
+            points.Add(new(x, -.25f, z));
+            points.Add(new(x, .25f, z));
+        }
+        foreach (var eye in new[] { Left, Right })
+        for (int y = 2; y <= (eye == Left ? 80 : 54); y += 2)
+        {
+            points.Add(eye + new Vector3(-.25f, y, 15 + y / 2f));
+            points.Add(eye + new Vector3(.25f, y, 15 + y / 2f));
+        }
+        FaceGeometryPlan Build(IEnumerable<Vector3> samples) =>
+            FaceGeometryPlan.Build(Left, Right, [samples.ToArray()], [Matrix4x4.Identity]);
+        var plan = Build(points);
+        Assert.Equal(4, plan.TempleLandmarks.Length);
+        for (int i = 0; i < 4; i += 2)
+        {
+            var first = plan.TempleLandmarks[i];
+            var second = plan.TempleLandmarks[i + 1];
+            Assert.Equal(25f, Vector3.Distance(i == 0 ? Left : Right, first), 3);
+            Assert.Equal(52f, Math.Abs(first.X), 3);
+            Assert.Equal(30f, Vector3.Distance(first, second), 3);
+            Assert.True(second.Z < first.Z && Math.Abs(second.X) > Math.Abs(first.X));
+            Assert.Equal(15 - (Math.Abs(second.X) - 52) * 1.5f, second.Z, 3);
+        }
+        Assert.Equal(new Vector3[] { new(-32,30,30), new(-32,70,50), new(32,30,30), new(32,54,42) },
+            plan.ForeheadLandmarks);
+        var gaps = Build(points.Where(p => Math.Abs(p.X) is < 50 or > 54 && p.Y != 46));
+        Assert.Empty(gaps.TempleLandmarks);
+        Assert.Equal(new float[] { 30, 44, 30, 44 }, gaps.ForeheadLandmarks.Select(p => p.Y));
+    }
+
+    [Fact]
     public void PlannerRendersEyeSectionsAndRidgeDuringRotation()
     {
-        var points = OffsetBridge();
+        var points = OffsetBridge().Select(p =>
+            p with { Z = p.Z - 2.8f * Math.Max(0, Math.Abs(p.X) - 48) }).ToArray();
         var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
         var page = new GeometryPlannerExample(cloud);
-        page.Show(FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]));
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        Assert.Equal(4, plan.TempleLandmarks.Length);
+        Assert.Equal(4, plan.ForeheadLandmarks.Length);
+        page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = page, BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };

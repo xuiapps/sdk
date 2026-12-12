@@ -14,6 +14,8 @@ public sealed class FaceGeometryPlan
     public Vector3[][] LeftSection { get; private set; } = [];
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
+    public Vector3[] TempleLandmarks { get; private set; } = [];
+    public Vector3[] ForeheadLandmarks { get; private set; } = [];
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }
@@ -63,6 +65,8 @@ public sealed class FaceGeometryPlan
         plan.LeftSection = Sections(left, (y, z) => new(-half, y, z));
         plan.RightSection = Sections(right, (y, z) => new(half, y, z));
         plan.EyeLevel = Sections(horizontal, (x, z) => new(x, 0, z));
+        plan.TempleLandmarks = [.. TemplePoints(plan.EyeLevel, -half), .. TemplePoints(plan.EyeLevel, half)];
+        plan.ForeheadLandmarks = [.. ForeheadPoints(plan.LeftSection), .. ForeheadPoints(plan.RightSection)];
         plan.Trace(nose);
         return plan;
     }
@@ -101,6 +105,55 @@ public sealed class FaceGeometryPlan
         }
         if (run.Count > 0) runs.Add(run.ToArray());
         return runs.ToArray();
+    }
+
+    // Walk outward in each eye's horizontal section. Each target is a 3D distance
+    // from its own landmark, so a receding temple can reach it with little lateral travel.
+    private static IEnumerable<Vector3> TemplePoints(Vector3[][] runs, float eyeX)
+    {
+        int direction = Math.Sign(eyeX);
+        var origin = new Vector3(eyeX, 0, 0);
+        float radius = 25;
+        foreach (var run in direction > 0 ? runs.AsEnumerable() : runs.Reverse())
+        {
+            for (int i = 1; i < run.Length; i++)
+            {
+                int j = direction > 0 ? i : run.Length - 1 - i;
+                var a = run[j - direction];
+                var b = run[j];
+                if (direction * (b.X - origin.X) < 0) continue;
+
+                // Exit intersection of this measured segment with the target sphere.
+                var d = b - a;
+                var offset = a - origin;
+                float length2 = d.LengthSquared();
+                float dot = Vector3.Dot(offset, d);
+                float disc = dot * dot - length2 * (offset.LengthSquared() - radius * radius);
+                if (disc < 0) continue;
+                float t = (MathF.Sqrt(disc) - dot) / length2;
+                if (t is < 0 or > 1) continue;
+                var point = a + t * d;
+                if (direction * (point.X - origin.X) < 0) continue;
+                yield return point;
+                if (radius == 30) yield break;
+                origin = point;
+                radius = 30;
+            }
+        }
+    }
+
+    private static IEnumerable<Vector3> ForeheadPoints(Vector3[][] runs)
+    {
+        // Section samples are on a 2 mm grid in the eye frame, including +30 and +70.
+        foreach (var run in runs)
+        {
+            int first = Array.FindIndex(run, p => p.Y == 30);
+            if (first < 0) continue;
+            yield return run[first];
+            int last = Math.Min(first + (int)(40 / Step), run.Length - 1);
+            if (last > first) yield return run[last];
+            yield break;
+        }
     }
 
     private void Trace(Dictionary<(int X, int Y), List<float>> bins)

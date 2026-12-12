@@ -19,7 +19,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         cloud[FlexBox.Grow] = 1;
         cloud[FlexBox.Basis] = 0;
         layout.Add(cloud);
-        layout.Add(Text("Blue · vertical eye sections     Green · eye level", 14));
+        layout.Add(Text("Green · 25 mm from eye, then 30 mm toward temple", 14));
+        layout.Add(Text("Blue · 30 mm above eye, then up to 40 mm higher", 14));
         layout.Add(Text("Amber dot · tip     Ring · closest to eye midpoint", 14));
         layout.Add(tip);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
