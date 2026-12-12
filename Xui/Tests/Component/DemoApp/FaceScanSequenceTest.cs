@@ -70,9 +70,12 @@ public class FaceScanSequenceTest
         Assert.Equal(3, scan.Photos.Count);
     }
 
-    [Fact]
-    public void OnlyTheMarkedPoseRegionTimesTheShutterAndItsOwnShotWins()
+    [Theory]
+    [InlineData(DominoMask.Region.Nose)]
+    [InlineData(DominoMask.Region.Coverage)]
+    public void OnlyTheMarkedPoseRegionTimesTheShutterAndItsOwnShotWins(DominoMask.Region additionalRegion)
     {
+        face.Regions[3] = additionalRegion;
         Vector3?[] samples = [new(-30, 0, 4), null, null, new(0, -30, 40)];
         Observe(0, 6, observations: samples);
         Assert.Empty(scan.Photos);
