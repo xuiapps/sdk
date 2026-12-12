@@ -26,7 +26,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal string? Error { get; private set; }
     internal (int Width, int Height) Resolution { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
-    internal FaceSurface? Markers { get; private set; }
+    internal RawDepthShot? Preview { get; private set; }
 
     internal void Start()
     {
@@ -39,7 +39,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         CloseSession();
         index = i;
         lastDepth = lastFrame = lastPreview = -1;
-        Markers = null;
+        Preview = null;
         Angle = null;
         Resolution = default;
         session = new ARSession { Delegate = this };
@@ -60,7 +60,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         else if (index != bestIndex) RunFormat(bestIndex);
     }
 
-    internal bool Update(FaceCameraPreview preview, bool requested, out RawDepthShot? shot)
+    internal bool Update(bool requested, out RawDepthShot? shot)
     {
         shot = null;
         if (Probing && probeClock.Elapsed.TotalSeconds >= 4) { NextFormat(); return false; }
@@ -87,17 +87,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
                         -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
             }
-            bool refresh = frame.Timestamp - lastPreview >= 1.0 / 24;
-            if (refresh)
-            {
-                lastPreview = frame.Timestamp;
-                preview.Update(frame);
-                Markers = face is null ? null : new FaceSurface([], [], [],
-                    FaceCapture.Eye(face.LeftEyeTransform), FaceCapture.Eye(face.RightEyeTransform))
-                    { FaceToClip = FaceCapture.FaceToClip(camera, headPose) };
-            }
+            if (Angle is null) Preview = null;
             using var depth = frame.CapturedDepthData;
-            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return refresh;
+            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return Angle is null;
             lastDepth = frame.CapturedDepthDataTimestamp;
             using var map = depth.DepthDataMap;
             Resolution = ((int)map.Width, (int)map.Height);
@@ -108,17 +100,16 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 NextFormat();
                 return true;
             }
-            if (requested && Angle is CaptureAngle angle)
-            {
-                if (ReadPoints(depth, camera, cameraToHead, left, right) is { } points)
-                    shot = new(points, (left + right) / 2, Vector3.Normalize(direction), angle);
-            }
-            return refresh || shot is not null;
+            if (Angle is not CaptureAngle angle || !requested && frame.Timestamp - lastPreview < .1) return false;
+            lastPreview = frame.Timestamp;
+            Preview = ReadPoints(depth, camera, cameraToHead, left, right, angle, requested ? 1 : 3);
+            if (requested) shot = Preview;
+            return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
 
-    private static unsafe Vector3[]? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right)
+    private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, int step)
     {
         using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
         using var map = metric.DepthDataMap;
@@ -135,7 +126,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             var correction = table is null ? default : new ReadOnlySpan<float>((void*)table.Bytes, (int)table.Length / sizeof(float));
             return RawDepthPoints.Read(values, (int)map.Width, (int)map.Height, stride,
                 new((float)size.Width, (float)size.Height), new(k.M11, k.M22), new(k.M13, k.M23),
-                new((float)lens.X, (float)lens.Y), correction, cameraToHead, left, right);
+                new((float)lens.X, (float)lens.Y), correction, cameraToHead, left, right, angle, step);
         }
         finally { map.Unlock(CVPixelBufferLock.ReadOnly); }
     }

@@ -1,46 +1,122 @@
 using System.Numerics;
+using System.Buffers;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
+
+/// <summary>One unaligned snapshot with capture-time geometry in head coordinates (millimeters).</summary>
+public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye,
+    Vector3 camera, CaptureAngle angle)
+{
+    public Vector3[] Points { get; } = points;
+    public Vector3[] Normals { get; } = normals;
+    public Vector3 LeftEye { get; } = leftEye;
+    public Vector3 RightEye { get; } = rightEye;
+    public Vector3 Camera { get; } = camera;
+    public Vector3 Center => (LeftEye + RightEye) / 2;
+    public Vector3 ToCamera => Vector3.Normalize(Camera - Center);
+    public CaptureAngle Angle { get; } = angle;
+    public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera);
+
+    public Vector3[] AlignmentPoints() => Points.Where((_, i) => Weights[i] >= 204).ToArray();
+}
 
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
 public static class RawDepthPoints
 {
     private const float HorizontalRadiusMm = 100;
-    private const float UpperRadiusMm = 80, LowerRadiusMm = 60, EyeRadiusMm = 18;
+    private const float UpperRadiusMm = 80, LowerRadiusMm = 60;
 
-    public static Vector3[] Read(ReadOnlySpan<float> depth, int width, int height, int stride,
+    public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye, Vector3 camera)
+    {
+        static float Smooth(float x)
+        {
+            x = Math.Clamp(x, 0, 1);
+            return x * x * (3 - 2 * x);
+        }
+        var weights = new byte[points.Length];
+        for (int i = 0; i < points.Length; i++)
+        {
+            float eyeDistance = MathF.Sqrt(Math.Min(Vector3.DistanceSquared(points[i], leftEye),
+                Vector3.DistanceSquared(points[i], rightEye)));
+            var toCamera = Vector3.Normalize(camera - points[i]);
+            float cosine = Vector3.Dot(normals[i], toCamera);
+            if (!float.IsFinite(cosine) || cosine <= 0) continue;
+            float elevation = MathF.Asin(Math.Clamp(cosine, 0, 1)) * (180 / MathF.PI);
+            float weight = Smooth((eyeDistance - 18) / 2) * Smooth((elevation - 60) / 10);
+            weights[i] = (byte)MathF.Round(255 * weight);
+        }
+        return weights;
+    }
+
+    public static RawDepthShot Read(ReadOnlySpan<float> depth, int width, int height, int stride,
         Vector2 referenceSize, Vector2 focal, Vector2 principal, Vector2 distortionCenter,
-        ReadOnlySpan<float> inverseDistortion, Matrix4x4 cameraToHead, Vector3 leftEyeMm, Vector3 rightEyeMm)
+        ReadOnlySpan<float> inverseDistortion, Matrix4x4 cameraToHead, Vector3 leftEyeMm, Vector3 rightEyeMm, CaptureAngle angle = default, int step = 1)
     {
         var eyeMidpointMm = (leftEyeMm + rightEyeMm) / 2;
-        var points = new List<Vector3>();
-        var pixelScale = referenceSize / new Vector2(width, height);
-        float maxRadius = Vector2.Max(distortionCenter, referenceSize - distortionCenter).Length();
-        for (int y = 0; y < height; y++)
+        int columns = (width + step - 1) / step, rows = (height + step - 1) / step;
+        var grid = ArrayPool<Vector3>.Shared.Rent(columns * rows);
+        try
         {
-            for (int x = 0; x < width; x++)
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var pixelScale = referenceSize / new Vector2(width, height);
+            float maxRadius = Vector2.Max(distortionCenter, referenceSize - distortionCenter).Length();
+            for (int y = 0; y < height; y += step)
             {
-                float z = depth[y * stride + x];
-                if (!float.IsFinite(z) || z <= 0) continue;
-                var pixel = new Vector2(x, y) * pixelScale;
-                // Map each distorted source pixel to a rectilinear ray before unprojection.
-                if (inverseDistortion.Length > 0 && maxRadius > 0)
+                for (int x = 0; x < width; x += step)
                 {
-                    var offset = pixel - distortionCenter;
-                    float index = Math.Min(1, offset.Length() / maxRadius) * (inverseDistortion.Length - 1);
-                    int lower = (int)index, upper = Math.Min(lower + 1, inverseDistortion.Length - 1);
-                    pixel += offset * float.Lerp(inverseDistortion[lower], inverseDistortion[upper], index - lower);
+                    float z = depth[y * stride + x];
+                    int indexInGrid = y / step * columns + x / step;
+                    grid[indexInGrid] = default;
+                    if (!float.IsFinite(z) || z <= 0) continue;
+                    var pixel = new Vector2(x, y) * pixelScale;
+                    // Map each distorted source pixel to a rectilinear ray before unprojection.
+                    if (inverseDistortion.Length > 0 && maxRadius > 0)
+                    {
+                        var offset = pixel - distortionCenter;
+                        float index = Math.Min(1, offset.Length() / maxRadius) * (inverseDistortion.Length - 1);
+                        int lower = (int)index, upper = Math.Min(lower + 1, inverseDistortion.Length - 1);
+                        pixel += offset * float.Lerp(inverseDistortion[lower], inverseDistortion[upper], index - lower);
+                    }
+                    var ray = (pixel - principal) / focal;
+                    grid[indexInGrid] = new Vector3(ray.X * z, -ray.Y * z, -z);
                 }
-                var ray = (pixel - principal) / focal;
-                var head = Vector3.Transform(new Vector3(ray.X * z, -ray.Y * z, -z), cameraToHead) * 1000;
-                var fromEyes = head - eyeMidpointMm;
-                fromEyes.Y *= HorizontalRadiusMm / (fromEyes.Y > 0 ? UpperRadiusMm : LowerRadiusMm);
-                if (fromEyes.LengthSquared() <= HorizontalRadiusMm * HorizontalRadiusMm &&
-                    Vector3.DistanceSquared(head, leftEyeMm) > EyeRadiusMm * EyeRadiusMm &&
-                    Vector3.DistanceSquared(head, rightEyeMm) > EyeRadiusMm * EyeRadiusMm)
-                    points.Add(head);
             }
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < columns; x++)
+                {
+                    int i = y * columns + x;
+                    var p = grid[i];
+                    if (p.Z == 0) continue;
+                    var head = Vector3.Transform(p, cameraToHead) * 1000;
+                    var fromEyes = head - eyeMidpointMm;
+                    fromEyes.Y *= HorizontalRadiusMm / (fromEyes.Y > 0 ? UpperRadiusMm : LowerRadiusMm);
+                    if (fromEyes.LengthSquared() > HorizontalRadiusMm * HorizontalRadiusMm) continue;
+                    // Estimate the normal in the organized depth frame. Never bridge a depth step.
+                    int span = step == 1 ? 2 : 1;
+                    var dx = Tangent(p, grid[y * columns + Math.Max(0, x - span)], grid[y * columns + Math.Min(columns - 1, x + span)]);
+                    var dy = Tangent(p, grid[Math.Max(0, y - span) * columns + x], grid[Math.Min(rows - 1, y + span) * columns + x]);
+                    var n = Vector3.Cross(dy, dx);
+                    if (n.LengthSquared() > 1e-20f)
+                    {
+                        if (Vector3.Dot(n, -p) < 0) n = -n;
+                        n = Vector3.Normalize(Vector3.TransformNormal(n, cameraToHead));
+                    }
+                    else n = default;
+                    points.Add(head);
+                    normals.Add(n);
+                }
+            }
+            return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle);
         }
-        return points.ToArray();
+        finally { ArrayPool<Vector3>.Shared.Return(grid, clearArray: true); }
+    }
+
+    private static Vector3 Tangent(Vector3 center, Vector3 before, Vector3 after)
+    {
+        if (before.Z == 0 || Math.Abs(before.Z - center.Z) > .005f) before = center;
+        if (after.Z == 0 || Math.Abs(after.Z - center.Z) > .005f) after = center;
+        return after - before;
     }
 }

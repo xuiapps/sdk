@@ -1,0 +1,90 @@
+using System.Numerics;
+using Xui.Apps.DemoApp.Pages.FaceScan;
+using Xui.Runtime.Software;
+using Xui.Runtime.Software.Actual;
+
+namespace Xui.Tests.DemoApp.Example;
+
+public class WeightInspectionTest
+{
+    [Theory]
+    [InlineData(18, 90, 0)]
+    [InlineData(20, 70, 255)]
+    [InlineData(20, 60, 0)]
+    [InlineData(19, 65, 64)]
+    [InlineData(18.5, 62.5, 6)]
+    public void EyeAndIncidenceUseMultipliedSmoothstepRamps(float distance, float degrees, int expected)
+    {
+        float a = degrees * MathF.PI / 180;
+        var normal = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+        var weights = RawDepthPoints.Weights([default], [normal], new(distance, 0, 0), new(-50, 0, 0), new(0, 0, 250));
+        Assert.InRange((int)weights[0], Math.Max(0, expected - 1), Math.Min(255, expected + 1));
+    }
+
+    internal static RawDepthShot SyntheticShot()
+    {
+        const int w = 151, h = 131;
+        var depth = new float[w * h];
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            float u = x - 75, v = 65 - y;
+            float oval = 1 - u * u / 4900 - v * v / 4225;
+            if (oval <= 0) continue;
+            float ridge = 22 * MathF.Exp(-u * u / 80 - v * v / 440);
+            float eye = 10 * MathF.Exp(-MathF.Pow(Math.Abs(u) - 32, 2) / 75 - v * v / 40);
+            depth[y * w + x] = .25f - (15 * MathF.Sqrt(oval) + ridge - eye) / 1000;
+        }
+        return RawDepthPoints.Read(depth, w, h, w, new(w, h), new(250, 250), new(75, 65), default, [],
+            Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0));
+    }
+
+    [Fact]
+    public void RegistrationUsesOnlyHighWeightSupportOnBothClouds()
+    {
+        var anchor = SyntheticShot();
+        var delta = new Vector3(1, -2, 1);
+        var moved = anchor.Points.Select((p, i) => p + delta + (anchor.Weights[i] == 0 ? new Vector3(0, 0, 8) : default)).ToArray();
+        var side = new RawDepthShot(moved, anchor.Normals, anchor.LeftEye + delta, anchor.RightEye + delta, anchor.Camera + delta, anchor.Angle);
+        var support = anchor.AlignmentPoints();
+        Assert.InRange(support.Length, 40, anchor.Points.Length - 1);
+        var fit = new PointCloudAlignment(support, anchor.Center, anchor.ToCamera).Align(side.AlignmentPoints());
+        Assert.True(fit.Accepted);
+        float mean = support.Average(p => Vector3.Distance(Vector3.Transform(p + delta - anchor.Center, fit.At(1)) + anchor.Center, p));
+        Assert.InRange(mean, 0, 1);
+    }
+
+    [Fact]
+    public void SavedScanRoundTripsCaptureGeometryAndReopensWithIdenticalWeights()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xuiscan");
+        try
+        {
+            var shot = SyntheticShot();
+            RawScanFile.Save(path, [shot, shot]);
+            var loaded = RawScanFile.Load(path);
+            Assert.Equal(2, loaded.Length);
+            Assert.Equal(shot.Points, loaded[1].Points);
+            Assert.Equal(shot.Normals, loaded[1].Normals);
+            Assert.Equal(shot.Weights, loaded[1].Weights);
+            Assert.Equal(shot.Camera, loaded[1].Camera);
+            RawScanFile.Save(path, [shot]);
+            Assert.Single(RawScanFile.Load(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SingleCloudInspectionRendersWeightsOnLandscapeCanvas()
+    {
+        var shot = SyntheticShot();
+        Assert.Contains((byte)0, shot.Weights);
+        Assert.Contains((byte)255, shot.Weights);
+        Assert.Contains(shot.Weights, w => w is > 80 and < 175);
+        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot.Points], shot.Center);
+        view.SelectCloud(0, shot.Weights);
+        var doc = new SVGDocument { Content = view, Size = (384, 216), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthWeights.png"));
+        doc.WritePng(png);
+    }
+}

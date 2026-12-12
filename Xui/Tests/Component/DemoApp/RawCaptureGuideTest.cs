@@ -3,20 +3,21 @@ using System.Xml.Linq;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 using Xui.Core.UI;
 using Xui.Runtime.Software;
+using Xui.Runtime.Software.Actual;
 
 namespace Xui.Tests.DemoApp.Example;
 
 public class RawCaptureGuideTest
 {
     private static RawDepthShot Shot(float yaw, float pitch = 0) =>
-        new([Vector3.One], default, Vector3.UnitZ, new(yaw, pitch));
+        new([Vector3.One], [Vector3.UnitZ], new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), new(yaw, pitch));
 
     [Fact]
     public void OptionalTargetsAndTwelveShotLimitUseActualTwoAxisPose()
     {
         var set = new RawCaptureSet();
         Assert.Equal(-1, set.ReferenceIndex);
-        Assert.False(set.Add(Shot(0) with { Points = [] }));
+        Assert.False(set.Add(new([], [], default, default, Vector3.UnitZ, default)));
         Assert.True(set.Add(Shot(28, 16)));
         Assert.False(set.HasTarget(30));
         Assert.True(set.Add(Shot(-34)));
@@ -40,11 +41,13 @@ public class RawCaptureGuideTest
         set.Add(Shot(2));
         set.Add(Shot(49, 18));
         var guide = new RawCaptureGuide(set) { Current = new(25, -7) };
-        var camera = new FaceSurfaceView { CameraImage = FaceSurfaceTest.SyntheticCameraImage(),
-            Surface = FaceSurfaceTest.SyntheticSurface() with { Mesh = [], Indices = [], Observations = [] }, ShowHeadOrigin = true };
+        Assert.InRange(new CaptureAngle(30, 0).OnDisk().X, .85f, .86f);
+        Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
+        var camera = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [Array.Empty<Vector3>()], default) { MinimumHeight = 250 };
+        camera.ShowLive(WeightInspectionTest.SyntheticShot());
         var content = new VerticalStack();
         content.Add(camera); content.Add(guide);
-        var doc = new SVGDocument { Content = content, Size = (300, 566), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var doc = new SVGDocument { Content = content, Size = (300, 436), FontUris = Xui.Core.Fonts.Inter.URIs };
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");
         Assert.Equal(3, paths.Count(p => (string?)p.Attribute("fill") == "#32FF48"));

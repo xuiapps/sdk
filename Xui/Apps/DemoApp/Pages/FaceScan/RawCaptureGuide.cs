@@ -24,16 +24,14 @@ public readonly record struct CaptureAngle(float Yaw, float Pitch)
         return MathF.Atan2(Vector3.Cross(Direction, target).Length(), Vector3.Dot(Direction, target)) * 180 / MathF.PI;
     }
 
-    // Azimuthal equidistant disk. The rim represents a 90° turn from straight ahead.
+    // Azimuthal equidistant disk. The rim represents a 35° turn from straight ahead.
     public Vector2 OnDisk()
     {
         var d = Direction;
         var radial = new Vector2(d.X, -d.Y);
-        return radial.LengthSquared() < 1e-10f ? default : Vector2.Normalize(radial) * (DistanceFrom(0) / 90);
+        return radial.LengthSquared() < 1e-10f ? default : Vector2.Normalize(radial) * Math.Min(1, DistanceFrom(0) / 35);
     }
 }
-
-public sealed record RawDepthShot(Vector3[] Points, Vector3 Center, Vector3 ToCamera, CaptureAngle Angle);
 
 public sealed class RawCaptureSet
 {
@@ -57,7 +55,7 @@ public sealed class RawCaptureGuide(RawCaptureSet set) : View
 {
     private static readonly int[] Recommended = [-30, 0, 30];
     public CaptureAngle? Current { get; set; }
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(220, 166);
+    protected override Size MeasureCore(Size available, IMeasureContext context) => new(240, 186);
 
     protected override void RenderCore(IContext ctx)
     {

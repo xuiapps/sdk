@@ -7,12 +7,12 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class CloudAlignmentSlider(int index, string title, CloudFit fit, Action<float> changed) : View
+public sealed class CloudAlignmentSlider(int index, string title, CloudFit fit, Action<float> changed, float initial = 1) : View
 {
     private int pointer = -1;
     private Point startPosition;
     private bool dragging;
-    public NFloat Value { get; private set; } = fit.Accepted ? 1 : 0;
+    public NFloat Value { get; private set; } = fit.Accepted ? initial : 0;
     private NFloat TrackWidth => NFloat.Max(1, Frame.Width - 24);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(140, 50);
