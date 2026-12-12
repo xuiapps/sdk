@@ -34,8 +34,10 @@ public class FaceScanSequenceTest
         }
     }
 
-    [Fact]
-    public void CaptureOnlyOrderedSteadyDepthShotsAndMergeTheirSamples()
+    [Theory]
+    [InlineData(-30)]
+    [InlineData(30)]
+    public void FrontThenEitherSideRequiresSeparateSteadyDepthShots(int firstSide)
     {
         Observe(30, 5);
         Observe(0, 5, depth: false);
@@ -48,11 +50,16 @@ public class FaceScanSequenceTest
         Assert.Empty(scan.Photos);
         Observe(0, 5);
         Assert.Single(scan.Photos);
-        Observe(30, 6);
+        Observe(-firstSide, 3);
+        Observe(firstSide, 2);
         Assert.Single(scan.Photos);
-        Observe(-30, 5);
+        Observe(firstSide, 4);
         Assert.Equal(2, scan.Photos.Count);
-        Observe(30, 5);
+        Assert.True(scan.HasShot(firstSide));
+        Assert.False(scan.HasShot(-firstSide));
+        Observe(firstSide, 6);
+        Assert.Equal(2, scan.Photos.Count);
+        Observe(-firstSide, 5);
         Assert.True(scan.Complete);
         Assert.Equal(3, scan.Photos.Distinct().Count());
         Assert.Equal(new Vector3?[] { face.Mesh[0], face.Mesh[1], face.Mesh[2], null }, scan.Result!.Observations);
@@ -85,11 +92,12 @@ public class FaceScanSequenceTest
     [InlineData(0, 0)]
     [InlineData(1, -30)]
     [InlineData(2, 30)]
+    [InlineData(2, -30)]
     [InlineData(3, 30)]
     public void DrawGuideBelowPortraitWithLiveRingAndCompletedTicks(int shots, int yaw)
     {
         if (shots >= 1) Observe(0, 5);
-        if (shots >= 2) Observe(-30, 5);
+        if (shots >= 2) Observe(-yaw, 5);
         if (shots >= 3) Observe(30, 5);
         Observe(yaw);
         var view = new VerticalStack();
@@ -111,6 +119,12 @@ public class FaceScanSequenceTest
         Assert.Equal(shots, paths.Count(e => (string?)e.Attribute("fill") == "#17814D"));
         Assert.Equal(3 - shots, paths.Count(e => (string?)e.Attribute("fill") == "#727B8D"));
         Assert.Equal(shots, paths.Count(e => (string?)e.Attribute("stroke") == "#FFFFFF"));
+        if (shots == 2)
+        {
+            var sideX = yaw < 0 ? 147 : 93;
+            Assert.Contains(paths, e => (string?)e.Attribute("fill") == "#17814D" &&
+                ((string?)e.Attribute("d"))!.StartsWith($"M {sideX + 8} 364 "));
+        }
         var rings = paths.Where(e => (string?)e.Attribute("stroke") == "#5266DE");
         if (shots == 3) Assert.Empty(rings);
         else
@@ -121,6 +135,6 @@ public class FaceScanSequenceTest
             Assert.StartsWith($"M {x + 13} {y} ", (string?)ring.Attribute("d"));
         }
         Assert.Equal(shots == 3 ? 3 : 1, svg.Descendants().Count(e => e.Name.LocalName == "use"));
-        svg.Save(Path.Combine(AppContext.BaseDirectory, $"FaceGuide{shots}.svg"));
+        svg.Save(Path.Combine(AppContext.BaseDirectory, $"FaceGuide{shots}{(shots == 2 && yaw < 0 ? "RightFirst" : "")}.svg"));
     }
 }

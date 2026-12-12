@@ -3,23 +3,25 @@ using Xui.Core.Canvas;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-/// <summary>Collects one synchronized photo and depth frame per pose, in front/left/right order.</summary>
+/// <summary>Collects one synchronized photo and depth frame per pose, with the frontal pose first.</summary>
 public sealed class FaceScanSequence
 {
-    private static readonly int[] Targets = [0, -30, 30];
+    private readonly HashSet<int> capturedAngles = [];
+    private int? holdAngle;
+    public bool HasShot(int degrees) => capturedAngles.Contains(degrees);
     private readonly List<IImage> photos = new(3);
     private Guid? anchor;
     private double? holdStart;
     private double lastFrame;
     public IReadOnlyList<IImage> Photos => photos;
-    public bool Complete => photos.Count == Targets.Length;
+    public bool Complete => photos.Count == 3;
     public float? YawDegrees { get; private set; }
     public FaceSurface? Result { get; private set; }
     public string Prompt => photos.Count switch
     {
         0 => "Look straight at the camera and hold still.",
-        1 => "Turn your head 30° to your left and hold.",
-        2 => "Turn your head 30° to your right and hold.",
+        1 => "Turn 30° to either side and hold.",
+        2 => HasShot(-30) ? "Turn 30° to your right and hold." : "Turn 30° to your left and hold.",
         _ => "Three shots captured · camera off."
     };
 
@@ -46,7 +48,10 @@ public sealed class FaceScanSequence
         YawDegrees = yaw;
         if (time - lastFrame > 0.25 || time <= lastFrame) holdStart = null;
         lastFrame = time;
-        if (Math.Abs(yaw - Targets[photos.Count]) > 5 || Math.Abs(pitch) > 12)
+        int target = photos.Count == 0 ? 0 : yaw < 0 ? -30 : 30;
+        if (target != holdAngle) holdStart = null;
+        holdAngle = target;
+        if (HasShot(target) || Math.Abs(yaw - target) > 5 || Math.Abs(pitch) > 12)
         {
             holdStart = null;
             return;
@@ -55,6 +60,7 @@ public sealed class FaceScanSequence
         if (time - holdStart.Value < 0.35 || !face.Observations.Any(p => p.HasValue)) return;
 
         photos.Add(takePhoto());
+        capturedAngles.Add(target);
         // Retain the frontal mesh. Side shots fill holes with measured face-local samples.
         if (Result is null) Result = face with { Observations = (Vector3?[])face.Observations.Clone(), FaceToClip = null };
         else
@@ -75,6 +81,8 @@ public sealed class FaceScanSequence
     {
         foreach (var photo in photos) photo.LoadPixels(1, 1, [0, 0, 0, 0]);
         photos.Clear();
+        capturedAngles.Clear();
+        holdAngle = null;
         anchor = null;
         Result = null;
         LostTracking();

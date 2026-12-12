@@ -23,10 +23,10 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
         void Circle(Point p, int r) { ctx.BeginPath(); ctx.Arc(p, r, 0, MathF.Tau); }
         ctx.SetStroke(new Color(0xB6BFCCFF)); ctx.LineWidth = 1.5f;
         Circle(center, radius); ctx.Stroke();
-        void Spot(int shot, int yaw)
+        void Spot(int yaw)
         {
             var p = Position(yaw);
-            bool done = sequence.Photos.Count > shot;
+            bool done = sequence.HasShot(yaw);
             ctx.SetFill(done ? new Color(0x17814DFF) : Muted);
             Circle(p, 8); ctx.Fill();
             if (!done) return;
@@ -34,7 +34,7 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
             ctx.BeginPath(); ctx.MoveTo(new(p.X - 4, p.Y)); ctx.LineTo(new(p.X - 1, p.Y + 3));
             ctx.LineTo(new(p.X + 4, p.Y - 3)); ctx.Stroke();
         }
-        Spot(0, 0); Spot(1, -30); Spot(2, 30);
+        Spot(0); Spot(-30); Spot(30);
         if (!sequence.Complete && sequence.YawDegrees is float yaw)
         {
             ctx.SetStroke(Blue); ctx.LineWidth = 2.5f;

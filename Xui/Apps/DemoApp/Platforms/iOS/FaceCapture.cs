@@ -13,6 +13,9 @@ internal sealed class FaceCapture : ARSessionDelegate
     private readonly ARSession session = new();
     private double lastFrame = -1;
     private double lastDepth = -1;
+    private int sourceVertexCount;
+    private int[] maskVertices = [];
+    private short[] maskTriangles = [];
     private Vector3?[] frameObservations = [];
     internal Vector3?[] LiveObservations { get; private set; } = [];
     internal Guid AnchorId { get; private set; }
@@ -52,16 +55,27 @@ internal sealed class FaceCapture : ARSessionDelegate
         if (face is null) return true;
         using var camera = frame.Camera;
         using var geometry = face.Geometry;
-        var mesh = Array.ConvertAll(geometry.GetVertices(), p => new Vector3(p.X, p.Y, p.Z) * 1000);
+        var vertices = geometry.GetVertices();
+        var leftEye = Eye(face.LeftEyeTransform);
+        var rightEye = Eye(face.RightEyeTransform);
         using var identifier = face.Identifier;
         var id = new Guid(identifier.AsString());
-        if (AnchorId != id || frameObservations.Length != mesh.Length)
+        if (AnchorId != id || sourceVertexCount != vertices.Length)
         {
             AnchorId = id;
-            frameObservations = new Vector3?[mesh.Length];
-            LiveObservations = new Vector3?[mesh.Length];
+            sourceVertexCount = vertices.Length;
+            var fullMesh = Array.ConvertAll(vertices, p => new Vector3(p.X, p.Y, p.Z) * 1000);
+            (maskVertices, maskTriangles) = new DominoMask(leftEye, rightEye).Select(fullMesh, geometry.GetTriangleIndices());
+            frameObservations = new Vector3?[maskVertices.Length];
+            LiveObservations = new Vector3?[maskVertices.Length];
         }
         else Array.Clear(frameObservations);
+        var mesh = new Vector3[maskVertices.Length];
+        for (int i = 0; i < mesh.Length; i++)
+        {
+            var p = vertices[maskVertices[i]];
+            mesh[i] = new Vector3(p.X, p.Y, p.Z) * 1000;
+        }
         var facePose = Numerics(face.Transform);
         if (!Matrix4x4.Invert(facePose, out var worldToFace)) return true;
         CameraInFaceMm = Vector3.Transform(Numerics(camera.Transform).Translation, worldToFace) * 1000;
@@ -72,8 +86,7 @@ internal sealed class FaceCapture : ARSessionDelegate
             lastDepth = frame.CapturedDepthDataTimestamp;
             ReadDepth(depth, camera, facePose, mesh);
         }
-        surface = new(mesh, geometry.GetTriangleIndices(), frameObservations,
-            Eye(face.LeftEyeTransform), Eye(face.RightEyeTransform))
+        surface = new(mesh, maskTriangles, frameObservations, leftEye, rightEye)
         {
             FaceToClip = Matrix4x4.CreateScale(0.001f) * facePose
                 * Numerics(camera.GetViewMatrix(FaceCameraPreview.Orientation))
