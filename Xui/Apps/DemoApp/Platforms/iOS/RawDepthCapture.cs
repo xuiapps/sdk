@@ -22,6 +22,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     private double lastFrame = -1;
     private double lastDepth = -1;
     private double lastPreview = -1;
+    internal RawDepthBurst Burst { get; } = new();
     internal bool Probing { get; private set; } = true;
     internal string? Error { get; private set; }
     internal (int Width, int Height) Resolution { get; private set; }
@@ -87,7 +88,11 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
                         -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
             }
-            if (Angle is null) Preview = null;
+            if (Angle is null)
+            {
+                Preview = null;
+                Burst.Reset();
+            }
             using var depth = frame.CapturedDepthData;
             if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return Angle is null;
             lastDepth = frame.CapturedDepthDataTimestamp;
@@ -100,16 +105,19 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 NextFormat();
                 return true;
             }
-            if (Angle is not CaptureAngle angle || !requested && frame.Timestamp - lastPreview < .1) return false;
+            if (Angle is not CaptureAngle angle) return true;
+            if (!requested && frame.Timestamp - lastPreview < .1) return false;
             lastPreview = frame.Timestamp;
-            Preview = ReadPoints(depth, camera, cameraToHead, left, right, angle, requested ? 1 : 3);
-            if (requested) shot = Preview;
+            var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, requested ? Burst : null, lastDepth);
+            if (requested && cloud is null) return false;
+            Preview = cloud;
+            if (requested) shot = cloud;
             return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
 
-    private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, int step)
+    private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst, double timestamp)
     {
         using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
         using var map = metric.DepthDataMap;
@@ -124,9 +132,14 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             int stride = checked((int)map.BytesPerRow / sizeof(float));
             var values = new ReadOnlySpan<float>((void*)map.BaseAddress, checked(stride * (int)map.Height));
             var correction = table is null ? default : new ReadOnlySpan<float>((void*)table.Bytes, (int)table.Length / sizeof(float));
-            return RawDepthPoints.Read(values, (int)map.Width, (int)map.Height, stride,
-                new((float)size.Width, (float)size.Height), new(k.M11, k.M22), new(k.M13, k.M23),
-                new((float)lens.X, (float)lens.Y), correction, cameraToHead, left, right, angle, step);
+            int width = (int)map.Width, height = (int)map.Height;
+            Vector2 reference = new((float)size.Width, (float)size.Height), focal = new(k.M11, k.M22);
+            Vector2 principal = new(k.M13, k.M23), center = new((float)lens.X, (float)lens.Y);
+            if (burst is not null)
+                return burst.Add(values, width, height, stride, reference, focal, principal, center, correction,
+                    cameraToHead, left, right, angle, timestamp);
+            return RawDepthPoints.Read(values, width, height, stride, reference, focal, principal, center, correction,
+                cameraToHead, left, right, angle, step: 3);
         }
         finally { map.Unlock(CVPixelBufferLock.ReadOnly); }
     }

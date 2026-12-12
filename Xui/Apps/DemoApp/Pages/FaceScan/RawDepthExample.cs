@@ -139,8 +139,9 @@ public sealed class RawDepthExample : Example, INavigationAware
     {
         if (finished || captures.Full || deadline.HasValue || capture is not { Probing: false, Angle: not null }) return;
         feedback = null;
-        deadline = clock + TimeSpan.FromSeconds(2);
-        status.Text = "Capturing depth…";
+        capture.Burst.Reset();
+        deadline = clock + TimeSpan.FromSeconds(3);
+        status.Text = "Hold still · capturing 3 depth frames…";
     }
 
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
@@ -178,12 +179,13 @@ public sealed class RawDepthExample : Example, INavigationAware
                 guide.InvalidateRender();
                 if (captures.Full) actions.Remove(shutter);
             }
-            else feedback = "No depth in the capture area. Tap to retry.";
+            else feedback = "No repeatable depth in this view. Hold still and tap Capture.";
         }
         else if (deadline is TimeSpan limit && current >= limit)
         {
             deadline = null;
-            feedback = "Depth frame missed. Tap Capture to retry.";
+            capture.Burst.Reset();
+            feedback = "Hold still and tap Capture to retry.";
         }
         if (reviewAfterShot && !deadline.HasValue)
         {
@@ -194,7 +196,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         var (width, height) = capture.Resolution;
         status.Text = capture.Probing ? "Checking available depth resolutions…" :
             captures.Full ? "12 captures · tap Next to review" :
-            deadline.HasValue ? "Capturing depth…" : feedback ??
+            deadline.HasValue ? $"Hold still · {capture.Burst.Count} / {RawDepthBurst.FrameCount} depth frames" : feedback ??
             (capture.Angle is not { } angle ? "Looking for eyes…" : width == 0 ? "Waiting for depth…" :
             $"{width} × {height} · {Math.Abs(angle.Yaw):F0}° {(angle.Yaw < -1 ? "left" : angle.Yaw > 1 ? "right" : "front")}");
         RequestAnimationFrame();

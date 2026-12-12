@@ -67,17 +67,8 @@ public static class RawDepthPoints
                     int indexInGrid = y / step * columns + x / step;
                     grid[indexInGrid] = default;
                     if (!float.IsFinite(z) || z <= 0) continue;
-                    var pixel = new Vector2(x, y) * pixelScale;
-                    // Map each distorted source pixel to a rectilinear ray before unprojection.
-                    if (inverseDistortion.Length > 0 && maxRadius > 0)
-                    {
-                        var offset = pixel - distortionCenter;
-                        float index = Math.Min(1, offset.Length() / maxRadius) * (inverseDistortion.Length - 1);
-                        int lower = (int)index, upper = Math.Min(lower + 1, inverseDistortion.Length - 1);
-                        pixel += offset * float.Lerp(inverseDistortion[lower], inverseDistortion[upper], index - lower);
-                    }
-                    var ray = (pixel - principal) / focal;
-                    grid[indexInGrid] = new Vector3(ray.X * z, -ray.Y * z, -z);
+                    grid[indexInGrid] = Deproject(x, y, z, pixelScale, focal, principal,
+                        distortionCenter, maxRadius, inverseDistortion);
                 }
             }
             for (int y = 0; y < rows; y++)
@@ -109,6 +100,21 @@ public static class RawDepthPoints
             return new(points.ToArray(), normals.ToArray(), leftEyeMm, rightEyeMm, cameraToHead.Translation * 1000, angle);
         }
         finally { ArrayPool<Vector3>.Shared.Return(grid, clearArray: true); }
+    }
+
+    internal static Vector3 Deproject(int x, int y, float z, Vector2 pixelScale, Vector2 focal,
+        Vector2 principal, Vector2 distortionCenter, float maxRadius, ReadOnlySpan<float> inverseDistortion)
+    {
+        var pixel = new Vector2(x, y) * pixelScale;
+        if (inverseDistortion.Length > 0 && maxRadius > 0)
+        {
+            var offset = pixel - distortionCenter;
+            float index = Math.Min(1, offset.Length() / maxRadius) * (inverseDistortion.Length - 1);
+            int lower = (int)index, upper = Math.Min(lower + 1, inverseDistortion.Length - 1);
+            pixel += offset * float.Lerp(inverseDistortion[lower], inverseDistortion[upper], index - lower);
+        }
+        var ray = (pixel - principal) / focal;
+        return new(ray.X * z, -ray.Y * z, -z);
     }
 
     private static Vector3 Tangent(Vector3 center, Vector3 before, Vector3 after)
