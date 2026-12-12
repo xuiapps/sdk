@@ -1,6 +1,7 @@
 using Xui.Core.UI;
 using Xui.Core.UI.Layout;
 using Xui.ToolKit.UI.Mobile.Navigation;
+using Xui.ToolKit.UI.Widgets;
 using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
@@ -10,6 +11,11 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     private readonly RawPointCloudView cloud;
     private readonly Label tip = Text("Finding eye sections and nose ridge…", 15);
     private CancellationTokenSource? work;
+    private FaceGeometryPlan? geometry;
+    private bool contours = true;
+    private readonly Label legend = Text("", 14);
+    private readonly Label detail = Text("", 14);
+    private readonly Button switchView = new() { MinimumHeight = 44 };
 
     public GeometryPlannerExample(RawPointCloudView cloud)
     {
@@ -19,12 +25,13 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         cloud[FlexBox.Grow] = 1;
         cloud[FlexBox.Basis] = 0;
         layout.Add(cloud);
-        layout.Add(Text("Gold · fitted mask     Dashed · estimated contour", 14));
-        layout.Add(Text("Green · temples     Blue · cheeks and forehead", 14));
-        layout.Add(Text("Amber dot · tip     Ring · closest to eye midpoint", 14));
-        layout.Add(Text("Pink · 10% and 60% along the ridge toward the tip", 14));
+        layout.Add(legend);
+        layout.Add(detail);
         layout.Add(tip);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
+        switchView.Clicked = () => ShowContours(!contours);
+        layout.Add(switchView);
+        ShowContours(true);
         Content = layout;
     }
 
@@ -42,11 +49,27 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
 
     public void Show(FaceGeometryPlan plan)
     {
+        geometry = plan;
         cloud.ShowPlan(plan);
+        ShowContours(contours);
         if (plan.Tip is { } p)
             tip.Text = $"Tip · {Math.Abs(p.X):F0} mm {(p.X < 0 ? "left" : "right")} · {-p.Y:F0} mm down · {p.Z:F0} mm forward";
         else tip.Text = plan.Ridge.Length == 0 ? "Insufficient bridge coverage at eye level." :
             "Partial ridge · tip unconfirmed in this scan.";
+    }
+
+    public void ShowContours(bool show)
+    {
+        contours = show;
+        cloud.ShowContours(show);
+        switchView.Text = show ? "Show mask wireframe" : "Show ellipse contours";
+        legend.Text = show ? "Aqua · 20, 40, 60, 80, 100% of capture radius" :
+            "Gold · fitted mask     Dashed · estimated contour";
+        if (!show) { detail.Text = "Green · temples    Blue · cheeks and forehead"; return; }
+        var arcs = geometry?.Contours.Arcs;
+        detail.Text = arcs is { Length: > 0 } ? "Magenta · " + string.Join("    ", arcs.Select(arc =>
+            $"{(arc.Temple.X < 0 ? "L" : "R")} {arc.TempleRadius:F0} → {arc.BrowRadius:F0} mm")) :
+            "Magenta · outer temple to upper forehead";
     }
 
     public void OnNavigationStateChanged(in NavigationStateChange change)

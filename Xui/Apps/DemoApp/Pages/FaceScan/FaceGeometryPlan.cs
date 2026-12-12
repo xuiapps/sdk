@@ -16,6 +16,7 @@ public sealed class FaceGeometryPlan
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] TempleLandmarks { get; private set; } = [];
     public Vector3[] VerticalLandmarks { get; private set; } = [];
+    public EllipseContours Contours { get; private set; } = new();
     public MaskWire[] Mask { get; private set; } = [];
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
@@ -82,6 +83,7 @@ public sealed class FaceGeometryPlan
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
         plan.Mask = MaskWire.Build(plan, leftTemple, rightTemple, surface, token);
+        plan.Contours = EllipseContours.Build(plan, surface, leftTemple.Outer, rightTemple.Outer, token);
         return plan;
     }
 

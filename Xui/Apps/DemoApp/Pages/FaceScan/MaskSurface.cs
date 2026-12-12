@@ -27,6 +27,11 @@ internal sealed class MaskSurface
         cells[key] = s;
     }
 
+    public IEnumerable<(Vector3 Point, float Weight)> Observations()
+    {
+        foreach (var s in cells.Values) yield return (s.Position / s.Weight, s.Weight / s.Count);
+    }
+
     public MaskVertex Fit(Vector3 guide, bool nose)
     {
         float radius = nose ? 4 : 7;

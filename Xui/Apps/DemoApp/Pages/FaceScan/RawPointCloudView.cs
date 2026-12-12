@@ -21,6 +21,13 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     public RawPointCloudView(IImage image) : this(image, [], default) { }
 
     private FaceGeometryPlan? plan;
+    private bool ellipseContours = true;
+
+    internal void ShowContours(bool show)
+    {
+        ellipseContours = show;
+        InvalidateRender();
+    }
 
     internal RawPointCloudView CopyForPlanner(IImage target)
     {
@@ -228,7 +235,22 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         foreach (var run in geometry.LeftSection) Line(run, vertical, 2);
         foreach (var run in geometry.RightSection) Line(run, vertical, 2);
         foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
-        foreach (var wire in geometry.Mask)
+        void Segments(EllipseContours.Segment[] segments, Color color, float thickness)
+        {
+            ctx.BeginPath();
+            foreach (var segment in segments)
+            {
+                ctx.MoveTo(Project(segment.A));
+                ctx.LineTo(Project(segment.B));
+            }
+            ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
+        }
+        if (ellipseContours)
+        {
+            foreach (var level in geometry.Contours.Levels) Segments(level, new Color(0x71DFDEFF), 1.4f);
+            foreach (var arc in geometry.Contours.Arcs) Segments(arc.Segments, new Color(0xFF39D8FF), 3);
+        }
+        else foreach (var wire in geometry.Mask)
         {
             var vertices = wire.Vertices;
             int i = 1;

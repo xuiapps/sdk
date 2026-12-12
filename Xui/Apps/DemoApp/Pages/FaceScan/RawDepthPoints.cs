@@ -26,8 +26,14 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
 public static class RawDepthPoints
 {
-    private const float HorizontalRadiusMm = 100;
+    internal const float HorizontalRadiusMm = 100;
     private const float UpperRadiusMm = 80, LowerRadiusMm = 60;
+
+    internal static float EllipticalRadiusSquared(Vector3 fromEyes)
+    {
+        fromEyes.Y *= HorizontalRadiusMm / (fromEyes.Y > 0 ? UpperRadiusMm : LowerRadiusMm);
+        return fromEyes.LengthSquared();
+    }
 
     public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye, Vector3 camera, byte[]? support = null)
     {
@@ -86,8 +92,7 @@ public static class RawDepthPoints
                     if (p.Z == 0) continue;
                     var head = Vector3.Transform(p, cameraToHead) * 1000;
                     var fromEyes = head - eyeMidpointMm;
-                    fromEyes.Y *= HorizontalRadiusMm / (fromEyes.Y > 0 ? UpperRadiusMm : LowerRadiusMm);
-                    if (fromEyes.LengthSquared() > HorizontalRadiusMm * HorizontalRadiusMm) continue;
+                    if (EllipticalRadiusSquared(fromEyes) > HorizontalRadiusMm * HorizontalRadiusMm) continue;
                     indices.Add(i);
                     // Estimate the normal in the organized depth frame. Never bridge a depth step.
                     int span = step == 1 ? 2 : 1;

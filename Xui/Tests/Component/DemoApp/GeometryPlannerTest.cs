@@ -175,6 +175,67 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void EllipseLevelsIntersectMeasuredDepthAndUseDifferentUpperAndLowerHeights()
+    {
+        var plane = new List<Vector3>();
+        for (int x = -100; x <= 100; x++)
+        for (int y = -60; y <= 80; y++)
+        {
+            float scaledY = y * (y > 0 ? 1.25f : 100 / 60f);
+            if (x * x + scaledY * scaledY + 100 <= 10000 && x is not (>= 20 and <= 36))
+                plane.Add(new(x, y, 10));
+        }
+        var plan = FaceGeometryPlan.Build(Left, Right, [plane.ToArray()], [Matrix4x4.Identity]);
+        Assert.Equal(5, plan.Contours.Levels.Length);
+        for (int i = 0; i < 5; i++)
+        {
+            var points = plan.Contours.Levels[i].SelectMany(s => new[] { s.A, s.B }).ToArray();
+            Assert.NotEmpty(points);
+            Assert.Contains(points, p => p.Y < 0);
+            Assert.Contains(points, p => p.Y > 0);
+            Assert.All(points, p =>
+            {
+                float sy = p.Y * (p.Y > 0 ? 1.25f : 100 / 60f);
+                float r = MathF.Sqrt(p.X * p.X + sy * sy + 100);
+                Assert.InRange(r, (i + 1) * 20 - (i == 4 ? 3.01f : .3f), (i + 1) * 20 + .1f);
+                Assert.Equal(10, p.Z, 3);
+                Assert.False(p.X is > 22 and < 34);
+            });
+        }
+    }
+
+    [Fact]
+    public void IncreasingTempleRadiusFollowsTheCloudTowardTheBrow()
+    {
+        var points = new List<Vector3>();
+        for (int y = -55; y <= 80; y++)
+        for (int x = -90; x <= 90; x++)
+        {
+            float z = 15 - 1.5f * Math.Max(0, Math.Abs(x) - 48);
+            float sy = y * (y > 0 ? 1.25f : 100 / 60f);
+            if (x * x + sy * sy + z * z <= 10000) points.Add(new(x, y, z));
+        }
+        var plan = FaceGeometryPlan.Build(Left, Right, [points.ToArray()], [Matrix4x4.Identity]);
+        Assert.Equal(2, plan.Contours.Arcs.Length);
+        foreach (var arc in plan.Contours.Arcs)
+        {
+            Assert.True(arc.BrowRadius > arc.TempleRadius);
+            var vertices = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
+            Assert.Contains(arc.Temple, vertices);
+            Assert.Contains(arc.Brow, vertices);
+            for (float y = 0; y <= arc.Brow.Y; y += 3)
+                Assert.Contains(vertices, p => Math.Abs(p.Y - y) < 2);
+            foreach (var p in vertices)
+            {
+                float dg = Vector3.Distance(p, arc.Temple), db = Vector3.Distance(p, arc.Brow);
+                float r = new Vector3(p.X, p.Y * 1.25f, p.Z).Length();
+                Assert.InRange(Math.Abs(r - float.Lerp(arc.TempleRadius, arc.BrowRadius, dg / (dg + db))), 0, .35f);
+                Assert.InRange(Math.Abs(p.Z - (15 - 1.5f * Math.Max(0, Math.Abs(p.X) - 48))), 0, 3f);
+            }
+        }
+    }
+
+    [Fact]
     public void PlannerRendersFittedMaskAndLandmarksDuringRotation()
     {
         var points = OffsetBridge().Select(p =>
@@ -206,9 +267,26 @@ public class GeometryPlannerTest
         Assert.NotEmpty(missing);
         Assert.All(missing, v => Assert.False(v.Supported));
         page.Show(plan);
-        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = page, BackgroundColor = Colors.White } };
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+            .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
+        Assert.Equal(2, plan.Contours.Arcs.Length);
+        foreach (var arc in plan.Contours.Arcs)
+        {
+            var samples = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
+            Assert.Contains(arc.Temple, samples);
+            Assert.Contains(arc.Brow, samples);
+            Assert.All(samples, p =>
+            {
+                float dg = Vector3.Distance(p, arc.Temple), db = Vector3.Distance(p, arc.Brow);
+                float r = new Vector3(p.X, p.Y * 1.25f, p.Z).Length();
+                Assert.InRange(Math.Abs(r - float.Lerp(arc.TempleRadius, arc.BrowRadius, dg / (dg + db))), 0, .6f);
+            });
+        }
+        Assert.Contains("#FF39D8", doc.ToSVG());
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerContours.png"))) doc.WritePng(png);
+        page.ShowContours(false);
         var front = doc.ToSVG();
         Assert.Contains("mm right", front);
         Assert.Contains("#FFAA43", front);
