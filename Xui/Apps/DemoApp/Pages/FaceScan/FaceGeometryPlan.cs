@@ -16,6 +16,7 @@ public sealed class FaceGeometryPlan
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] TempleLandmarks { get; private set; } = [];
     public Vector3[] VerticalLandmarks { get; private set; } = [];
+    public MaskWire[] Mask { get; private set; } = [];
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }
@@ -38,13 +39,14 @@ public sealed class FaceGeometryPlan
     public Vector3 ToHead(Vector3 p) => Origin + Across * p.X + Up * p.Y + Forward * p.Z;
 
     public static FaceGeometryPlan Build(Vector3 leftEye, Vector3 rightEye, Vector3[][] positions,
-        Matrix4x4[] alignments, CancellationToken token = default)
+        Matrix4x4[] alignments, CancellationToken token = default, RawDepthShot[]? shots = null)
     {
         var plan = new FaceGeometryPlan(leftEye, rightEye);
         if (plan.Up == default) return plan;
         var left = new Dictionary<int, List<float>>();
         var right = new Dictionary<int, List<float>>();
         var horizontal = new Dictionary<int, List<float>>();
+        var surface = new MaskSurface();
         var nose = new Dictionary<(int X, int Y), List<float>>();
         float half = plan.EyeSpan / 2;
         for (int c = 0; c < positions.Length; c++)
@@ -55,6 +57,13 @@ public sealed class FaceGeometryPlan
                 if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
                 var p = Vector3.Transform(points[i] - plan.Origin, alignments[c]);
                 float x = Vector3.Dot(p, plan.Across), y = Vector3.Dot(p, plan.Up), z = Vector3.Dot(p, plan.Forward);
+                float weight = shots is null ? 1 : shots[c].Weights[i] / 255f;
+                if (weight > .05f)
+                {
+                    var normal = shots is null ? plan.Forward : Vector3.TransformNormal(shots[c].Normals[i], alignments[c]);
+                    surface.Add(new(x, y, z), new(Vector3.Dot(normal, plan.Across),
+                        Vector3.Dot(normal, plan.Up), Vector3.Dot(normal, plan.Forward)), weight);
+                }
                 int ix = Bin(x), iy = Bin(y);
                 if (Math.Abs(x + half) <= Step / 2) Add(left, iy, z);
                 if (Math.Abs(x - half) <= Step / 2) Add(right, iy, z);
@@ -66,9 +75,13 @@ public sealed class FaceGeometryPlan
         plan.LeftSection = Sections(left, (y, z) => new(-half, y, z));
         plan.RightSection = Sections(right, (y, z) => new(half, y, z));
         plan.EyeLevel = Sections(horizontal, (x, z) => new(x, 0, z));
-        plan.TempleLandmarks = [.. TemplePoints(plan.EyeLevel, -half), .. TemplePoints(plan.EyeLevel, half)];
+        var leftTemple = TemplePoints(plan.EyeLevel, -half);
+        var rightTemple = TemplePoints(plan.EyeLevel, half);
+        plan.TempleLandmarks = new[] { leftTemple.Inner, leftTemple.Outer, rightTemple.Inner, rightTemple.Outer }
+            .OfType<Vector3>().ToArray();
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
+        plan.Mask = MaskWire.Build(plan, leftTemple, rightTemple, surface, token);
         return plan;
     }
 
@@ -110,11 +123,12 @@ public sealed class FaceGeometryPlan
 
     // Walk outward in each eye's horizontal section. Each target is a 3D distance
     // from its own landmark, so a receding temple can reach it with little lateral travel.
-    private static IEnumerable<Vector3> TemplePoints(Vector3[][] runs, float eyeX)
+    private static (Vector3? Inner, Vector3? Outer) TemplePoints(Vector3[][] runs, float eyeX)
     {
         int direction = Math.Sign(eyeX);
         var origin = new Vector3(eyeX, 0, 0);
         float radius = 25;
+        Vector3? inner = null, outer = null;
         foreach (var run in direction > 0 ? runs.AsEnumerable() : runs.Reverse())
         {
             for (int i = 1; i < run.Length; i++)
@@ -143,16 +157,18 @@ public sealed class FaceGeometryPlan
                     var end = run[k];
                     if (end.Z <= targetZ)
                     {
-                        yield return Vector3.Lerp(start, end, (targetZ - start.Z) / (end.Z - start.Z));
+                        var mark = Vector3.Lerp(start, end, (targetZ - start.Z) / (end.Z - start.Z));
+                        if (radius == 25) inner = mark; else outer = mark;
                         break;
                     }
                     start = end;
                 }
-                if (radius == 30) yield break;
+                if (radius == 30) return (inner, outer);
                 origin = point;
                 radius = 30;
             }
         }
+        return (inner, outer);
     }
 
     private static IEnumerable<Vector3> VerticalPoints(Vector3[][] runs)
@@ -171,7 +187,7 @@ public sealed class FaceGeometryPlan
         }
     }
 
-    private static Vector3? AtHeight(Vector3[] run, float height)
+    internal static Vector3? AtHeight(Vector3[] run, float height)
     {
         if (height < run[0].Y || height > run[^1].Y) return null;
         float index = (height - run[0].Y) / Step;

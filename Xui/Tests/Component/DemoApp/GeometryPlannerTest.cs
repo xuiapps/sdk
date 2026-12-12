@@ -70,6 +70,7 @@ public class GeometryPlannerTest
         Assert.Empty(empty.Ridge);
         Assert.Empty(empty.EyeLevel);
         Assert.Empty(empty.UpperRidge);
+        Assert.Empty(empty.Mask);
         Assert.Null(empty.ClosestToEyes);
     }
 
@@ -174,7 +175,7 @@ public class GeometryPlannerTest
     }
 
     [Fact]
-    public void PlannerRendersEyeSectionsAndRidgeDuringRotation()
+    public void PlannerRendersFittedMaskAndLandmarksDuringRotation()
     {
         var points = OffsetBridge().Select(p =>
             p with { Z = p.Z - 2.8f * Math.Max(0, Math.Abs(p.X) - 48) }).ToArray();
@@ -182,9 +183,28 @@ public class GeometryPlannerTest
             Left, Right, new(0, 0, 250), default);
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
         var page = new GeometryPlannerExample(cloud);
-        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [shot]);
         Assert.Equal(4, plan.TempleLandmarks.Length);
         Assert.Equal(8, plan.VerticalLandmarks.Length);
+        var rims = plan.Mask.Where(w => w.Boundary).ToArray();
+        Assert.Equal(2, rims.Length);
+        foreach (var rim in rims) Assert.Equal(rim.Vertices[0], rim.Vertices[^1]);
+        Assert.Equal(plan.NoseAnchors!.Value.Upper, rims[0].Vertices[0].Position);
+        Assert.Equal(plan.NoseAnchors.Value.Lower, rims[1].Vertices[0].Position);
+        var vertices = plan.Mask.SelectMany(w => w.Vertices).ToArray();
+        Assert.All(plan.TempleLandmarks.Concat(plan.VerticalLandmarks), landmark =>
+            Assert.Contains(vertices, p => p.Position == landmark));
+        var forehead = vertices.Where(v => v.Supported && v.Position.Y > 26 && Math.Abs(v.Position.X) < 30).ToArray();
+        Assert.NotEmpty(forehead);
+        Assert.All(forehead, v => Assert.InRange(Math.Abs(v.Position.Z - (13 - v.Position.X * v.Position.X / 500)), 0, .3f));
+        // Simulate poor capture confidence across one entire temple. Landmarks still
+        // exist in the raw measurements, but the fitting pass must flag that region.
+        var masked = new RawDepthShot(points, shot.Normals, Left, Right, shot.Camera, default,
+            points.Select(p => p.X < -40 ? (byte)0 : byte.MaxValue).ToArray());
+        var partial = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [masked]);
+        var missing = partial.Mask.SelectMany(w => w.Vertices).Where(v => v.Position.X < -49).ToArray();
+        Assert.NotEmpty(missing);
+        Assert.All(missing, v => Assert.False(v.Supported));
         page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = page, BackgroundColor = Colors.White } };
@@ -193,6 +213,7 @@ public class GeometryPlannerTest
         Assert.Contains("mm right", front);
         Assert.Contains("#FFAA43", front);
         Assert.Contains("#FFA8EE", front);
+        Assert.Contains("#FFE873", front);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerFront.png"))) doc.WritePng(png);
         void Touch(TouchPhase phase, Point p)
         {
@@ -206,5 +227,9 @@ public class GeometryPlannerTest
         Assert.NotEqual(front, doc.ToSVG());
         using var profile = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerTurn.png"));
         doc.WritePng(profile);
+        page.Show(partial);
+        Assert.Contains("#E0B8EC", doc.ToSVG());
+        using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));
+        doc.WritePng(gap);
     }
 }

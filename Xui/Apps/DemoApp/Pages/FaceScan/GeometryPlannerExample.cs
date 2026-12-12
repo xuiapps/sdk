@@ -19,8 +19,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         cloud[FlexBox.Grow] = 1;
         cloud[FlexBox.Basis] = 0;
         layout.Add(cloud);
-        layout.Add(Text("Green · inner and outer temple landmarks", 14));
-        layout.Add(Text("Blue · 20 and 40 mm below eye · 25 and up to 60 above", 14));
+        layout.Add(Text("Gold · fitted mask     Dashed · estimated contour", 14));
+        layout.Add(Text("Green · temples     Blue · cheeks and forehead", 14));
         layout.Add(Text("Amber dot · tip     Ring · closest to eye midpoint", 14));
         layout.Add(Text("Pink · 10% and 60% along the ridge toward the tip", 14));
         layout.Add(tip);

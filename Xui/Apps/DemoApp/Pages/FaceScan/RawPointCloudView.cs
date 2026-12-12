@@ -31,7 +31,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     internal FaceGeometryPlan BuildPlan(int reference, CancellationToken token) =>
         FaceGeometryPlan.Build(clouds[reference].LeftEye, clouds[reference].RightEye,
-            smoothed ?? clouds.Select(c => c.Points).ToArray(), transforms, token);
+            smoothed ?? clouds.Select(c => c.Points).ToArray(), transforms, token, clouds);
 
     public void ShowPlan(FaceGeometryPlan geometry)
     {
@@ -228,6 +228,24 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         foreach (var run in geometry.LeftSection) Line(run, vertical, 2);
         foreach (var run in geometry.RightSection) Line(run, vertical, 2);
         foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
+        foreach (var wire in geometry.Mask)
+        {
+            var vertices = wire.Vertices;
+            int i = 1;
+            while (i < vertices.Length)
+            {
+                bool measured = vertices[i - 1].Supported && vertices[i].Supported;
+                ctx.BeginPath();
+                ctx.MoveTo(Project(vertices[i - 1].Position));
+                do { ctx.LineTo(Project(vertices[i++].Position)); }
+                while (i < vertices.Length && (vertices[i - 1].Supported && vertices[i].Supported) == measured);
+                if (!measured) ctx.SetLineDash([3, 3]);
+                ctx.SetStroke(measured ? new Color(wire.Boundary ? 0xFFE873FFu : 0xE8D885B0u) : new Color(0xE0B8ECFF));
+                ctx.LineWidth = wire.Boundary ? 2 : 1;
+                ctx.Stroke();
+                if (!measured) ctx.SetLineDash([]);
+            }
+        }
         foreach (var point in geometry.TempleLandmarks) Mark(point, horizontal, 7);
         foreach (var point in geometry.VerticalLandmarks) Mark(point, vertical, 7);
         Line(geometry.Ridge, ridge, 3);
