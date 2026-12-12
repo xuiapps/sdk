@@ -64,6 +64,7 @@ public class GeometryPlannerTest
         var plan = FaceGeometryPlan.Build(Left, Right, [Face(true)], [Matrix4x4.Identity]);
         Assert.NotEmpty(plan.Ridge);
         Assert.Null(plan.Tip);
+        Assert.Null(plan.NoseAnchors);
         Assert.True(plan.Ridge[^1].Y > -15);
         var empty = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
         Assert.Empty(empty.Ridge);
@@ -101,6 +102,21 @@ public class GeometryPlannerTest
         float y = .8f * 29 / (1 + .8f * .8f);
         Assert.InRange(Vector3.Distance(plan.ClosestToEyes!.Value, new(0, y, 29 - .8f * y)), 0, .001f);
         Assert.Equal(plan.Ridge[^1], plan.Tip);
+        var top = plan.ClosestToEyes.Value;
+        var route = upper.Reverse().Concat(plan.Ridge.Skip(1)).Where(p => p.Y < top.Y).Prepend(top).ToArray();
+        float total = route.Zip(route.Skip(1), Vector3.Distance).Sum();
+        var anchors = plan.NoseAnchors!.Value;
+        foreach (var (anchor, fraction) in new[] { (anchors.Upper, .1f), (anchors.Lower, .6f) })
+        {
+            int end = Array.FindIndex(route, p => p.Y <= anchor.Y);
+            Assert.InRange(end, 1, route.Length - 1);
+            var a = route[end - 1];
+            var b = route[end];
+            Assert.InRange(Vector3.Distance(anchor, Vector3.Lerp(a, b, (anchor.Y - a.Y) / (b.Y - a.Y))), 0, .001f);
+            float travelled = route.Take(end).Zip(route.Skip(1).Take(end - 1), Vector3.Distance).Sum()
+                + Vector3.Distance(a, anchor);
+            Assert.Equal(fraction, travelled / total, 5);
+        }
     }
 
     [Fact]
@@ -111,7 +127,8 @@ public class GeometryPlannerTest
         Assert.Equal(10f, plan.UpperRidge[0][^1].Y);
         Assert.Equal(18f, plan.UpperRidge[1][0].Y);
         Assert.Equal(66f, plan.UpperRidge[1][^1].Y);
-        Assert.True(plan.ClosestToEyes!.Value.Y is <= 10 or >= 18);
+        Assert.True(plan.ClosestToEyes!.Value.Y >= 18);
+        Assert.Null(plan.NoseAnchors);
     }
 
     [Fact]
@@ -175,6 +192,7 @@ public class GeometryPlannerTest
         var front = doc.ToSVG();
         Assert.Contains("mm right", front);
         Assert.Contains("#FFAA43", front);
+        Assert.Contains("#FFA8EE", front);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerFront.png"))) doc.WritePng(png);
         void Touch(TouchPhase phase, Point p)
         {

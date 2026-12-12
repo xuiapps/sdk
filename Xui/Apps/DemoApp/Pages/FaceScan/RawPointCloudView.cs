@@ -239,6 +239,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.BeginPath(); ctx.Arc(Project(closest), 4, 0, MathF.Tau);
             ctx.SetStroke(new Color(0x14232DFF)); ctx.LineWidth = 2; ctx.Stroke();
         }
+        if (geometry.NoseAnchors is { } anchors)
+        {
+            var anchorColor = new Color(0xFFA8EEFF);
+            Mark(anchors.Upper, new Color(0x14232DFF), 5);
+            Mark(anchors.Upper, anchorColor, 3.5f);
+            Mark(anchors.Lower, new Color(0x14232DFF), 5);
+            Mark(anchors.Lower, anchorColor, 3.5f);
+        }
         Mark(new(-half, 0, 0), Colors.White, 2.5f);
         Mark(new(half, 0, 0), Colors.White, 2.5f);
         ctx.Restore();

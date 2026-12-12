@@ -20,6 +20,7 @@ public sealed class FaceGeometryPlan
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }
     public Vector3? Tip { get; private set; }
+    public (Vector3 Upper, Vector3 Lower)? NoseAnchors { get; private set; }
 
     private FaceGeometryPlan(Vector3 left, Vector3 right)
     {
@@ -223,6 +224,33 @@ public sealed class FaceGeometryPlan
         var closest = FindClosest(Ridge, Ridge[0]);
         foreach (var run in UpperRidge) closest = FindClosest(run, closest);
         ClosestToEyes = closest;
+        if (Tip.HasValue && closest.Y <= UpperRidge[0][^1].Y)
+            NoseAnchors = SampleNoseAnchors(closest);
+    }
+
+    // Both traces meet at eye level. Measure arc length from the exact closest point
+    // (possibly inside a segment) to the confirmed tip, only on the connected run.
+    private (Vector3 Upper, Vector3 Lower)? SampleNoseAnchors(Vector3 top)
+    {
+        var path = new List<Vector3> { top };
+        foreach (var point in UpperRidge[0].Reverse())
+            if (point.Y > 0 && point.Y < top.Y) path.Add(point);
+        foreach (var point in Ridge)
+            if (point.Y < top.Y) path.Add(point);
+
+        var lengths = new float[path.Count];
+        for (int i = 1; i < path.Count; i++)
+            lengths[i] = lengths[i - 1] + Vector3.Distance(path[i - 1], path[i]);
+        if (lengths[^1] == 0) return null;
+
+        Vector3 AtFraction(float fraction)
+        {
+            float distance = fraction * lengths[^1];
+            int i = Array.FindIndex(lengths, d => d >= distance);
+            return Vector3.Lerp(path[i - 1], path[i],
+                (distance - lengths[i - 1]) / (lengths[i] - lengths[i - 1]));
+        }
+        return (AtFraction(.1f), AtFraction(.6f));
     }
 
     private void ExtendUp(Dictionary<(int X, int Y), float> surface, Vector3 bridge)

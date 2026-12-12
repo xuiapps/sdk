@@ -22,6 +22,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         layout.Add(Text("Green · inner and outer temple landmarks", 14));
         layout.Add(Text("Blue · 20 and 40 mm below eye · 25 and up to 60 above", 14));
         layout.Add(Text("Amber dot · tip     Ring · closest to eye midpoint", 14));
+        layout.Add(Text("Pink · 10% and 60% along the ridge toward the tip", 14));
         layout.Add(tip);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
         Content = layout;
