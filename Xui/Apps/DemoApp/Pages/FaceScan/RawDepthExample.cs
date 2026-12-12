@@ -25,7 +25,8 @@ public sealed class RawDepthExample : Example, INavigationAware
     private readonly Button shutter = new() { Text = "Capture", MinimumHeight = 44 };
     private readonly string scanDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RawDepthScans");
     private string ScanPath => Path.Combine(scanDir, "previous.xuiscan");
-    private bool capturing, busy;
+    private bool capturing, busy, fitting;
+    private Action? pendingPlanner;
     private RawPointCloudView? viewer;
     private CancellationTokenSource? alignment, smoothing;
     private SmoothingSlider? smoothingSlider;
@@ -235,14 +236,36 @@ public sealed class RawDepthExample : Example, INavigationAware
         Smooth(shots, CloudSmoothing.DefaultRadiusPixels);
         Select(-1);
         ActionButton("Save Scan", () => _ = SaveAsync());
-        ActionButton("Next", () => status.Text = "VR headset geometry · planned");
+        ActionButton("Next", () =>
+        {
+            pendingPlanner = () =>
+            {
+                if (!this.TryFindExampleNavigation(out var navigation) || viewer is null ||
+                    GetService(typeof(IImage)) is not IImage target) { status.Text = "Planner view unavailable."; return; }
+                var page = new GeometryPlannerExample(viewer.CopyForPlanner(target));
+                navigation!.PushExamplePage(page);
+                _ = page.ComputeAsync(reference, callback => DispatchQueue.MainQueue.DispatchAsync(callback));
+            };
+            status.Text = "Preparing geometry planner…";
+            OpenPlannerIfReady();
+        });
         if (shots.Length > 1)
         {
+            fitting = true;
             status.Text = "Aligning point clouds…";
             alignment = new CancellationTokenSource();
             _ = FitClouds(shots, reference, alignment.Token);
         }
         else status.Text = "Drag to rotate · pinch to zoom";
+    }
+
+    private void OpenPlannerIfReady()
+    {
+        if (busy || fitting || smoothingSlider?.Updating == true || pendingPlanner is null) return;
+        var open = pendingPlanner;
+        pendingPlanner = null;
+        status.Text = "Drag to rotate · pinch to zoom";
+        open();
     }
 
     private void Smooth(RawDepthShot[] shots, int radius)
@@ -254,7 +277,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         smoothingSlider.Updating = radius != 0;
         if (radius == 0) smoothingSlider.RmsShiftMm = 0;
         smoothingSlider.InvalidateRender();
-        if (radius == 0) { viewer?.ShowSmoothed(null); return; }
+        if (radius == 0) { viewer?.ShowSmoothed(null); OpenPlannerIfReady(); return; }
         smoothing = new();
         _ = SmoothAsync(shots, radius, smoothing.Token);
     }
@@ -273,6 +296,7 @@ public sealed class RawDepthExample : Example, INavigationAware
                 smoothingSlider.RmsShiftMm = shift;
                 smoothingSlider.Updating = false;
                 smoothingSlider.InvalidateRender();
+                OpenPlannerIfReady();
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -288,7 +312,9 @@ public sealed class RawDepthExample : Example, INavigationAware
                 if (token.IsCancellationRequested || viewer is null) return;
                 for (int i = 0; i < clouds.Length; i++)
                     if (i != reference) viewer.SetAlignment(i, results[i]);
+                fitting = false;
                 if (!busy) status.Text = "Drag to rotate · pinch to zoom";
+                OpenPlannerIfReady();
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -319,7 +345,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         }
         DispatchQueue.MainQueue.DispatchAsync(() =>
         {
-            if (request == generation) { busy = false; status.Text = message; }
+            if (request == generation) { busy = false; status.Text = message; OpenPlannerIfReady(); }
         });
     }
 
@@ -339,8 +365,9 @@ public sealed class RawDepthExample : Example, INavigationAware
     public void OnNavigationStateChanged(in NavigationStateChange change)
     {
         if (change.Phase == NavigationPhase.Appeared && !finished && capture is null) Open();
-        if (change.Phase == NavigationPhase.WillDisappear) Stop();
-        if (change.Phase == NavigationPhase.Disappeared)
+        if (change.Phase == NavigationPhase.WillDisappear) { pendingPlanner = null; Stop(); }
+        if (change.Phase == NavigationPhase.Disappeared && change.Direction == NavigationDirection.Backward &&
+            change.Role == NavigationRole.Outgoing)
         {
             smoothing?.Cancel();
             smoothing?.Dispose();

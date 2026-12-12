@@ -20,6 +20,25 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private int selected = -1;
     public RawPointCloudView(IImage image) : this(image, [], default) { }
 
+    private FaceGeometryPlan? plan;
+
+    internal RawPointCloudView CopyForPlanner(IImage target)
+    {
+        var copy = new RawPointCloudView(target, clouds, center) { smoothed = smoothed };
+        Array.Copy(transforms, copy.transforms, transforms.Length);
+        return copy;
+    }
+
+    internal FaceGeometryPlan BuildPlan(int reference, CancellationToken token) =>
+        FaceGeometryPlan.Build(clouds[reference].LeftEye, clouds[reference].RightEye,
+            smoothed ?? clouds.Select(c => c.Points).ToArray(), transforms, token);
+
+    public void ShowPlan(FaceGeometryPlan geometry)
+    {
+        plan = geometry;
+        InvalidateRender();
+    }
+
     public void ShowLive(RawDepthShot? frame)
     {
         live = frame;
@@ -151,6 +170,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             dirty = false;
         }
         ctx.DrawImage(image, Frame);
+        if (plan is { } geometry) DrawPlan(ctx, geometry);
         if (live is { } frame)
         {
             var scale = PixelsPerMm;
@@ -165,6 +185,54 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             Marker(frame.RightEye, new Color(0x779EFFFF), 3);
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
         }
+    }
+
+    private void DrawPlan(IContext ctx, FaceGeometryPlan geometry)
+    {
+        var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
+            Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
+        Point Project(Vector3 local)
+        {
+            var p = Vector3.Transform(geometry.ToHead(local) - center, rotation);
+            float scale = PixelsPerMm * reviewDistance / Math.Max(1, reviewDistance - p.Z);
+            return new(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
+        }
+        void Plane(Vector3 a, Vector3 b, float far, Color tint)
+        {
+            ctx.BeginPath(); ctx.MoveTo(Project(a)); ctx.LineTo(Project(b));
+            ctx.LineTo(Project(b with { Z = far })); ctx.LineTo(Project(a with { Z = far })); ctx.ClosePath();
+            ctx.SetFill(tint); ctx.Fill();
+            tint.Alpha *= 3; ctx.SetStroke(tint); ctx.LineWidth = 1; ctx.Stroke();
+        }
+        void Mark(Vector3 point, Color color, float r)
+        {
+            ctx.SetFill(color); ctx.BeginPath(); ctx.Arc(Project(point), r, 0, MathF.Tau); ctx.Fill();
+        }
+        void Line(Vector3[] points, Color color, float thickness)
+        {
+            if (points.Length == 0) return;
+            if (points.Length == 1) { Mark(points[0], color, 1); return; }
+            ctx.BeginPath(); ctx.MoveTo(Project(points[0]));
+            for (int i = 1; i < points.Length; i++) ctx.LineTo(Project(points[i]));
+            ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
+        }
+        ctx.Save();
+        ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
+        float half = geometry.EyeSpan / 2;
+        var vertical = new Color(0x54C9FFFF);
+        var horizontal = new Color(0x55EBB0FF);
+        var ridge = new Color(0xFFAA43FF);
+        foreach (float x in new[] { -half, half })
+            Plane(new(x, -55, 0), new(x, 68, 0), 42, new Color(0x54C9FF20));
+        Plane(new(-85, 0, 0), new(85, 0, 0), 42, new Color(0x55EBB020));
+        foreach (var run in geometry.LeftSection) Line(run, vertical, 2);
+        foreach (var run in geometry.RightSection) Line(run, vertical, 2);
+        foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
+        Line(geometry.Ridge, ridge, 3);
+        if (geometry.Tip is { } tip) Mark(tip, ridge, 4);
+        Mark(new(-half, 0, 0), Colors.White, 2.5f);
+        Mark(new(half, 0, 0), Colors.White, 2.5f);
+        ctx.Restore();
     }
 
     protected override void OnDeactivate()
