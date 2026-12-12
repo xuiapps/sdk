@@ -139,6 +139,11 @@
         "description": "Keep view state and request the right layout or rendering update."
       },
       {
+        "file": "state/view-controllers/index.md",
+        "title": "Build a screen with ViewController",
+        "description": "Compose a service-backed view with conditional branches and keyed children."
+      },
+      {
         "file": "state/services/index.md",
         "title": "Services and dependency injection",
         "description": "Inject application services and choose their scopes."

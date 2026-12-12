@@ -18,6 +18,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../CompileTime/Xui.CompileTime.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../../CompileTime/bin/$(Configuration)/netstandard2.0/Xui.CompileTime.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <ProjectReference Include="../../Core/Core/Xui.Core.csproj" />
   </ItemGroup>
 

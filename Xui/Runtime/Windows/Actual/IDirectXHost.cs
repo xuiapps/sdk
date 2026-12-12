@@ -12,6 +12,7 @@ namespace Xui.Runtime.Windows.Actual;
 internal interface IDirectXHost
 {
     HWND Hwnd { get; }
+    NFloat DpiScale { get; }
     NFloat ExtendedFrameTopOffset { get; }
     InstrumentsAccessor Instruments { get; }
     void Render(RenderEventRef render);

@@ -68,6 +68,8 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         docs.AddExample<DocsControlsWidgetsExample>("Docs.controls.widgets", "Core views and ToolKit widgets", MobileDemoIcon.Basics);
         docs.AddExample<DocsControlsListsExample>("Docs.controls.lists", "Lists and repeated content", MobileDemoIcon.Basics);
         docs.AddExample<DocsNavigationOverlayExample>("Docs.navigation.overlay", "Overlays and additional windows", MobileDemoIcon.Basics);
+        docs.AddExample<GiftBoxExample>("Docs.state.gift-box", "Gift box builder", MobileDemoIcon.Design);
+        docs.AddExample<DocsPartsExample>("Docs.state.parts", "Editable parts list", MobileDemoIcon.Basics);
         docs.AddExample<DocsStateCounterExample>("Docs.state.counter", "State counter", MobileDemoIcon.Basics);
         docs.AddExample<DocsInputPointerPadExample>("Docs.input.pointer-pad", "Pointer pad", MobileDemoIcon.Basics);
         docs.AddExample<DocsInputDragPadExample>("Docs.input.drag-pad", "Drag pad", MobileDemoIcon.Basics);

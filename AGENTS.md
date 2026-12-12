@@ -19,6 +19,22 @@ this file:
 - `Xui/Docs/AGENTS.md` — article authoring, compiled examples, navigation, and Markdown for AI readers.
 - `www/AGENTS.md` — authored documentation, generated assets, and DocFX.
 
+## Remote collaboration on visual changes
+
+Xui can render headlessly. When a change affects what a user sees, write or
+extend a visual test at the narrowest level that exercises the behavior. Use a
+unit test for a drawing primitive, a component test for a view, or an integration
+test for a screen or interaction. Capture the relevant states as SVGs or raster
+images, inspect the output, and assert the expected visual result. For example,
+when testing a keyed list, assert that the focused editor keeps its draft and
+capture the list before and after the row moves.
+
+Share these captures regularly while working with a remote developer. Attach
+the actual test output in the chat when the first render works, when a failure
+needs discussion, and when a fix changes the visible result. Include a PNG
+preview when it makes an SVG easier to inspect inline. Caption each capture
+with the action taken and the visible detail to check.
+
 ## Architecture
 
 ### Abstract, Actual, and Middleware

@@ -57,6 +57,7 @@ Start with [Getting Started](../getting-started/index.md), then follow App found
 ### [State and application services](../state/index.md)
 
 - **[State and UI updates](../state/ui-updates/index.md)** - Keep state in the right place and request layout or rendering when it changes.
+- **[Build a screen with ViewController](../state/view-controllers/index.md)** - Compose service-backed views with conditional branches and keyed children.
 - **[Services and dependency injection](../state/services/index.md)** - Register and resolve shared services with Xui.Core.DI and give windows and pages the dependencies they need.
 - **[Async work and the UI thread](../state/async-work/index.md)** - Load data without blocking, dispatch UI changes, show progress and errors, and cancel work when a page closes.
 - **[Application and window lifetime](../state/lifetime/index.md)** - Start and quit, respond to window changes, and distinguish desktop lifetime from mobile platform lifecycle behavior.

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="700" viewBox="0 0 375 700">
+  <defs>
+    <clipPath id="clip0">
+      <path d="M 0 0 H 375 V 700 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+  </defs>
+  <g>
+    <g clip-path="url(#clip0)">
+      <g>
+        <text x="16" y="26" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="30" font-family="Inter" font-weight="600" xml:space="preserve">Gift box builder</text>
+        <text x="16" y="80.3" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="22" font-family="Inter" font-weight="600" xml:space="preserve">Your box</text>
+        <path d="M 30.47 116.92 H 114.38 A 12.47 12.47 0 0 1 126.85 129.39 V 129.39 A 12.47 12.47 0 0 1 114.38 141.86 H 30.47 A 12.47 12.47 0 0 1 18 129.39 V 129.39 A 12.47 12.47 0 0 1 30.47 116.92 Z " fill="#802CC5" fill-rule="nonzero" />
+        <text x="30" y="132.57" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Letterbox · 4</text>
+        <path d="M 143.32 116.92 H 228.31 A 12.47 12.47 0 0 1 240.78 129.39 V 129.39 A 12.47 12.47 0 0 1 228.31 141.86 H 143.32 A 12.47 12.47 0 0 1 130.85 129.39 V 129.39 A 12.47 12.47 0 0 1 143.32 116.92 Z " fill="none" stroke="#9142DA" />
+        <text x="142.85" y="132.63" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Keepsake · 6</text>
+        <path d="M 28 145.86 L 347 145.86 L 357 179.86 L 18 179.86 Z " fill="#FFC7AB" fill-rule="nonzero" />
+        <path d="M 28 145.86 L 347 145.86 L 357 179.86 L 18 179.86 Z " fill="none" stroke="#513161" stroke-width="2" />
+        <path d="M 24 177.86 H 351 A 8 8 0 0 1 359 185.86 V 365.86 A 8 8 0 0 1 351 373.86 H 24 A 8 8 0 0 1 16 365.86 V 185.86 A 8 8 0 0 1 24 177.86 Z " fill="#513161" fill-rule="nonzero" />
+        <path d="M 33 179.86 H 178.5 A 8 8 0 0 1 186.5 187.86 V 260.86 A 8 8 0 0 1 178.5 268.86 H 33 A 8 8 0 0 1 25 260.86 V 187.86 A 8 8 0 0 1 33 179.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 196.5 179.86 H 342 A 8 8 0 0 1 350 187.86 V 260.86 A 8 8 0 0 1 342 268.86 H 196.5 A 8 8 0 0 1 188.5 260.86 V 187.86 A 8 8 0 0 1 196.5 179.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 33 270.86 H 178.5 A 8 8 0 0 1 186.5 278.86 V 351.86 A 8 8 0 0 1 178.5 359.86 H 33 A 8 8 0 0 1 25 351.86 V 278.86 A 8 8 0 0 1 33 270.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 196.5 270.86 H 342 A 8 8 0 0 1 350 278.86 V 351.86 A 8 8 0 0 1 342 359.86 H 196.5 A 8 8 0 0 1 188.5 351.86 V 278.86 A 8 8 0 0 1 196.5 270.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <path d="M 33 181.86 H 177.5 A 8 8 0 0 1 185.5 189.86 V 257.86 A 8 8 0 0 1 177.5 265.86 H 33 A 8 8 0 0 1 25 257.86 V 189.86 A 8 8 0 0 1 33 181.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(67.75,183.86)">
+          <g>
+            <path d="M 18 17 H 58 A 8 8 0 0 1 66 25 V 37 A 8 8 0 0 1 58 45 H 18 A 8 8 0 0 1 10 37 V 25 A 8 8 0 0 1 18 17 Z " fill="#513161" fill-rule="nonzero" />
+            <path d="M 19 17 H 57 A 7 7 0 0 1 64 24 V 35 A 7 7 0 0 1 57 42 H 19 A 7 7 0 0 1 12 35 V 24 A 7 7 0 0 1 19 17 Z " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 66 17 A 28 10 0 0 1 10 17 A 28 10 0 0 1 66 17 " fill="#513161" fill-rule="nonzero" />
+            <path d="M 63 17 A 25 8 0 0 1 13 17 A 25 8 0 0 1 63 17 " fill="#FFF9F1" fill-rule="nonzero" />
+            <path d="M 40 15 A 2 4 0 0 1 36 15 A 2 4 0 0 1 40 15 " fill="#FFCE69" fill-rule="nonzero" />
+            <path d="M 38 24 L 40.02 29.22 L 45.61 29.53 L 41.27 33.06 L 42.7 38.47 L 38 35.44 L 33.3 38.47 L 34.73 33.06 L 30.39 29.53 L 35.98 29.22 Z " fill="#FFCE69" fill-rule="nonzero" />
+          </g>
+        </g>
+        <text x="105.75" y="242.86" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Candle tin</text>
+        <path d="M 196.5 181.86 H 341 A 8 8 0 0 1 349 189.86 V 257.86 A 8 8 0 0 1 341 265.86 H 196.5 A 8 8 0 0 1 188.5 257.86 V 189.86 A 8 8 0 0 1 196.5 181.86 Z " fill="#FFC7AB" fill-rule="nonzero" />
+        <g transform="translate(231.25,183.86)">
+          <g>
+            <path d="M 26 12 H 50 A 7 7 0 0 1 57 19 V 43 A 7 7 0 0 1 50 50 H 26 A 7 7 0 0 1 19 43 V 19 A 7 7 0 0 1 26 12 Z " fill="#513161" fill-rule="nonzero" />
+            <path d="M 27 14 H 49 A 6 6 0 0 1 55 20 V 40 A 6 6 0 0 1 49 46 H 27 A 6 6 0 0 1 21 40 V 20 A 6 6 0 0 1 27 14 Z " fill="#FFF9F1" fill-rule="nonzero" />
+            <path d="M 27 23 H 28 A 1 1 0 0 1 29 24 V 40 A 1 1 0 0 1 28 41 H 27 A 1 1 0 0 1 26 40 V 24 A 1 1 0 0 1 27 23 Z " fill="#FFC7AB" fill-rule="nonzero" />
+            <path d="M 30 23 A 3 4 0 0 1 24 23 A 3 4 0 0 1 30 23 " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 34 23 H 35 A 1 1 0 0 1 36 24 V 40 A 1 1 0 0 1 35 41 H 34 A 1 1 0 0 1 33 40 V 24 A 1 1 0 0 1 34 23 Z " fill="#FFC7AB" fill-rule="nonzero" />
+            <path d="M 37 23 A 3 4 0 0 1 31 23 A 3 4 0 0 1 37 23 " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 41 23 H 42 A 1 1 0 0 1 43 24 V 40 A 1 1 0 0 1 42 41 H 41 A 1 1 0 0 1 40 40 V 24 A 1 1 0 0 1 41 23 Z " fill="#FFC7AB" fill-rule="nonzero" />
+            <path d="M 44 23 A 3 4 0 0 1 38 23 A 3 4 0 0 1 44 23 " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 48 23 H 49 A 1 1 0 0 1 50 24 V 40 A 1 1 0 0 1 49 41 H 48 A 1 1 0 0 1 47 40 V 24 A 1 1 0 0 1 48 23 Z " fill="#FFC7AB" fill-rule="nonzero" />
+            <path d="M 51 23 A 3 4 0 0 1 45 23 A 3 4 0 0 1 51 23 " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 24 6 H 52 A 3 3 0 0 1 55 9 V 12 A 3 3 0 0 1 52 15 H 24 A 3 3 0 0 1 21 12 V 9 A 3 3 0 0 1 24 6 Z " fill="#D9B6F7" fill-rule="nonzero" />
+          </g>
+        </g>
+        <text x="269.25" y="242.86" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Glass match jar</text>
+        <path d="M 33 272.86 H 177.5 A 8 8 0 0 1 185.5 280.86 V 348.86 A 8 8 0 0 1 177.5 356.86 H 33 A 8 8 0 0 1 25 348.86 V 280.86 A 8 8 0 0 1 33 272.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <g transform="translate(67.75,274.86)">
+          <g>
+            <path d="M 20 5 H 56 A 5 5 0 0 1 61 10 V 44 A 5 5 0 0 1 56 49 H 20 A 5 5 0 0 1 15 44 V 10 A 5 5 0 0 1 20 5 Z " fill="#513161" fill-rule="nonzero" />
+            <path d="M 20 7 H 56 A 3 3 0 0 1 59 10 V 42 A 3 3 0 0 1 56 45 H 20 A 3 3 0 0 1 17 42 V 10 A 3 3 0 0 1 20 7 Z " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 49 6 H 52 A 1 1 0 0 1 53 7 V 45 A 1 1 0 0 1 52 46 H 49 A 1 1 0 0 1 48 45 V 7 A 1 1 0 0 1 49 6 Z " fill="#FFCE69" fill-rule="nonzero" />
+            <path d="M 20 45 H 56 A 1 1 0 0 1 57 46 V 46 A 1 1 0 0 1 56 47 H 20 A 1 1 0 0 1 19 46 V 46 A 1 1 0 0 1 20 45 Z " fill="#FFF9F1" fill-rule="nonzero" />
+            <path d="M 33 17 L 35.02 22.22 L 40.61 22.53 L 36.27 26.06 L 37.7 31.47 L 33 28.44 L 28.3 31.47 L 29.73 26.06 L 25.39 22.53 L 30.98 22.22 Z " fill="#FFCE69" fill-rule="nonzero" />
+          </g>
+        </g>
+        <text x="105.75" y="333.86" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Pocket notebook</text>
+        <path d="M 196.5 272.86 H 341 A 8 8 0 0 1 349 280.86 V 348.86 A 8 8 0 0 1 341 356.86 H 196.5 A 8 8 0 0 1 188.5 348.86 V 280.86 A 8 8 0 0 1 196.5 272.86 Z " fill="#FFF9F1" fill-rule="nonzero" />
+        <text x="269.25" y="280.86" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="29" font-family="Inter" font-weight="500" xml:space="preserve">+</text>
+        <text x="269.25" y="325.86" fill="#513161" text-anchor="middle" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Choose gift</text>
+        <path d="M 24 381.86 H 351 A 8 8 0 0 1 359 389.86 V 431.74 A 8 8 0 0 1 351 439.74 H 24 A 8 8 0 0 1 16 431.74 V 389.86 A 8 8 0 0 1 24 381.86 Z " fill="#FFC7AB" fill-rule="nonzero" />
+        <text x="24" y="389.86" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" xml:space="preserve">Glass match jar · Too tall for Letterbox</text>
+        <path d="M 36.47 406.8 H 187.08 A 12.47 12.47 0 0 1 199.55 419.27 V 419.27 A 12.47 12.47 0 0 1 187.08 431.74 H 36.47 A 12.47 12.47 0 0 1 24 419.27 V 419.27 A 12.47 12.47 0 0 1 36.47 406.8 Z " fill="#9142DA" fill-rule="nonzero" />
+        <text x="36" y="424.6" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Swap for slim matches</text>
+        <path d="M 212.02 406.8 H 288.49 A 12.47 12.47 0 0 1 300.96 419.27 V 419.27 A 12.47 12.47 0 0 1 288.49 431.74 H 212.02 A 12.47 12.47 0 0 1 199.55 419.27 V 419.27 A 12.47 12.47 0 0 1 212.02 406.8 Z " fill="none" stroke="#9142DA" />
+        <text x="211.55" y="424.56" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Leave it out</text>
+        <text x="16" y="457.74" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">Gift note</text>
+        <rect x="17" y="486.1" width="341" height="24.15" fill="#FFFFFF" />
+        <text x="20" y="489.1" fill="#000000" text-anchor="start" dominant-baseline="text-before-edge" font-size="15" font-family="Inter" xml:space="preserve">For your next rainy Sunday</text>
+        <rect x="16.5" y="485.6" width="342" height="25.15" fill="none" stroke="#808080" />
+        <text x="16" y="537.25" fill="#30213E" text-anchor="start" dominant-baseline="text-before-edge" font-size="22" font-family="Inter" font-weight="600" xml:space="preserve">Gift shelves</text>
+        <path d="M 28.26 572.86 H 109.39 A 11.26 11.26 0 0 1 120.65 584.12 V 584.12 A 11.26 11.26 0 0 1 109.39 595.38 H 28.26 A 11.26 11.26 0 0 1 17 584.12 V 584.12 A 11.26 11.26 0 0 1 28.26 572.86 Z " fill="#9142DA" fill-rule="nonzero" />
+        <text x="29" y="588.67" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Quiet Evening</text>
+        <path d="M 133.91 572.86 H 196.76 A 11.26 11.26 0 0 1 208.02 584.12 V 584.12 A 11.26 11.26 0 0 1 196.76 595.38 H 133.91 A 11.26 11.26 0 0 1 122.65 584.12 V 584.12 A 11.26 11.26 0 0 1 133.91 572.86 Z " fill="#9142DA" fill-rule="nonzero" />
+        <text x="134.65" y="588.67" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Paper Trail</text>
+        <path d="M 221.28 572.86 H 279.82 A 11.26 11.26 0 0 1 291.08 584.12 V 584.12 A 11.26 11.26 0 0 1 279.82 595.38 H 221.28 A 11.26 11.26 0 0 1 210.02 584.12 V 584.12 A 11.26 11.26 0 0 1 221.28 572.86 Z " fill="none" stroke="#9142DA" />
+        <text x="222.02" y="588.49" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Tea Break</text>
+        <path d="M 25 598.38 H 349 A 8 8 0 0 1 357 606.38 V 665.38 A 8 8 0 0 1 349 673.38 H 25 A 8 8 0 0 1 17 665.38 V 606.38 A 8 8 0 0 1 25 598.38 Z " fill="#F5EDFC" fill-rule="nonzero" />
+        <g transform="translate(21,607.38)">
+          <g>
+            <path d="M 20 5 H 63 A 3 3 0 0 1 66 8 V 34 A 3 3 0 0 1 63 37 H 20 A 3 3 0 0 1 17 34 V 8 A 3 3 0 0 1 20 5 Z " fill="#513161" fill-rule="nonzero" />
+            <path d="M 21 7 H 62 A 2 2 0 0 1 64 9 V 33 A 2 2 0 0 1 62 35 H 21 A 2 2 0 0 1 19 33 V 9 A 2 2 0 0 1 21 7 Z " fill="#FFC7AB" fill-rule="nonzero" />
+            <path d="M 11 16 H 55 A 3 3 0 0 1 58 19 V 45 A 3 3 0 0 1 55 48 H 11 A 3 3 0 0 1 8 45 V 19 A 3 3 0 0 1 11 16 Z " fill="#513161" fill-rule="nonzero" />
+            <path d="M 12 18 H 54 A 2 2 0 0 1 56 20 V 44 A 2 2 0 0 1 54 46 H 12 A 2 2 0 0 1 10 44 V 20 A 2 2 0 0 1 12 18 Z " fill="#D9B6F7" fill-rule="nonzero" />
+            <path d="M 33 21 L 35.78 28.17 L 43.46 28.6 L 37.5 33.46 L 39.47 40.9 L 33 36.73 L 26.53 40.9 L 28.5 33.46 L 22.54 28.6 L 30.22 28.17 Z " fill="#FFCE69" fill-rule="nonzero" />
+          </g>
+        </g>
+        <text x="102" y="606.38" fill="#513161" text-anchor="start" dominant-baseline="text-before-edge" font-size="16" font-family="Inter" font-weight="500" xml:space="preserve">Writing prompt deck</text>
+        <text x="102" y="628.38" fill="#513161" text-anchor="start" dominant-baseline="text-before-edge" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Unlocked by Candle tin + Pocket notebook</text>
+        <text x="102" y="646.38" fill="#9142DA" text-anchor="start" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Add to box</text>
+        <path d="M 25 678.38 H 349 A 8 8 0 0 1 357 686.38 V 745.38 A 8 8 0 0 1 349 753.38 H 25 A 8 8 0 0 1 17 745.38 V 686.38 A 8 8 0 0 1 25 678.38 Z " fill="#F5EDFC" fill-rule="nonzero" />
+        <g transform="translate(21,687.38)">
+          <g>
+            <path d="M 45 27 A 18 12 0 0 1 9 27 A 18 12 0 0 1 45 27 " fill="#D9B6F7" fill-rule="nonzero" />
+            <path d="M 67 27 A 18 12 0 0 1 31 27 A 18 12 0 0 1 67 27 " fill="#9142DA" fill-rule="nonzero" />
+            <path d="M 27 21 H 49 A 2 2 0 0 1 51 23 V 25 A 2 2 0 0 1 49 27 H 27 A 2 2 0 0 1 25 25 V 23 A 2 2 0 0 1 27 21 Z " fill="#513161" fill-rule="nonzero" />
+          </g>
+        </g>
+        <text x="102" y="686.38" fill="#513161" text-anchor="start" dominant-baseline="text-before-edge" font-size="16" font-family="Inter" font-weight="500" xml:space="preserve">Sleep mask</text>
+        <text x="102" y="708.38" fill="#513161" text-anchor="start" dominant-baseline="text-before-edge" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Quiet Evening</text>
+        <text x="102" y="726.38" fill="#9142DA" text-anchor="start" dominant-baseline="text-before-edge" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Add to box</text>
+      </g>
+      <path d="M 371.5 4 H 371.5 A 1.5 1.5 0 0 1 373 5.5 V 456.12 A 1.5 1.5 0 0 1 371.5 457.62 H 371.5 A 1.5 1.5 0 0 1 370 456.12 V 5.5 A 1.5 1.5 0 0 1 371.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+    </g>
+  </g>
+  <g transform="translate(72.423828125 129.3876953125)" opacity="0.9">
+    <polygon points="0,0 0,12 3,9 5,12 7,11 5,8 9,8" fill="white" stroke="black" stroke-width="0.7"/>
+  </g>
+</svg>

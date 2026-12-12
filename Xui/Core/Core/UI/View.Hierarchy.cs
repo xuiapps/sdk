@@ -4,6 +4,15 @@ namespace Xui.Core.UI;
 
 public partial class View
 {
+    /// <summary>Identifies the template key initializer on a view.</summary>
+    public readonly struct TemplateKey;
+
+    /// <summary>
+    /// Supplies identity within a template site. The generator consumes the initializer
+    /// when reconciling siblings. Ordinary view construction needs no key storage.
+    /// </summary>
+    public object? this[TemplateKey key] { init { } }
+
     /// <summary>
     /// Returns the number of child views. Used by layout containers and traversal logic.
     /// Leaf views should return 0.

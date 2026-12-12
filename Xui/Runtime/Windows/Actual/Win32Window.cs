@@ -197,12 +197,14 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
 
         // Initialize GPU resources now so they are available during OnAttach.
         this.Renderer.EnsureInitialized(this.Hwnd);
+        this.invalid = true;
     }
 
     public HWND Hwnd { get; private set; }
 
     // IDirectXHost — expose fields used by DirectXContext
     HWND IDirectXHost.Hwnd => this.Hwnd;
+    NFloat IDirectXHost.DpiScale => this.dpiScale;
     NFloat IDirectXHost.ExtendedFrameTopOffset => this.extendedFrameTopOffset;
     InstrumentsAccessor IDirectXHost.Instruments => this.instruments;
     void IDirectXHost.Render(RenderEventRef render)
@@ -280,19 +282,8 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
             {
                 this.UpdateExtendedFrameTopOffset();
 
-                var res = this.Hwnd.DefWindowProc(uMsg, wParam, lParam);
-                this.Hwnd.GetClientRect(out var rc);
-                uint clientW = (uint)(rc.Right - rc.Left);
-                uint clientH = (uint)(rc.Bottom - rc.Top);
-                if (clientW > 0 && clientH > 0)
-                {
-                    this.Renderer.ResizeBuffers(hWnd, clientW, clientH);
-                    this.invalid = true;
-                    this.Render();
-                    this.invalid = true;
-                    Dwmapi.DwmFlush();
-                }
-                return res;
+                // DefWindowProc dispatches WM_SIZE when the client dimensions change.
+                return this.Hwnd.DefWindowProc(uMsg, wParam, lParam);
             }
 
             case WindowMessage.WM_NCCALCSIZE:
@@ -340,7 +331,7 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
 
             case WindowMessage.WM_DPICHANGED:
             {
-                this.UpdateDpiScale();
+                this.SetDpi((ushort)wParam.LoWord);
 
                 // lParam points to a RECT in *physical pixels* (suggested new bounds)
                 unsafe
@@ -356,20 +347,10 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
                         SetWindowPosFlags.SWP_NOZORDER | SetWindowPosFlags.SWP_NOACTIVATE);
                 }
 
-                var res = this.Hwnd.DefWindowProc(uMsg, wParam, lParam);
-
-                unsafe
-                {
-                    var p = (User32.RECT*)lParam.Value;
-
-                    // ((D2DComp)this.Renderer).ResizeBuffers(hWnd, (uint)(p->Right - p->Left), (uint)(p->Bottom - p->Top));
-                    // this.invalid = true;
-                    // this.Render();
-                    // this.invalid = true; // Fixe bug - wont render after startup
-                    // Dwmapi.DwmFlush();
-                }
-
-                return res;
+                this.UpdateExtendedFrameTopOffset();
+                this.Abstract.SafeArea = this.GetClientRectDip(hWnd);
+                this.Invalidate();
+                return 0;
             }
             case WindowMessage.WM_SIZE:
             {
@@ -385,11 +366,13 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
 
                 var res = this.Hwnd.DefWindowProc(uMsg, wParam, lParam);
 
-                // ((D2DComp)this.Renderer).ResizeBuffers(hWnd, (uint)clientW, (uint)clientH);
-                // this.invalid = true;
-                // this.Render();
-                // this.invalid = true; // Fixe bug - wont render after startup
-                // Dwmapi.DwmFlush();
+                if (clientW > 0 && clientH > 0)
+                {
+                    this.Renderer.ResizeBuffers(hWnd, (uint)clientW, (uint)clientH);
+                    // The native modal resize loop can run while the application loop is paused.
+                    this.Invalidate();
+                    this.Render();
+                }
 
                 return res;
             }
@@ -408,7 +391,7 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
 
             case WindowMessage.WM_CREATE:
             {
-                this.UpdateDpiScale();
+                this.SetDpi(hWnd.DPI);
                 break;
             }
 
@@ -721,9 +704,9 @@ public partial class Win32Window : Xui.Core.Actual.IWindow, IDirectXHost
 
     public static float PrimaryMonitorDPIScale => GetDpiForSystem() / 96f;
 
-    private void UpdateDpiScale()
+    private void SetDpi(uint dpi)
     {
-        this.dpiScale = (NFloat)this.Hwnd.DPIScale;
+        this.dpiScale = (NFloat)dpi / 96;
         this.invDpiScale = (NFloat)1.0 / this.dpiScale;
     }
 

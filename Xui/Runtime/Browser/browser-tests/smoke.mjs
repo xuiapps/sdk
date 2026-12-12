@@ -148,8 +148,10 @@ try {
         const proto = WebGL2RenderingContext.prototype;
         const upload = proto.bufferData;
         proto.bufferData = function (target, data, ...rest) {
-            if (target === this.UNIFORM_BUFFER && data?.byteLength === 16)
+            if (target === this.UNIFORM_BUFFER && data?.byteLength === 16) {
                 globalThis.gridCameraX = new DataView(data.buffer, data.byteOffset, 16).getFloat32(8, true);
+                if (globalThis.gridReleased) globalThis.firstReleasedX ??= gridCameraX;
+            }
             return upload.call(this, target, data, ...rest);
         };
         globalThis.restoreGridProbe = () => { proto.bufferData = upload; };
@@ -166,9 +168,21 @@ try {
         await page.mouse.move(grid.x + 60 - 10 * i, grid.y);
         await page.evaluate(() => new Promise(requestAnimationFrame));
     }
-    const beforeRelease = await page.evaluate(() => gridCameraX);
+    // Release during the final move, before a slow software-GPU frame can
+    // turn the fling into a deliberate pause. Use the actual captured pointer.
+    await page.evaluate(() => {
+        const canvas = document.getElementById('xui-canvas');
+        canvas.addEventListener('pointermove', event => {
+            canvas.dispatchEvent(new PointerEvent('pointerup', {
+                pointerId: event.pointerId, pointerType: event.pointerType, button: 0,
+                clientX: event.clientX, clientY: event.clientY, bubbles: true
+            }));
+            globalThis.gridReleased = true;
+        }, { once: true });
+    });
+    await page.mouse.move(grid.x - 30, grid.y);
     await page.mouse.up();
-    await page.waitForFunction(x => gridCameraX < x - 0.01, beforeRelease);
+    await page.waitForFunction(() => gridCameraX < globalThis.firstReleasedX - 0.01);
     await page.evaluate(() => restoreGridProbe());
     await clickText('Back');
     await page.waitForFunction(() => drawnText.some(x => x.text === 'Xui SDK Examples'));

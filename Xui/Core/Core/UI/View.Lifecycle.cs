@@ -38,7 +38,8 @@ public partial class View
 
         for (int i = 0; i < view.Count; i++)
         {
-            AttachSubtree(view[i], ref e);
+            // Children created by OnAttach have already attached through AddProtectedChild.
+            if ((view[i].Flags & ViewFlags.Attached) == 0) AttachSubtree(view[i], ref e);
         }
     }
 
