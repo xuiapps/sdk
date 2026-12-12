@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 
 namespace Xui.Tests.DemoApp.Example;
@@ -30,6 +33,59 @@ public class DominoMaskTest
         Assert.Equal(DominoMask.Region.Outside, mask.RegionAt(new(-x, y, 22)));
     }
 
+    [Theory]
+    [InlineData("front", 271, "front", 271)]
+    [InlineData("left-turn", 655, "right-turn", 941)]
+    public void DiagramPolygonsAndCaptureZonesMatchAcrossReflection(string first, int axis, string second, int otherAxis)
+    {
+        static string DiagramPath([CallerFilePath] string source = "") =>
+            Path.Combine(Path.GetDirectoryName(source)!, "FaceScan", "NeutralFaceRegions.svg");
+        var svg = XDocument.Load(DiagramPath());
+        string[] Polygons(string view, int origin, bool reflect)
+        {
+            var group = svg.Descendants().Single(e => (string?)e.Attribute("id") == view);
+            return group.Elements().Select(polygon =>
+            {
+                string? region = (string?)polygon.Attribute("class");
+                if (reflect) region = region switch { "LeftTurn" => "RightTurn", "RightTurn" => "LeftTurn", _ => region };
+                var vertices = polygon.Attribute("points")!.Value.Split(' ').Select(point =>
+                {
+                    var xy = point.Split(',');
+                    decimal x = decimal.Parse(xy[0], CultureInfo.InvariantCulture) - origin;
+                    return FormattableString.Invariant($"{(reflect ? -x : x):0.0},{xy[1]}");
+                });
+                return region + " " + string.Join(" ", vertices.Order(StringComparer.Ordinal));
+            }).Order(StringComparer.Ordinal).ToArray();
+        }
+        var original = Polygons(first, axis, false);
+        Assert.NotEmpty(original);
+        Assert.Equal(original, Polygons(second, otherAxis, true));
+    }
+
+    [Fact]
+    public void AsymmetricLiveBrowsAndCheeksKeepMatchedVertexMembership()
+    {
+        var mask = new DominoMask(new(30, 0, 0), new(-30, 0, 0));
+        Vector3[] neutral = [new(-52, 0, 10), new(34, -26, 22), new(0, -34, 48),
+            new(52, 0, 10), new(-30, 48, 16), new(-34, -26, 22), new(30, 48, 16)];
+        var live = (Vector3[])neutral.Clone();
+        live[4].Y += 7;
+        live[6].Y -= 7;
+        live[1].Y -= 6;
+        Assert.NotEqual(mask.RegionAt(live[4]), mask.RegionAt(live[6]));
+        Assert.NotEqual(mask.RegionAt(live[1]), mask.RegionAt(live[5]));
+        var selected = mask.Select(live, [], neutral);
+        var labels = new DominoMask.Region[live.Length];
+        for (int i = 0; i < selected.Vertices.Length; i++)
+            labels[selected.Vertices[i]] = selected.Regions[i];
+        Assert.Equal(DominoMask.Region.LeftTurn, labels[0]);
+        Assert.Equal(DominoMask.Region.RightTurn, labels[3]);
+        Assert.Equal(labels[4], labels[6]);
+        Assert.Equal(DominoMask.Region.Coverage, labels[1]);
+        Assert.Equal(labels[1], labels[5]);
+        Assert.Equal(DominoMask.Region.Nose, labels[2]);
+    }
+
     [Fact]
     public void SeparatesFrontalTAndTempleEdgesFromNoseAndEyeOpenings()
     {
@@ -46,7 +102,7 @@ public class DominoMaskTest
         foreach (var vertex in new Vector3[] { new(0, 60, 4), new(0, -65, 2) })
             Assert.Equal(DominoMask.Region.Outside, mask.RegionAt(vertex));
         Vector3[] mesh = [new(0, -8, 24), new(0, -65, 2), new(8, 2, 22), new(0, -34, 48)];
-        var selected = mask.Select(mesh, [0, 2, 3, 0, 1, 2]);
+        var selected = mask.Select(mesh, [0, 2, 3, 0, 1, 2], mesh);
         Assert.Equal(new[] { 0, 2, 3 }, selected.Vertices);
         Assert.Equal(new[] { DominoMask.Region.Front, DominoMask.Region.Front, DominoMask.Region.Nose }, selected.Regions);
         Assert.Equal(new short[] { 0, 1, 2 }, selected.Triangles);

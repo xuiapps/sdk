@@ -66,7 +66,10 @@ internal sealed class FaceCapture : ARSessionDelegate
             AnchorId = id;
             sourceVertexCount = vertices.Length;
             var fullMesh = Array.ConvertAll(vertices, p => new Vector3(p.X, p.Y, p.Z) * 1000);
-            (maskVertices, maskTriangles, maskRegions) = new DominoMask(leftEye, rightEye).Select(fullMesh, geometry.GetTriangleIndices());
+            using var neutralGeometry = new ARFaceGeometry(new ARBlendShapeLocationOptions());
+            var neutral = Array.ConvertAll(neutralGeometry.GetVertices(), p => new Vector3(p.X, p.Y, p.Z));
+            (maskVertices, maskTriangles, maskRegions) = new DominoMask(leftEye, rightEye)
+                .Select(fullMesh, geometry.GetTriangleIndices(), neutral);
             frameObservations = new Vector3?[maskVertices.Length];
             LiveObservations = new Vector3?[maskVertices.Length];
         }

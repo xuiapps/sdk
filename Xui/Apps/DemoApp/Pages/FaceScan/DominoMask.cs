@@ -45,9 +45,12 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
     {
         if (!(ipd > 0)) return Region.Outside;
         var offset = (vertex - center) / ipd;
-        var lateral = Vector3.Dot(offset, towardRight);
+        return Classify(Vector3.Dot(offset, towardRight), offset.Y);
+    }
+
+    private static Region Classify(float lateral, float y)
+    {
         var x = Math.Abs(lateral);
-        var y = offset.Y;
         static float Squared(float value) => value * value;
         if (!InsideOutline(x, y)) return Region.Outside;
 
@@ -75,16 +78,55 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
         return lateral > 0 ? Region.LeftTurn : Region.RightTurn;
     }
 
-    // Keep source vertex indices for later ARKit frames, and reindex the wireframe onto those vertices.
-    public (int[] Vertices, short[] Triangles, Region[] Regions) Select(Vector3[] mesh, short[] triangles)
+    // Pair vertex IDs on ARKit’s expression-free template before looking at live positions.
+    // A centerline vertex is its own reflection. Pairing runs once when a new anchor arrives.
+    private Region[] PairedRegions(Vector3[] mesh, Vector3[] neutral)
     {
+        if (mesh.Length != neutral.Length) throw new ArgumentException("Live and neutral topology must match.", nameof(neutral));
+        var regions = new Region[mesh.Length];
+        if (!(ipd > 0)) return regions;
+        var assigned = new bool[mesh.Length];
+        for (int i = 0; i < neutral.Length; i++)
+        {
+            if (assigned[i]) continue;
+            var reflected = neutral[i] with { X = -neutral[i].X };
+            int partner = i;
+            float closest = Vector3.DistanceSquared(reflected, neutral[i]);
+            for (int j = i + 1; j < neutral.Length && closest > 0; j++)
+            {
+                if (assigned[j] || neutral[i].X * neutral[j].X >= 0) continue;
+                float distance = Vector3.DistanceSquared(reflected, neutral[j]);
+                if (distance >= closest) continue;
+                closest = distance;
+                partner = j;
+            }
+            assigned[i] = assigned[partner] = true;
+            // Average only the coordinates used to assign a label. Measured depth and
+            // the live mesh retain the geometry and gaps observed on each side.
+            float lateral = Vector3.Dot(mesh[i] - mesh[partner], towardRight) / (2 * ipd);
+            float height = ((mesh[i].Y + mesh[partner].Y) / 2 - center.Y) / ipd;
+            regions[i] = Classify(lateral, height);
+            regions[partner] = regions[i] switch
+            {
+                Region.LeftTurn => Region.RightTurn,
+                Region.RightTurn => Region.LeftTurn,
+                var shared => shared
+            };
+        }
+        return regions;
+    }
+
+    // Keep source vertex indices for later ARKit frames, and reindex the wireframe onto those vertices.
+    public (int[] Vertices, short[] Triangles, Region[] Regions) Select(Vector3[] mesh, short[] triangles, Vector3[] neutral)
+    {
+        var paired = PairedRegions(mesh, neutral);
         var vertices = new List<int>();
         var regions = new List<Region>();
         var remap = new short[mesh.Length];
         Array.Fill(remap, (short)-1);
         for (int i = 0; i < mesh.Length; i++)
         {
-            var region = RegionAt(mesh[i]);
+            var region = paired[i];
             if (region == Region.Outside) continue;
             regions.Add(region);
             remap[i] = checked((short)vertices.Count);
