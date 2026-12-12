@@ -63,13 +63,16 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         contours = show;
         cloud.ShowContours(show);
         switchView.Text = show ? "Show mask wireframe" : "Show ellipse contours";
-        legend.Text = show ? "Aqua · 20, 40, 60, 80, 100% of capture radius" :
+        legend.Text = show ? "Aqua · 20–100% radii     Dashed · estimated" :
             "Gold · fitted mask     Dashed · estimated contour";
         if (!show) { detail.Text = "Green · temples    Blue · cheeks and forehead"; return; }
-        var arcs = geometry?.Contours.Arcs;
-        detail.Text = arcs is { Length: > 0 } ? "Magenta · " + string.Join("    ", arcs.Select(arc =>
-            $"{(arc.Temple.X < 0 ? "L" : "R")} {arc.TempleRadius:F0} → {arc.BrowRadius:F0} mm")) :
-            "Magenta · outer temple to upper forehead";
+        var readings = geometry?.Contours.Arcs
+            .Where(a => (a.FromStation, a.ToStation) is (2, 3) or (5, 6))
+            .OrderByDescending(a => a.FromStation)
+            .Select(a => a.FromStation == 2 ? $"R {a.FromRadius:F0} → {a.ToRadius:F0}" :
+                $"L {a.ToRadius:F0} → {a.FromRadius:F0}").ToArray();
+        detail.Text = readings is { Length: > 0 } ? "Magenta · outer oval    " + string.Join("    ", readings) + " mm" :
+            "Magenta · outer oval";
     }
 
     public void OnNavigationStateChanged(in NavigationStateChange change)

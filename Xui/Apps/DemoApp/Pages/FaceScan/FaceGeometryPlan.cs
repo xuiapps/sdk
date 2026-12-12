@@ -87,6 +87,26 @@ public sealed class FaceGeometryPlan
         return plan;
     }
 
+    // Counterclockwise from the nose, with matching stations on the two rims.
+    internal Vector3?[] RimStations(bool outer, Vector3? leftTemple, Vector3? rightTemple)
+    {
+        Vector3? Vertical(bool right, bool brow) => VerticalLandmarks
+            .Where(p => (p.X > 0) == right && (brow
+                ? (outer ? p.Y > 25 : p.Y == 25)
+                : p.Y == (outer ? -40 : -20)))
+            .Select(p => (Vector3?)p).FirstOrDefault();
+        var rightBrow = Vertical(true, true);
+        var leftBrow = Vertical(false, true);
+        float browY = ((leftBrow?.Y ?? rightBrow?.Y ?? 0) + (rightBrow?.Y ?? leftBrow?.Y ?? 0)) / 2;
+        Vector3? center = null;
+        if (browY > 0)
+            foreach (var run in UpperRidge)
+                if (AtHeight(run, browY + 4) is { } p) { center = p; break; }
+        return [outer ? NoseAnchors?.Lower : NoseAnchors?.Upper, Vertical(true, false),
+            rightTemple, rightBrow, center, leftBrow,
+            leftTemple, Vertical(false, false)];
+    }
+
     // Use half-open cells; the tolerance keeps transformed boundary samples in their cell.
     private static int Bin(float mm) => (int)MathF.Floor(mm / Step + .50001f);
 

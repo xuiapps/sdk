@@ -237,18 +237,27 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
         void Segments(EllipseContours.Segment[] segments, Color color, float thickness)
         {
+            if (segments.Length == 0) return;
             ctx.BeginPath();
+            Vector3? last = null;
             foreach (var segment in segments)
             {
-                ctx.MoveTo(Project(segment.A));
+                if (segment.A != last) ctx.MoveTo(Project(segment.A));
                 ctx.LineTo(Project(segment.B));
+                last = segment.B;
             }
             ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
         }
         if (ellipseContours)
         {
             foreach (var level in geometry.Contours.Levels) Segments(level, new Color(0x71DFDEFF), 1.4f);
-            foreach (var arc in geometry.Contours.Arcs) Segments(arc.Segments, new Color(0xFF39D8FF), 3);
+            foreach (var arc in geometry.Contours.Arcs)
+            {
+                Segments(arc.Segments, new Color(0xFF39D8FF), 3);
+                ctx.SetLineDash([3, 3]);
+                Segments(arc.Estimated, new Color(0xFFA3E9FF), 2);
+                ctx.SetLineDash([]);
+            }
         }
         else foreach (var wire in geometry.Mask)
         {

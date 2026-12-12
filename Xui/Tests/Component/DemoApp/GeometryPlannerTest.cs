@@ -216,20 +216,22 @@ public class GeometryPlannerTest
             if (x * x + sy * sy + z * z <= 10000) points.Add(new(x, y, z));
         }
         var plan = FaceGeometryPlan.Build(Left, Right, [points.ToArray()], [Matrix4x4.Identity]);
-        Assert.Equal(2, plan.Contours.Arcs.Length);
-        foreach (var arc in plan.Contours.Arcs)
+        var temples = plan.Contours.Arcs.Where(a => (a.FromStation, a.ToStation) is (2, 3) or (5, 6)).ToArray();
+        Assert.Equal(2, temples.Length);
+        foreach (var arc in temples)
         {
-            Assert.True(arc.BrowRadius > arc.TempleRadius);
+            var brow = arc.FromStation == 2 ? arc.To : arc.From;
+            Assert.True(arc.FromStation == 2 ? arc.ToRadius > arc.FromRadius : arc.FromRadius > arc.ToRadius);
             var vertices = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
-            Assert.Contains(arc.Temple, vertices);
-            Assert.Contains(arc.Brow, vertices);
-            for (float y = 0; y <= arc.Brow.Y; y += 3)
+            Assert.Contains(arc.From, vertices);
+            Assert.Contains(arc.To, vertices);
+            for (float y = 0; y <= brow.Y; y += 3)
                 Assert.Contains(vertices, p => Math.Abs(p.Y - y) < 2);
             foreach (var p in vertices)
             {
-                float dg = Vector3.Distance(p, arc.Temple), db = Vector3.Distance(p, arc.Brow);
-                float r = new Vector3(p.X, p.Y * 1.25f, p.Z).Length();
-                Assert.InRange(Math.Abs(r - float.Lerp(arc.TempleRadius, arc.BrowRadius, dg / (dg + db))), 0, .35f);
+                float dg = Vector3.Distance(p, arc.From), db = Vector3.Distance(p, arc.To);
+                float r = new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
+                Assert.InRange(Math.Abs(r - float.Lerp(arc.FromRadius, arc.ToRadius, dg / (dg + db))), 0, .35f);
                 Assert.InRange(Math.Abs(p.Z - (15 - 1.5f * Math.Max(0, Math.Abs(p.X) - 48))), 0, 3f);
             }
         }
@@ -266,22 +268,28 @@ public class GeometryPlannerTest
         var missing = partial.Mask.SelectMany(w => w.Vertices).Where(v => v.Position.X < -49).ToArray();
         Assert.NotEmpty(missing);
         Assert.All(missing, v => Assert.False(v.Supported));
+        Assert.Contains(partial.Contours.Arcs, arc => arc.Estimated.Length > 0);
+        Assert.DoesNotContain(partial.Contours.Arcs.SelectMany(a => a.Segments),
+            e => e.A.X < -49 || e.B.X < -49);
         page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
-        Assert.Equal(2, plan.Contours.Arcs.Length);
+        Assert.Equal(8, plan.Contours.Arcs.Length);
         foreach (var arc in plan.Contours.Arcs)
         {
             var samples = arc.Segments.SelectMany(s => new[] { s.A, s.B }).ToArray();
-            Assert.Contains(arc.Temple, samples);
-            Assert.Contains(arc.Brow, samples);
+            var edges = arc.Segments.Concat(arc.Estimated).ToArray();
+            Assert.Contains(edges, e => e.A == arc.From);
+            Assert.Contains(edges, e => e.B == arc.To);
+            Assert.Equal(arc.To, plan.Contours.Arcs[(arc.FromStation + 1) % 8].From);
+            Assert.NotEmpty(samples);
             Assert.All(samples, p =>
             {
-                float dg = Vector3.Distance(p, arc.Temple), db = Vector3.Distance(p, arc.Brow);
-                float r = new Vector3(p.X, p.Y * 1.25f, p.Z).Length();
-                Assert.InRange(Math.Abs(r - float.Lerp(arc.TempleRadius, arc.BrowRadius, dg / (dg + db))), 0, .6f);
+                float dg = Vector3.Distance(p, arc.From), db = Vector3.Distance(p, arc.To);
+                float r = new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
+                Assert.InRange(Math.Abs(r - float.Lerp(arc.FromRadius, arc.ToRadius, dg / (dg + db))), 0, .6f);
             });
         }
         Assert.Contains("#FF39D8", doc.ToSVG());
@@ -305,6 +313,9 @@ public class GeometryPlannerTest
         Assert.NotEqual(front, doc.ToSVG());
         using var profile = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerTurn.png"));
         doc.WritePng(profile);
+        page.ShowContours(true);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerOuterTurn.png"))) doc.WritePng(png);
+        page.ShowContours(false);
         page.Show(partial);
         Assert.Contains("#E0B8EC", doc.ToSVG());
         using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));

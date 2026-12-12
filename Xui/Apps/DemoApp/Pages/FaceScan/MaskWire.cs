@@ -11,29 +11,8 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
         if (plan.VerticalLandmarks.Length < 2) return [];
         const int sectors = 8, subdivisions = 8, columns = sectors * subdivisions, rows = 5;
         float half = plan.EyeSpan / 2;
-        // Corresponding stations run from the bridge around the right side, across
-        // the forehead, and back around the left side in the same order on both rims.
-        Vector3?[] Stations(bool outer)
-        {
-            Vector3? Vertical(bool right, bool brow) => plan.VerticalLandmarks
-                .Where(p => (p.X > 0) == right && (brow
-                    ? (outer ? p.Y > 25 : p.Y == 25)
-                    : p.Y == (outer ? -40 : -20)))
-                .Select(p => (Vector3?)p).FirstOrDefault();
-            var rightBrow = Vertical(true, true);
-            var leftBrow = Vertical(false, true);
-            float browY = ((leftBrow?.Y ?? rightBrow?.Y ?? 0) + (rightBrow?.Y ?? leftBrow?.Y ?? 0)) / 2;
-            Vector3? center = null;
-            if (browY > 0)
-                foreach (var run in plan.UpperRidge)
-                    if (FaceGeometryPlan.AtHeight(run, browY + 4) is { } p) { center = p; break; }
-            return [outer ? plan.NoseAnchors?.Lower : plan.NoseAnchors?.Upper, Vertical(true, false),
-                outer ? rightTemple.Outer : rightTemple.Inner, rightBrow, center, leftBrow,
-                outer ? leftTemple.Outer : leftTemple.Inner, Vertical(false, false)];
-        }
-
-        var inner = Stations(false);
-        var outer = Stations(true);
+        var inner = plan.RimStations(false, leftTemple.Inner, rightTemple.Inner);
+        var outer = plan.RimStations(true, leftTemple.Outer, rightTemple.Outer);
         // Missing stations still give the preview an inspectable guide. Edges using
         // those stations are explicitly provisional, including reflected estimates.
         Vector3[] Guides(Vector3?[] measured, bool outside)
