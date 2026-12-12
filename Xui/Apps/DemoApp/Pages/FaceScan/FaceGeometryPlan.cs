@@ -5,7 +5,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 /// <summary>Measured sections and ridge in an eye-centered coordinate system, in millimeters.</summary>
 public sealed class FaceGeometryPlan
 {
-    private const float Step = 2;
+    private const float Step = 2, CenterlineHeight = 10;
     public Vector3 Origin { get; }
     public Vector3 Across { get; }
     public Vector3 Up { get; }
@@ -15,6 +15,8 @@ public sealed class FaceGeometryPlan
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] Ridge { get; private set; } = [];
+    public Vector3[][] UpperRidge { get; private set; } = [];
+    public Vector3? ClosestToEyes { get; private set; }
     public Vector3? Tip { get; private set; }
 
     private FaceGeometryPlan(Vector3 left, Vector3 right)
@@ -54,7 +56,8 @@ public sealed class FaceGeometryPlan
                 if (Math.Abs(x + half) <= Step / 2) Add(left, iy, z);
                 if (Math.Abs(x - half) <= Step / 2) Add(right, iy, z);
                 if (Math.Abs(y) <= Step / 2) Add(horizontal, ix, z);
-                if (iy <= 0 && Math.Abs(x) < half * .85f) Add(nose, (ix, iy), z);
+                if (iy * Step <= CenterlineHeight ? Math.Abs(x) < half * .85f : ix == 0)
+                    Add(nose, (ix, iy), z);
             }
         }
         plan.LeftSection = Sections(left, (y, z) => new(-half, y, z));
@@ -140,5 +143,54 @@ public sealed class FaceGeometryPlan
             }
         }
         Ridge = path.ToArray();
+        if (Ridge.Length == 0) return;
+        ExtendUp(surface, Ridge[0]);
+        var closest = FindClosest(Ridge, Ridge[0]);
+        foreach (var run in UpperRidge) closest = FindClosest(run, closest);
+        ClosestToEyes = closest;
+    }
+
+    private void ExtendUp(Dictionary<(int X, int Y), float> surface, Vector3 bridge)
+    {
+        var runs = new List<Vector3[]>();
+        var run = new List<Vector3> { bridge };
+        foreach (int row in surface.Keys.Select(k => k.Y).Where(y => y > 0).Distinct().Order())
+        {
+            float y = row * Step;
+            float t = Math.Min(1, y / CenterlineHeight);
+            float x = bridge.X * (1 - t * t * (3 - 2 * t));
+            float column = x / Step;
+            int left = (int)MathF.Floor(column), right = (int)MathF.Ceiling(column);
+            if (!surface.TryGetValue((left, row), out float a) || !surface.TryGetValue((right, row), out float b) ||
+                Math.Abs(a - b) > 8) continue;
+            float z = float.Lerp(a, b, column - left);
+            if (run.Count > 0 && (y != run[^1].Y + Step || Math.Abs(run[^1].Z - z) > 8))
+            {
+                runs.Add(run.ToArray());
+                run.Clear();
+            }
+            run.Add(new(x, y, z));
+        }
+        if (run.Count > 0) runs.Add(run.ToArray());
+        UpperRidge = runs.ToArray();
+    }
+
+    // The local origin is the eye midpoint. The minimum can lie inside a drawn segment.
+    private static Vector3 FindClosest(Vector3[] run, Vector3 closest)
+    {
+        for (int i = 0; i < run.Length; i++)
+        {
+            var p = run[i];
+            if (i > 0)
+            {
+                var a = run[i - 1];
+                var d = p - a;
+                float lengthSquared = d.LengthSquared();
+                if (lengthSquared > 0)
+                    p = a + d * Math.Clamp(-Vector3.Dot(a, d) / lengthSquared, 0, 1);
+            }
+            if (p.LengthSquared() < closest.LengthSquared()) closest = p;
+        }
+        return closest;
     }
 }

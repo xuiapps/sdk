@@ -229,7 +229,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         foreach (var run in geometry.RightSection) Line(run, vertical, 2);
         foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
         Line(geometry.Ridge, ridge, 3);
-        if (geometry.Tip is { } tip) Mark(tip, ridge, 4);
+        foreach (var run in geometry.UpperRidge) Line(run, ridge, 3);
+        if (geometry.Tip is { } tip) Mark(tip, ridge, 8);
+        if (geometry.ClosestToEyes is { } closest)
+        {
+            Mark(closest, ridge, 8);
+            ctx.BeginPath(); ctx.Arc(Project(closest), 4, 0, MathF.Tau);
+            ctx.SetStroke(new Color(0x14232DFF)); ctx.LineWidth = 2; ctx.Stroke();
+        }
         Mark(new(-half, 0, 0), Colors.White, 2.5f);
         Mark(new(half, 0, 0), Colors.White, 2.5f);
         ctx.Restore();

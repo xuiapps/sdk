@@ -68,12 +68,56 @@ public class GeometryPlannerTest
         var empty = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
         Assert.Empty(empty.Ridge);
         Assert.Empty(empty.EyeLevel);
+        Assert.Empty(empty.UpperRidge);
+        Assert.Null(empty.ClosestToEyes);
+    }
+
+    private static Vector3[] OffsetBridge(bool foreheadGap = false)
+    {
+        var points = Face().Where(p => p.Y <= 0).Select(p =>
+            p + new Vector3(6, 0, 10) * Math.Clamp(1 + p.Y / 32, 0, 1)).ToList();
+        for (int y = 2; y <= 66; y += 2)
+        for (int x = -74; x <= 74; x += 2)
+        {
+            if (x * x / 5700f + y * y / 4900f > 1 || foreheadGap && y is >= 12 and <= 16) continue;
+            float z = 29 - .8f * Math.Min(y, 20) - x * x / 500f;
+            points.Add(new(x - .25f, y, z));
+            points.Add(new(x + .25f, y, z));
+        }
+        return points.ToArray();
+    }
+
+    [Fact]
+    public void UpperTraceCentersAtTenMillimetersAndMarkerLiesInsideTheClosestSegment()
+    {
+        var plan = FaceGeometryPlan.Build(Left, Right, [OffsetBridge()], [Matrix4x4.Identity]);
+        var upper = Assert.Single(plan.UpperRidge);
+        Assert.Equal(plan.Ridge[0], upper[0]);
+        Assert.InRange(upper[0].X, 4, 8);
+        Assert.InRange(upper.Single(p => p.Y == 6).X, .1f, upper[0].X - .1f);
+        Assert.All(upper.Where(p => p.Y >= 10), p => Assert.Equal(0f, p.X));
+        Assert.Equal(66f, upper[^1].Y);
+        // Above +10 mm the measured section is x = 0, z = 29 - 0.8y.
+        float y = .8f * 29 / (1 + .8f * .8f);
+        Assert.InRange(Vector3.Distance(plan.ClosestToEyes!.Value, new(0, y, 29 - .8f * y)), 0, .001f);
+        Assert.Equal(plan.Ridge[^1], plan.Tip);
+    }
+
+    [Fact]
+    public void UpperTraceResumesAfterMissingRowsWithoutPlacingAMarkerInTheGap()
+    {
+        var plan = FaceGeometryPlan.Build(Left, Right, [OffsetBridge(true)], [Matrix4x4.Identity]);
+        Assert.Equal(2, plan.UpperRidge.Length);
+        Assert.Equal(10f, plan.UpperRidge[0][^1].Y);
+        Assert.Equal(18f, plan.UpperRidge[1][0].Y);
+        Assert.Equal(66f, plan.UpperRidge[1][^1].Y);
+        Assert.True(plan.ClosestToEyes!.Value.Y is <= 10 or >= 18);
     }
 
     [Fact]
     public void PlannerRendersEyeSectionsAndRidgeDuringRotation()
     {
-        var points = Face();
+        var points = OffsetBridge();
         var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);

@@ -20,7 +20,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         cloud[FlexBox.Basis] = 0;
         layout.Add(cloud);
         layout.Add(Text("Blue · vertical eye sections     Green · eye level", 14));
-        layout.Add(Text("Amber · nose ridge and tip", 14));
+        layout.Add(Text("Amber dot · tip     Ring · closest to eye midpoint", 14));
         layout.Add(tip);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
         Content = layout;
