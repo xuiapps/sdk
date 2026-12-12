@@ -12,7 +12,7 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
     private readonly float ipd = Vector3.Distance(leftEye, rightEye);
 
     // Front-view outline in units of eye separation. Each column gives the lower and upper
-    // limits at that distance from the centerline, shared by both halves of the face.
+    // edges of the pose zones. Above the upper edge, capture continues to the mesh boundary.
     private static readonly (float X, float Bottom, float Top)[] Outline =
     [
         (0.00f, -0.72f, 0.85f),
@@ -28,7 +28,7 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
         (1.20f, -0.08f, 0.07f)
     ];
 
-    private static bool InsideOutline(float x, float y)
+    private static (float Bottom, float Top) OutlineAt(float x)
     {
         for (int i = 1; i < Outline.Length; i++)
         {
@@ -36,9 +36,9 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
             var b = Outline[i];
             if (x > b.X) continue;
             float t = (x - a.X) / (b.X - a.X);
-            return y >= float.Lerp(a.Bottom, b.Bottom, t) && y <= float.Lerp(a.Top, b.Top, t);
+            return (float.Lerp(a.Bottom, b.Bottom, t), float.Lerp(a.Top, b.Top, t));
         }
-        return false;
+        return (Outline[^1].Bottom, Outline[^1].Top);
     }
 
     public Region RegionAt(Vector3 vertex)
@@ -52,7 +52,9 @@ public readonly struct DominoMask(Vector3 leftEye, Vector3 rightEye)
     {
         var x = Math.Abs(lateral);
         static float Squared(float value) => value * value;
-        if (!InsideOutline(x, y)) return Region.Outside;
+        var (bottom, top) = OutlineAt(x);
+        if (y > top) return Region.Coverage;
+        if (x > Outline[^1].X || y < bottom) return Region.Outside;
 
         // ARKit mesh topology provides the eye openings. Keep the surrounding lid vertices
         // as measured coverage, including at the inner and outer corners.
