@@ -59,7 +59,7 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
             ctx.TextAlign = TextAlign.Center;
             ctx.SetFill(Ink);
             if (!sequence.IsBlinking)
-                ctx.FillText($"Scan quality · {sequence.ScanQuality:P0}", new(Frame.Center.X, Frame.Top + 87));
+                ctx.FillText(sequence.AngleOk ? "Angle OK" : "Align with a pose", new(Frame.Center.X, Frame.Top + 87));
             DrawDistance(ctx, Frame.Top + 133);
             return;
         }
@@ -79,7 +79,7 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
         if (sequence.IsBlinking)
         {
             if (!sequence.BlinkLit) return;
-            text = "✓";
+            text = "●";
         }
         else if (text is null && sequence.Photos.Count > 0) text = "OK";
         if (text is null) return;

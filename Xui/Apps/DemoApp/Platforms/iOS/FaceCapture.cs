@@ -131,7 +131,7 @@ internal sealed class FaceCapture : ARSessionDelegate
                 if (x < 0 || y < 0 || x >= map.Width || y >= map.Height) continue;
                 float z = ((float*)((byte*)map.BaseAddress + y * map.BytesPerRow))[x];
                 // Reject invalid pixels and rays hitting distant surfaces at the face silhouette.
-                if (!float.IsFinite(z) || z <= 0 || Math.Abs(z - forward) > 0.012f) continue;
+                if (!DominoMask.AcceptsDepth(maskRegions[i], forward, z)) continue;
                 var measured = new Vector3((x / sx - k.M13) * z / k.M11,
                     (k.M23 - y / sy) * z / k.M22, -z);
                 var sample = Vector3.Transform(measured, cameraToFace) * 1000;

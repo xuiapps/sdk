@@ -11,7 +11,7 @@ internal sealed class PoseDepthSamples
 
     public void Add(double time, FaceSurface frame)
     {
-        if (frames.Count > 0 && time - lastSample < 0.45) return;
+        if (frames.Count > 0 && time - lastSample < 0.15) return;
         frames.Add((Vector3?[])frame.Observations.Clone());
         eyes.Add((frame.LeftEye, frame.RightEye));
         lastSample = time;
@@ -82,9 +82,9 @@ internal sealed class PoseDepthSamples
         Span<Vector3> candidates = stackalloc Vector3[3];
         for (int i = 0; i < mesh.Length; i++)
         {
-            int? preferred = front.Regions[i] switch
+            int? preferred = DominoMask.PreferredView(front.Regions[i]) switch
             {
-                DominoMask.Region.Front or DominoMask.Region.Nose => 0,
+                DominoMask.Region.Front => 0,
                 DominoMask.Region.LeftTurn => -30,
                 DominoMask.Region.RightTurn => 30,
                 _ => null

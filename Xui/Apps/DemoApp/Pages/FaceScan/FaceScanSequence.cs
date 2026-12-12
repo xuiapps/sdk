@@ -14,27 +14,23 @@ public sealed class FaceScanSequence
     private int vertexCount;
     private double? holdStart;
     private double lastFrame;
-    private double lastDepthTime;
     private readonly PoseDepthSamples samples = new();
     private readonly Dictionary<int, Vector3?[]> poses = [];
     private FaceSurface? front;
     private double? calibrationStart;
     private double? blinkStart;
-    private int blinkAngle;
     public const float NearCm = 22, FarCm = 28;
     public bool Calibrated { get; private set; }
     public bool IsBlinking => blinkStart.HasValue;
     public bool BlinkLit => blinkStart is double start && (int)((lastFrame - start) * 2) % 2 == 0;
-    public double Progress => holdStart is double start ? Math.Clamp((lastDepthTime - start) / HoldSeconds, 0, 1) : 0;
-    public int? Countdown => holdStart.HasValue ? Math.Clamp((int)Math.Ceiling((1 - Progress) * HoldSeconds), 1, 5) : null;
-    private readonly PoseSteadiness steadiness = new();
-    public float ScanQuality => steadiness.Best;
+    public double Progress => holdStart is double start ? Math.Clamp((lastFrame - start) / HoldSeconds, 0, 1) : 0;
+    public int? Countdown => holdStart.HasValue && !IsBlinking ? Math.Clamp((int)Math.Ceiling((1 - Progress) * HoldSeconds), 1, 5) : null;
     private float pitchDegrees;
     public bool AngleOk => TargetAngle is int target && YawDegrees is float yaw &&
         Math.Abs(yaw - target) <= 8 && Math.Abs(pitchDegrees) <= 12;
     private const double HoldSeconds = 5;
     private const double MaxTrackingGapSeconds = 0.25;
-    private const double MaxDepthGapSeconds = 0.8;
+    private const double MaxPoseFrameGapSeconds = 0.8;
     public IReadOnlyList<IImage> Photos => photos;
     public bool Complete => Result is not null;
     public float? YawDegrees { get; private set; }
@@ -45,7 +41,7 @@ public sealed class FaceScanSequence
     {
         get
         {
-            if (!Calibrated || IsBlinking || YawDegrees is not float yaw || Complete) return null;
+            if (!Calibrated || YawDegrees is not float yaw || Complete) return null;
             if (photos.Count == 0) return 0;
             int side = yaw < 0 ? -30 : 30;
             return Math.Abs(yaw) > 15 && !HasShot(side) ? side : null;
@@ -64,7 +60,7 @@ public sealed class FaceScanSequence
     public float? FrontIpdRangeMm { get; private set; }
     public FaceSurface? Result { get; private set; }
     public string Prompt => !Calibrated ? "Set distance · aim for 25 cm." :
-        IsBlinking ? "Captured · wait for OK." :
+        IsBlinking ? "Capturing · hold through three blinks." :
         Complete ? "OK · three poses captured. Camera off." :
         DistanceCm is < NearCm or > FarCm ? "Return to the green distance range." :
         Countdown.HasValue ? "OK · scanning. Hold still." :
@@ -97,7 +93,7 @@ public sealed class FaceScanSequence
             LostTracking(time);
             return;
         }
-        if (time - lastFrame > (Calibrated ? MaxDepthGapSeconds : MaxTrackingGapSeconds) || time <= lastFrame)
+        if (time - lastFrame > (Calibrated ? MaxPoseFrameGapSeconds : MaxTrackingGapSeconds) || time <= lastFrame)
         {
             calibrationStart = null;
             AbandonHold();
@@ -106,7 +102,6 @@ public sealed class FaceScanSequence
         YawDegrees = yaw;
         pitchDegrees = pitch;
         DistanceCm = distanceCm;
-        if (AdvanceBlink(time)) return;
         if (distanceCm is < NearCm or > FarCm)
         {
             calibrationStart = null;
@@ -120,63 +115,42 @@ public sealed class FaceScanSequence
             return;
         }
         var target = TargetAngle;
-        if (target != holdAngle || time - lastDepthTime > MaxDepthGapSeconds) AbandonHold();
+        if (target != holdAngle) AbandonHold();
         holdAngle = target;
         if (target is not int angle || !AngleOk)
         {
             AbandonHold();
             return;
         }
-        var region = RegionFor(angle);
-        if (face.Regions.Length != face.Observations.Length || !face.Observations.Any(p => p.HasValue)) return;
-        lastDepthTime = time;
-        bool ready = steadiness.Observe(time, face, region);
-        if (!holdStart.HasValue && !ready) return;
-        holdStart ??= time;
-        samples.Add(time, face);
-        if (time - holdStart.Value < HoldSeconds) return;
-        var averaged = samples.Average();
-        // Rotating subsets of valid pixels can pass a frame check without yielding a usable patch.
-        int marked = 0, measured = 0;
-        for (int i = 0; i < averaged.Length; i++)
-        {
-            if (face.Regions[i] != region) continue;
-            marked++;
-            if (averaged[i].HasValue) measured++;
-        }
-        if (marked > 0 && measured * 10 >= marked)
-        {
-            photos.Add(takePhoto());
-            poses.Add(angle, averaged);
-            if (angle == 0)
-            {
-                var eyes = samples.AverageEyes();
-                front = face with { Observations = averaged, LeftEye = eyes.Left, RightEye = eyes.Right, FaceToClip = null };
-                FrontIpdRangeMm = eyes.IpdRange;
-            }
-            blinkAngle = angle;
-            blinkStart = time;
-        }
-        AbandonHold();
-    }
 
-    private bool AdvanceBlink(double time)
-    {
-        if (blinkStart is not double start) return false;
-        if (time - start >= 3)
+        holdStart ??= time;
+        if (time - holdStart.Value < HoldSeconds) return;
+        blinkStart ??= time;
+        // The view hint only selects live overlay dots. All mask vertices participate
+        // in each capture. Do not dilute the burst with depthless color-only frames.
+        if (face.Observations.Any(p => p.HasValue)) samples.Add(time, face);
+        if (time - blinkStart.Value < 3) return;
+        // An entirely unobserved pose is recorded with explicit gaps.
+        samples.Add(time, face);
+        var averaged = samples.Average();
+        photos.Add(takePhoto());
+        poses.Add(angle, averaged);
+        capturedAngles.Add(angle);
+        if (angle == 0)
         {
-            capturedAngles.Add(blinkAngle);
-            blinkStart = null;
-            if (capturedAngles.Count == 3) Result = PoseDepthSamples.Reconstruct(front!, poses);
+            var eyes = samples.AverageEyes();
+            front = face with { Observations = averaged, LeftEye = eyes.Left, RightEye = eyes.Right, FaceToClip = null };
+            FrontIpdRangeMm = eyes.IpdRange;
         }
-        return true;
+        if (capturedAngles.Count == 3) Result = PoseDepthSamples.Reconstruct(front!, poses);
+        AbandonHold();
     }
 
     private void AbandonHold()
     {
         holdStart = null;
         samples.Clear();
-        steadiness.Clear();
+        blinkStart = null;
     }
 
     public void LostTracking(double? time = null)
@@ -185,11 +159,7 @@ public sealed class FaceScanSequence
         DistanceCm = null;
         calibrationStart = null;
         AbandonHold();
-        if (time is double timestamp)
-        {
-            lastFrame = timestamp;
-            AdvanceBlink(timestamp);
-        }
+        if (time is double timestamp) lastFrame = timestamp;
     }
 
     public void Reset()

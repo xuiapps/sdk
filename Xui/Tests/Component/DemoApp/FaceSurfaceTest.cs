@@ -128,7 +128,7 @@ public class FaceSurfaceTest
             new(-32, 12, 0), new(32, 12, 0))
         {
             Regions = [DominoMask.Region.RightTurn, DominoMask.Region.Front, DominoMask.Region.LeftTurn,
-                DominoMask.Region.RightTurn, DominoMask.Region.Nose, DominoMask.Region.LeftTurn,
+                DominoMask.Region.RightTurn, DominoMask.Region.NoseRidge, DominoMask.Region.LeftTurn,
                 DominoMask.Region.RightTurn, DominoMask.Region.Front, DominoMask.Region.LeftTurn],
             // Offset the face from center so a centered orthographic overlay cannot pass.
             FaceToClip = Matrix4x4.CreateScale(0.001f) * Matrix4x4.CreateTranslation(0.018f, 0.012f, -0.3f)

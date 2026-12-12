@@ -65,7 +65,7 @@ public sealed class FaceScanExample : Example, INavigationAware
         stage.Add(Text("2. Face forward for the center scan.", 15));
         stage.Add(Text("3. Turn 30° to each side, in either order.", 15));
         stage.Add(Text("Hold still for five seconds at each pose.", 14));
-        stage.Add(Text("The ring blinks for three seconds, then shows OK.", 14));
+        stage.Add(Text("Hold through three blinks to capture each pose.", 14));
         ActionButton("Start face scan", Start);
     }
 
@@ -128,8 +128,8 @@ public sealed class FaceScanExample : Example, INavigationAware
             if (surface is not null)
             {
                 sequence.Observe(capture.AnchorId, capture.Timestamp, capture.CameraInFaceMm, surface, TakePhoto);
-                preview.LiveRegion = sequence.ActiveRegion;
-                preview.Surface = preview.LiveRegion.HasValue ? surface with { Observations = capture.LiveObservations } : null;
+                preview.LiveRegion = sequence.IsBlinking ? null : sequence.ActiveRegion;
+                preview.Surface = sequence.IsBlinking || preview.LiveRegion.HasValue ? surface with { Observations = capture.LiveObservations } : null;
                 if (sequence.Calibrated)
                 {
                     recentIpd.Enqueue(surface.Ipd);

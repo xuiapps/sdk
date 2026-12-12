@@ -153,8 +153,7 @@ public sealed class FaceSurfaceView : View
         }
 
         var region = projection.HasValue ? LiveRegion : null;
-        bool Visible(int index) => region is null || face.Regions[index] == region ||
-            (region == DominoMask.Region.Front && face.Regions[index] == DominoMask.Region.Nose);
+        bool Visible(int index) => region is null || DominoMask.PreferredView(face.Regions[index]) == region;
 
         ctx.SetStroke(projection.HasValue ? new Color(0xE2E9F19F) : Muted);
         ctx.LineWidth = 0.5f;

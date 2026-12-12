@@ -16,7 +16,7 @@ public class FaceScanSequenceTest
     private readonly FaceSurface face = new([new(-30, 0, 0), new(0, 0, 20), new(30, 0, 0), new(0, 20, 0)],
         [0, 1, 3, 1, 2, 3], new Vector3?[4], new(32, 0, 0), new(-32, 0, 0))
     {
-        Regions = [DominoMask.Region.LeftTurn, DominoMask.Region.Front, DominoMask.Region.RightTurn, DominoMask.Region.Nose]
+        Regions = [DominoMask.Region.LeftTurn, DominoMask.Region.Front, DominoMask.Region.RightTurn, DominoMask.Region.NoseRidge]
     };
 
     // Camera moves toward the subject's right eye when the subject turns to their left.
@@ -40,7 +40,8 @@ public class FaceScanSequenceTest
 
     private void Calibrate()
     {
-        Observe(0, 9, depth: false);
+        for (int frame = 0; frame < 10 && !scan.Calibrated; frame++)
+            Observe(0, depth: false);
         Assert.True(scan.Calibrated);
         Assert.Null(scan.Countdown);
     }
@@ -70,9 +71,9 @@ public class FaceScanSequenceTest
             }
             Assert.True(scan.IsBlinking);
             Assert.False(scan.HasShot(angle));
-            Observe(-angle, 24, depth: false);
+            Observe(angle, 24);
             Assert.True(scan.IsBlinking);
-            Observe(-angle, 8, depth: false);
+            Observe(angle, 8);
             Assert.True(scan.HasShot(angle));
             Assert.False(scan.IsBlinking);
         }
@@ -83,7 +84,7 @@ public class FaceScanSequenceTest
     }
 
     [Fact]
-    public void TrackingLossBadPoseDistanceAndStaleDepthResetButOneNoisyFrameDoesNot()
+    public void TrackingLossBadPoseAndBadDistanceResetWhileMissingOrNoisyDepthDoesNot()
     {
         Calibrate();
         Observe(0, 35);
@@ -97,8 +98,8 @@ public class FaceScanSequenceTest
         Assert.Null(scan.Countdown);
         Observe(0, 20);
         Observe(0, 10, depth: false);
-        Assert.Null(scan.Countdown);
-        Observe(0, 20);
+        Assert.NotNull(scan.Countdown);
+        Observe(0, 5);
         Vector3?[] moving = [null, new(0, 0, 32), null, null];
         Observe(0, observations: moving);
         Assert.NotNull(scan.Countdown);
@@ -119,20 +120,18 @@ public class FaceScanSequenceTest
     }
 
     [Theory]
-    [InlineData(DominoMask.Region.Nose)]
+    [InlineData(DominoMask.Region.NoseRidge)]
     [InlineData(DominoMask.Region.Coverage)]
     public void MeasuredTopologyUsesRepeatedInliersAndPrefersEachTemplesOwnPose(DominoMask.Region additional)
     {
         Calibrate();
         face.Regions[3] = additional;
         Vector3?[] samples = [new(-30, 0, 7), null, null, new(0, -30, 40)];
-        Observe(0, 60, observations: samples);
-        Assert.Empty(scan.Photos);
         samples[1] = face.Mesh[1];
         // Mutate the same buffer as ARKit does. Alternate inliers and inject a nose spike.
         for (int i = 0; i < 98; i++)
         {
-            samples[3] = new(0, -30, i >= 20 && i < 25 ? 85 : i / 5 % 2 == 0 ? 40 : 42);
+            samples[3] = new(0, -30, i >= 61 && i < 65 ? 85 : i / 5 % 2 == 0 ? 40 : 42);
             Observe(0, observations: samples);
         }
         Assert.True(scan.HasShot(0));
@@ -152,45 +151,48 @@ public class FaceScanSequenceTest
     }
 
     [Fact]
-    public void SparseSamplesCannotTriggerAndLosingTrackingDuringFeedbackStillCompletes()
+    public void DistanceAndAngleAloneStartCountdownAndCaptureAllAvailablePointsDuringBlinks()
     {
         Calibrate();
-        Array.Fill(face.Regions, DominoMask.Region.Front);
-        Observe(0, 60);
-        Assert.Null(scan.Countdown);
-        Vector3?[] samples = [face.Mesh[0], face.Mesh[1], null, null];
-        Observe(0, 66, observations: samples);
+        Observe(0, 53, depth: false);
         Assert.True(scan.IsBlinking);
-        scan.LostTracking(time + 3.1);
+        // All depth is outside the frontal guide region and arrives after the countdown.
+        Vector3?[] points = [new(-40, 4, 8), null, new(40, 2, 4), null];
+        Observe(0, 31, observations: points);
         Assert.True(scan.HasShot(0));
-        Assert.Null(scan.DistanceCm);
-        scan.Reset();
-        Assert.False(scan.Calibrated);
-        Assert.Empty(scan.Photos);
+        Observe(-30, 85, depth: false);
+        Observe(30, 85, depth: false);
+        Assert.True(scan.Complete);
+        Assert.Equal(points, scan.Result!.Observations);
     }
 
     [Fact]
-    public void BlinkAlternatesForThreeSecondsBeforeOKAndCancelClearsThePhoto()
+    public void ThreeCaptureBlinksRequireHoldingThePoseAndAnInterruptedBurstIsDiscarded()
     {
         Calibrate();
-        while (!scan.IsBlinking && time < 8) Observe(0);
+        Observe(0, 55);
         Assert.True(scan.IsBlinking);
-        double capturedAt = time;
-        Assert.True(scan.BlinkLit);
-        Assert.Null(scan.ActiveRegion);
-        scan.LostTracking(capturedAt + 0.6);
-        Assert.False(scan.BlinkLit);
-        scan.LostTracking(capturedAt + 1.1);
-        Assert.True(scan.BlinkLit);
-        scan.LostTracking(capturedAt + 2.99);
+        scan.LostTracking();
+        Assert.False(scan.IsBlinking);
+        Assert.Empty(scan.Photos);
+        Observe(0, 55);
+        Observe(16);
+        Assert.False(scan.IsBlinking);
         Assert.False(scan.HasShot(0));
-        scan.LostTracking(capturedAt + 3.01);
+        do Observe(0); while (!scan.IsBlinking && time < 40);
+        int blinks = 0;
+        bool previouslyLit = false;
+        while (scan.IsBlinking && time < 45)
+        {
+            if (scan.BlinkLit && !previouslyLit) blinks++;
+            previouslyLit = scan.BlinkLit;
+            Observe(0);
+        }
+        Assert.Equal(3, blinks);
         Assert.True(scan.HasShot(0));
-        Assert.Contains("OK", scan.Prompt);
         var photo = Assert.Single(scan.Photos);
         scan.Reset();
         Assert.Equal(new Size(1, 1), photo.Size);
-        Assert.Null(scan.Result);
     }
 
     [Fact]
@@ -198,6 +200,7 @@ public class FaceScanSequenceTest
     {
         Calibrate();
         Vector3?[] samples = [face.Mesh[0], face.Mesh[1], face.Mesh[2], face.Mesh[3]];
+        Observe(0, 51, depth: false);
         Observe(0, observations: samples);
         samples[3] = null;
         Observe(0, 98, observations: samples);
@@ -208,68 +211,20 @@ public class FaceScanSequenceTest
         Assert.Empty(scan.Result.Indices);
     }
 
-    [Fact]
-    public void GreenAngleAndRollingBestStartTheScanWithAnUnobservedNose()
+    [Theory]
+    [InlineData(-30, DominoMask.Region.LeftTurnNose)]
+    [InlineData(30, DominoMask.Region.RightTurnNose)]
+    public void EachNasalWallPrefersItsNearTurn(int near, DominoMask.Region wall)
     {
         Calibrate();
-        Array.Fill(face.Regions, DominoMask.Region.Front);
-        face.Regions[3] = DominoMask.Region.Nose;
-        Observe(9);
-        Assert.False(scan.AngleOk);
-        Vector3?[] points = [face.Mesh[0], face.Mesh[1], face.Mesh[2], null];
-        Observe(7, 12, observations: points);
-        Assert.True(scan.AngleOk);
-        Assert.Equal(1, scan.ScanQuality);
-        Assert.NotNull(scan.Countdown);
-        Assert.Contains("scanning", scan.Prompt);
-        for (int i = 0; i < 53; i++)
-        {
-            points[0] = i % 4 == 0 ? null : face.Mesh[0];
-            Observe(7, observations: points);
-        }
-        Assert.True(scan.IsBlinking);
-    }
-
-    [Fact]
-    public void SteadinessIncludesMeasurementsOutsideTheActivePatch()
-    {
-        Calibrate();
-        Vector3?[] points = [face.Mesh[0], face.Mesh[1], face.Mesh[2], face.Mesh[3]];
-        Observe(0, observations: points);
-        points[0] += new Vector3(0, 0, 12);
-        points[2] += new Vector3(0, 0, 12);
-        points[3] += new Vector3(0, 0, 12);
-        Observe(0, 9, observations: points);
-        Assert.True(scan.AngleOk);
-        Assert.InRange(scan.ScanQuality, 0.24f, 0.26f);
-        Assert.Null(scan.Countdown);
-        Observe(14, observations: points);
-        Assert.False(scan.AngleOk);
-        Assert.Equal(0, scan.ScanQuality);
-        var document = new SVGDocument { Content = new FaceScanGuide(scan), Size = (300, 166), FontUris = Xui.Core.Fonts.Inter.URIs };
-        Assert.Contains("stroke=\"#5266DE\"", document.ToSVG());
-    }
-
-    [Fact]
-    public void FiveSecondFallbackUsesEarlierUsableIntervalAndExpiresOldScores()
-    {
-        Calibrate();
-        Array.Fill(face.Regions, DominoMask.Region.Front);
-        // One of the two measured vertices moves, producing half agreement.
-        var points = new Vector3?[] { face.Mesh[0], face.Mesh[1], null, null };
-        Observe(0, observations: points);
-        points[1] = face.Mesh[1] + new Vector3(0, 0, 10);
-        Observe(0, 9, observations: points);
-        Assert.InRange(scan.ScanQuality, 0.45f, 0.77f);
-        points[1] = null;
-        Observe(0, 38, observations: points);
-        Assert.Null(scan.Countdown);
-        Observe(0, 6, observations: points);
-        Assert.NotNull(scan.Countdown);
-        Observe(0, 23, observations: points);
-        Assert.Equal(0, scan.ScanQuality);
-        scan.LostTracking();
-        Assert.Null(scan.Countdown);
+        face.Regions[3] = wall;
+        Vector3?[] points = [face.Mesh[0], face.Mesh[1], face.Mesh[2], new(4, -30, 45)];
+        Observe(0, 85, observations: points);
+        points[3] = new(7, -30, 55);
+        Observe(near, 85, observations: points);
+        points[3] = new(6, -30, 42);
+        Observe(-near, 85, observations: points);
+        Assert.Equal(new Vector3(7, -30, 55), scan.Result!.Observations[3]);
     }
 
     [Theory]
@@ -300,7 +255,7 @@ public class FaceScanSequenceTest
         if (shots >= 1) Observe(0, 98);
         if (shots >= 2) Observe(-yaw, 98);
         if (shots >= 3) Observe(30, 98);
-        Observe(yaw, 34);
+        Observe(yaw, 24);
         var view = new VerticalStack();
         view.Add(shots == 3
             ? new FaceSurfaceView { Surface = scan.Result, MinimumHeight = 250 }
@@ -347,7 +302,7 @@ public class FaceScanSequenceTest
         else
         {
             Assert.Contains("3", labels);
-            Assert.Contains(labels, t => t.Contains("Scan quality") && t.Contains("100"));
+            Assert.Contains("Angle OK", labels);
             Assert.Contains("Distance", labels);
             Assert.Contains(labels, t => t.Contains("Good"));
             // Front includes the bridge/nose. Each side shows exactly its two measured vertices.
