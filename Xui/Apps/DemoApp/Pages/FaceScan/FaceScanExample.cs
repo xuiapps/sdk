@@ -1,6 +1,7 @@
 #if IOS
 using AVFoundation;
 using CoreFoundation;
+using Xui.Core.Canvas;
 using Xui.Core.UI;
 using Xui.ToolKit.UI.Mobile.Navigation;
 using Xui.ToolKit.UI.Widgets;
@@ -15,6 +16,8 @@ public sealed class FaceScanExample : Example, INavigationAware
     private readonly Label measurement = Text("", 16);
     private readonly VerticalStack actions = new();
     private FaceCapture? capture;
+    private FaceCameraPreview? cameraPreview;
+    private TimeSpan lastPreview;
     private TimeSpan lastRead;
     private int generation;
     private readonly Queue<float> recentIpd = new();
@@ -75,6 +78,11 @@ public sealed class FaceScanExample : Example, INavigationAware
                 recentIpd.Clear();
                 coverage.Text = "";
                 capture = new FaceCapture();
+                if (GetService(typeof(IImage)) is IImage image)
+                {
+                    cameraPreview = new FaceCameraPreview(image);
+                    preview.CameraImage = image;
+                }
                 capture.Start();
                 status.Text = "Look ahead, then slowly turn to each side.";
                 measurement.Text = "Finding face…";
@@ -92,6 +100,11 @@ public sealed class FaceScanExample : Example, INavigationAware
             Cancel();
             status.Text = error;
             return;
+        }
+        if (cameraPreview is not null && currentTime - lastPreview >= TimeSpan.FromMilliseconds(66))
+        {
+            lastPreview = currentTime;
+            if (capture.UpdatePreview(cameraPreview, preview.CameraBounds.Size)) preview.InvalidateRender();
         }
         if (currentTime - lastRead >= TimeSpan.FromMilliseconds(125))
         {
@@ -132,6 +145,13 @@ public sealed class FaceScanExample : Example, INavigationAware
         generation++;
         capture?.Dispose();
         capture = null;
+        if (cameraPreview is not null)
+        {
+            preview.CameraImage = null;
+            cameraPreview.Dispose();
+            cameraPreview = null;
+            preview.InvalidateRender();
+        }
     }
 
     private void Freeze()

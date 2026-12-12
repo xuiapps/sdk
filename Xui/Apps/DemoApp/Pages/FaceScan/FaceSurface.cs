@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Numerics;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
@@ -26,6 +27,8 @@ public sealed record FaceSurface(Vector3[] Mesh, short[] Indices, Vector3?[] Obs
 public sealed class FaceSurfaceView : View
 {
     public FaceSurface? Surface { get; set; }
+    public IImage? CameraImage { get; set; }
+    internal Rect CameraBounds => new(Frame.X, Frame.Y, Frame.Width * (NFloat)0.55, Frame.Height);
     public int YawDegrees { get; set; }
     public int? SectionHeight { get; set; }
 
@@ -33,13 +36,20 @@ public sealed class FaceSurfaceView : View
     {
         ctx.SetFill(PaleBlue);
         ctx.FillRect(Frame);
+        var surfaceBounds = Frame;
+        if (CameraImage is { } camera)
+        {
+            var cameraBounds = CameraBounds;
+            if (camera.Size != Size.Empty) ctx.DrawImage(camera, cameraBounds);
+            surfaceBounds = new Rect(cameraBounds.Right, Frame.Y, Frame.Width - cameraBounds.Width, Frame.Height);
+        }
         if (Surface is not { } face) return;
 
-        var scale = (float)Math.Min((double)Frame.Width / 220, (double)Frame.Height / 240);
+        var scale = (float)Math.Min((double)surfaceBounds.Width / 220, (double)surfaceBounds.Height / 240);
         var yaw = YawDegrees * MathF.PI / 180;
-        Point Project(Vector3 p) => new(Frame.Center.X + scale * (SectionHeight.HasValue
+        Point Project(Vector3 p) => new(surfaceBounds.Center.X + scale * (SectionHeight.HasValue
             ? p.X : p.X * MathF.Cos(yaw) + p.Z * MathF.Sin(yaw)),
-            Frame.Center.Y - scale * (SectionHeight.HasValue ? p.Z : p.Y));
+            surfaceBounds.Center.Y - scale * (SectionHeight.HasValue ? p.Z : p.Y));
 
         ctx.SetStroke(Muted);
         ctx.LineWidth = 0.5f;

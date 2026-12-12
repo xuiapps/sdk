@@ -37,6 +37,12 @@ internal sealed class FaceCapture : ARSessionDelegate
     public override void DidFail(ARSession session, NSError error) => Error = error.LocalizedDescription;
     public override void WasInterrupted(ARSession session) => Error = "Scan interrupted. Start again when ready.";
 
+    internal bool UpdatePreview(FaceCameraPreview preview, Xui.Core.Math2D.Size size)
+    {
+        using var frame = session.CurrentFrame;
+        return frame is not null && preview.Update(frame, size);
+    }
+
     internal FaceSurface? Read()
     {
         using var frame = session.CurrentFrame;
