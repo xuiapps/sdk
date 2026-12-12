@@ -8,7 +8,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 public sealed class FaceScanGuide(FaceScanSequence sequence) : View
 {
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : 144);
+    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : sequence.Calibrated ? 144 : 64);
 
     protected override void RenderCore(IContext ctx)
     {
@@ -17,7 +17,13 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
             ctx.SetFill(PaleBlue);
             ctx.FillRect(Frame);
         }
-        var center = new Point(Frame.Center.X, Frame.Top + 44);
+        if (!sequence.Calibrated)
+        {
+            DrawDistance(ctx, Frame.Top + 32);
+            return;
+        }
+        var separation = sequence.Complete ? 0 : NFloat.Min(48, Frame.Width / 5);
+        var center = new Point(Frame.Center.X - separation, Frame.Top + 44);
         const int radius = 27;
         Point Position(float yaw)
         {
@@ -47,7 +53,8 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
         }
         if (!sequence.Complete)
         {
-            DrawDistance(ctx);
+            DrawProgress(ctx, new(Frame.Center.X + separation, center.Y));
+            DrawDistance(ctx, Frame.Top + 111);
             return;
         }
         var width = NFloat.Min(48, (Frame.Width - 12) / 3);
@@ -60,13 +67,39 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
         }
     }
 
-    private void DrawDistance(IContext ctx)
+    private void DrawProgress(IContext ctx, Point center)
+    {
+        string? text = sequence.Countdown?.ToString();
+        if (sequence.IsBlinking)
+        {
+            if (!sequence.BlinkLit) return;
+            text = "✓";
+        }
+        else if (text is null && sequence.Photos.Count > 0) text = "OK";
+        if (text is null) return;
+        ctx.SetStroke(new Color(0xB6BFCCFF));
+        ctx.LineWidth = 3;
+        ctx.BeginPath(); ctx.Arc(center, 26, 0, MathF.Tau); ctx.Stroke();
+        ctx.SetStroke(Teal);
+        ctx.LineWidth = 3;
+        ctx.BeginPath();
+        var sweep = sequence.Countdown.HasValue ? sequence.Progress : 1;
+        ctx.Arc(center, 26, -MathF.PI / 2, (float)(sweep * MathF.Tau) - MathF.PI / 2);
+        ctx.Stroke();
+        ctx.SetFont(new Font(21, "Inter", fontWeight: FontWeight.SemiBold));
+        ctx.TextBaseline = TextBaseline.Middle;
+        ctx.TextAlign = TextAlign.Center;
+        ctx.SetFill(Ink);
+        ctx.FillText(text, center);
+    }
+
+    private void DrawDistance(IContext ctx, NFloat y)
     {
         var width = NFloat.Min(250, Frame.Width - 24);
         if (width <= 0) return;
         var left = Frame.Center.X - width / 2;
-        var y = Frame.Top + 111;
-        const int ideal = 25, low = 22, high = 28;
+        const int ideal = 25;
+        const float low = FaceScanSequence.NearCm, high = FaceScanSequence.FarCm;
         NFloat X(float cm) => Frame.Center.X + width * Math.Clamp((cm - ideal) / 20, -0.5f, 0.5f);
         var distance = sequence.DistanceCm;
         string status = distance switch

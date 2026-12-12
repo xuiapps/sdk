@@ -12,14 +12,15 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed class FaceScanExample : Example, INavigationAware
 {
     private readonly FaceSurfaceView preview = new() { MinimumHeight = 250 };
-    private readonly Label status = Text("Look straight ahead with a relaxed expression.", 15);
+    private readonly Label status = Text("Before you scan", 16);
     private readonly Label measurement = Text("", 16);
+    private readonly VerticalStack stage = new();
+    private readonly VerticalStack scanner = new();
     private readonly VerticalStack actions = new();
     private FaceCapture? capture;
     private FaceCameraPreview? cameraPreview;
     private TimeSpan lastRead;
     private int generation;
-    private string frontMeasurement = "";
     private readonly Queue<float> recentIpd = new();
     private readonly Label coverage = Text("", 14);
     private readonly FaceScanSequence sequence = new();
@@ -34,12 +35,13 @@ public sealed class FaceScanExample : Example, INavigationAware
         var rows = new VerticalStack { Margin = 16 };
         rows.Add(Heading("TRUEDEPTH  /  FACE INTERFACE"));
         rows.Add(status);
-        rows.Add(preview);
-        rows.Add(guideRow);
-        rows.Add(measurement);
-        rows.Add(coverage);
-        rows.Add(Text("Gray mesh · teal depth samples · blue eyes", 13));
-        rows.Add(Text("Amber marks gaps in the contact band.", 13));
+        scanner.Add(preview);
+        scanner.Add(guideRow);
+        scanner.Add(measurement);
+        scanner.Add(coverage);
+        scanner.Add(Text("Gray mesh · teal depth samples · blue eyes", 13));
+        scanner.Add(Text("Amber marks gaps in the contact band.", 13));
+        rows.Add(stage);
         rows.Add(actions);
         Content = new ScrollView { Content = rows, Direction = ScrollDirection.Vertical };
         if (FaceCapture.Supported) Ready();
@@ -57,6 +59,13 @@ public sealed class FaceScanExample : Example, INavigationAware
     private void Ready()
     {
         ClearActions();
+        stage.Clear();
+        stage.Add(Text("1. Calibrate distance. Aim for 25 cm.", 15));
+        stage.Add(Text("Scanning starts when the distance stays Good.", 14));
+        stage.Add(Text("2. Face forward for the center scan.", 15));
+        stage.Add(Text("3. Turn 30° to each side, in either order.", 15));
+        stage.Add(Text("Hold still for five seconds at each pose.", 14));
+        stage.Add(Text("The ring blinks for three seconds, then shows OK.", 14));
         ActionButton("Start face scan", Start);
     }
 
@@ -79,6 +88,8 @@ public sealed class FaceScanExample : Example, INavigationAware
                 preview.SectionHeight = null;
                 preview.ResetRotation();
                 ResetGuide();
+                stage.Clear();
+                stage.Add(scanner);
                 guideRow.Add(guide);
                 recentIpd.Clear();
                 coverage.Text = "";
@@ -113,31 +124,39 @@ public sealed class FaceScanExample : Example, INavigationAware
         {
             lastRead = currentTime;
             preview.InvalidateRender();
+            bool calibrated = sequence.Calibrated;
             if (surface is not null)
             {
-                var shotsBefore = sequence.Photos.Count;
                 sequence.Observe(capture.AnchorId, capture.Timestamp, capture.CameraInFaceMm, surface, TakePhoto);
-                status.Text = sequence.Prompt;
                 preview.LiveRegion = sequence.ActiveRegion;
                 preview.Surface = preview.LiveRegion.HasValue ? surface with { Observations = capture.LiveObservations } : null;
-                recentIpd.Enqueue(surface.Ipd);
-                if (recentIpd.Count > 8) recentIpd.Dequeue();
-                measurement.Text = $"IPD estimate {recentIpd.Average():F1} mm · range {recentIpd.Max() - recentIpd.Min():F1} mm";
-                if (shotsBefore == 0 && sequence.Photos.Count == 1) frontMeasurement = measurement.Text;
-                if (sequence.Complete)
+                if (sequence.Calibrated)
                 {
-                    Freeze();
-                    return;
+                    recentIpd.Enqueue(surface.Ipd);
+                    if (recentIpd.Count > 8) recentIpd.Dequeue();
+                    measurement.Text = $"IPD estimate {recentIpd.Average():F1} mm · range {recentIpd.Max() - recentIpd.Min():F1} mm";
+                    coverage.Text = $"{sequence.Photos.Count} of 3 poses captured";
                 }
-                coverage.Text = $"{sequence.Photos.Count} of 3 shots captured";
+                else
+                {
+                    measurement.Text = coverage.Text = "";
+                    recentIpd.Clear();
+                }
             }
             else
             {
-                sequence.LostTracking();
+                sequence.LostTracking(capture.Timestamp);
                 preview.Surface = null;
                 measurement.Text = "Finding face…";
                 recentIpd.Clear();
             }
+            if (sequence.Complete)
+            {
+                Freeze();
+                return;
+            }
+            status.Text = sequence.Prompt;
+            if (calibrated != sequence.Calibrated) guide.InvalidateMeasure();
             guide.InvalidateRender();
         }
         RequestAnimationFrame();
@@ -180,7 +199,8 @@ public sealed class FaceScanExample : Example, INavigationAware
         guide.InvalidateRender();
         status.Text = $"{sequence.Prompt} Drag the face to rotate.";
         coverage.Text = $"{sequence.Result!.Observations.Count(p => p.HasValue)} measured depth points";
-        measurement.Text = frontMeasurement;
+        measurement.Text = $"IPD estimate {sequence.Result.Ipd:F1} mm" +
+            (sequence.FrontIpdRangeMm is float range ? $" · range {range:F1} mm" : "");
         ClearActions();
         ActionButton("Move horizontal section", () =>
         {
@@ -188,7 +208,11 @@ public sealed class FaceScanExample : Example, INavigationAware
             status.Text = $"Horizontal section · {preview.SectionHeight} mm. Drag to return to 3D.";
             preview.InvalidateRender();
         });
-        ActionButton("New scan", Start);
+        ActionButton("New scan", () =>
+        {
+            Cancel();
+            status.Text = "Before you scan";
+        });
     }
 
     private void Cancel()
@@ -210,8 +234,7 @@ public sealed class FaceScanExample : Example, INavigationAware
 
     protected override void OnDeactivate()
     {
-        Stop();
-        ResetGuide();
+        Cancel();
         base.OnDeactivate();
     }
 }
