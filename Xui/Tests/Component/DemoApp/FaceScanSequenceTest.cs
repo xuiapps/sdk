@@ -62,7 +62,7 @@ public class FaceScanSequenceTest
         Assert.Empty(scan.Photos);
         foreach (int angle in new[] { 0, firstSide, -firstSide })
         {
-            Observe(angle);
+            for (int frame = 0; frame < 12 && scan.Countdown is null; frame++) Observe(angle);
             for (int digit = 5; digit > 0; digit--)
             {
                 Assert.Equal(digit, scan.Countdown);
@@ -83,7 +83,7 @@ public class FaceScanSequenceTest
     }
 
     [Fact]
-    public void LostTrackingBadPoseDistanceAndStaleOrUnstableDepthRestartOnlyTheHold()
+    public void TrackingLossBadPoseDistanceAndStaleDepthResetButOneNoisyFrameDoesNot()
     {
         Calibrate();
         Observe(0, 35);
@@ -96,16 +96,16 @@ public class FaceScanSequenceTest
         Observe(0, distanceMm: 281);
         Assert.Null(scan.Countdown);
         Observe(0, 20);
-        Observe(0, 4, depth: false);
+        Observe(0, 10, depth: false);
         Assert.Null(scan.Countdown);
         Observe(0, 20);
         Vector3?[] moving = [null, new(0, 0, 32), null, null];
         Observe(0, observations: moving);
-        Assert.Null(scan.Countdown);
+        Assert.NotNull(scan.Countdown);
         time += 1;
         Observe(0, 16);
         Assert.Empty(scan.Photos);
-        Observe(0, 72);
+        Observe(0, 82);
         Assert.True(scan.HasShot(0));
         Assert.Null(scan.ActiveRegion);
         Observe(30);
@@ -130,7 +130,7 @@ public class FaceScanSequenceTest
         Assert.Empty(scan.Photos);
         samples[1] = face.Mesh[1];
         // Mutate the same buffer as ARKit does. Alternate inliers and inject a nose spike.
-        for (int i = 0; i < 84; i++)
+        for (int i = 0; i < 98; i++)
         {
             samples[3] = new(0, -30, i >= 20 && i < 25 ? 85 : i / 5 % 2 == 0 ? 40 : 42);
             Observe(0, observations: samples);
@@ -138,9 +138,9 @@ public class FaceScanSequenceTest
         Assert.True(scan.HasShot(0));
         samples[3] = null;
         samples[2] = new(32, 0, 3);
-        Observe(30, 85, observations: samples);
+        Observe(30, 98, observations: samples);
         samples[0] = new(-32, 0, 2);
-        Observe(-30, 85, observations: samples);
+        Observe(-30, 98, observations: samples);
         var result = Assert.IsType<FaceSurface>(scan.Result);
         Assert.InRange(result.Mesh[3].Z, 40.2f, 41.8f);
         Assert.Equal(samples[0], result.Observations[0]);
@@ -159,7 +159,7 @@ public class FaceScanSequenceTest
         Observe(0, 60);
         Assert.Null(scan.Countdown);
         Vector3?[] samples = [face.Mesh[0], face.Mesh[1], null, null];
-        Observe(0, 54, observations: samples);
+        Observe(0, 66, observations: samples);
         Assert.True(scan.IsBlinking);
         scan.LostTracking(time + 3.1);
         Assert.True(scan.HasShot(0));
@@ -200,12 +200,76 @@ public class FaceScanSequenceTest
         Vector3?[] samples = [face.Mesh[0], face.Mesh[1], face.Mesh[2], face.Mesh[3]];
         Observe(0, observations: samples);
         samples[3] = null;
-        Observe(0, 85, observations: samples);
-        Observe(-30, 85, observations: samples);
-        Observe(30, 85, observations: samples);
+        Observe(0, 98, observations: samples);
+        Observe(-30, 98, observations: samples);
+        Observe(30, 98, observations: samples);
         Assert.True(scan.Complete);
         Assert.Null(scan.Result!.Observations[3]);
         Assert.Empty(scan.Result.Indices);
+    }
+
+    [Fact]
+    public void GreenAngleAndRollingBestStartTheScanWithAnUnobservedNose()
+    {
+        Calibrate();
+        Array.Fill(face.Regions, DominoMask.Region.Front);
+        face.Regions[3] = DominoMask.Region.Nose;
+        Observe(9);
+        Assert.False(scan.AngleOk);
+        Vector3?[] points = [face.Mesh[0], face.Mesh[1], face.Mesh[2], null];
+        Observe(7, 12, observations: points);
+        Assert.True(scan.AngleOk);
+        Assert.Equal(1, scan.ScanQuality);
+        Assert.NotNull(scan.Countdown);
+        Assert.Contains("scanning", scan.Prompt);
+        for (int i = 0; i < 53; i++)
+        {
+            points[0] = i % 4 == 0 ? null : face.Mesh[0];
+            Observe(7, observations: points);
+        }
+        Assert.True(scan.IsBlinking);
+    }
+
+    [Fact]
+    public void SteadinessIncludesMeasurementsOutsideTheActivePatch()
+    {
+        Calibrate();
+        Vector3?[] points = [face.Mesh[0], face.Mesh[1], face.Mesh[2], face.Mesh[3]];
+        Observe(0, observations: points);
+        points[0] += new Vector3(0, 0, 12);
+        points[2] += new Vector3(0, 0, 12);
+        points[3] += new Vector3(0, 0, 12);
+        Observe(0, 9, observations: points);
+        Assert.True(scan.AngleOk);
+        Assert.InRange(scan.ScanQuality, 0.24f, 0.26f);
+        Assert.Null(scan.Countdown);
+        Observe(14, observations: points);
+        Assert.False(scan.AngleOk);
+        Assert.Equal(0, scan.ScanQuality);
+        var document = new SVGDocument { Content = new FaceScanGuide(scan), Size = (300, 166), FontUris = Xui.Core.Fonts.Inter.URIs };
+        Assert.Contains("stroke=\"#5266DE\"", document.ToSVG());
+    }
+
+    [Fact]
+    public void FiveSecondFallbackUsesEarlierUsableIntervalAndExpiresOldScores()
+    {
+        Calibrate();
+        Array.Fill(face.Regions, DominoMask.Region.Front);
+        // One of the two measured vertices moves, producing half agreement.
+        var points = new Vector3?[] { face.Mesh[0], face.Mesh[1], null, null };
+        Observe(0, observations: points);
+        points[1] = face.Mesh[1] + new Vector3(0, 0, 10);
+        Observe(0, 9, observations: points);
+        Assert.InRange(scan.ScanQuality, 0.45f, 0.77f);
+        points[1] = null;
+        Observe(0, 38, observations: points);
+        Assert.Null(scan.Countdown);
+        Observe(0, 6, observations: points);
+        Assert.NotNull(scan.Countdown);
+        Observe(0, 23, observations: points);
+        Assert.Equal(0, scan.ScanQuality);
+        scan.LostTracking();
+        Assert.Null(scan.Countdown);
     }
 
     [Theory]
@@ -233,10 +297,10 @@ public class FaceScanSequenceTest
     public void DrawGuideBelowPortraitWithLiveRingAndCompletedTicks(int shots, int yaw)
     {
         Calibrate();
-        if (shots >= 1) Observe(0, 85);
-        if (shots >= 2) Observe(-yaw, 85);
-        if (shots >= 3) Observe(30, 85);
-        Observe(yaw, 25);
+        if (shots >= 1) Observe(0, 98);
+        if (shots >= 2) Observe(-yaw, 98);
+        if (shots >= 3) Observe(30, 98);
+        Observe(yaw, 34);
         var view = new VerticalStack();
         view.Add(shots == 3
             ? new FaceSurfaceView { Surface = scan.Result, MinimumHeight = 250 }
@@ -247,7 +311,7 @@ public class FaceScanSequenceTest
                 LiveRegion = scan.ActiveRegion
             });
         view.Add(new FaceScanGuide(scan));
-        var size = new Size(240, shots == 3 ? 414 : 464);
+        var size = new Size(240, shots == 3 ? 414 : 486);
         using var stream = new MemoryStream();
         using (var ctx = new SvgDrawingContext(size, stream, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
         {
@@ -267,7 +331,7 @@ public class FaceScanSequenceTest
             Assert.Contains(paths, e => (string?)e.Attribute("fill") == "#17814D" &&
                 ((string?)e.Attribute("d"))!.StartsWith($"M {sideX + 8} 364 "));
         }
-        var rings = paths.Where(e => (string?)e.Attribute("stroke") == "#5266DE");
+        var rings = paths.Where(e => (string?)e.Attribute("stroke") == "#17814D");
         if (shots == 3) Assert.Empty(rings);
         else
         {
@@ -283,6 +347,7 @@ public class FaceScanSequenceTest
         else
         {
             Assert.Contains("3", labels);
+            Assert.Contains(labels, t => t.Contains("Scan quality") && t.Contains("100"));
             Assert.Contains("Distance", labels);
             Assert.Contains(labels, t => t.Contains("Good"));
             // Front includes the bridge/nose. Each side shows exactly its two measured vertices.

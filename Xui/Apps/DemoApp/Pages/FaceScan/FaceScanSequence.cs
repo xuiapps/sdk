@@ -27,9 +27,14 @@ public sealed class FaceScanSequence
     public bool BlinkLit => blinkStart is double start && (int)((lastFrame - start) * 2) % 2 == 0;
     public double Progress => holdStart is double start ? Math.Clamp((lastDepthTime - start) / HoldSeconds, 0, 1) : 0;
     public int? Countdown => holdStart.HasValue ? Math.Clamp((int)Math.Ceiling((1 - Progress) * HoldSeconds), 1, 5) : null;
-    private const float StabilityToleranceMm = 3;
+    private readonly PoseSteadiness steadiness = new();
+    public float ScanQuality => steadiness.Best;
+    private float pitchDegrees;
+    public bool AngleOk => TargetAngle is int target && YawDegrees is float yaw &&
+        Math.Abs(yaw - target) <= 8 && Math.Abs(pitchDegrees) <= 12;
     private const double HoldSeconds = 5;
-    private const double MaxDepthGapSeconds = 0.25;
+    private const double MaxTrackingGapSeconds = 0.25;
+    private const double MaxDepthGapSeconds = 0.8;
     public IReadOnlyList<IImage> Photos => photos;
     public bool Complete => Result is not null;
     public float? YawDegrees { get; private set; }
@@ -62,7 +67,8 @@ public sealed class FaceScanSequence
         IsBlinking ? "Captured · wait for OK." :
         Complete ? "OK · three poses captured. Camera off." :
         DistanceCm is < NearCm or > FarCm ? "Return to the green distance range." :
-        Countdown.HasValue ? "Hold still while the ring fills." : photos.Count switch
+        Countdown.HasValue ? "OK · scanning. Hold still." :
+        AngleOk ? "Angle OK · hold steady." : photos.Count switch
         {
             0 => "Look straight ahead and hold still.",
             1 => "Center OK · turn 30° to either side.",
@@ -91,13 +97,14 @@ public sealed class FaceScanSequence
             LostTracking(time);
             return;
         }
-        if (time - lastFrame > MaxDepthGapSeconds || time <= lastFrame)
+        if (time - lastFrame > (Calibrated ? MaxDepthGapSeconds : MaxTrackingGapSeconds) || time <= lastFrame)
         {
             calibrationStart = null;
             AbandonHold();
         }
         lastFrame = time;
         YawDegrees = yaw;
+        pitchDegrees = pitch;
         DistanceCm = distanceCm;
         if (AdvanceBlink(time)) return;
         if (distanceCm is < NearCm or > FarCm)
@@ -115,19 +122,16 @@ public sealed class FaceScanSequence
         var target = TargetAngle;
         if (target != holdAngle || time - lastDepthTime > MaxDepthGapSeconds) AbandonHold();
         holdAngle = target;
-        if (target is not int angle || Math.Abs(yaw - angle) > 5 || Math.Abs(pitch) > 12)
+        if (target is not int angle || !AngleOk)
         {
             AbandonHold();
             return;
         }
         var region = RegionFor(angle);
-        if (!face.Observations.Any(p => p.HasValue)) return;
+        if (face.Regions.Length != face.Observations.Length || !face.Observations.Any(p => p.HasValue)) return;
         lastDepthTime = time;
-        if (!Stable(face, region))
-        {
-            AbandonHold();
-            return;
-        }
+        bool ready = steadiness.Observe(time, face, region);
+        if (!holdStart.HasValue && !ready) return;
         holdStart ??= time;
         samples.Add(time, face);
         if (time - holdStart.Value < HoldSeconds) return;
@@ -140,7 +144,7 @@ public sealed class FaceScanSequence
             marked++;
             if (averaged[i].HasValue) measured++;
         }
-        if (measured * 5 >= marked * 2)
+        if (marked > 0 && measured * 10 >= marked)
         {
             photos.Add(takePhoto());
             poses.Add(angle, averaged);
@@ -168,33 +172,11 @@ public sealed class FaceScanSequence
         return true;
     }
 
-    private bool Stable(FaceSurface face, DominoMask.Region region)
-    {
-        if (face.Regions.Length != face.Observations.Length) return false;
-        var baseline = samples.First;
-        int marked = 0, measured = 0, paired = 0, stable = 0;
-        for (int i = 0; i < face.Regions.Length; i++)
-        {
-            if (face.Regions[i] != region) continue;
-            marked++;
-            if (face.Observations[i] is not { } sample) continue;
-            measured++;
-            if (baseline is null || baseline[i] is not { } reference) continue;
-            paired++;
-            if (Vector3.DistanceSquared(sample, reference) <= StabilityToleranceMm * StabilityToleranceMm)
-                stable++;
-        }
-
-        // At least 40% of the marked area must be observed. Compared with the start of
-        // the hold, at least 40% must stay stable and at least 75% of paired samples must agree.
-        return marked > 0 && measured * 5 >= marked * 2 &&
-            (baseline is null || stable * 5 >= marked * 2 && stable * 4 >= paired * 3);
-    }
-
     private void AbandonHold()
     {
         holdStart = null;
         samples.Clear();
+        steadiness.Clear();
     }
 
     public void LostTracking(double? time = null)

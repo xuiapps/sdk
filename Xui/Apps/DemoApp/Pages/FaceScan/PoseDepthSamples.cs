@@ -8,7 +8,6 @@ internal sealed class PoseDepthSamples
     private readonly List<Vector3?[]> frames = [];
     private readonly List<(Vector3 Left, Vector3 Right)> eyes = [];
     private double lastSample;
-    public Vector3?[]? First => frames.Count == 0 ? null : frames[0];
 
     public void Add(double time, FaceSurface frame)
     {

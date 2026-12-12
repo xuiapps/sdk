@@ -8,7 +8,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 public sealed class FaceScanGuide(FaceScanSequence sequence) : View
 {
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : sequence.Calibrated ? 144 : 64);
+    protected override Size MeasureCore(Size available, IMeasureContext context) => new(100, sequence.Complete ? 164 : sequence.Calibrated ? 166 : 64);
 
     protected override void RenderCore(IContext ctx)
     {
@@ -48,13 +48,19 @@ public sealed class FaceScanGuide(FaceScanSequence sequence) : View
         Spot(0); Spot(-30); Spot(30);
         if (!sequence.Complete && sequence.YawDegrees is float yaw)
         {
-            ctx.SetStroke(Blue); ctx.LineWidth = 2.5f;
+            ctx.SetStroke(sequence.AngleOk ? new Color(0x17814DFF) : Blue); ctx.LineWidth = 2.5f;
             Circle(Position(yaw), 13); ctx.Stroke();
         }
         if (!sequence.Complete)
         {
             DrawProgress(ctx, new(Frame.Center.X + separation, center.Y));
-            DrawDistance(ctx, Frame.Top + 111);
+            ctx.SetFont(new Font(13, "Inter", fontWeight: FontWeight.SemiBold));
+            ctx.TextBaseline = TextBaseline.Middle;
+            ctx.TextAlign = TextAlign.Center;
+            ctx.SetFill(Ink);
+            if (!sequence.IsBlinking)
+                ctx.FillText($"Scan quality · {sequence.ScanQuality:P0}", new(Frame.Center.X, Frame.Top + 87));
+            DrawDistance(ctx, Frame.Top + 133);
             return;
         }
         var width = NFloat.Min(48, (Frame.Width - 12) / 3);
