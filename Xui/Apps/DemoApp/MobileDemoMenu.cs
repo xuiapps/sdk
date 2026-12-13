@@ -26,6 +26,7 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         AddDesign();
         AddDeviceInfo();
         AddPerformance();
+        AddPanel("Applications").AddExample<Pages.Calculator.CalculatorExample>("Calculator", "Calculator", MobileDemoIcon.Grid);
     }
 
     private ExampleSettings? settings;

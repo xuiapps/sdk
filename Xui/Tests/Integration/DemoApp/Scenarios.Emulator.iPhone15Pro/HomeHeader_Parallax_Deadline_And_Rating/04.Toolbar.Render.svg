@@ -198,7 +198,7 @@
                   </g>
                 </g>
                 <g>
-                  <path d="M 389.5 63.1 H 389.5 A 1.5 1.5 0 0 1 391 64.6 V 370.96 A 1.5 1.5 0 0 1 389.5 372.46 H 389.5 A 1.5 1.5 0 0 1 388 370.96 V 64.6 A 1.5 1.5 0 0 1 389.5 63.1 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+                  <path d="M 389.5 59.02 H 389.5 A 1.5 1.5 0 0 1 391 60.52 V 345.53 A 1.5 1.5 0 0 1 389.5 347.03 H 389.5 A 1.5 1.5 0 0 1 388 345.53 V 60.52 A 1.5 1.5 0 0 1 389.5 59.02 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
                 </g>
                 <g>
 <rect x="0" y="-59" width="393" height="115" rx="0" data-xui-material="Blur" fill="url(#surfaceGlass5)" stroke="#FFFFFF" stroke-opacity="0.7" filter="url(#surfaceGlass5Soft)"/>

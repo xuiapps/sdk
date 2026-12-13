@@ -19,6 +19,27 @@ public class SdkNavigationTest
     }
 
     [Theory, MemberData(nameof(IntegrationRuntimeVariants.All), MemberType = typeof(IntegrationRuntimeVariants))]
+    public void CalculatorUsesTouchAndKeyboard(TestRuntimeVariant variant)
+    {
+        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((1280, 860), variant,
+            Path.Combine(Path.GetTempPath(), "xui-calculator-tests", "Tests.cs"), nameof(CalculatorUsesTouchAndKeyboard));
+        app.Run(() =>
+        {
+            app.Prepare();
+            app.Tap("Calculator");
+            app.Tap("Calculator.2");
+            app.Tap("Calculator.Scientific");
+            app.Char('^');
+            app.Char('3');
+            app.KeyDown(Xui.Core.Abstract.Events.VirtualKey.Return);
+            var result = Assert.IsType<Label>(app.RequireView("Calculator.Result", "reading the calculated power"));
+            Assert.Equal("8", result.Text);
+            app.Tap("Calculator.Simple");
+            Assert.Equal("8", result.Text);
+        });
+    }
+
+    [Theory, MemberData(nameof(IntegrationRuntimeVariants.All), MemberType = typeof(IntegrationRuntimeVariants))]
     public void HomePage_Renders(TestRuntimeVariant runtimeVariant) => Scenario(runtimeVariant, app =>
     {
         app.RequireView("CanvasTests", "verifying the home menu");
