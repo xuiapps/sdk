@@ -18,7 +18,7 @@ public sealed class EllipseContours
 
     internal static EllipseContours Build(FaceGeometryPlan plan, MaskSurface surface,
         (Vector3? Inner, Vector3? Outer) left, (Vector3? Inner, Vector3? Outer) right,
-        CancellationToken token)
+        ControlSurface controlSurface, CancellationToken token)
     {
         float Radius(Vector3 p) => MathF.Sqrt(RawDepthPoints.EllipticalRadiusSquared(plan.ToHead(p) - plan.Origin));
         var grid = DepthGrid(surface, token);
@@ -52,6 +52,7 @@ public sealed class EllipseContours
         {
             if (Math.Max(a.Point.Z, Math.Max(b.Point.Z, c.Point.Z)) -
                 Math.Min(a.Point.Z, Math.Min(b.Point.Z, c.Point.Z)) > 13) return;
+            controlSurface.Add(a.Point, b.Point, c.Point);
             for (int i = 0; i < levels.Length; i++)
             {
                 float target = RawDepthPoints.HorizontalRadiusMm * (i + 1) / levels.Length;

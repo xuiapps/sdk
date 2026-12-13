@@ -261,6 +261,82 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void PurpleControlsPinBothRimsAtMeasuredThirdsAndProjectedRayHits()
+    {
+        var points = new List<Vector3>();
+        for (int y = -58; y <= 80; y++)
+        for (int x = -90; x <= 90; x++)
+        {
+            float baseZ = 7 - x * x / 450f - .04f * y - 2 * Math.Max(0, Math.Abs(x) - 48);
+            baseZ -= 10 * MathF.Exp(-MathF.Pow((Math.Abs(x) - 17) / 5f, 2));
+            float ridge = Math.Max(0, 40 - .65f * Math.Abs(y + 26));
+            points.Add(new(x, y, baseZ + ridge * MathF.Exp(-x * x / 90f)));
+        }
+        var plan = FaceGeometryPlan.Build(Left, Right, [points.ToArray()], [Matrix4x4.Identity]);
+        var ribs = plan.Mask.Where(w => !w.Boundary).ToArray();
+        Assert.Equal(20, ribs.Length);
+        float Radius(Vector3 p) => new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
+        var top = plan.ClosestToEyes!.Value with { X = 0 };
+        var tip = plan.Tip!.Value with { X = 0 };
+        var axis = tip - top;
+        var inward = Vector3.Normalize(new Vector3(0, axis.Z, -axis.Y));
+        if (inward.Z > 0) inward = -inward;
+        for (int rim = 0; rim < 2; rim++)
+        {
+            Vector3 At(int station) => rim == 0 ? ribs[station].Vertices[0].Position : ribs[station].Vertices[^1].Position;
+            foreach (int side in new[] { -1, 1 })
+            {
+                int green = side == 1 ? 6 : 14;
+                foreach (bool upper in new[] { true, false })
+                for (int j = 1; j <= 2; j++)
+                {
+                    int direction = upper ? side : -side;
+                    var blue = At(green + 3 * direction);
+                    var p = At(green + j * direction);
+                    Assert.Contains(p, plan.AddedControls);
+                    float dg = Vector3.Distance(p, At(green)), db = Vector3.Distance(p, blue);
+                    Assert.InRange(Math.Abs(dg / (dg + db) - j / 3f), 0, .001f);
+                    Assert.InRange(Math.Abs(Radius(p) - float.Lerp(Radius(At(green)), Radius(blue),
+                        upper ? (j - 1) / 2f : j / 3f)), 0, .02f);
+                }
+                var eye = At(side == 1 ? 2 : 18);
+                Assert.Contains(eye, plan.AddedControls);
+                var eighth = Vector3.Lerp(At(17), At(3), side == 1 ? .875f : .125f);
+                Assert.Equal(eighth.X, eye.X, 3);
+                Assert.Equal(eighth.Y, eye.Y, 3);
+                var nose = At(side == 1 ? 1 : 19);
+                var orange = rim == 0 ? top : tip;
+                var origin = orange + inward * (.5f * Vector3.Distance(orange, (At(3) + At(17)) / 2));
+                Assert.True(plan.AddedControls.Contains(nose), $"Missing nasal ray from {origin} on rim {rim}, side {side}");
+                Assert.Equal(origin.Y, nose.Y, 3);
+                Assert.Equal(origin.Z, nose.Z, 3);
+                Assert.InRange(side * nose.X, 0, Math.Abs(eye.X));
+            }
+            var forehead = At(10);
+            Assert.Contains(forehead, plan.AddedControls);
+            Assert.Equal(0, forehead.X, 3);
+            var mid = (At(9) + At(11)) / 2;
+            var directionUp = (ribs[9].Vertices[^1].Position + ribs[11].Vertices[^1].Position
+                - ribs[9].Vertices[0].Position - ribs[11].Vertices[0].Position) / 2;
+            Assert.InRange(Math.Abs(Vector3.Dot(forehead - mid, Vector3.Normalize(directionUp))), 0, .01f);
+            Assert.True(forehead.Z >= mid.Z);
+        }
+        Assert.Equal(26, plan.AddedControls.Length);
+        var shot = new RawDepthShot(points.ToArray(), Enumerable.Repeat(Vector3.UnitZ, points.Count).ToArray(),
+            Left, Right, new(0, 0, 250), default);
+        var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
+        var page = new GeometryPlannerExample(cloud);
+        page.Show(plan);
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+            .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430),
+            Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerControls.png"));
+        doc.WritePng(png);
+    }
+
+    [Fact]
     public void PlannerRendersFittedMaskAndLandmarksDuringRotation()
     {
         var points = OffsetBridge().Select(p =>
@@ -291,6 +367,7 @@ public class GeometryPlannerTest
         var missing = partial.Mask.SelectMany(w => w.Vertices).Where(v => v.Position.X < -49).ToArray();
         Assert.NotEmpty(missing);
         Assert.All(missing, v => Assert.False(v.Supported));
+        Assert.DoesNotContain(partial.AddedControls, p => p.X < -49);
         Assert.Contains(partial.Contours.Arcs, arc => arc.Estimated.Length > 0);
         Assert.DoesNotContain(partial.Contours.Arcs.SelectMany(a => a.Segments),
             e => e.A.X < -49 || e.B.X < -49);
@@ -320,15 +397,15 @@ public class GeometryPlannerTest
                 });
             }
         }
-        Assert.Contains("#FFDC48", doc.ToSVG());
-        Assert.Contains("#FF39D8", doc.ToSVG());
-        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerContours.png"))) doc.WritePng(png);
-        page.ShowContours(false);
         var front = doc.ToSVG();
         Assert.Contains("mm right", front);
-        Assert.Contains("#FFAA43", front);
-        Assert.Contains("#FFA8EE", front);
-        Assert.Contains("#FFE873", front);
+        Assert.Contains("#71DFDE", front);
+        Assert.Contains("#C073FF", front);
+        Assert.DoesNotContain("#FFDC48", front);
+        Assert.DoesNotContain("#FF39D8", front);
+        Assert.DoesNotContain("Show mask wireframe", front);
+        Assert.All(plan.AddedControls, p => Assert.Contains(vertices, v => v.Position == p));
+        Assert.Equal(20, plan.Mask.Count(w => !w.Boundary));
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerFront.png"))) doc.WritePng(png);
         void Touch(TouchPhase phase, Point p)
         {
@@ -342,11 +419,8 @@ public class GeometryPlannerTest
         Assert.NotEqual(front, doc.ToSVG());
         using var profile = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerTurn.png"));
         doc.WritePng(profile);
-        page.ShowContours(true);
-        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerOuterTurn.png"))) doc.WritePng(png);
-        page.ShowContours(false);
         page.Show(partial);
-        Assert.Contains("#E0B8EC", doc.ToSVG());
+        Assert.Contains("#899AAE", doc.ToSVG());
         using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));
         doc.WritePng(gap);
     }

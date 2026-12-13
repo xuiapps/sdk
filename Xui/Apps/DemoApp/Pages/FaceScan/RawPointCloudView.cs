@@ -21,14 +21,6 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     public RawPointCloudView(IImage image) : this(image, [], default) { }
 
     private FaceGeometryPlan? plan;
-    private bool ellipseContours = true;
-
-    internal void ShowContours(bool show)
-    {
-        ellipseContours = show;
-        InvalidateRender();
-    }
-
     internal RawPointCloudView CopyForPlanner(IImage target)
     {
         var copy = new RawPointCloudView(target, clouds, center) { smoothed = smoothed };
@@ -204,37 +196,18 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             float scale = PixelsPerMm * reviewDistance / Math.Max(1, reviewDistance - p.Z);
             return new(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
         }
-        void Plane(Vector3 a, Vector3 b, float far, Color tint)
-        {
-            ctx.BeginPath(); ctx.MoveTo(Project(a)); ctx.LineTo(Project(b));
-            ctx.LineTo(Project(b with { Z = far })); ctx.LineTo(Project(a with { Z = far })); ctx.ClosePath();
-            ctx.SetFill(tint); ctx.Fill();
-            tint.Alpha *= 3; ctx.SetStroke(tint); ctx.LineWidth = 1; ctx.Stroke();
-        }
         void Mark(Vector3 point, Color color, float r)
         {
             ctx.SetFill(color); ctx.BeginPath(); ctx.Arc(Project(point), r, 0, MathF.Tau); ctx.Fill();
         }
-        void Line(Vector3[] points, Color color, float thickness)
-        {
-            if (points.Length == 0) return;
-            if (points.Length == 1) { Mark(points[0], color, 1); return; }
-            ctx.BeginPath(); ctx.MoveTo(Project(points[0]));
-            for (int i = 1; i < points.Length; i++) ctx.LineTo(Project(points[i]));
-            ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
-        }
         ctx.Save();
         ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
+        ctx.SetFill(new Color(0x14232D88));
+        ctx.FillRect(Frame);
         float half = geometry.EyeSpan / 2;
         var vertical = new Color(0x54C9FFFF);
         var horizontal = new Color(0x55EBB0FF);
         var ridge = new Color(0xFFAA43FF);
-        foreach (float x in new[] { -half, half })
-            Plane(new(x, -55, 0), new(x, 68, 0), 42, new Color(0x54C9FF20));
-        Plane(new(-85, 0, 0), new(85, 0, 0), 42, new Color(0x55EBB020));
-        foreach (var run in geometry.LeftSection) Line(run, vertical, 2);
-        foreach (var run in geometry.RightSection) Line(run, vertical, 2);
-        foreach (var run in geometry.EyeLevel) Line(run, horizontal, 2);
         void Segments(EllipseContours.Segment[] segments, Color color, float thickness)
         {
             if (segments.Length == 0) return;
@@ -248,23 +221,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             }
             ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
         }
-        if (ellipseContours)
-        {
-            foreach (var level in geometry.Contours.Levels) Segments(level, new Color(0x71DFDEFF), 1.4f);
-            void Rim(EllipseContours.RimArc[] arcs, Color measured, Color estimated)
-            {
-                foreach (var arc in arcs)
-                {
-                    Segments(arc.Segments, measured, 3);
-                    ctx.SetLineDash([3, 3]);
-                    Segments(arc.Estimated, estimated, 2);
-                    ctx.SetLineDash([]);
-                }
-            }
-            Rim(geometry.Contours.Arcs, new Color(0xFF39D8FF), new Color(0xFFA3E9FF));
-            Rim(geometry.Contours.InnerArcs, new Color(0xFFDC48FF), new Color(0xFFEAB0FF));
-        }
-        else foreach (var wire in geometry.Mask)
+        var levels = geometry.Contours.Levels;
+        for (int i = 0; i < levels.Length; i++)
+            if (RawDepthPoints.HorizontalRadiusMm * (i + 1) / levels.Length >= 25)
+                Segments(levels[i], new Color(0x71DFDEFF), 1.4f);
+        foreach (var wire in geometry.Mask)
         {
             var vertices = wire.Vertices;
             int i = 1;
@@ -276,16 +237,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 do { ctx.LineTo(Project(vertices[i++].Position)); }
                 while (i < vertices.Length && (vertices[i - 1].Supported && vertices[i].Supported) == measured);
                 if (!measured) ctx.SetLineDash([3, 3]);
-                ctx.SetStroke(measured ? new Color(wire.Boundary ? 0xFFE873FFu : 0xE8D885B0u) : new Color(0xE0B8ECFF));
-                ctx.LineWidth = wire.Boundary ? 2 : 1;
+                ctx.SetStroke(measured ? new Color(wire.Boundary ? 0xE4ECFAFFu : 0xA9BCD3FFu) : new Color(0x899AAEFF));
+                ctx.LineWidth = wire.Boundary ? 2 : 1.5f;
                 ctx.Stroke();
                 if (!measured) ctx.SetLineDash([]);
             }
         }
         foreach (var point in geometry.TempleLandmarks) Mark(point, horizontal, 7);
         foreach (var point in geometry.VerticalLandmarks) Mark(point, vertical, 7);
-        Line(geometry.Ridge, ridge, 3);
-        foreach (var run in geometry.UpperRidge) Line(run, ridge, 3);
         if (geometry.Tip is { } tip) Mark(tip, ridge, 8);
         if (geometry.ClosestToEyes is { } closest)
         {
@@ -300,6 +259,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             Mark(anchors.Upper, anchorColor, 3.5f);
             Mark(anchors.Lower, new Color(0x14232DFF), 5);
             Mark(anchors.Lower, anchorColor, 3.5f);
+        }
+        foreach (var p in geometry.AddedControls)
+        {
+            Mark(p, new Color(0x261835FF), 4.5f);
+            Mark(p, new Color(0xC073FFFF), 3.5f);
         }
         Mark(new(-half, 0, 0), Colors.White, 2.5f);
         Mark(new(half, 0, 0), Colors.White, 2.5f);
