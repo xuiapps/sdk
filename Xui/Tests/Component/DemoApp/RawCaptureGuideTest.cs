@@ -43,21 +43,8 @@ public class RawCaptureGuideTest
         Assert.Equal(1, new CaptureAngle(35, 0).OnDisk().X, 4);
         Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
         var image = new SoftwareImagePipeline().CreateImage();
-        const int width = 216, height = 288;
-        var pixels = new byte[width * height * 4];
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
-        {
-            int i = 4 * (y * width + x);
-            pixels[i] = 62; pixels[i+1] = (byte)(48 + y / 6); pixels[i+2] = (byte)(48 + x / 5); pixels[i+3] = 255;
-        }
-        var shot = WeightInspectionTest.SyntheticShot();
-        var sparse = new RawDepthShot(shot.Points.Where((_, i) => i % 7 == 0).ToArray(),
-            shot.Normals.Where((_, i) => i % 7 == 0).ToArray(), shot.LeftEye, shot.RightEye, shot.Camera, shot.Angle);
-        RawCameraOverlay.Draw(pixels, width, height, Matrix4x4.CreateScale(.011f,.00825f,1), sparse);
-        Assert.Equal((byte)60, pixels[4 * ((height / 2) * width + width / 2 + 4)]);
-        image.LoadPixels(width, height, pixels);
-        var camera = new FaceSurfaceView { CameraImage = image, MinimumHeight = 250, MaximumHeight = 250 };
+        var camera = new RawPointCloudView(image) { MinimumHeight = 250, MaximumHeight = 250 };
+        camera.ShowLive(WeightInspectionTest.SyntheticShot());
         var content = new VerticalStack();
         content.Add(camera); content.Add(guide);
         content.Add(new ScanStages(_ => { }));

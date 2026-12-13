@@ -76,7 +76,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         {
             Cancel(ref refinement);
             cloud.ShowPlan(plan, plan.Controls, null, false);
-            status.Text = $"Control mesh · {plan.Controls.Quads.Length} quads";
+            status.Text = plan.NoseAnchors.HasValue ? $"Control mesh · {plan.Controls.Quads.Length} quads" :
+                "Nose ridge incomplete · retake the front pose";
             if (plan.Controls.Quads.Length > 0) NextButton();
             return;
         }

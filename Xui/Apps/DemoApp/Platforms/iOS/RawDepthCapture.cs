@@ -1,5 +1,4 @@
 #if IOS
-using System.Diagnostics;
 using System.Numerics;
 using ARKit;
 using AVFoundation;
@@ -10,60 +9,25 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 internal sealed class RawDepthCapture : ARSessionDelegate
 {
-    // ARVideoFormat reports RGB dimensions. Rank the actual depth buffers each
-    // front TrueDepth configuration delivers instead of assuming they match RGB.
-    private readonly ARVideoFormat[] formats = ARFaceTrackingConfiguration.GetSupportedVideoFormats()
-        .Where(f => f.CaptureDeviceType == AVCaptureDeviceType.BuiltInTrueDepthCamera)
-        .OrderByDescending(f => f.FramesPerSecond).ToArray();
     private ARSession? session;
-    private readonly Stopwatch probeClock = new();
-    private int index, bestIndex = -1;
-    private long bestArea;
-    private double lastFrame = -1;
-    private double lastDepth = -1;
-    private double lastPreview = -1;
+    private double lastFrame = -1, lastDepth = -1, lastPreview = -1, lastTracked = -1;
     internal RawDepthBurst Burst { get; } = new();
-    internal bool Probing { get; private set; } = true;
     internal string? Error { get; private set; }
-    internal (int Width, int Height) Resolution { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
-
+    internal RawDepthShot? Preview { get; private set; }
 
     internal void Start()
     {
-        if (formats.Length == 0) Error = "Front TrueDepth capture is unavailable.";
-        else RunFormat(0);
-    }
-
-    private void RunFormat(int i)
-    {
-        CloseSession();
-        index = i;
-        lastDepth = lastFrame = lastPreview = -1;
-        Angle = null;
-        Resolution = default;
         session = new ARSession { Delegate = this };
-        using var config = new ARFaceTrackingConfiguration { VideoFormat = formats[i] };
+        using var config = new ARFaceTrackingConfiguration();
         session.Run(config, ARSessionRunOptions.ResetTracking | ARSessionRunOptions.RemoveExistingAnchors);
-        probeClock.Restart();
     }
 
-    private void NextFormat()
-    {
-        if (index + 1 < formats.Length)
-        {
-            RunFormat(index + 1);
-            return;
-        }
-        Probing = false;
-        if (bestIndex < 0) Error = "No depth frames received. Reopen to try again.";
-        else if (index != bestIndex) RunFormat(bestIndex);
-    }
-
-    internal bool Update(FaceCameraPreview preview, bool requested, out RawDepthShot? shot)
+    // True means a new preview is available or tracking was lost. Frames
+    // without synchronized depth leave the displayed cloud in place.
+    internal bool Update(bool requested, out RawDepthShot? shot)
     {
         shot = null;
-        if (Probing && probeClock.Elapsed.TotalSeconds >= 4) { NextFormat(); return false; }
         using var frame = session?.CurrentFrame;
         if (frame is null || lastFrame == frame.Timestamp) return false;
         lastFrame = frame.Timestamp;
@@ -87,34 +51,29 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
                         -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
             }
-            if (Angle is null) Burst.Reset();
-            bool ColorOnly()
+            if (Angle is not { } angle)
             {
-                if (frame.Timestamp - lastPreview < .1) return false;
-                lastPreview = frame.Timestamp;
-                return preview.Update(frame);
-            }
-            using var depth = frame.CapturedDepthData;
-            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return ColorOnly();
-            lastDepth = frame.CapturedDepthDataTimestamp;
-            using var map = depth.DepthDataMap;
-            Resolution = ((int)map.Width, (int)map.Height);
-            if (Probing)
-            {
-                long area = (long)Resolution.Width * Resolution.Height;
-                if (area > bestArea) (bestArea, bestIndex) = (area, index);
-                NextFormat();
+                Burst.Reset();
+                if (Preview is null || frame.Timestamp - lastTracked < .25) return false;
+                Preview = null;
                 return true;
             }
-            if (Angle is not CaptureAngle angle) return ColorOnly();
-            if (!requested && frame.Timestamp - lastPreview < .1) return false;
+            lastTracked = frame.Timestamp;
+            if (!requested && frame.Timestamp - lastPreview < 1.0 / 15) return false;
+            using var depth = frame.CapturedDepthData;
+            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp ||
+                Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > .035) return false;
+            lastDepth = frame.CapturedDepthDataTimestamp;
+            if (requested)
+            {
+                shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, lastDepth);
+                return false;
+            }
+            var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth);
+            if (cloud is not { Points.Length: > 0 }) return false;
+            Preview = cloud;
             lastPreview = frame.Timestamp;
-            var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, requested ? Burst : null, lastDepth);
-            if (requested && cloud is null) return false;
-            if (requested) shot = cloud;
-            // Burst output is in its reference frame; overlay fresh samples from this frame.
-            var live = requested ? ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth) : cloud;
-            return preview.Update(frame, live, FaceCapture.FaceToClip(camera, headPose));
+            return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
@@ -141,7 +100,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 return burst.Add(values, width, height, stride, reference, focal, principal, center, correction,
                     cameraToHead, left, right, angle, timestamp);
             return RawDepthPoints.Read(values, width, height, stride, reference, focal, principal, center, correction,
-                cameraToHead, left, right, angle, step: 3);
+                cameraToHead, left, right, angle, step: Math.Max(3, (width + 159) / 160));
         }
         finally { map.Unlock(CVPixelBufferLock.ReadOnly); }
     }
@@ -169,7 +128,6 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         if (disposing)
         {
             CloseSession();
-            foreach (var format in formats) format.Dispose();
         }
         base.Dispose(disposing);
     }

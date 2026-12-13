@@ -14,17 +14,16 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed class RawDepthExample : Example, INavigationAware
 {
     private readonly Border body = new(), viewport = new(), controls = new();
-    private readonly Label status = Text("Opening TrueDepth camera…", 15);
+    private readonly Label status = Text("About to face scan...", 15);
     private readonly FlexBox actions = new() { ColumnGap = 8 };
     private readonly FlexBox panel = new() { FlexDirection = FlexBox.Direction.Column, RowGap = 8 };
     private readonly RawCaptureSet captures = new();
     private readonly RawCaptureGuide guide;
-    private readonly FaceSurfaceView live = new();
+    private RawPointCloudView? live;
     private readonly ScanSettings settings = new();
     private readonly ScanStages tabs;
     private ScanStage stage, available;
     private RawDepthCapture? capture;
-    private FaceCameraPreview? camera;
     private int generation;
     private bool spaceDown, opening, fitting;
     private int? requestedTarget;
@@ -113,6 +112,7 @@ public sealed class RawDepthExample : Example, INavigationAware
     private void Start()
     {
         if (!FaceCapture.Supported) { status.Text = "Requires a front TrueDepth camera."; return; }
+        status.Text = "About to face scan...";
         opening = true;
         int request = ++generation;
         AVCaptureDevice.RequestAccessForMediaType(AVAuthorizationMediaType.Video, granted =>
@@ -122,15 +122,15 @@ public sealed class RawDepthExample : Example, INavigationAware
                 opening = false;
                 if (!granted) { status.Text = "Allow camera access in Settings, then reopen."; return; }
                 if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Camera preview unavailable."; return; }
-                live.CameraImage = image;
-                camera = new FaceCameraPreview(image);
+                live = new RawPointCloudView(image);
+                viewport.Content = live;
                 capture = new RawDepthCapture(); capture.Start(); RequestAnimationFrame();
             }));
     }
 
     private void RequestShot()
     {
-        if (requestedTarget.HasValue || capture is not { Probing: false, Angle: { } angle } ||
+        if (requestedTarget.HasValue || capture is not { Preview: not null, Angle: { } angle } ||
             RawCaptureSet.Target(angle) is not { } target) return;
         requestedTarget = target; deadline = clock + TimeSpan.FromSeconds(3);
         capture.Burst.Reset();
@@ -140,12 +140,12 @@ public sealed class RawDepthExample : Example, INavigationAware
     {
         base.AnimateCore(previous, current);
         clock = current;
-        if (capture is null || camera is null) return;
+        if (capture is null || live is null) return;
         if (capture.Error is { } error) { StopCamera(); status.Text = error; return; }
         bool pressed = GCKeyboard.CoalescedKeyboard?.KeyboardInput?.GetButton(GCKeyCode.Spacebar)?.IsPressed == true;
         if (pressed && !spaceDown) RequestShot();
         spaceDown = pressed;
-        if (capture.Update(camera, requestedTarget.HasValue, out var shot)) live.InvalidateRender();
+        if (capture.Update(requestedTarget.HasValue, out var shot)) live.ShowLive(capture.Preview);
         if (guide.Current != capture.Angle) { guide.Current = capture.Angle; guide.InvalidateRender(); }
         int? target = capture.Angle is { } angle ? RawCaptureSet.Target(angle) : null;
         if (requestedTarget.HasValue)
@@ -159,7 +159,7 @@ public sealed class RawDepthExample : Example, INavigationAware
                 CaptureActions(); guide.InvalidateRender();
             }
         }
-        status.Text = capture.Probing ? "Checking TrueDepth resolution…" :
+        status.Text = capture.Preview is null ? "About to face scan..." :
             requestedTarget.HasValue ? "Hold still · capturing…" :
             target.HasValue && captures.HasTarget(target.Value) ? (captures.Full ? "3 of 3 · Next, or Capture to retake this pose" : "Pose captured · turn to an unticked dot") :
             target.HasValue ? "On target · tap Capture" : "Rotate your head to match a dot";
@@ -242,8 +242,7 @@ public sealed class RawDepthExample : Example, INavigationAware
     {
         generation++; requestedTarget = null; opening = spaceDown = false;
         capture?.Dispose(); capture = null;
-        live.CameraImage = null;
-        camera?.Dispose(); camera = null;
+        live?.ShowLive(null); live = null;
         guide.Current = null;
     }
 

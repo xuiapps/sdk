@@ -58,6 +58,30 @@ public class GeometryPlannerTest
         Assert.InRange(plan.Tip.Value.Z, 41, 46);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SparseThreePoseRidgeRecoversMeasuredTipAndNoseQuads(bool steepUnderside)
+    {
+        var points = CurvedNose().Where(p => Math.Abs(p.X) > 25 ||
+            ((int)p.X % 2 == 0 && (int)p.Y % 2 == 0 && p.Y != -14))
+            .Select(p => steepUnderside && p.Y <= -28 ? p with { Z = p.Z - 14 } : p).ToArray();
+        var clouds = new[] { points.Where(p => Math.Abs(p.X) <= 25).ToArray(),
+            points.Where(p => p.X < -25).ToArray(), points.Where(p => p.X > 25).ToArray() };
+        var plan = FaceGeometryPlan.Build(Left, Right, clouds, Enumerable.Repeat(Matrix4x4.Identity, 3).ToArray());
+        var tip = Assert.IsType<Vector3>(plan.Tip);
+        Assert.InRange(tip.Y, -30, -22);
+        Assert.InRange(Math.Abs(tip.X), 0, 3);
+        var anchors = plan.NoseAnchors!.Value;
+        Assert.Equal(anchors.Upper, plan.Controls.Vertices[0]);
+        Assert.Equal(anchors.Lower, plan.Controls.Vertices[plan.Controls.Columns]);
+        Assert.Contains(plan.Controls.Quads, q => q.A == 0);
+        Assert.Contains(plan.Controls.Quads, q => q.B == 0);
+        var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
+            Left, Right, new(0, 0, 250), default);
+        if (!steepUnderside) RenderControls(plan, shot, "GeometryPlannerSparseRidge.png");
+    }
+
     [Fact]
     public void MissingRowsLeaveAPartialTraceAndNoInventedTip()
     {

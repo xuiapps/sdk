@@ -77,7 +77,7 @@ public sealed class FaceGeometryPlan
                 if (Math.Abs(x + half) <= Step / 2) Add(left, iy, z);
                 if (Math.Abs(x - half) <= Step / 2) Add(right, iy, z);
                 if (Math.Abs(y) <= Step / 2) Add(horizontal, ix, z);
-                if (iy * Step <= CenterlineHeight ? Math.Abs(x) < half * .85f : ix == 0)
+                if (iy * Step <= CenterlineHeight ? Math.Abs(x) < half * .85f : Math.Abs(ix) <= 2)
                     Add(nose, (ix, iy), z);
             }
         }
@@ -250,6 +250,45 @@ public sealed class FaceGeometryPlan
         foreach (var (key, samples) in bins)
             if (samples.Count >= 2) surface[key] = Median(samples);
 
+        TraceRidge(surface);
+        if (NoseAnchors.HasValue || bins.Count == 0) return;
+
+        // A single observation per 2 mm cell is common around the nose. Pool
+        // neighboring occupied cells only for a second attempt. An empty row
+        // needs support immediately above and below, so larger gaps stay open.
+        var supported = new Dictionary<(int X, int Y), float>();
+        var medians = bins.ToDictionary(kv => kv.Key, kv => Median(kv.Value));
+        int maxX = (int)MathF.Ceiling(EyeSpan / (2 * Step));
+        int minY = medians.Keys.Min(k => k.Y), maxY = medians.Keys.Max(k => k.Y);
+        var nearby = new List<float>(9);
+        for (int row = minY; row <= maxY; row++)
+        for (int x = -maxX; x <= maxX; x++)
+        {
+            nearby.Clear();
+            bool same = false, before = false, after = false;
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (!medians.TryGetValue((x + dx, row + dy), out var z)) continue;
+                nearby.Add(z);
+                same |= dy == 0;
+                before |= dy < 0;
+                after |= dy > 0;
+            }
+            if (nearby.Count >= 3 && (same || before && after)) supported[(x, row)] = Median(nearby);
+        }
+        // Keep the first trace if the additional support cannot confirm a tip.
+        var previous = (Ridge, UpperRidge, Tip, ClosestToEyes, NoseAnchors);
+        TraceRidge(supported, allowUndercut: true);
+        if (!Tip.HasValue || previous.Tip.HasValue && !NoseAnchors.HasValue)
+            (Ridge, UpperRidge, Tip, ClosestToEyes, NoseAnchors) = previous;
+    }
+
+    private void TraceRidge(Dictionary<(int X, int Y), float> surface, bool allowUndercut = false)
+    {
+        Tip = ClosestToEyes = null;
+        NoseAnchors = null;
+        UpperRidge = [];
         var path = new List<Vector3>();
         int peak = 0, retreat = 0;
         for (int row = 0; ; row--)
@@ -263,7 +302,13 @@ public sealed class FaceGeometryPlan
                 if (!surface.TryGetValue((x, row), out float z) ||
                     !surface.TryGetValue((x - 1, row), out float l) ||
                     !surface.TryGetValue((x + 1, row), out float r)) continue;
-                if (z > Math.Max(l, r) + 5 || path.Count > 0 && Math.Abs(z - path[^1].Z) > 8) continue;
+                if (z > Math.Max(l, r) + 5) continue;
+                if (path.Count > 0 && Math.Abs(z - path[^1].Z) > 8)
+                {
+                    // A steep measured underside may sit well behind the tip.
+                    // Two supported retreating rows still have to confirm the peak.
+                    if (!allowUndercut || peak < 2 || path[peak].Z <= path[0].Z + 2 || z > path[^1].Z) continue;
+                }
                 if (row == 0 && (!surface.TryGetValue((x - 3, 0), out float left) ||
                     !surface.TryGetValue((x + 3, 0), out float right) || z <= Math.Max(left, right) + .25f)) continue;
                 float score = (l + 2 * z + r) / 4 - .035f * Math.Abs(x - center);
@@ -275,10 +320,9 @@ public sealed class FaceGeometryPlan
             path.Add(p);
             if (p.Z > path[peak].Z) peak = path.Count - 1;
             retreat = path[peak].Z - p.Z > 1 ? retreat + 1 : 0;
-            if (retreat >= 2)
+            if (retreat >= 2 && peak >= 2 && path[peak].Z > path[0].Z + 2)
             {
-                if (peak >= 2 && path[peak].Z > path[0].Z + 2)
-                    Tip = path[peak];
+                Tip = path[peak];
                 path.RemoveRange(peak + 1, path.Count - peak - 1);
                 break;
             }
