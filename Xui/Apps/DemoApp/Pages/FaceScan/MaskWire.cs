@@ -84,7 +84,7 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
             if (baseHits[0] is { } ridgeAnchor && cheekMid.HasValue && noseRay != default)
             {
                 var center = Sagittal(ridgeAnchor);
-                flankOrigin = center + noseRay * (.5f * Vector3.Distance(center, cheekMid.Value));
+                flankOrigin = center + noseRay * (Vector3.Distance(center, cheekMid.Value) / 3);
             }
             foreach (int side in new[] { 1, -1 })
             {

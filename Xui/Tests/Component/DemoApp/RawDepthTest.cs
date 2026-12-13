@@ -27,15 +27,25 @@ public class RawDepthTest
     }
 
     [Fact]
-    public void VerticalRadiusIncludesEightyAboveAndSixtyBelowTheEyeMidpoint()
+    public void CropExtendsElevenCentimetersToBothTemples()
     {
-        // One millimeter per row, spanning +81 to -61 mm at the eye midpoint.
-        var depth = Enumerable.Repeat(.25f, 143).ToArray();
-        var cloud = RawDepthPoints.Read(depth, 1, 143, 1, new(1, 143), new(250, 250), new(0, 81),
+        var depth = Enumerable.Repeat(.25f, 225).ToArray();
+        var cloud = RawDepthPoints.Read(depth, 225, 1, 225, new(225, 1), new(250, 250), new(112, 0),
             default, [], Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0)).Points;
-        Assert.Equal(141, cloud.Length);
-        Assert.Equal(80f, cloud[0].Y, 3);
-        Assert.Equal(-60f, cloud[^1].Y, 3);
+        Assert.Equal(221, cloud.Length);
+        Assert.Equal(-110f, cloud[0].X, 3);
+        Assert.Equal(110f, cloud[^1].X, 3);
+    }
+
+    [Fact]
+    public void VerticalCropPreservesTheAsymmetricEllipsoidProportions()
+    {
+        var depth = Enumerable.Repeat(.25f, 157).ToArray();
+        var cloud = RawDepthPoints.Read(depth, 1, 157, 1, new(1, 157), new(250, 250), new(0, 89),
+            default, [], Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0)).Points;
+        Assert.Equal(155, cloud.Length);
+        Assert.Equal(88f, cloud[0].Y, 3);
+        Assert.Equal(-66f, cloud[^1].Y, 3);
     }
 
     [Fact]

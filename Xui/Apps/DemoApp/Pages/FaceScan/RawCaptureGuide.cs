@@ -53,7 +53,8 @@ public sealed class RawCaptureSet
 
 public sealed class RawCaptureGuide(RawCaptureSet set) : View
 {
-    private static readonly int[] Recommended = [-30, 0, 30];
+    private const int SideTarget = 35;
+    private static readonly int[] Recommended = [-SideTarget, 0, SideTarget];
     public CaptureAngle? Current { get; set; }
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(240, 186);
 
@@ -98,7 +99,7 @@ public sealed class RawCaptureGuide(RawCaptureSet set) : View
         }
         ctx.SetFont(new Font(11, "Inter")); ctx.TextAlign = TextAlign.Center;
         ctx.TextBaseline = TextBaseline.Middle; ctx.SetFill(Ink);
-        ctx.FillText("Recommended to capture these 3,", new(Frame.Center.X, Frame.Bottom - 22));
-        ctx.FillText("but can capture up to 12", new(Frame.Center.X, Frame.Bottom - 9));
+        ctx.FillText($"Aim for center, {SideTarget}° left and {SideTarget}° right", new(Frame.Center.X, Frame.Bottom - 22));
+        ctx.FillText("Capture up to 12 views", new(Frame.Center.X, Frame.Bottom - 9));
     }
 }

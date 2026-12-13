@@ -26,8 +26,8 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
 public static class RawDepthPoints
 {
-    internal const float HorizontalRadiusMm = 100;
-    private const float UpperRadiusMm = 80, LowerRadiusMm = 60;
+    internal const float HorizontalRadiusMm = 110;
+    private const float UpperRadiusMm = HorizontalRadiusMm * .8f, LowerRadiusMm = HorizontalRadiusMm * .6f;
 
     internal static float EllipticalRadiusSquared(Vector3 fromEyes)
     {

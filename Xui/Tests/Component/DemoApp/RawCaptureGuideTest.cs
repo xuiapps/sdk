@@ -19,14 +19,16 @@ public class RawCaptureGuideTest
         Assert.Equal(-1, set.ReferenceIndex);
         Assert.False(set.Add(new([], [], default, default, Vector3.UnitZ, default)));
         Assert.True(set.Add(Shot(28, 16)));
-        Assert.False(set.HasTarget(30));
+        Assert.False(set.HasTarget(35));
         Assert.True(set.Add(Shot(-34)));
-        Assert.True(set.Add(Shot(24)));
+        Assert.True(set.Add(Shot(26)));
+        Assert.False(set.HasTarget(35));
         Assert.True(set.Add(Shot(2, 20)));
         Assert.True(set.Add(Shot(7)));
-        Assert.True(set.HasTarget(-30));
+        Assert.True(set.HasTarget(-35));
         Assert.True(set.HasTarget(0));
-        Assert.True(set.HasTarget(30));
+        Assert.True(set.Add(Shot(35)));
+        Assert.True(set.HasTarget(35));
         Assert.Equal(4, set.ReferenceIndex);
         while (!set.Full) Assert.True(set.Add(Shot(-14)));
         Assert.False(set.Add(Shot(0)));
@@ -37,11 +39,12 @@ public class RawCaptureGuideTest
     public void DrawsRecommendedTargetsSuccessfulShutterAnglesAndLiveRing()
     {
         var set = new RawCaptureSet();
-        set.Add(Shot(-35, 3));
+        set.Add(Shot(-40, 3));
         set.Add(Shot(2));
         set.Add(Shot(49, 18));
         var guide = new RawCaptureGuide(set) { Current = new(25, -7) };
         Assert.InRange(new CaptureAngle(30, 0).OnDisk().X, .85f, .86f);
+        Assert.Equal(1, new CaptureAngle(35, 0).OnDisk().X, 4);
         Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
         var camera = new RawPointCloudView(new SoftwareImagePipeline().CreateImage()) { MinimumHeight = 250 };
         camera.ShowLive(WeightInspectionTest.SyntheticShot());
@@ -54,6 +57,7 @@ public class RawCaptureGuideTest
         Assert.Equal(2, paths.Count(p => (string?)p.Attribute("stroke") == "#FFFFFF"));
         Assert.Single(paths, p => (string?)p.Attribute("fill") == "#727B8D");
         Assert.Contains("up to 12", svg.Root!.Value);
+        Assert.Contains("35° left and 35° right", svg.Root.Value);
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawCaptureGuide.png"));
         doc.WritePng(png);
     }

@@ -178,11 +178,11 @@ public class GeometryPlannerTest
     public void EllipseLevelsIntersectMeasuredDepthAndUseDifferentUpperAndLowerHeights()
     {
         var plane = new List<Vector3>();
-        for (int x = -100; x <= 100; x++)
-        for (int y = -60; y <= 80; y++)
+        for (int x = -110; x <= 110; x++)
+        for (int y = -66; y <= 88; y++)
         {
             float scaledY = y * (y > 0 ? 1.25f : 100 / 60f);
-            if (x * x + scaledY * scaledY + 100 <= 10000 && x is not (>= 20 and <= 36))
+            if (x * x + scaledY * scaledY + 100 <= 110 * 110 && x is not (>= 20 and <= 36))
                 plane.Add(new(x, y, 10));
         }
         var plan = FaceGeometryPlan.Build(Left, Right, [plane.ToArray()], [Matrix4x4.Identity]);
@@ -197,7 +197,7 @@ public class GeometryPlannerTest
             {
                 float sy = p.Y * (p.Y > 0 ? 1.25f : 100 / 60f);
                 float r = MathF.Sqrt(p.X * p.X + sy * sy + 100);
-                Assert.InRange(r, (i + 1) * 20 - (i == 4 ? 3.01f : .3f), (i + 1) * 20 + .1f);
+                Assert.InRange(r, (i + 1) * 22 - (i == 4 ? 3.01f : .3f), (i + 1) * 22 + .1f);
                 Assert.Equal(10, p.Z, 3);
                 Assert.False(p.X is > 22 and < 34);
             });
@@ -285,7 +285,7 @@ public class GeometryPlannerTest
         var inward = Vector3.Normalize(new Vector3(0, -axis.Z, axis.Y));
         var blue = reference.VerticalLandmarks.Where(p => p.Y == -40).ToArray();
         var midpoint = ((blue[0] + blue[1]) / 2) with { X = 0 };
-        var origin = lower + inward * (.5f * Vector3.Distance(lower, midpoint));
+        var origin = lower + inward * (Vector3.Distance(lower, midpoint) / 3);
         var sparse = points.Where(p => p.X <= 0 || p.X > 26 ||
             Math.Abs(p.Y - origin.Y) > 6 || Math.Abs(p.Z - origin.Z) > 6).ToList();
         // A singleton by the center, then a cluster offset from the ray, then a second wall.
@@ -347,7 +347,7 @@ public class GeometryPlannerTest
                 var nose = At(side == 1 ? 1 : 19);
                 var anchor = rim == 0 ? upperAnchor : lowerAnchor;
                 var blueMidpoint = ((At(3) + At(17)) / 2) with { X = 0 };
-                var origin = anchor + inward * (.5f * Vector3.Distance(anchor, blueMidpoint));
+                var origin = anchor + inward * (Vector3.Distance(anchor, blueMidpoint) / 3);
                 Assert.True(plan.AddedControls.Contains(nose),
                     $"Missing nasal ray from {origin} on rim {rim}, side {side}; wire vertex {nose}");
                 var radialOffset = new Vector2(nose.Y - origin.Y, nose.Z - origin.Z);
