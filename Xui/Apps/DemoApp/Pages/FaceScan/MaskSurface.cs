@@ -32,10 +32,13 @@ internal sealed class MaskSurface
         cells[key] = s;
     }
 
-    public IEnumerable<(Vector3 Point, float Weight)> Observations()
+    public IEnumerable<(Vector3 Point, float Weight)> Observations(bool lowConfidence)
     {
         foreach (var s in cells.Values)
-            if (s.Count > 0) yield return (s.Position / s.Weight, s.Weight / s.Count);
+        {
+            if (lowConfidence && s.Count == 0) yield return (s.CloudPosition / s.CloudCount, 1);
+            if (!lowConfidence && s.Count > 0) yield return (s.Position / s.Weight, s.Weight / s.Count);
+        }
     }
 
     // The lateral nose rays can pass between samples on a steep or sparsely seen wall.

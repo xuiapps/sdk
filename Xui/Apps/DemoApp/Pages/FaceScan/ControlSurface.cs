@@ -6,6 +6,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 internal sealed class ControlSurface
 {
     private readonly List<(Vector3 A, Vector3 B, Vector3 C)> triangles = [];
+    public ControlSurface? LowConfidence { get; set; }
     public void Add(Vector3 a, Vector3 b, Vector3 c) => triangles.Add((a, b, c));
 
     public Vector3? Ray(Vector3 origin, Vector3 direction, float limit = float.PositiveInfinity)
@@ -29,7 +30,7 @@ internal sealed class ControlSurface
             hit = origin + direction * distance;
             limit = distance;
         }
-        return hit;
+        return hit ?? LowConfidence?.Ray(origin, direction, limit);
     }
 
     public Vector3? Third(FaceGeometryPlan plan, Vector3 green, Vector3 blue, float t, float radiusFraction,
@@ -90,6 +91,6 @@ internal sealed class ControlSurface
                 if (u < -.5f || v < -.5f || u + v > 1.5f) break;
             }
         }
-        return result;
+        return result ?? LowConfidence?.Third(plan, green, blue, t, radiusFraction, rim);
     }
 }

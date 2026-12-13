@@ -414,7 +414,15 @@ public class GeometryPlannerTest
         var missing = partial.Mask.SelectMany(w => w.Vertices).Where(v => v.Position.X < -49).ToArray();
         Assert.NotEmpty(missing);
         Assert.All(missing, v => Assert.False(v.Supported));
-        Assert.DoesNotContain(partial.AddedControls, p => p.X < -49);
+        var leftControls = plan.AddedControls.Where(p => p.X < -49).ToArray();
+        Assert.NotEmpty(leftControls);
+        Assert.All(leftControls, expected => Assert.Contains(partial.AddedControls,
+            p => Vector3.Distance(p, expected) < 1));
+        Assert.All(plan.AddedControls.Where(p => p.X > 0), p => Assert.Contains(p, partial.AddedControls));
+        var absent = points.Where(p => p.X >= -40).ToArray();
+        var emptyTemple = FaceGeometryPlan.Build(Left, Right, [absent], [Matrix4x4.Identity]);
+        Assert.DoesNotContain(emptyTemple.AddedControls, p => p.X < -49);
+        RenderControls(partial, masked, "GeometryPlannerLowConfidenceTemple.png");
         Assert.Contains(partial.Contours.Arcs, arc => arc.Estimated.Length > 0);
         Assert.DoesNotContain(partial.Contours.Arcs.SelectMany(a => a.Segments),
             e => e.A.X < -49 || e.B.X < -49);

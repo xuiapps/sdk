@@ -14,14 +14,14 @@ public sealed class EllipseContours
     // A supported triangular height field allows several crossings at the same angle,
     // including the two flanks of a protruding nose. Empty depth cells stay empty.
     private const float Step = 3;
-    private readonly record struct Node(Vector3 Point, float Radius);
+    private readonly record struct Node(Vector3 Point, float Radius, bool LowConfidence = false);
 
     internal static EllipseContours Build(FaceGeometryPlan plan, MaskSurface surface,
         (Vector3? Inner, Vector3? Outer) left, (Vector3? Inner, Vector3? Outer) right,
         ControlSurface controlSurface, CancellationToken token)
     {
         float Radius(Vector3 p) => MathF.Sqrt(RawDepthPoints.EllipticalRadiusSquared(plan.ToHead(p) - plan.Origin));
-        var grid = DepthGrid(surface, token);
+        var grid = DepthGrid(surface.Observations(lowConfidence: false), token);
         var nodes = grid.ToDictionary(kv => kv.Key, kv => new Node(kv.Value, Radius(kv.Value)));
         var levels = Enumerable.Range(1, 5).Select(_ => new List<Segment>()).ToArray();
         var arcs = new List<(RimArc Arc, Vector3 Pivot, List<Segment> Edges)>();
@@ -50,8 +50,6 @@ public sealed class EllipseContours
 
         void Triangle(Node a, Node b, Node c)
         {
-            if (Math.Max(a.Point.Z, Math.Max(b.Point.Z, c.Point.Z)) -
-                Math.Min(a.Point.Z, Math.Min(b.Point.Z, c.Point.Z)) > 13) return;
             controlSurface.Add(a.Point, b.Point, c.Point);
             for (int i = 0; i < levels.Length; i++)
             {
@@ -107,16 +105,11 @@ public sealed class EllipseContours
             }
         }
 
+        VisitTriangles(nodes, Triangle, token);
         foreach (var ((x, y), a) in nodes)
         {
-            token.ThrowIfCancellationRequested();
             bool east = nodes.TryGetValue((x + 1, y), out var b);
             bool north = nodes.TryGetValue((x, y + 1), out var c);
-            bool diagonal = nodes.TryGetValue((x + 1, y + 1), out var d);
-            if (east && north) Triangle(a, b, c);
-            if (east && north && diagonal) Triangle(b, d, c);
-            else if (diagonal && east) Triangle(a, b, d);
-            else if (diagonal && north) Triangle(a, d, c);
             // Capture clips at 100%, so a triangle seldom straddles the last shell.
             // Retain measured crop-boundary edges within one cell of that shell.
             void Rim(Node neighbor, bool boundary)
@@ -129,15 +122,54 @@ public sealed class EllipseContours
             if (east) Rim(b, !north || !nodes.ContainsKey((x, y - 1)));
             if (north) Rim(c, !east || !nodes.ContainsKey((x - 1, y)));
         }
+
+        // Supplement only empty hit-test cells. Keep the confidence-filtered contour
+        // geometry and prefer its intersections whenever the control has one.
+        var weak = DepthGrid(surface.Observations(lowConfidence: true), token);
+        int trustedCount = nodes.Count;
+        foreach (var (key, p) in weak)
+            nodes.TryAdd(key, new(p, Radius(p), LowConfidence: true));
+        if (nodes.Count > trustedCount)
+        {
+            var fallback = new ControlSurface();
+            controlSurface.LowConfidence = fallback;
+            VisitTriangles(nodes, (a, b, c) =>
+            {
+                if (a.LowConfidence || b.LowConfidence || c.LowConfidence)
+                    fallback.Add(a.Point, b.Point, c.Point);
+            }, token);
+        }
+
+        var traced = arcs.Select(pair => Trace(pair.Arc, pair.Pivot, pair.Edges)).ToArray();
+        return new() { Levels = levels.Select(l => l.ToArray()).ToArray(),
+            Arcs = traced[..outerCount], InnerArcs = traced[outerCount..] };
+    }
+
+    private static void VisitTriangles(Dictionary<(int X, int Y), Node> nodes, Action<Node, Node, Node> visit,
+        CancellationToken token)
+    {
+        void Triangle(Node a, Node b, Node c)
+        {
+            if (Math.Max(a.Point.Z, Math.Max(b.Point.Z, c.Point.Z)) -
+                Math.Min(a.Point.Z, Math.Min(b.Point.Z, c.Point.Z)) > 13) return;
+            visit(a, b, c);
+        }
+        foreach (var ((x, y), a) in nodes)
+        {
+            token.ThrowIfCancellationRequested();
+            bool east = nodes.TryGetValue((x + 1, y), out var b);
+            bool north = nodes.TryGetValue((x, y + 1), out var c);
+            bool diagonal = nodes.TryGetValue((x + 1, y + 1), out var d);
+            if (east && north) Triangle(a, b, c);
+            if (east && north && diagonal) Triangle(b, d, c);
+            else if (diagonal && east) Triangle(a, b, d);
+            else if (diagonal && north) Triangle(a, d, c);
+        }
         // The diagonally opposite three corners also form a measured triangle when
         // the lower-left cell is absent.
         foreach (var ((x, y), b) in nodes)
             if (!nodes.ContainsKey((x - 1, y)) && nodes.TryGetValue((x, y + 1), out var d) &&
                 nodes.TryGetValue((x - 1, y + 1), out var c)) Triangle(b, d, c);
-
-        var traced = arcs.Select(pair => Trace(pair.Arc, pair.Pivot, pair.Edges)).ToArray();
-        return new() { Levels = levels.Select(l => l.ToArray()).ToArray(),
-            Arcs = traced[..outerCount], InnerArcs = traced[outerCount..] };
     }
 
     private static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
@@ -190,10 +222,11 @@ public sealed class EllipseContours
         return arc with { Segments = measured.ToArray(), Estimated = estimated.ToArray() };
     }
 
-    private static Dictionary<(int X, int Y), Vector3> DepthGrid(MaskSurface surface, CancellationToken token)
+    private static Dictionary<(int X, int Y), Vector3> DepthGrid(
+        IEnumerable<(Vector3 Point, float Weight)> observations, CancellationToken token)
     {
         var bins = new Dictionary<(int, int), List<(float Depth, float Weight)>>();
-        foreach (var (p, weight) in surface.Observations())
+        foreach (var (p, weight) in observations)
         {
             var key = ((int)MathF.Round(p.X / Step), (int)MathF.Round(p.Y / Step));
             if (!bins.TryGetValue(key, out var samples)) bins.Add(key, samples = []);
