@@ -461,14 +461,20 @@ public class GeometryPlannerTest
             Assert.True(Turn(relaxed) < Turn(start), $"Green control {green}: {Turn(start)} to {Turn(relaxed)} radians");
         }
         Assert.Contains(Enumerable.Range(0, 40), i => Vector3.Distance(start.Vertices[i]!.Value, relaxed.Vertices[i]!.Value) > .5f);
+        var interpolated = relaxed.Interpolate();
+        Assert.Equal(16 * relaxed.Quads.Length, interpolated.Quads.Length);
+        foreach (int orange in new[] { 0, relaxed.Columns })
+            Assert.True(Vector3.Distance(start.Vertices[orange]!.Value, relaxed.Vertices[orange]!.Value) > .05f);
+        var chordMid = (relaxed.Vertices[6]!.Value + relaxed.Vertices[7]!.Value) / 2;
+        Assert.True(Vector3.Distance(chordMid, interpolated.Vertices[6 * 4 + 2]!.Value) > .05f);
         var projected = plan.Project(relaxed);
         Assert.Equal(80, projected.Columns);
         Assert.Equal(5, projected.Rows);
         Assert.InRange(projected.Quads.Length, 200, 320);
         for (int i = 0; i < 40; i++)
         {
-            if (i % 20 is 0 or 3 or 6 or 9 or 11 or 14 or 17) Assert.Equal(start.Vertices[i], relaxed.Vertices[i]);
-            Assert.Equal(relaxed.Vertices[i], projected.Vertices[i / 20 * 4 * 80 + i % 20 * 4]);
+            if (i % 20 is 3 or 6 or 9 or 11 or 14 or 17) Assert.Equal(start.Vertices[i], relaxed.Vertices[i]);
+            Assert.Equal(relaxed.Vertices[i], interpolated.Vertices[i / 20 * 4 * 80 + i % 20 * 4]);
         }
         Assert.Contains(projected.Quads, q => q.A % 80 == 79 && q.B % 80 == 0);
         bool displacedAlongObliqueNormal = false;
@@ -476,13 +482,17 @@ public class GeometryPlannerTest
         {
             var sample = projected.Vertices[2 * 80 + col * 4 + 2];
             if (!sample.HasValue) continue;
-            int next = (col + 1) % 20;
-            var seed = (relaxed.Vertices[col]!.Value + relaxed.Vertices[next]!.Value +
-                relaxed.Vertices[col + 20]!.Value + relaxed.Vertices[next + 20]!.Value) / 4;
+            var seed = interpolated.Vertices[2 * 80 + col * 4 + 2]!.Value;
             if (new Vector2(seed.X - sample.Value.X, seed.Y - sample.Value.Y).Length() < .25f) continue;
             if (points.Any(p => Vector3.Distance(p, sample.Value) < 3)) displacedAlongObliqueNormal = true;
         }
         Assert.True(displacedAlongObliqueNormal);
+        Assert.Same(projected, projected.Smooth(0));
+        var smooth = projected.Smooth(1);
+        Assert.Equal(projected.Quads, smooth.Quads);
+        Assert.Equal(projected.Vertices.Select(p => p.HasValue), smooth.Vertices.Select(p => p.HasValue));
+        Assert.Contains(projected.Vertices.Zip(smooth.Vertices), pair => pair.First is { } p && pair.Second is { } q &&
+            Vector3.Distance(p, q) > .25f);
     }
 
     private static void RenderControls(FaceGeometryPlan plan, RawDepthShot shot, string file)
@@ -612,8 +622,14 @@ public class GeometryPlannerTest
         Assert.DoesNotContain("#A8AEB5", final);
         Assert.DoesNotContain("#FFAA43", final);
         Assert.DoesNotContain("<image", final);
-        Assert.DoesNotContain("Purple point relaxation", final);
+        Assert.DoesNotContain("Purple and orange relaxation", final);
+        Assert.Contains("Mesh smooth", final);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerProjected.png"))) doc.WritePng(png);
+        Tap("Geometry.MeshSmooth", .98f);
+        Assert.NotEqual(final, doc.ToSVG());
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerSmoothed.png"))) doc.WritePng(png);
+        Tap("Geometry.MeshSmooth", .01f);
+        Assert.Equal(final, doc.ToSVG());
         page.Show(partial);
         Assert.Contains("#6CE1D0", doc.ToSVG());
         using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));

@@ -91,6 +91,12 @@ public sealed class SmoothingSlider(Action<int> changed) : ScanSlider(CloudSmoot
 
 internal sealed class RefinementSlider(Action<int> changed) : ScanSlider(100, 0, changed)
 {
-    protected override string Caption => "Purple point relaxation";
+    protected override string Caption => "Purple and orange relaxation";
+    protected override string Readout => $"{Value:F0}%";
+}
+
+internal sealed class MeshSmoothingSlider(Action<int> changed) : ScanSlider(100, 0, changed)
+{
+    protected override string Caption => "Mesh smooth";
     protected override string Readout => $"{Value:F0}%";
 }

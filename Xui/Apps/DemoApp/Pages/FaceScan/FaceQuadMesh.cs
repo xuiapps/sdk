@@ -31,6 +31,8 @@ public sealed class FaceQuadMesh
 
     internal static bool IsPurple(int col) => col is not (0 or 3 or 6 or 9 or 11 or 14 or 17);
 
+    private static bool CanRelax(int col) => col == 0 || IsPurple(col);
+
     private Vector3[] Normals()
     {
         var normals = new Vector3[Vertices.Length];
@@ -64,7 +66,7 @@ public sealed class FaceQuadMesh
             energy += spacingWeight * secondDifference.LengthSquared();
             incoming /= before;
             outgoing /= after;
-            float weight = IsPurple(col) ? 1 : 2;
+            float weight = CanRelax(col) ? 1 : 2;
             var turn = incoming - outgoing;
             energy += weight * turn.LengthSquared();
             if (descent is null) continue;
@@ -97,7 +99,7 @@ public sealed class FaceQuadMesh
                 for (int i = 0; i < updated.Length; i++)
                 {
                     int col = i % Columns, row = i - col;
-                    if (!IsPurple(col) || updated[i] is not { } p || normals[i].LengthSquared() < .5f ||
+                    if (!CanRelax(col) || updated[i] is not { } p || normals[i].LengthSquared() < .5f ||
                         mesh.Vertices[row + (col + Columns - 1) % Columns] is not { } a ||
                         mesh.Vertices[row + (col + 1) % Columns] is not { } b) continue;
                     float shortest = Math.Min(Vector3.Distance(a, p), Vector3.Distance(b, p));
@@ -119,37 +121,95 @@ public sealed class FaceQuadMesh
         return mesh;
     }
 
-    internal FaceQuadMesh SubdivideAndProject(MaskSurface surface, CancellationToken token)
+    // Each rim interpolates its controls with cubic Hermite segments. Adjacent
+    // spans share a tangent direction, including across the periodic seam.
+    public FaceQuadMesh Interpolate()
     {
         const int cuts = 4;
         if (Quads.Length == 0) return Empty;
-        var normals = Normals();
         int width = Columns * cuts;
-        var vertices = new Vector3?[width * (cuts + 1)];
-        var evaluated = new bool[vertices.Length];
+        int height = (Rows - 1) * cuts + 1;
+        var vertices = new Vector3?[width * height];
+        Vector3 Rim(int row, int col, float t)
+        {
+            Vector3? At(int offset) => Vertices[row * Columns + (col + Columns + offset) % Columns];
+            var a = At(0)!.Value;
+            var b = At(1)!.Value;
+            if (t == 0) return a;
+            if (t == 1) return b;
+            var chord = b - a;
+            float length = chord.Length();
+            Vector3 Tangent(Vector3 adjacent)
+            {
+                float distance = adjacent.Length();
+                return distance > .001f ? (chord + adjacent * (length / distance)) * .5f : chord;
+            }
+            var m0 = At(-1) is { } prev ? Tangent(a - prev) : chord;
+            var m1 = At(2) is { } next ? Tangent(next - b) : chord;
+            float v = 1 - t;
+            return (v * v * (1 + 2 * t)) * a + (t * v * v) * m0
+                + (t * t * (3 - 2 * t)) * b - (t * t * v) * m1;
+        }
         foreach (var q in Quads)
+        for (int x = 0; x <= cuts; x++)
+        {
+            float u = x / (float)cuts;
+            int row = q.A / Columns, station = q.A % Columns;
+            var inner = Rim(row, station, u);
+            var outer = Rim(row + 1, station, u);
+            int col = (station * cuts + x) % width;
+            for (int y = 0; y <= cuts; y++)
+                vertices[(row * cuts + y) * width + col] = Vector3.Lerp(inner, outer, y / (float)cuts);
+        }
+        return new FaceQuadMesh(width, height, vertices);
+    }
+
+    internal FaceQuadMesh ProjectNormals(MaskSurface surface, CancellationToken token)
+    {
+        var normals = Normals();
+        var vertices = new Vector3?[Vertices.Length];
+        for (int i = 0; i < vertices.Length; i++)
         {
             token.ThrowIfCancellationRequested();
-            for (int y = 0; y <= cuts; y++)
-            for (int x = 0; x <= cuts; x++)
-            {
-                int index = y * width + (q.A * cuts + x) % width;
-                if (evaluated[index]) continue;
-                evaluated[index] = true;
-                float u = x / (float)cuts, v = y / (float)cuts;
-                Vector3 Bilinear(Vector3 a, Vector3 b, Vector3 c, Vector3 d) =>
-                    Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v);
-                if (x % cuts == 0 && y % cuts == 0)
-                {
-                    vertices[index] = Vertices[y == 0 ? (x == 0 ? q.A : q.B) : (x == 0 ? q.D : q.C)];
-                    continue;
-                }
-                var guide = Bilinear(Vertices[q.A]!.Value, Vertices[q.B]!.Value, Vertices[q.C]!.Value, Vertices[q.D]!.Value);
-                var normal = Bilinear(normals[q.A], normals[q.B], normals[q.C], normals[q.D]);
-                if (normal.LengthSquared() > 1e-8f)
-                    vertices[index] = surface.ProjectNormal(guide, Vector3.Normalize(normal), 18);
-            }
+            if (Vertices[i] is { } p && normals[i].LengthSquared() > .5f)
+                vertices[i] = surface.ProjectNormal(p, normals[i], 18);
         }
-        return new FaceQuadMesh(width, cuts + 1, vertices);
+        return new FaceQuadMesh(Columns, Rows, vertices);
+    }
+
+    // Displace along the local normal so denoising doesn't pull the open rims
+    // sideways. Only corners joined by observed quads contribute to the filter.
+    public FaceQuadMesh Smooth(float strength)
+    {
+        strength = Math.Clamp(strength, 0, 1);
+        if (strength == 0 || Quads.Length == 0) return this;
+        var mesh = this;
+        for (int pass = 0; pass < 6; pass++)
+        {
+            var normals = mesh.Normals();
+            var sums = new Vector3[Vertices.Length];
+            var counts = new int[Vertices.Length];
+            var moved = (Vector3?[])mesh.Vertices.Clone();
+            void Corners(int i, int left, int right)
+            {
+                sums[i] += mesh.Vertices[left]!.Value + mesh.Vertices[right]!.Value;
+                counts[i] += 2;
+            }
+            foreach (var q in Quads)
+            {
+                Corners(q.A, q.B, q.D);
+                Corners(q.B, q.C, q.A);
+                Corners(q.C, q.D, q.B);
+                Corners(q.D, q.A, q.C);
+            }
+            for (int i = 0; i < moved.Length; i++)
+                if (counts[i] > 0 && moved[i] is { } p)
+                {
+                    float shift = Vector3.Dot(sums[i] / counts[i] - p, normals[i]);
+                    moved[i] = p + normals[i] * (shift * strength * .45f);
+                }
+            mesh = new FaceQuadMesh(Columns, Rows, moved);
+        }
+        return mesh;
     }
 }

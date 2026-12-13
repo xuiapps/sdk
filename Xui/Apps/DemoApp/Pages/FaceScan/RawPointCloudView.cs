@@ -33,14 +33,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             smoothed ?? clouds.Select(c => c.Points).ToArray(), transforms, token, clouds);
 
     private FaceQuadMesh controlMesh = FaceQuadMesh.Empty;
-    private FaceQuadMesh? projectedMesh;
+    private FaceQuadMesh? surfaceMesh;
     private bool surfaceOnly;
 
-    internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? projected, bool final)
+    internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? surface, bool final)
     {
         plan = geometry;
         controlMesh = controls;
-        projectedMesh = projected;
+        surfaceMesh = surface;
         surfaceOnly = final;
         InvalidateRender();
     }
@@ -217,7 +217,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.SetFill(new Color(0x14232D88));
             ctx.FillRect(Frame);
         }
-        var mesh = projectedMesh ?? controlMesh;
+        var mesh = surfaceMesh ?? controlMesh;
         var positions = new Vector3[mesh.Vertices.Length];
         for (int i = 0; i < positions.Length; i++)
             if (mesh.Vertices[i] is { } p) positions[i] = Camera(p);
@@ -226,7 +226,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             var a = positions[q.A]; var b = positions[q.B]; var c = positions[q.C]; var d = positions[q.D];
             ctx.BeginPath(); ctx.MoveTo(Project(a)); ctx.LineTo(Project(b));
             ctx.LineTo(Project(c)); ctx.LineTo(Project(d)); ctx.ClosePath();
-            if (projectedMesh is not null)
+            if (surfaceMesh is not null)
             {
                 var n = Vector3.Cross(c - a, d - b);
                 float light = n.LengthSquared() < 1e-8f ? 0 :
@@ -235,8 +235,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                     (byte)(105 + 109 * light), (byte)255));
                 ctx.Fill();
             }
-            ctx.SetStroke(projectedMesh is null ? new Color(0x6CE1D0FF) : new Color(0x184C56FF));
-            ctx.LineWidth = projectedMesh is null ? 1.6f : .65f;
+            ctx.SetStroke(surfaceMesh is null ? new Color(0x6CE1D0FF) : new Color(0x184C56FF));
+            ctx.LineWidth = surfaceMesh is null ? 1.6f : .65f;
             ctx.Stroke();
         }
         if (!surfaceOnly)
@@ -270,11 +270,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             var referenceGray = new Color(0xA8AEB5FF);
             NoseMarker(geometry.ClosestToEyes, referenceGray, 4);
             NoseMarker(geometry.Tip, referenceGray, 4);
-            if (geometry.NoseAnchors is { } anchors)
+            if (controlMesh.Rows == 2 && controlMesh.Columns > 0)
             {
                 var anchorOrange = new Color(0xFFAA43FF);
-                NoseMarker(anchors.Upper, anchorOrange, 5);
-                NoseMarker(anchors.Lower, anchorOrange, 5);
+                NoseMarker(controlMesh.Vertices[0], anchorOrange, 5);
+                NoseMarker(controlMesh.Vertices[controlMesh.Columns], anchorOrange, 5);
             }
         }
         ctx.Restore();

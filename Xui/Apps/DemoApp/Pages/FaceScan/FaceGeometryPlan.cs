@@ -25,7 +25,10 @@ public sealed class FaceGeometryPlan
         Controls.Relax(strength, surface, token);
 
     public FaceQuadMesh Project(FaceQuadMesh relaxed, CancellationToken token = default) =>
-        relaxed.SubdivideAndProject(surface, token);
+        ProjectInterpolated(relaxed.Interpolate(), token);
+
+    internal FaceQuadMesh ProjectInterpolated(FaceQuadMesh interpolated, CancellationToken token) =>
+        interpolated.ProjectNormals(surface, token);
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }

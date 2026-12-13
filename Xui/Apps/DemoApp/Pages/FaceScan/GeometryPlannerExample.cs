@@ -16,7 +16,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     private CancellationTokenSource? work, refinement;
     private Action<Action>? post;
     private FaceGeometryPlan? plan;
-    private FaceQuadMesh? projected;
+    private FaceQuadMesh? interpolated, projected;
     private FaceQuadMesh relaxed = FaceQuadMesh.Empty;
     private enum Stage { Controls, Refinement, Surface }
     private Stage stage;
@@ -59,6 +59,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         plan = geometry;
         stage = Stage.Controls;
         relaxed = plan.Controls;
+        interpolated = null;
         projected = null;
         cloud.ShowPlan(plan, relaxed, null, false);
         actions.Clear();
@@ -83,8 +84,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         else
         {
             stage = Stage.Surface;
-            if (projected is not null) DisplayProjection();
-            else status.Text = "Projecting surface…";
+            status.Text = "Projecting surface…";
+            if (interpolated is { } mesh) _ = ProjectAsync(plan, mesh);
         }
     }
 
@@ -101,12 +102,12 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         CancelRefinement();
         refinement = new();
         var token = refinement.Token;
-        projected = null;
-        status.Text = "Projecting surface…";
+        interpolated = null;
+        status.Text = "Interpolating mesh…";
         (FaceQuadMesh Controls, FaceQuadMesh Surface) Build()
         {
             var controls = current.Relax(value / 100f, token);
-            return (controls, current.Project(controls, token));
+            return (controls, controls.Interpolate());
         }
         try
         {
@@ -114,21 +115,45 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
             void Apply()
             {
                 if (token.IsCancellationRequested) return;
-                (relaxed, projected) = result;
-                DisplayProjection();
+                (relaxed, interpolated) = result;
+                if (stage == Stage.Surface) _ = ProjectAsync(current, result.Surface);
+                else
+                {
+                    cloud.ShowPlan(current, relaxed, interpolated, false);
+                    status.Text = "Topology refinement · 4 × 4 per quad";
+                }
             }
             if (post is null) Apply(); else post(Apply);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private void DisplayProjection()
+    private async Task ProjectAsync(FaceGeometryPlan current, FaceQuadMesh mesh)
     {
-        if (plan is null || projected is null) return;
-        bool final = stage == Stage.Surface;
-        cloud.ShowPlan(plan, relaxed, projected, final);
-        status.Text = projected.Quads.Length == 0 ? "Insufficient depth to project these quads." :
-            final ? $"Projected surface · {projected.Quads.Length} quads" : "Topology refinement · 4 × 4 per quad";
+        if (refinement is null) return;
+        var token = refinement.Token;
+        try
+        {
+            var result = post is null ? current.ProjectInterpolated(mesh, token) :
+                await Task.Run(() => current.ProjectInterpolated(mesh, token), token).ConfigureAwait(false);
+            void Apply()
+            {
+                if (token.IsCancellationRequested) return;
+                projected = result;
+                cloud.ShowPlan(current, relaxed, result, true);
+                status.Text = result.Quads.Length == 0 ? "Insufficient depth to project these quads." :
+                    $"Projected surface · {result.Quads.Length} quads";
+                if (result.Quads.Length > 0) actions.Add(new MeshSmoothingSlider(Smooth) { Id = "Geometry.MeshSmooth" });
+            }
+            if (post is null) Apply(); else post(Apply);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void Smooth(int value)
+    {
+        if (plan is not null && projected is not null)
+            cloud.ShowPlan(plan, relaxed, projected.Smooth(value / 100f), true);
     }
 
     public void OnNavigationStateChanged(in NavigationStateChange change)

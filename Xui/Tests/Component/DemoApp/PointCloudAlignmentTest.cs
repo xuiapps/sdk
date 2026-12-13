@@ -133,7 +133,7 @@ public class PointCloudAlignmentTest
         TapRow(0);
         Assert.Equal(new[] { 2, -1, 0 }, selections);
         Assert.Equal(18, (double)view.Yaw, 3);
-        Assert.Equal(2, (double)slider.Value);
+        Assert.Equal(6, (double)slider.Value);
         void SetRadius(double fraction)
         {
             var position = slider.LocalToGlobal(new(slider.Frame.Left + 12 +
@@ -147,7 +147,7 @@ public class PointCloudAlignmentTest
         Assert.Equal(8, (double)slider.Value);
         SetRadius(0);
         Assert.Equal(0, (double)slider.Value);
-        SetRadius(.25);
+        SetRadius(.75);
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthAlignment.png"));
         doc.WritePng(png);
     }

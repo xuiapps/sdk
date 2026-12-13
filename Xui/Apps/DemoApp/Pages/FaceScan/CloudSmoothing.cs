@@ -4,7 +4,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 public static class CloudSmoothing
 {
-    public const int DefaultRadiusPixels = 2, MaxRadiusPixels = 8;
+    public const int DefaultRadiusPixels = 6, MaxRadiusPixels = 8;
     private const float LayerToleranceMm = 5;
 
     public static (Vector3[][] Positions, float RmsShiftMm) ApplyAll(RawDepthShot[] shots, int radius,
