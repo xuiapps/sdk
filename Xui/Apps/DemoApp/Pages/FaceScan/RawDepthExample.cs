@@ -14,9 +14,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed class RawDepthExample : Example, INavigationAware
 {
     private readonly Border body = new(), viewport = new(), controls = new();
-    private readonly Label status = Text("About to face scan...", 15);
-    private readonly FlexBox actions = new() { ColumnGap = 8 };
-    private readonly FlexBox panel = new() { FlexDirection = FlexBox.Direction.Column, RowGap = 8 };
+    private readonly Label status = Text("", 15);
+    private readonly FlexBox actions = new() { ColumnGap = 8, Margin = (8, 0) };
+    private readonly ScanPanel panel;
     private readonly RawCaptureSet captures = new();
     private readonly RawCaptureGuide guide;
     private RawPointCloudView? live;
@@ -40,10 +40,11 @@ public sealed class RawDepthExample : Example, INavigationAware
         Title = "Raw depth point cloud";
         guide = new(captures);
         tabs = new(Open);
-        viewport[FlexBox.Grow] = 1; viewport[FlexBox.Basis] = 0;
-        panel.Add(viewport); panel.Add(controls); panel.Add(status); panel.Add(actions);
+        panel = new ScanPanel(viewport);
+        panel.Add(controls); panel.Add(status); panel.Add(actions);
+        body.Margin = (0, 8);
         body[FlexBox.Grow] = 1; body[FlexBox.Basis] = 0;
-        var rows = new FlexBox { FlexDirection = FlexBox.Direction.Column, Margin = 8, RowGap = 6 };
+        var rows = new FlexBox { FlexDirection = FlexBox.Direction.Column, RowGap = 6 };
         rows.Add(body); rows.Add(tabs); Content = rows;
     }
 
@@ -61,7 +62,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         {
             stage = next; tabs.Update(stage, available);
             body.Content = panel; viewport.Content = live;
-            viewport.MinimumHeight = 0; viewport.MaximumHeight = System.Runtime.InteropServices.NFloat.PositiveInfinity;
+            panel.Capturing = true;
             controls.Content = guide;
             CaptureActions();
             if (capture is null && !opening) Start();
@@ -75,7 +76,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         {
             stage = ScanStage.Clouds; tabs.Update(stage, available);
             body.Content = panel; viewport.Content = viewer;
-            viewport.MaximumHeight = Math.Clamp((float)Frame.Width * 9 / 16, 110, 260);
+            panel.Capturing = false;
             controls.Content = selection;
             actions.Clear(); ActionButton("Next", () =>
             {
@@ -112,7 +113,10 @@ public sealed class RawDepthExample : Example, INavigationAware
     private void Start()
     {
         if (!FaceCapture.Supported) { status.Text = "Requires a front TrueDepth camera."; return; }
-        status.Text = "About to face scan...";
+        status.Text = "";
+        if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Camera preview unavailable."; return; }
+        live = new RawPointCloudView(image);
+        viewport.Content = live;
         opening = true;
         int request = ++generation;
         AVCaptureDevice.RequestAccessForMediaType(AVAuthorizationMediaType.Video, granted =>
@@ -121,9 +125,6 @@ public sealed class RawDepthExample : Example, INavigationAware
                 if (request != generation || !active) return;
                 opening = false;
                 if (!granted) { status.Text = "Allow camera access in Settings, then reopen."; return; }
-                if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Camera preview unavailable."; return; }
-                live = new RawPointCloudView(image);
-                viewport.Content = live;
                 capture = new RawDepthCapture(); capture.Start(); RequestAnimationFrame();
             }));
     }
@@ -145,7 +146,8 @@ public sealed class RawDepthExample : Example, INavigationAware
         bool pressed = GCKeyboard.CoalescedKeyboard?.KeyboardInput?.GetButton(GCKeyCode.Spacebar)?.IsPressed == true;
         if (pressed && !spaceDown) RequestShot();
         spaceDown = pressed;
-        if (capture.Update(requestedTarget.HasValue, out var shot)) live.ShowLive(capture.Preview);
+        if (capture.Update(requestedTarget.HasValue, new(live.Frame.Width, live.Frame.Height), out var shot))
+            live.ShowLive(capture.Preview, capture.PreviewProjection);
         if (guide.Current != capture.Angle) { guide.Current = capture.Angle; guide.InvalidateRender(); }
         int? target = capture.Angle is { } angle ? RawCaptureSet.Target(angle) : null;
         if (requestedTarget.HasValue)
@@ -159,7 +161,7 @@ public sealed class RawDepthExample : Example, INavigationAware
                 CaptureActions(); guide.InvalidateRender();
             }
         }
-        status.Text = capture.Preview is null ? "About to face scan..." :
+        status.Text = capture.Preview is null ? "" :
             requestedTarget.HasValue ? "Hold still · capturing…" :
             target.HasValue && captures.HasTarget(target.Value) ? (captures.Full ? "3 of 3 · Next, or Capture to retake this pose" : "Pose captured · turn to an unticked dot") :
             target.HasValue ? "On target · tap Capture" : "Rotate your head to match a dot";
@@ -175,7 +177,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         viewer = new RawPointCloudView(image, shots, shots[reference].Center);
         selection = new ScanSelection(shots, i => viewer?.SelectCloud(i));
         smoothingSlider = new(radius => Smooth(shots, radius), settings.CloudRadius);
-        selection.Add(smoothingSlider);
+        selection.AddSmoothing(smoothingSlider);
         fitting = true;
         alignment = new();
         _ = FitAsync(shots, reference, alignment.Token);
@@ -242,7 +244,7 @@ public sealed class RawDepthExample : Example, INavigationAware
     {
         generation++; requestedTarget = null; opening = spaceDown = false;
         capture?.Dispose(); capture = null;
-        live?.ShowLive(null); live = null;
+        live?.ShowLive(null, default); live = null;
         guide.Current = null;
     }
 

@@ -29,17 +29,10 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         this.cloud = cloud;
         this.settings = settings ?? new();
         Title = "Geometry planner";
-        var layout = new FlexBox { FlexDirection = FlexBox.Direction.Column, Margin = 12, RowGap = 8 };
-        layout.Add(cloud); layout.Add(status); layout.Add(actions);
+        var layout = new ScanPanel(cloud);
+        layout.Add(status); layout.Add(actions);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
         Content = layout;
-    }
-
-    protected override Size MeasureCore(Size available, IMeasureContext context)
-    {
-        var height = System.Runtime.InteropServices.NFloat.Clamp((available.Width - 24) * 9 / 16, 100, 260);
-        if (cloud.MinimumHeight != height) cloud.MinimumHeight = cloud.MaximumHeight = height;
-        return base.MeasureCore(available, context);
     }
 
     internal async Task ComputeAsync(int reference, Action<Action> post)
@@ -65,7 +58,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     }
 
     private void Button(string text, string id, Action click) => actions.Add(new Button
-    { Text = text, Id = id, MinimumHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch, Clicked = click });
+    { Text = text, Id = id, MinimumHeight = 44, Margin = (6, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Clicked = click });
 
     public void Open(ScanStage next)
     {

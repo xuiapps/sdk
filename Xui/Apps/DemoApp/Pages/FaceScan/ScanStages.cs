@@ -18,17 +18,20 @@ public sealed class ScanSettings
     public float ThicknessMm => (ThicknessStep + 1) * .5f;
 }
 
-public sealed class ScanStages : FlexBox
+public sealed class ScanStages : VerticalStack
 {
     private readonly List<Tab> tabs = [];
     public ScanStages(Action<ScanStage> select)
     {
+        Add(new Caption());
+        var row = new FlexBox { Margin = (0, 8, 4, 8) };
+        Add(row);
         foreach (ScanStage step in Enum.GetValues<ScanStage>())
         {
             var tab = new Tab(step) { Id = $"Scan.Tab.{step}", MinimumHeight = 48 };
-            tab[Grow] = 1; tab[Basis] = 0;
+            tab[FlexBox.Grow] = 1; tab[FlexBox.Basis] = 0;
             tab.Clicked = () => { if (tab.Available) select(step); };
-            tabs.Add(tab); Add(tab);
+            tabs.Add(tab); row.Add(tab);
         }
         Update(ScanStage.Capture, ScanStage.Capture);
     }
@@ -39,6 +42,21 @@ public sealed class ScanStages : FlexBox
             tab.Selected = tab.Stage == current;
             tab.Available = tab.Stage <= available;
             tab.InvalidateRender();
+        }
+    }
+
+    private sealed class Caption : View
+    {
+        protected override Size MeasureCore(Size available, IMeasureContext context) => new(80, 19);
+        protected override void RenderCore(IContext ctx)
+        {
+            var design = GetService(typeof(Xui.ToolKit.UI.Design.IDesignSystem)) as Xui.ToolKit.UI.Design.IDesignSystem;
+            ctx.SetFill(design?.Colors.Surface.Background ?? Colors.White); ctx.FillRect(Frame);
+            ctx.BeginPath(); ctx.MoveTo(Frame.TopLeft); ctx.LineTo(Frame.TopRight);
+            ctx.SetStroke(design?.Colors.OutlineVariant ?? Colors.LightGray); ctx.LineWidth = 1; ctx.Stroke();
+            ctx.SetFill(Muted); ctx.SetFont(new Font(10, "Inter"));
+            ctx.TextBaseline = TextBaseline.Middle; ctx.TextAlign = TextAlign.Center;
+            ctx.FillText("modifier stack", new(Frame.Center.X, Frame.Center.Y + 1));
         }
     }
 

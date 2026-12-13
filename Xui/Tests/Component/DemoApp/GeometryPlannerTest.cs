@@ -567,9 +567,9 @@ public class GeometryPlannerTest
         page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430),
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 490),
             Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
-        var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 490), FontUris = Xui.Core.Fonts.Inter.URIs };
         using var png = File.Create(Path.Combine(AppContext.BaseDirectory, file));
         doc.WritePng(png);
     }
@@ -615,8 +615,8 @@ public class GeometryPlannerTest
         page.Show(plan);
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
-        var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 490), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 490), FontUris = Xui.Core.Fonts.Inter.URIs };
         Assert.Equal(anchors.Upper, plan.Contours.InnerArcs[0].From);
         Assert.Equal(anchors.Lower, plan.Contours.Arcs[0].From);
         foreach (var rim in new[] { plan.Contours.Arcs, plan.Contours.InnerArcs })
@@ -649,7 +649,7 @@ public class GeometryPlannerTest
         Assert.DoesNotContain("#FF39D8", front);
         Assert.DoesNotContain("Show mask wireframe", front);
         Assert.All(plan.AddedControls, p => Assert.Contains(p, vertices));
-        Assert.True(cloud.Frame.Width >= 1.6f * cloud.Frame.Height);
+        Assert.Equal((double)cloud.Frame.Width * 5 / 8, (double)cloud.Frame.Height, 2);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerFront.png"))) doc.WritePng(png);
         void Touch(TouchPhase phase, Point p)
         {

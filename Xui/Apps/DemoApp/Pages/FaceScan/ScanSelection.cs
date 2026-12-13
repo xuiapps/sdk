@@ -33,13 +33,19 @@ public sealed class ScanSelection : VerticalStack
             var center = new Point(Frame.Right - 26, Frame.Center.Y);
             ctx.SetStroke(Muted);
             ctx.LineWidth = 1;
-            ctx.BeginPath(); ctx.Arc(center, 15, 0, MathF.Tau); ctx.Stroke();
+            ctx.BeginPath(); ctx.Ellipse(center, 15, 15 * RawCaptureGuide.VerticalScale, 0, 0, MathF.Tau); ctx.Stroke();
             var position = angle.OnDisk();
             ctx.SetFill(Blue);
             ctx.BeginPath();
-            ctx.Arc(new(center.X + 12 * position.X, center.Y + 12 * position.Y), 3, 0, MathF.Tau);
+            ctx.Arc(new(center.X + 12 * position.X, center.Y + 12 * RawCaptureGuide.VerticalScale * position.Y), 3, 0, MathF.Tau);
             ctx.Fill();
         }
+    }
+
+    public void AddSmoothing(SmoothingSlider slider)
+    {
+        slider.Margin = (12, 0, 0, 0);
+        Add(slider);
     }
 
     public ScanSelection(IReadOnlyList<RawDepthShot> shots, Action<int> select)
@@ -65,8 +71,15 @@ public sealed class ScanSelection : VerticalStack
             choices.Add(row);
             parent.Add(row);
         }
-        for (int i = 0; i < shots.Count; i++)
-            AddChoice(rows, $"Scan {i + 1}", i, shots[i].Angle);
+        foreach (int i in Enumerable.Range(0, shots.Count).OrderBy(i =>
+            RawCaptureSet.Target(shots[i].Angle) switch { 0 => 0, < 0 => 1, _ => 2 }))
+        {
+            var title = RawCaptureSet.Target(shots[i].Angle) switch
+            {
+                0 => "Front Scan", < 0 => "Left Scan", > 0 => "Right Scan", _ => $"Scan {i + 1}"
+            };
+            AddChoice(rows, title, i, shots[i].Angle);
+        }
         var height = 44 * Math.Min(3, shots.Count);
         Add(new ScrollView { Content = rows, MinimumHeight = height, MaximumHeight = height });
         AddChoice(this, "Show all", -1, null);

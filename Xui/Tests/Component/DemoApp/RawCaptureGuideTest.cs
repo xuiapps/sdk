@@ -32,6 +32,45 @@ public class RawCaptureGuideTest
     }
 
     [Fact]
+    public void LiveProjectionMovesDepthAndPoseMarkersTogetherAndClipsAtCameraEdges()
+    {
+        var shot = new RawDepthShot([new(20, 40, 0)], [Vector3.UnitZ],
+            new(-32, 0, 0), new(32, 0, 0), new(0, 0, 200), default);
+        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage());
+        var doc = new SVGDocument { Content = view, Size = (200, 200), FontUris = Xui.Core.Fonts.Inter.URIs };
+        byte[] At(float x, float y, float z)
+        {
+            var projection = RawPointCloudView.MirroredProjection(Matrix4x4.CreateTranslation(x, y, z),
+                Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, .01f, 10));
+            view.ShowLive(shot, projection);
+            using var png = new MemoryStream(); doc.WritePng(png); png.Position = 0;
+            return PngDecoder.LoadRGBA(png, out _, out _);
+        }
+        static bool Near(byte[] pixels, int x, int y, Func<byte,byte,byte,bool> color)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int i = 4 * (200 * (y + dy) + x + dx);
+                if (color(pixels[i], pixels[i+1], pixels[i+2])) return true;
+            }
+            return false;
+        }
+        static bool Dot(byte r, byte g, byte b) => r == g && g == b && r >= 54;
+        static bool Eye(byte r, byte g, byte b) => b > 140 && b > r + 40;
+        var center = At(0, 0, -.2f);
+        Assert.True(Near(center, 90, 80, Dot));
+        Assert.True(Near(center, 116, 97, Eye));
+        var moved = At(.04f, .02f, -.2f);
+        Assert.True(Near(moved, 70, 70, Dot));
+        Assert.True(Near(moved, 96, 87, Eye));
+        Assert.False(Near(moved, 90, 80, Dot));
+        Assert.True(Near(At(.04f, .02f, -.4f), 85, 85, Dot));
+        var outside = At(.4f, 0, -.2f);
+        Assert.All(outside.Chunk(4), p => Assert.Equal(new byte[] { 20, 35, 45, 255 }, p));
+    }
+
+    [Fact]
     public void DrawsRecommendedTargetsSuccessfulShutterAnglesAndLiveRing()
     {
         var set = new RawCaptureSet();
@@ -44,13 +83,25 @@ public class RawCaptureGuideTest
         Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
         var image = new SoftwareImagePipeline().CreateImage();
         var camera = new RawPointCloudView(image) { MinimumHeight = 250, MaximumHeight = 250 };
-        camera.ShowLive(WeightInspectionTest.SyntheticShot());
+
         var content = new VerticalStack();
         content.Add(camera); content.Add(guide);
         content.Add(new ScanStages(_ => { }));
         var doc = new SVGDocument { Content = content, Size = (330, 484), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var empty = doc.ToSVG();
+        Assert.Contains("front camera", empty);
+        Assert.Contains("looking for a face...", empty);
+        Assert.Contains("modifier stack", empty);
+        using (var waiting = File.Create(Path.Combine(AppContext.BaseDirectory, "RawCaptureWaiting.png"))) doc.WritePng(waiting);
+        var lens = Matrix4x4.CreatePerspectiveFieldOfView(.85f, 330f / 250, .01f, 10);
+        var headPose = Matrix4x4.CreateTranslation(.026f, .013f, -.3f);
+        var projection = RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity, lens);
+        Assert.Equal(projection, RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity,
+            lens * Matrix4x4.CreateScale(-1, 1, 1)));
+        camera.ShowLive(WeightInspectionTest.SyntheticShot(step: 3), projection);
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");
+        Assert.DoesNotContain("looking for a face...", svg.Root!.Value);
         Assert.Equal(2, paths.Count(p => (string?)p.Attribute("fill") == "#32FF48"));
         Assert.Equal(2, paths.Count(p => (string?)p.Attribute("stroke") == "#FFFFFF"));
         Assert.Single(paths, p => (string?)p.Attribute("fill") == "#727B8D");

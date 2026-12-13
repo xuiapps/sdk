@@ -104,12 +104,12 @@ public class PointCloudAlignmentTest
             slider!.RmsShiftMm = shift;
         }
         slider = new SmoothingSlider(Smooth);
-        layout.Add(slider);
+        selector.AddSmoothing(slider);
         Smooth((int)slider.Value);
 
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
-        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 406), Content = layout };
-        var doc = new SVGDocument { Content = window.RootView, Size = (320, 406), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 418), Content = layout };
+        var doc = new SVGDocument { Content = window.RootView, Size = (320, 418), FontUris = Xui.Core.Fonts.Inter.URIs };
         doc.ToSVG();
         void Touch(TouchPhase phase, Point position)
         {
@@ -127,11 +127,14 @@ public class PointCloudAlignmentTest
             Touch(TouchPhase.End, point);
         }
         var all = doc.ToSVG();
+        Assert.Contains("Front Scan", all);
+        Assert.Contains("Left Scan", all);
+        Assert.Contains("Right Scan", all);
         TapRow(2);
         Assert.NotEqual(all, doc.ToSVG());
         TapRow(3);
         TapRow(0);
-        Assert.Equal(new[] { 2, -1, 0 }, selections);
+        Assert.Equal(new[] { 2, -1, 1 }, selections);
         Assert.Equal(18, (double)view.Yaw, 3);
         Assert.Equal(6, (double)slider.Value);
         void SetRadius(double fraction)

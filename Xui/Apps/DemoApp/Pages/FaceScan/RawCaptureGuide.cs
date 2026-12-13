@@ -61,24 +61,25 @@ public sealed class RawCaptureSet
 
 public sealed class RawCaptureGuide(RawCaptureSet set) : View
 {
+    internal const float VerticalScale = .55f;
     public CaptureAngle? Current { get; set; }
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(240, 186);
+    protected override Size MeasureCore(Size available, IMeasureContext context) => new(240, 124);
 
     protected override void RenderCore(IContext ctx)
     {
         ctx.SetFill(PaleBlue);
         ctx.FillRect(Frame);
-        var radius = NFloat.Min(Frame.Width / 2 - 12, (Frame.Height - 36) / 2);
+        var radius = NFloat.Min(75, NFloat.Min(Frame.Width / 2 - 12, (Frame.Height - 36) / (2 * VerticalScale)));
         if (radius <= 0) return;
-        var center = new Point(Frame.Center.X, Frame.Top + radius + 3);
+        var center = new Point(Frame.Center.X, Frame.Top + radius * VerticalScale + 4);
         Point Project(CaptureAngle angle)
         {
             var p = angle.OnDisk();
-            return new(center.X + (radius - 8) * p.X, center.Y + (radius - 8) * p.Y);
+            return new(center.X + (radius - 8) * p.X, center.Y + (radius - 8) * VerticalScale * p.Y);
         }
         void Circle(Point p, NFloat r) { ctx.BeginPath(); ctx.Arc(p, r, 0, MathF.Tau); }
         ctx.SetStroke(Muted); ctx.LineWidth = 1;
-        Circle(center, radius); ctx.Stroke();
+        ctx.BeginPath(); ctx.Ellipse(center, radius, radius * VerticalScale, 0, 0, MathF.Tau); ctx.Stroke();
         foreach (int yaw in RawCaptureSet.Targets)
         {
             var p = Project(new(yaw, 0));

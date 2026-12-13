@@ -11,12 +11,12 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 {
     private readonly RawDepthShot[] clouds = captures.ToArray();
     private Vector3[][]? smoothed;
-    private Vector3 center = initialCenter;
+    private readonly Vector3 center = initialCenter;
     // Keep scale at the eye midpoint. Perspective makes changes in depth visible from the front too.
     private readonly float reviewDistance = captures.Count == 0 ? 0 :
         Math.Max(1, Vector3.Distance(captures[0].Camera, initialCenter));
     private RawDepthShot? live;
-    private Matrix4x4 liveRotation = Matrix4x4.Identity;
+    private Matrix4x4 liveProjection;
     private int selected = -1;
     public RawPointCloudView(IImage image) : this(image, [], default) { }
 
@@ -45,17 +45,29 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    public void ShowLive(RawDepthShot? frame)
+    public static Matrix4x4 MirroredProjection(Matrix4x4 headToWorld, Matrix4x4 cameraToWorld, Matrix4x4 worldToClip)
+    {
+        // Portrait rotation preserves the winding of the native camera's XY
+        // basis. Reflect only when the front-camera projection hasn't already.
+        var cameraToClip = cameraToWorld * worldToClip;
+        if (cameraToClip.M11 * cameraToClip.M22 - cameraToClip.M12 * cameraToClip.M21 > 0)
+            worldToClip *= Matrix4x4.CreateScale(-1, 1, 1);
+        return Matrix4x4.CreateScale(.001f) * headToWorld * worldToClip;
+    }
+
+    public void ShowLive(RawDepthShot? frame, Matrix4x4 headMmToClip)
     {
         live = frame;
-        if (frame is not null)
-        {
-            center = frame.Center;
-            var up = Math.Abs(frame.ToCamera.Y) < .99f ? Vector3.UnitY : Vector3.UnitX;
-            liveRotation = Matrix4x4.Transpose(Matrix4x4.CreateWorld(Vector3.Zero, -frame.ToCamera, up));
-        }
+        liveProjection = headMmToClip;
         dirty = true;
         InvalidateRender();
+    }
+
+    private Vector3 LivePixel(Vector3 p)
+    {
+        var clip = Vector4.Transform(new Vector4(p, 1), liveProjection);
+        if (!(clip.W > 0)) return new(-1, -1, float.NegativeInfinity);
+        return new((.5f + .5f * clip.X / clip.W) * width, (.5f - .5f * clip.Y / clip.W) * height, -clip.W);
     }
 
     public void SelectCloud(int index)
@@ -93,7 +105,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
     {
-        if (phase != EventPhase.Bubble || live is not null) return;
+        if (phase != EventPhase.Bubble || clouds.Length == 0) return;
         var id = e.PointerId;
         var position = e.State.Position;
         if (e.Type == PointerEventType.Down)
@@ -136,6 +148,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
+        if (clouds.Length == 0 && live is null)
+        {
+            DrawWaiting(ctx);
+            return;
+        }
         if (surfaceOnly && plan is { } finalPlan)
         {
             width = w; height = h;
@@ -162,19 +179,24 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             {
                 if (selected >= 0 && selected != i) continue;
                 var shot = live ?? clouds[i];
-                var transform = live is null ? transforms[i] * rotation : liveRotation;
+                var transform = live is null ? transforms[i] * rotation : default;
                 var points = smoothed?[i] ?? shot.Points;
                 for (int j = 0; j < points.Length; j++)
                 {
-                    var point = Vector3.Transform(points[j] - center, transform);
-                    if (live is null && point.Z >= reviewDistance - 1) continue;
-                    float projectedScale = live is null ? scale * reviewDistance / (reviewDistance - point.Z) : scale;
-                    int x = (int)MathF.Round(w * .5f + point.X * projectedScale);
-                    int y = (int)MathF.Round(h * .5f - point.Y * projectedScale);
+                    Vector3 pixelPosition;
+                    if (live is not null) pixelPosition = LivePixel(points[j]);
+                    else
+                    {
+                        var point = Vector3.Transform(points[j] - center, transform);
+                        if (point.Z >= reviewDistance - 1) continue;
+                        float magnification = scale * reviewDistance / (reviewDistance - point.Z);
+                        pixelPosition = new(w * .5f + point.X * magnification, h * .5f - point.Y * magnification, point.Z);
+                    }
+                    int x = (int)MathF.Round(pixelPosition.X), y = (int)MathF.Round(pixelPosition.Y);
                     if ((uint)x >= w || (uint)y >= h) continue;
                     int pixel = y * w + x;
-                    if (point.Z <= depths[pixel]) continue;
-                    depths[pixel] = point.Z;
+                    if (pixelPosition.Z <= depths[pixel]) continue;
+                    depths[pixel] = pixelPosition.Z;
                     uint gray = 54 + (uint)shot.Weights[j] * 201 / 255;
                     colors[pixel] = 0xFF000000 | gray * 0x010101;
                 }
@@ -186,18 +208,36 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         if (plan is { } geometry) DrawPlan(ctx, geometry);
         if (live is { } frame)
         {
-            var scale = PixelsPerMm;
+            ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
             void Marker(Vector3 p, Color color, int radius)
             {
-                var v = Vector3.Transform(p - center, liveRotation);
+                var v = LivePixel(p);
+                if (!float.IsFinite(v.Z)) return;
                 ctx.SetStroke(color); ctx.LineWidth = 1.5f; ctx.BeginPath();
-                ctx.Arc(new(Frame.Center.X + v.X * scale, Frame.Center.Y - v.Y * scale), radius, 0, MathF.Tau);
+                ctx.Arc(new(Frame.Left + v.X, Frame.Top + v.Y), radius, 0, MathF.Tau);
                 ctx.Stroke();
             }
             Marker(frame.LeftEye, new Color(0x779EFFFF), 3);
             Marker(frame.RightEye, new Color(0x779EFFFF), 3);
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
+            ctx.Restore();
         }
+    }
+
+    private void DrawWaiting(IContext ctx)
+    {
+        ctx.SetFill(new Color(0x14232DFF)); ctx.FillRect(Frame);
+        var x = Frame.Center.X; var y = Frame.Center.Y - 19;
+        ctx.SetStroke(new Color(0xC4D3DFFF)); ctx.LineWidth = 1.5f;
+        ctx.BeginPath(); ctx.Ellipse(new(x, y), 12, 14, 0, 0, MathF.Tau); ctx.Stroke();
+        ctx.BeginPath(); ctx.MoveTo(new(x - 6, y - 2)); ctx.LineTo(new(x - 3, y - 2));
+        ctx.MoveTo(new(x + 3, y - 2)); ctx.LineTo(new(x + 6, y - 2));
+        ctx.MoveTo(new(x - 4, y + 4)); ctx.CurveTo(new(x - 2, y + 7), new(x + 2, y + 7), new(x + 4, y + 4)); ctx.Stroke();
+        ctx.TextAlign = TextAlign.Center; ctx.TextBaseline = TextBaseline.Middle;
+        ctx.SetFill(Colors.White); ctx.SetFont(new Font(14, "Inter"));
+        ctx.FillText("front camera", new(x, y + 29));
+        ctx.SetFill(new Color(0xB7C7D3FF)); ctx.SetFont(new Font(12, "Inter"));
+        ctx.FillText("looking for a face...", new(x, y + 46));
     }
 
     private void DrawPlan(IContext ctx, FaceGeometryPlan geometry)

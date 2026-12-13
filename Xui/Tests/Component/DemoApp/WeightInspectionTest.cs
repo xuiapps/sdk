@@ -24,7 +24,7 @@ public class WeightInspectionTest
         Assert.InRange((int)weights[0], Math.Max(0, expected - 1), Math.Min(255, expected + 1));
     }
 
-    internal static RawDepthShot SyntheticShot()
+    internal static RawDepthShot SyntheticShot(int step = 1)
     {
         const int w = 151, h = 131;
         var depth = new float[w * h];
@@ -39,7 +39,7 @@ public class WeightInspectionTest
             depth[y * w + x] = .25f - (15 * MathF.Sqrt(oval) + ridge - eye) / 1000;
         }
         return RawDepthPoints.Read(depth, w, h, w, new(w, h), new(250, 250), new(75, 65), default, [],
-            Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0));
+            Matrix4x4.CreateTranslation(0, 0, .25f), new(-32, 0, 0), new(32, 0, 0), step: step);
     }
 
     [Fact]

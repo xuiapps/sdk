@@ -3,6 +3,8 @@ using System.Numerics;
 using ARKit;
 using AVFoundation;
 using CoreVideo;
+using CoreGraphics;
+using UIKit;
 using Foundation;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
@@ -10,10 +12,12 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 internal sealed class RawDepthCapture : ARSessionDelegate
 {
     private ARSession? session;
+    private UIWindowScene? scene;
     private double lastFrame = -1, lastDepth = -1, lastPreview = -1, lastTracked = -1;
     internal RawDepthBurst Burst { get; } = new();
     internal string? Error { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
+    internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
 
     internal void Start()
@@ -25,7 +29,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 
     // True means a new preview is available or tracking was lost. Frames
     // without synchronized depth leave the displayed cloud in place.
-    internal bool Update(bool requested, out RawDepthShot? shot)
+    internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
     {
         shot = null;
         using var frame = session?.CurrentFrame;
@@ -71,6 +75,14 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             }
             var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth);
             if (cloud is not { Points.Length: > 0 }) return false;
+            if (viewport.Width <= 0 || viewport.Height <= 0) return false;
+            scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
+            var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
+                ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
+            if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
+            var viewToClip = FaceCapture.Numerics(camera.GetViewMatrix(orientation)) *
+                FaceCapture.Numerics(camera.GetProjectionMatrix(orientation, viewport, .01f, 10));
+            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, FaceCapture.Numerics(camera.Transform), viewToClip);
             Preview = cloud;
             lastPreview = frame.Timestamp;
             return true;
