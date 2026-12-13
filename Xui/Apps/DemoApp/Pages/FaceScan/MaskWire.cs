@@ -48,8 +48,8 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
         var farBrow = Midpoint(outer[3], outer[5]);
         var foreheadRay = nearBrow.HasValue && farBrow.HasValue
             ? Perpendicular(farBrow.Value - nearBrow.Value, 1) : default;
-        var noseRay = plan.ClosestToEyes is { } top && plan.Tip is { } tip
-            ? Perpendicular(Sagittal(tip - top), -1) : default;
+        var noseRay = plan.NoseAnchors is { } anchors
+            ? Perpendicular(Sagittal(anchors.Lower) - Sagittal(anchors.Upper), -1) : default;
         var purple = new List<Vector3>();
 
         // Both rims use the same station order. From cheek to cheek there are
@@ -80,7 +80,12 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
             var brow = outside ? farBrow : nearBrow;
             Control(10, brow.HasValue && foreheadRay != default ? measured.Ray(brow.Value, foreheadRay) : null);
             var cheekMid = Midpoint(baseHits[1], baseHits[7]);
-            var orange = outside ? plan.Tip : plan.ClosestToEyes;
+            Vector3? flankOrigin = null;
+            if (baseHits[0] is { } ridgeAnchor && cheekMid.HasValue && noseRay != default)
+            {
+                var center = Sagittal(ridgeAnchor);
+                flankOrigin = center + noseRay * (.5f * Vector3.Distance(center, cheekMid.Value));
+            }
             foreach (int side in new[] { 1, -1 })
             {
                 int greenIndex = side == 1 ? 2 : 6;
@@ -103,12 +108,8 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
                 {
                     var p = Vector3.Lerp(left, right, side == 1 ? .875f : .125f);
                     Control(side == 1 ? 2 : 18, measured.Ray(p with { Z = -150 }, Vector3.UnitZ));
-                    if (orange.HasValue && cheekMid.HasValue && noseRay != default)
-                    {
-                        var center = Sagittal(orange.Value);
-                        var origin = center + noseRay * (.5f * Vector3.Distance(center, cheekMid.Value));
+                    if (flankOrigin is { } origin)
                         Control(side == 1 ? 1 : 19, measured.Ray(origin, side * Vector3.UnitX, Math.Abs(p.X)));
-                    }
                 }
             }
             return (guide, hits);

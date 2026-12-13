@@ -268,17 +268,18 @@ public class GeometryPlannerTest
         for (int x = -90; x <= 90; x++)
         {
             float baseZ = 7 - x * x / 450f - .04f * y - 2 * Math.Max(0, Math.Abs(x) - 48);
-            baseZ -= 10 * MathF.Exp(-MathF.Pow((Math.Abs(x) - 17) / 5f, 2));
             float ridge = Math.Max(0, 40 - .65f * Math.Abs(y + 26));
-            points.Add(new(x, y, baseZ + ridge * MathF.Exp(-x * x / 90f)));
+            ridge += 4 * MathF.Exp(-MathF.Pow((y + 15) / 7f, 2));
+            points.Add(new(x, y, baseZ + ridge * MathF.Exp(-x * x / 144f)));
         }
         var plan = FaceGeometryPlan.Build(Left, Right, [points.ToArray()], [Matrix4x4.Identity]);
         var ribs = plan.Mask.Where(w => !w.Boundary).ToArray();
         Assert.Equal(20, ribs.Length);
         float Radius(Vector3 p) => new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
-        var top = plan.ClosestToEyes!.Value with { X = 0 };
-        var tip = plan.Tip!.Value with { X = 0 };
-        var axis = tip - top;
+        var anchors = plan.NoseAnchors!.Value;
+        var upperAnchor = anchors.Upper with { X = 0 };
+        var lowerAnchor = anchors.Lower with { X = 0 };
+        var axis = lowerAnchor - upperAnchor;
         var inward = Vector3.Normalize(new Vector3(0, axis.Z, -axis.Y));
         if (inward.Z > 0) inward = -inward;
         for (int rim = 0; rim < 2; rim++)
@@ -305,9 +306,11 @@ public class GeometryPlannerTest
                 Assert.Equal(eighth.X, eye.X, 3);
                 Assert.Equal(eighth.Y, eye.Y, 3);
                 var nose = At(side == 1 ? 1 : 19);
-                var orange = rim == 0 ? top : tip;
-                var origin = orange + inward * (.5f * Vector3.Distance(orange, (At(3) + At(17)) / 2));
-                Assert.True(plan.AddedControls.Contains(nose), $"Missing nasal ray from {origin} on rim {rim}, side {side}");
+                var anchor = rim == 0 ? upperAnchor : lowerAnchor;
+                var blueMidpoint = ((At(3) + At(17)) / 2) with { X = 0 };
+                var origin = anchor + inward * (.5f * Vector3.Distance(anchor, blueMidpoint));
+                Assert.True(plan.AddedControls.Contains(nose),
+                    $"Missing nasal ray from {origin} on rim {rim}, side {side}; wire vertex {nose}");
                 Assert.Equal(origin.Y, nose.Y, 3);
                 Assert.Equal(origin.Z, nose.Z, 3);
                 Assert.InRange(side * nose.X, 0, Math.Abs(eye.X));
