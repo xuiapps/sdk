@@ -41,6 +41,45 @@ internal sealed class MaskSurface
         }
     }
 
+    // At the temple, skin can turn directly back so several depths have the same X.
+    // Order nearby observations around the head in the XZ plane to retain that turn.
+    public Vector3[][] TempleSection(float halfEyeSpan, CancellationToken token)
+    {
+        const float band = 8, binDegrees = 2, maxJoinMm = 7;
+        var pivot = new Vector3(0, 0, -halfEyeSpan);
+        var bins = new Dictionary<int, List<Vector3>>();
+        foreach (var cell in cells.Values)
+        {
+            var p = cell.CloudPosition / cell.CloudCount;
+            if (Math.Abs(p.Y) > band || Math.Abs(p.X) < halfEyeSpan - Cell) continue;
+            p.Y = 0;
+            float degrees = MathF.Atan2(p.X, p.Z - pivot.Z) * (180 / MathF.PI);
+            int bin = (int)MathF.Round(degrees / binDegrees);
+            if (!bins.TryGetValue(bin, out var samples)) bins.Add(bin, samples = []);
+            samples.Add(p);
+        }
+
+        var runs = new List<Vector3[]>();
+        var run = new List<Vector3>();
+        int previous = 0;
+        foreach (var (index, samples) in bins.OrderBy(b => b.Key))
+        {
+            token.ThrowIfCancellationRequested();
+            if (samples.Count < 2) continue;
+            samples.Sort((a, b) => Vector3.DistanceSquared(a, pivot).CompareTo(Vector3.DistanceSquared(b, pivot)));
+            var p = (samples[(samples.Count - 1) / 2] + samples[samples.Count / 2]) / 2;
+            if (run.Count > 0 && (index - previous > 2 || Vector3.DistanceSquared(run[^1], p) > maxJoinMm * maxJoinMm))
+            {
+                runs.Add(run.ToArray());
+                run.Clear();
+            }
+            run.Add(p);
+            previous = index;
+        }
+        if (run.Count > 0) runs.Add(run.ToArray());
+        return runs.ToArray();
+    }
+
     // The lateral nose rays can pass between samples on a steep or sparsely seen wall.
     // Each occupied voxel votes once, including observed points with poor normal weights.
     public Vector3? NoseFlank(Vector3 origin, int side, float reach)

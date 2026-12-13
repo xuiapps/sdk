@@ -15,6 +15,7 @@ public sealed class FaceGeometryPlan
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] TempleLandmarks { get; private set; } = [];
+    internal (Vector3? Left, Vector3? Right) OuterTemples { get; private set; }
     public Vector3[] VerticalLandmarks { get; private set; } = [];
     public EllipseContours Contours { get; private set; } = new();
     public Vector3[] AddedControls { get; private set; } = [];
@@ -76,6 +77,20 @@ public sealed class FaceGeometryPlan
         plan.EyeLevel = Sections(horizontal, (x, z) => new(x, 0, z));
         var leftTemple = TemplePoints(plan.EyeLevel, -half);
         var rightTemple = TemplePoints(plan.EyeLevel, half);
+        if (leftTemple.Inner is null || leftTemple.Outer is null || rightTemple.Inner is null || rightTemple.Outer is null)
+        {
+            var templeSection = surface.TempleSection(half, token);
+            leftTemple = Recover(leftTemple, -half);
+            rightTemple = Recover(rightTemple, half);
+
+            (Vector3? Inner, Vector3? Outer) Recover((Vector3? Inner, Vector3? Outer) current, float eyeX)
+            {
+                if (current.Inner.HasValue && current.Outer.HasValue) return current;
+                var nearby = TemplePoints(templeSection, eyeX);
+                return (current.Inner ?? nearby.Inner, current.Outer ?? nearby.Outer);
+            }
+        }
+        plan.OuterTemples = (leftTemple.Outer, rightTemple.Outer);
         plan.TempleLandmarks = new[] { leftTemple.Inner, leftTemple.Outer, rightTemple.Inner, rightTemple.Outer }
             .OfType<Vector3>().ToArray();
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
@@ -185,7 +200,11 @@ public sealed class FaceGeometryPlan
                     }
                     start = end;
                 }
-                if (radius == 30) return (inner, outer);
+                if (radius == 30)
+                {
+                    if (outer.HasValue) return (inner, outer);
+                    continue;
+                }
                 origin = point;
                 radius = 30;
             }

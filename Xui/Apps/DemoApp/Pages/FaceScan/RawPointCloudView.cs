@@ -243,7 +243,15 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 if (!measured) ctx.SetLineDash([]);
             }
         }
-        foreach (var point in geometry.TempleLandmarks) Mark(point, horizontal, 7);
+        foreach (var point in geometry.TempleLandmarks)
+        {
+            Mark(point, horizontal, 5);
+            if (point == geometry.OuterTemples.Left || point == geometry.OuterTemples.Right)
+            {
+                ctx.BeginPath(); ctx.Arc(Project(point), 9, 0, MathF.Tau);
+                ctx.SetStroke(horizontal); ctx.LineWidth = 2; ctx.Stroke();
+            }
+        }
         foreach (var point in geometry.VerticalLandmarks) Mark(point, vertical, 7);
         if (geometry.Tip is { } tip) Mark(tip, ridge, 8);
         if (geometry.ClosestToEyes is { } closest)

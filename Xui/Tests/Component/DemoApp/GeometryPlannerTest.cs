@@ -175,6 +175,37 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void OuterGreenLandmarksFollowSparseTemplesThatTurnBackTowardTheEar()
+    {
+        var points = CurvedNose().Where(p => Math.Abs(p.X) < 33).ToList();
+        foreach (int side in new[] { -1, 1 })
+        for (int y = -50; y <= 65; y++)
+        for (int x = 33; x <= 92; x++)
+        {
+            if (x >= 60 && Math.Abs(y) <= 3) continue;
+            // After x=62 the wall runs straight back. Many depths share one X.
+            points.Add(new(side * Math.Min(x, 62), y, 15 - Math.Max(0, x - 56)));
+        }
+        var data = points.ToArray();
+        var shot = new RawDepthShot(data, Enumerable.Repeat(Vector3.UnitZ, data.Length).ToArray(),
+            Left, Right, new(0, 0, 250), default, data.Select(p => Math.Abs(p.X) >= 60 ? (byte)0 : byte.MaxValue).ToArray());
+        var plan = FaceGeometryPlan.Build(Left, Right, [data], [Matrix4x4.Identity], shots: [shot]);
+        Assert.Equal(4, plan.TempleLandmarks.Length);
+        float outerZ = 15 - MathF.Sqrt(30 * 30 - 10 * 10) - 5;
+        foreach (int side in new[] { -1, 1 })
+        {
+            var expected = new Vector3(side * 62, 0, outerZ);
+            var outer = Assert.Single(plan.TempleLandmarks, p => Vector3.Distance(p, expected) < 1);
+            Assert.Contains(plan.Mask.Where(w => w.Boundary).Last().Vertices, v => v.Position == outer);
+        }
+        var cropped = data.Where(p => p.X < 60 || p.Z >= -8).ToArray();
+        var partial = FaceGeometryPlan.Build(Left, Right, [cropped], [Matrix4x4.Identity]);
+        Assert.Equal(3, partial.TempleLandmarks.Length);
+        Assert.DoesNotContain(partial.TempleLandmarks, p => p.X > 0 && p.Z < -8);
+        RenderControls(plan, shot, "GeometryPlannerOuterGreen.png");
+    }
+
+    [Fact]
     public void EllipseLevelsIntersectMeasuredDepthAndUseDifferentUpperAndLowerHeights()
     {
         var plane = new List<Vector3>();
