@@ -109,7 +109,7 @@ public sealed record MaskWire(MaskVertex[] Vertices, bool Boundary)
                     var p = Vector3.Lerp(left, right, side == 1 ? .875f : .125f);
                     Control(side == 1 ? 2 : 18, measured.Ray(p with { Z = -150 }, Vector3.UnitZ));
                     if (flankOrigin is { } origin)
-                        Control(side == 1 ? 1 : 19, measured.Ray(origin, side * Vector3.UnitX, Math.Abs(p.X)));
+                        Control(side == 1 ? 1 : 19, surface.NoseFlank(origin, side, Math.Abs(p.X)));
                 }
             }
             return (guide, hits);

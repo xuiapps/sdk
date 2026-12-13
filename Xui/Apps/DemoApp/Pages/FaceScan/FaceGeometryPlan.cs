@@ -60,12 +60,9 @@ public sealed class FaceGeometryPlan
                 var p = Vector3.Transform(points[i] - plan.Origin, alignments[c]);
                 float x = Vector3.Dot(p, plan.Across), y = Vector3.Dot(p, plan.Up), z = Vector3.Dot(p, plan.Forward);
                 float weight = shots is null ? 1 : shots[c].Weights[i] / 255f;
-                if (weight > .05f)
-                {
-                    var normal = shots is null ? plan.Forward : Vector3.TransformNormal(shots[c].Normals[i], alignments[c]);
-                    surface.Add(new(x, y, z), new(Vector3.Dot(normal, plan.Across),
-                        Vector3.Dot(normal, plan.Up), Vector3.Dot(normal, plan.Forward)), weight);
-                }
+                var normal = shots is null ? plan.Forward : Vector3.TransformNormal(shots[c].Normals[i], alignments[c]);
+                surface.Add(new(x, y, z), new(Vector3.Dot(normal, plan.Across),
+                    Vector3.Dot(normal, plan.Up), Vector3.Dot(normal, plan.Forward)), weight);
                 int ix = Bin(x), iy = Bin(y);
                 if (Math.Abs(x + half) <= Step / 2) Add(left, iy, z);
                 if (Math.Abs(x - half) <= Step / 2) Add(right, iy, z);

@@ -260,8 +260,7 @@ public class GeometryPlannerTest
         }
     }
 
-    [Fact]
-    public void PurpleControlsPinBothRimsAtMeasuredThirdsAndProjectedRayHits()
+    private static Vector3[] CurvedNose()
     {
         var points = new List<Vector3>();
         for (int y = -58; y <= 80; y++)
@@ -272,7 +271,47 @@ public class GeometryPlannerTest
             ridge += 4 * MathF.Exp(-MathF.Pow((y + 15) / 7f, 2));
             points.Add(new(x, y, baseZ + ridge * MathF.Exp(-x * x / 144f)));
         }
-        var plan = FaceGeometryPlan.Build(Left, Right, [points.ToArray()], [Matrix4x4.Identity]);
+        return points.ToArray();
+    }
+
+    [Fact]
+    public void NoseFlankAveragesNearbyCloudThroughAMissingTrianglePatch()
+    {
+        var points = CurvedNose();
+        var reference = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        var anchors = reference.NoseAnchors!.Value;
+        var lower = anchors.Lower with { X = 0 };
+        var axis = lower - (anchors.Upper with { X = 0 });
+        var inward = Vector3.Normalize(new Vector3(0, -axis.Z, axis.Y));
+        var blue = reference.VerticalLandmarks.Where(p => p.Y == -40).ToArray();
+        var midpoint = ((blue[0] + blue[1]) / 2) with { X = 0 };
+        var origin = lower + inward * (.5f * Vector3.Distance(lower, midpoint));
+        var sparse = points.Where(p => p.X <= 0 || p.X > 26 ||
+            Math.Abs(p.Y - origin.Y) > 6 || Math.Abs(p.Z - origin.Z) > 6).ToList();
+        // A singleton by the center, then a cluster offset from the ray, then a second wall.
+        sparse.Add(origin + new Vector3(1, 0, 0));
+        sparse.AddRange(new[] { 19f, 21f, 23f }.Select(x => origin + new Vector3(x, 0, 0)));
+        var blob = new[] { new Vector3(8.5f, 1, 0), new(10.5f, 2, 0), new(12.5f, 3, 0) };
+        var weights = blob.Select(d => MathF.Pow(1 - d.Y * d.Y / 25, 2)).ToArray();
+        var centroid = origin + (blob[0] * weights[0] + blob[1] * weights[1] + blob[2] * weights[2]) / weights.Sum();
+        sparse.AddRange(blob.Select(d => origin + d));
+        // Repeated samples in one voxel must not dominate the average.
+        sparse.AddRange(Enumerable.Repeat(origin + blob[2], 15));
+        var data = sparse.ToArray();
+        var shot = new RawDepthShot(data, Enumerable.Repeat(Vector3.UnitZ, data.Length).ToArray(),
+            Left, Right, new(0, 0, 250), default, data.Select(p => p.X > 0 && p.X < 26 ? (byte)0 : byte.MaxValue).ToArray());
+        var plan = FaceGeometryPlan.Build(Left, Right, [data], [Matrix4x4.Identity], shots: [shot]);
+        var flank = plan.Mask.Where(w => !w.Boundary).ElementAt(1).Vertices[^1].Position;
+        Assert.Contains(flank, plan.AddedControls);
+        Assert.InRange(Vector3.Distance(centroid, flank), 0, .01f);
+        RenderControls(plan, shot, "GeometryPlannerSparseNose.png");
+    }
+
+    [Fact]
+    public void PurpleControlsPinBothRimsAtMeasuredThirdsAndSurfaceControls()
+    {
+        var points = CurvedNose();
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
         var ribs = plan.Mask.Where(w => !w.Boundary).ToArray();
         Assert.Equal(20, ribs.Length);
         float Radius(Vector3 p) => new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
@@ -311,8 +350,8 @@ public class GeometryPlannerTest
                 var origin = anchor + inward * (.5f * Vector3.Distance(anchor, blueMidpoint));
                 Assert.True(plan.AddedControls.Contains(nose),
                     $"Missing nasal ray from {origin} on rim {rim}, side {side}; wire vertex {nose}");
-                Assert.Equal(origin.Y, nose.Y, 3);
-                Assert.Equal(origin.Z, nose.Z, 3);
+                var radialOffset = new Vector2(nose.Y - origin.Y, nose.Z - origin.Z);
+                Assert.InRange(radialOffset.Length(), 0, 5);
                 Assert.InRange(side * nose.X, 0, Math.Abs(eye.X));
             }
             var forehead = At(10);
@@ -325,8 +364,13 @@ public class GeometryPlannerTest
             Assert.True(forehead.Z >= mid.Z);
         }
         Assert.Equal(26, plan.AddedControls.Length);
-        var shot = new RawDepthShot(points.ToArray(), Enumerable.Repeat(Vector3.UnitZ, points.Count).ToArray(),
+        var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
+        RenderControls(plan, shot, "GeometryPlannerControls.png");
+    }
+
+    private static void RenderControls(FaceGeometryPlan plan, RawDepthShot shot, string file)
+    {
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
         var page = new GeometryPlannerExample(cloud);
         page.Show(plan);
@@ -335,7 +379,7 @@ public class GeometryPlannerTest
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430),
             Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
-        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerControls.png"));
+        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, file));
         doc.WritePng(png);
     }
 

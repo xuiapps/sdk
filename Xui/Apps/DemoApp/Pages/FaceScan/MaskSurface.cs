@@ -8,9 +8,9 @@ internal sealed class MaskSurface
     private const float Cell = 2;
     private struct Sample
     {
-        public Vector3 Position, Normal;
+        public Vector3 Position, Normal, CloudPosition;
         public float Weight;
-        public int Count;
+        public int Count, CloudCount;
     }
 
     private readonly Dictionary<(int X, int Y, int Z), Sample> cells = new();
@@ -20,16 +20,73 @@ internal sealed class MaskSurface
     {
         var key = (Bin(position.X), Bin(position.Y), Bin(position.Z));
         cells.TryGetValue(key, out var s);
-        s.Position += position * weight;
-        s.Normal += normal * weight;
-        s.Weight += weight;
-        s.Count++;
+        s.CloudPosition += position;
+        s.CloudCount++;
+        if (weight > .05f)
+        {
+            s.Position += position * weight;
+            s.Normal += normal * weight;
+            s.Weight += weight;
+            s.Count++;
+        }
         cells[key] = s;
     }
 
     public IEnumerable<(Vector3 Point, float Weight)> Observations()
     {
-        foreach (var s in cells.Values) yield return (s.Position / s.Weight, s.Weight / s.Count);
+        foreach (var s in cells.Values)
+            if (s.Count > 0) yield return (s.Position / s.Weight, s.Weight / s.Count);
+    }
+
+    // The lateral nose rays can pass between samples on a steep or sparsely seen wall.
+    // Each occupied voxel votes once, including observed points with poor normal weights.
+    public Vector3? NoseFlank(Vector3 origin, int side, float reach)
+    {
+        const float radius = 5, neighborDistance = 4;
+        var candidates = new List<(Vector3 Point, float Weight)>();
+        float endX = origin.X + side * reach;
+        for (int x = Bin(Math.Min(origin.X, endX)); x <= Bin(Math.Max(origin.X, endX)); x++)
+        for (int y = Bin(origin.Y - radius); y <= Bin(origin.Y + radius); y++)
+        for (int z = Bin(origin.Z - radius); z <= Bin(origin.Z + radius); z++)
+        {
+            if (!cells.TryGetValue((x, y, z), out var cell)) continue;
+            var p = cell.CloudPosition / cell.CloudCount;
+            var d = p - origin;
+            float along = side * d.X;
+            float radialSquared = d.Y * d.Y + d.Z * d.Z;
+            if (along <= 0 || along > reach || radialSquared >= radius * radius) continue;
+            float kernel = 1 - radialSquared / (radius * radius);
+            candidates.Add((p, kernel * kernel));
+        }
+
+        // Visit connected groups in ray order so a second surface farther out
+        // cannot pull the first supported nose wall towards the cheek.
+        candidates.Sort((a, b) => side * a.Point.X.CompareTo(b.Point.X));
+        var visited = new bool[candidates.Count];
+        var group = new List<int>();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (visited[i]) continue;
+            group.Clear();
+            group.Add(i);
+            visited[i] = true;
+            Vector3 sum = default;
+            float total = 0;
+            for (int j = 0; j < group.Count; j++)
+            {
+                var (p, weight) = candidates[group[j]];
+                sum += p * weight;
+                total += weight;
+                for (int k = i + 1; k < candidates.Count; k++)
+                {
+                    if (visited[k] || Vector3.DistanceSquared(p, candidates[k].Point) > neighborDistance * neighborDistance) continue;
+                    visited[k] = true;
+                    group.Add(k);
+                }
+            }
+            if (group.Count >= 3) return sum / total;
+        }
+        return null;
     }
 
     public MaskVertex Fit(Vector3 guide, bool nose)
