@@ -5,10 +5,10 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 /// <summary>Device-local raw head coordinates in mm, capture pose and capture-time surface normals.</summary>
 public static class RawScanFile
 {
-    private const int Version = 3;
+    private const int Version = 3, MaxStoredCaptures = 12;
     public static void Save(string path, IReadOnlyList<RawDepthShot> shots)
     {
-        if (shots.Count is < 1 or > RawCaptureSet.Limit) throw new InvalidDataException("Invalid capture count.");
+        if (shots.Count is < 1 or > MaxStoredCaptures) throw new InvalidDataException("Invalid capture count.");
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -53,7 +53,7 @@ public static class RawScanFile
         int version = reader.ReadInt32();
         if (version is < 1 or > Version) throw new InvalidDataException("Unknown scan version.");
         int count = reader.ReadInt32();
-        if (count is < 1 or > RawCaptureSet.Limit) throw new InvalidDataException("Invalid capture count.");
+        if (count is < 1 or > MaxStoredCaptures) throw new InvalidDataException("Invalid capture count.");
         var shots = new RawDepthShot[count];
         for (int i = 0; i < count; i++)
         {

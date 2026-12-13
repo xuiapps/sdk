@@ -35,7 +35,13 @@ public readonly record struct CaptureAngle(float Yaw, float Pitch)
 
 public sealed class RawCaptureSet
 {
-    public const int Limit = 12;
+    public const int Limit = 3;
+    internal static readonly int[] Targets = [-35, 0, 35];
+    public static int? Target(CaptureAngle angle)
+    {
+        foreach (int yaw in Targets) if (angle.DistanceFrom(yaw) <= 8.0001f) return yaw;
+        return null;
+    }
     private readonly List<RawDepthShot> shots = new(Limit);
     public IReadOnlyList<RawDepthShot> Shots => shots;
     public bool Full => shots.Count >= Limit;
@@ -44,8 +50,10 @@ public sealed class RawCaptureSet
         Enumerable.Range(0, shots.Count).MinBy(i => shots[i].Angle.DistanceFrom(0));
     public bool Add(RawDepthShot shot)
     {
-        if (Full || shot.Points.Length == 0) return false;
-        shots.Add(shot);
+        if (shot.Points.Length == 0 || Target(shot.Angle) is not { } target) return false;
+        int index = shots.FindIndex(s => Target(s.Angle) == target);
+        if (index >= 0) shots[index] = shot;
+        else shots.Add(shot);
         return true;
     }
     public void Clear() => shots.Clear();
@@ -53,8 +61,6 @@ public sealed class RawCaptureSet
 
 public sealed class RawCaptureGuide(RawCaptureSet set) : View
 {
-    private const int SideTarget = 35;
-    private static readonly int[] Recommended = [-SideTarget, 0, SideTarget];
     public CaptureAngle? Current { get; set; }
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(240, 186);
 
@@ -73,7 +79,7 @@ public sealed class RawCaptureGuide(RawCaptureSet set) : View
         void Circle(Point p, NFloat r) { ctx.BeginPath(); ctx.Arc(p, r, 0, MathF.Tau); }
         ctx.SetStroke(Muted); ctx.LineWidth = 1;
         Circle(center, radius); ctx.Stroke();
-        foreach (int yaw in Recommended)
+        foreach (int yaw in RawCaptureSet.Targets)
         {
             var p = Project(new(yaw, 0));
             bool done = set.HasTarget(yaw);
@@ -99,7 +105,7 @@ public sealed class RawCaptureGuide(RawCaptureSet set) : View
         }
         ctx.SetFont(new Font(11, "Inter")); ctx.TextAlign = TextAlign.Center;
         ctx.TextBaseline = TextBaseline.Middle; ctx.SetFill(Ink);
-        ctx.FillText($"Aim for center, {SideTarget}° left and {SideTarget}° right", new(Frame.Center.X, Frame.Bottom - 22));
-        ctx.FillText("Capture up to 12 views", new(Frame.Center.X, Frame.Bottom - 9));
+        ctx.FillText("Face forward, 35° left and 35° right", new(Frame.Center.X, Frame.Bottom - 22));
+        ctx.FillText("Match each dot and tap Capture", new(Frame.Center.X, Frame.Bottom - 9));
     }
 }

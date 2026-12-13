@@ -27,7 +27,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal string? Error { get; private set; }
     internal (int Width, int Height) Resolution { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
-    internal RawDepthShot? Preview { get; private set; }
+
 
     internal void Start()
     {
@@ -40,7 +40,6 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         CloseSession();
         index = i;
         lastDepth = lastFrame = lastPreview = -1;
-        Preview = null;
         Angle = null;
         Resolution = default;
         session = new ARSession { Delegate = this };
@@ -61,7 +60,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         else if (index != bestIndex) RunFormat(bestIndex);
     }
 
-    internal bool Update(bool requested, out RawDepthShot? shot)
+    internal bool Update(FaceCameraPreview preview, bool requested, out RawDepthShot? shot)
     {
         shot = null;
         if (Probing && probeClock.Elapsed.TotalSeconds >= 4) { NextFormat(); return false; }
@@ -88,13 +87,15 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
                         -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
             }
-            if (Angle is null)
+            if (Angle is null) Burst.Reset();
+            bool ColorOnly()
             {
-                Preview = null;
-                Burst.Reset();
+                if (frame.Timestamp - lastPreview < .1) return false;
+                lastPreview = frame.Timestamp;
+                return preview.Update(frame);
             }
             using var depth = frame.CapturedDepthData;
-            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return Angle is null;
+            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp || Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > 0.035) return ColorOnly();
             lastDepth = frame.CapturedDepthDataTimestamp;
             using var map = depth.DepthDataMap;
             Resolution = ((int)map.Width, (int)map.Height);
@@ -105,14 +106,15 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 NextFormat();
                 return true;
             }
-            if (Angle is not CaptureAngle angle) return true;
+            if (Angle is not CaptureAngle angle) return ColorOnly();
             if (!requested && frame.Timestamp - lastPreview < .1) return false;
             lastPreview = frame.Timestamp;
             var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, requested ? Burst : null, lastDepth);
             if (requested && cloud is null) return false;
-            Preview = cloud;
             if (requested) shot = cloud;
-            return true;
+            // Burst output is in its reference frame; overlay fresh samples from this frame.
+            var live = requested ? ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth) : cloud;
+            return preview.Update(frame, live, FaceCapture.FaceToClip(camera, headPose));
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }

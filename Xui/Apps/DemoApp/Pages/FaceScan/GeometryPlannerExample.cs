@@ -11,24 +11,26 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 public sealed class GeometryPlannerExample : Example, INavigationAware
 {
     private readonly RawPointCloudView cloud;
+    private readonly ScanSettings settings;
     private readonly Label status = Text("Finding face landmarks…", 15);
     private readonly VerticalStack actions = new();
     private CancellationTokenSource? work, refinement;
     private Action<Action>? post;
     private FaceGeometryPlan? plan;
-    private FaceQuadMesh? interpolated, projected;
+    private FaceQuadMesh? interpolated, projected, smoothed, shell;
     private FaceQuadMesh relaxed = FaceQuadMesh.Empty;
-    private enum Stage { Controls, Refinement, Surface }
-    private Stage stage;
+    private ScanStage stage = ScanStage.Controls;
+    internal Action<ScanStage>? Navigate { get; init; }
+    internal Action<ScanStage>? Ready { get; init; }
+    public Action<bool, FaceQuadMesh>? Export { get; init; }
 
-    public GeometryPlannerExample(RawPointCloudView cloud)
+    public GeometryPlannerExample(RawPointCloudView cloud, ScanSettings? settings = null)
     {
         this.cloud = cloud;
+        this.settings = settings ?? new();
         Title = "Geometry planner";
         var layout = new FlexBox { FlexDirection = FlexBox.Direction.Column, Margin = 12, RowGap = 8 };
-        layout.Add(cloud);
-        layout.Add(status);
-        layout.Add(actions);
+        layout.Add(cloud); layout.Add(status); layout.Add(actions);
         layout.Add(Text("Drag to rotate · pinch to zoom", 14));
         Content = layout;
     }
@@ -48,79 +50,101 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         try
         {
             var result = await Task.Run(() => cloud.BuildPlan(reference, token), token).ConfigureAwait(false);
-            post(() => { if (!token.IsCancellationRequested) Show(result); });
+            post(() => { if (!token.IsCancellationRequested) SetPlan(result, stage); });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    public void Show(FaceGeometryPlan geometry)
+    public void Show(FaceGeometryPlan geometry) => SetPlan(geometry, ScanStage.Controls);
+
+    private void SetPlan(FaceGeometryPlan geometry, ScanStage target)
     {
-        CancelRefinement();
         plan = geometry;
-        stage = Stage.Controls;
-        relaxed = plan.Controls;
-        interpolated = null;
-        projected = null;
-        cloud.ShowPlan(plan, relaxed, null, false);
-        actions.Clear();
-        status.Text = relaxed.Quads.Length > 0 ? $"Control mesh · {relaxed.Quads.Length} quads" : "Too few neighboring landmarks to form a quad.";
-        if (relaxed.Quads.Length > 0) NextButton();
+        interpolated = projected = smoothed = shell = null;
+        Open(target);
     }
 
-    private void NextButton() => actions.Add(new Button { Id = "Geometry.Next", Text = "Next",
-        HorizontalAlignment = HorizontalAlignment.Stretch, MinimumHeight = 44, Clicked = Next });
+    private void Button(string text, string id, Action click) => actions.Add(new Button
+    { Text = text, Id = id, MinimumHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch, Clicked = click });
 
-    private void Next()
+    public void Open(ScanStage next)
     {
-        if (plan is null || stage == Stage.Surface) return;
+        stage = next;
         actions.Clear();
-        if (stage == Stage.Controls)
+        if (plan is null) return;
+        if (stage == ScanStage.Controls)
         {
-            stage = Stage.Refinement;
-            actions.Add(new RefinementSlider(value => _ = RefineAsync(value)) { Id = "Geometry.Relaxation" });
-            NextButton();
-            _ = RefineAsync(0);
+            Cancel(ref refinement);
+            cloud.ShowPlan(plan, plan.Controls, null, false);
+            status.Text = $"Control mesh · {plan.Controls.Quads.Length} quads";
+            if (plan.Controls.Quads.Length > 0) NextButton();
+            return;
         }
-        else
-        {
-            stage = Stage.Surface;
-            status.Text = "Projecting surface…";
-            if (interpolated is { } mesh) _ = ProjectAsync(plan, mesh);
-        }
+        if (stage == ScanStage.Relax)
+            actions.Add(new RefinementSlider(v => { settings.Relaxation = v; interpolated = projected = smoothed = null; _ = UpdateAsync(); },
+                settings.Relaxation) { Id = "Geometry.Relaxation" });
+        else if (stage == ScanStage.Smooth)
+            actions.Add(new MeshSmoothingSlider(v => { settings.Smoothing = v; smoothed = null; _ = UpdateAsync(); },
+                settings.Smoothing) { Id = "Geometry.MeshSmooth" });
+        else if (stage == ScanStage.Shell)
+            actions.Add(new ThicknessSlider(v => { settings.ThicknessStep = v; _ = UpdateAsync(); },
+                settings.ThicknessStep) { Id = "Geometry.Thickness" });
+        _ = UpdateAsync();
     }
 
-    private void CancelRefinement()
+    private void NextButton()
     {
-        refinement?.Cancel();
-        refinement?.Dispose();
-        refinement = null;
+        Ready?.Invoke(stage + 1);
+        if (actions.Count > (stage == ScanStage.Controls ? 0 : 1)) return;
+        Button("Next", "Geometry.Next", () => (Navigate ?? Open)(stage + 1));
     }
 
-    private async Task RefineAsync(int value)
+    private async Task UpdateAsync()
     {
         if (plan is not { } current) return;
-        CancelRefinement();
+        Cancel(ref refinement);
         refinement = new();
         var token = refinement.Token;
-        interpolated = null;
-        status.Text = "Interpolating mesh…";
-        (FaceQuadMesh Controls, FaceQuadMesh Surface) Build()
+        var target = stage;
+        int relaxation = settings.Relaxation;
+        var controls = relaxed;
+        var grid = interpolated;
+        var hit = projected;
+        var smooth = smoothed;
+        float strength = settings.Smoothing / 100f, thickness = settings.ThicknessMm;
+        shell = null;
+        void Build()
         {
-            var controls = current.Relax(value / 100f, token);
-            return (controls, controls.Interpolate());
+            if (grid is null)
+            {
+                controls = current.Relax(relaxation / 100f, token);
+                grid = controls.Interpolate();
+            }
+            if (target >= ScanStage.Smooth)
+            {
+                hit ??= current.ProjectInterpolated(grid, token);
+                smooth ??= hit.Smooth(strength);
+            }
         }
         try
         {
-            var result = post is null ? Build() : await Task.Run(Build, token).ConfigureAwait(false);
+            status.Text = target == ScanStage.Relax ? "Interpolating mesh…" : "Updating surface…";
+            if (post is null) Build(); else await Task.Run(Build, token).ConfigureAwait(false);
             void Apply()
             {
                 if (token.IsCancellationRequested) return;
-                (relaxed, interpolated) = result;
-                if (stage == Stage.Surface) _ = ProjectAsync(current, result.Surface);
-                else
+                (relaxed, interpolated, projected, smoothed) = (controls, grid, hit, smooth);
+                if (target == ScanStage.Shell && smooth is not null) shell = MaskShell.Extrude(smooth, thickness);
+                var mesh = target == ScanStage.Shell ? shell : target == ScanStage.Smooth ? smooth : grid;
+                cloud.ShowPlan(current, controls, mesh, target >= ScanStage.Smooth);
+                status.Text = target == ScanStage.Relax ? "Topology refinement · 4 × 4 per quad" :
+                    target == ScanStage.Shell ? $"Rounded shell · {thickness:F1} mm" : $"Projected surface · {mesh?.Quads.Length} quads";
+                if (mesh is null || mesh.Quads.Length == 0) { status.Text = "Insufficient measured surface."; return; }
+                if (target < ScanStage.Shell) NextButton();
+                else if (actions.Count == 1)
                 {
-                    cloud.ShowPlan(current, relaxed, interpolated, false);
-                    status.Text = "Topology refinement · 4 × 4 per quad";
+                    Button("Download surface (OBJ)", "Geometry.DownloadSurface", () => { if (smoothed is { } m) Export?.Invoke(false, m); });
+                    Button("Download shell (STL)", "Geometry.DownloadStl", () => { if (shell is { } m) Export?.Invoke(true, m); });
                 }
             }
             if (post is null) Apply(); else post(Apply);
@@ -128,41 +152,14 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private async Task ProjectAsync(FaceGeometryPlan current, FaceQuadMesh mesh)
-    {
-        if (refinement is null) return;
-        var token = refinement.Token;
-        try
-        {
-            var result = post is null ? current.ProjectInterpolated(mesh, token) :
-                await Task.Run(() => current.ProjectInterpolated(mesh, token), token).ConfigureAwait(false);
-            void Apply()
-            {
-                if (token.IsCancellationRequested) return;
-                projected = result;
-                cloud.ShowPlan(current, relaxed, result, true);
-                status.Text = result.Quads.Length == 0 ? "Insufficient depth to project these quads." :
-                    $"Projected surface · {result.Quads.Length} quads";
-                if (result.Quads.Length > 0) actions.Add(new MeshSmoothingSlider(Smooth) { Id = "Geometry.MeshSmooth" });
-            }
-            if (post is null) Apply(); else post(Apply);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-    }
+    private static void Cancel(ref CancellationTokenSource? source)
+    { source?.Cancel(); source?.Dispose(); source = null; }
 
-    private void Smooth(int value)
-    {
-        if (plan is not null && projected is not null)
-            cloud.ShowPlan(plan, relaxed, projected.Smooth(value / 100f), true);
-    }
+    internal void Close() { Cancel(ref refinement); Cancel(ref work); }
 
     public void OnNavigationStateChanged(in NavigationStateChange change)
     {
-        if (change.Phase != NavigationPhase.Disappeared || change.Direction != NavigationDirection.Backward ||
-            change.Role != NavigationRole.Outgoing) return;
-        CancelRefinement();
-        work?.Cancel();
-        work?.Dispose();
-        work = null;
+        if (change.Phase == NavigationPhase.Disappeared && change.Direction == NavigationDirection.Backward &&
+            change.Role == NavigationRole.Outgoing) Close();
     }
 }

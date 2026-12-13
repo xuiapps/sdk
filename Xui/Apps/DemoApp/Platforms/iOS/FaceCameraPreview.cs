@@ -21,7 +21,7 @@ internal sealed class FaceCameraPreview(IImage image) : IDisposable
         ?? throw new PlatformNotSupportedException("Core Image BGRA8 is unavailable.");
     private readonly byte[] pixels = new byte[Width * Height * 4];
 
-    internal unsafe bool Update(ARFrame frame)
+    internal unsafe bool Update(ARFrame frame, RawDepthShot? cloud = null, System.Numerics.Matrix4x4? projection = null)
     {
         using var buffer = frame.CapturedImage;
         if (buffer is null) return false;
@@ -36,6 +36,7 @@ internal sealed class FaceCameraPreview(IImage image) : IDisposable
         using var oriented = source.ImageByApplyingTransform(transform);
         fixed (byte* destination = pixels)
             context.RenderToBitmap(oriented, (nint)destination, Width * 4, new CGRect(CGPoint.Empty, Viewport), Bgra8, colorSpace);
+        if (cloud is not null && projection is { } matrix) RawCameraOverlay.Draw(pixels, Width, Height, matrix, cloud);
         image.LoadPixels(Width, Height, pixels);
         return true;
     }

@@ -13,6 +13,12 @@ public sealed class FaceQuadMesh
     public Vector3?[] Vertices { get; }
     public FaceQuad[] Quads { get; }
 
+    internal FaceQuadMesh(Vector3?[] vertices, FaceQuad[] quads)
+    {
+        Vertices = vertices;
+        Quads = quads;
+    }
+
     internal FaceQuadMesh(int columns, int rows, Vector3?[] vertices)
     {
         Columns = columns;
@@ -181,10 +187,12 @@ public sealed class FaceQuadMesh
     // sideways. Only corners joined by observed quads contribute to the filter.
     public FaceQuadMesh Smooth(float strength)
     {
-        strength = Math.Clamp(strength, 0, 1);
+        strength = Math.Clamp(strength, 0, 2);
         if (strength == 0 || Quads.Length == 0) return this;
         var mesh = this;
-        for (int pass = 0; pass < 6; pass++)
+        int passes = (int)MathF.Ceiling(6 * Math.Max(1, strength));
+        float step = .45f * 6 * strength / passes;
+        for (int pass = 0; pass < passes; pass++)
         {
             var normals = mesh.Normals();
             var sums = new Vector3[Vertices.Length];
@@ -206,7 +214,7 @@ public sealed class FaceQuadMesh
                 if (counts[i] > 0 && moved[i] is { } p)
                 {
                     float shift = Vector3.Dot(sums[i] / counts[i] - p, normals[i]);
-                    moved[i] = p + normals[i] * (shift * strength * .45f);
+                    moved[i] = p + normals[i] * (shift * step);
                 }
             mesh = new FaceQuadMesh(Columns, Rows, moved);
         }

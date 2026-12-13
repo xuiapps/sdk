@@ -80,7 +80,7 @@ public abstract class ScanSlider(int maximum, int initial, Action<int> changed) 
 }
 
 
-public sealed class SmoothingSlider(Action<int> changed) : ScanSlider(CloudSmoothing.MaxRadiusPixels, CloudSmoothing.DefaultRadiusPixels, changed)
+public sealed class SmoothingSlider(Action<int> changed, int initial = CloudSmoothing.DefaultRadiusPixels) : ScanSlider(CloudSmoothing.MaxRadiusPixels, initial, changed)
 {
     public bool Estimated { get; set; }
     public bool Updating { get; set; }
@@ -89,14 +89,20 @@ public sealed class SmoothingSlider(Action<int> changed) : ScanSlider(CloudSmoot
     protected override string Readout => Updating ? "Applying…" : $"RMS shift {RmsShiftMm:F2} mm";
 }
 
-internal sealed class RefinementSlider(Action<int> changed) : ScanSlider(100, 0, changed)
+internal sealed class RefinementSlider(Action<int> changed, int initial) : ScanSlider(100, initial, changed)
 {
     protected override string Caption => "Purple and orange relaxation";
     protected override string Readout => $"{Value:F0}%";
 }
 
-internal sealed class MeshSmoothingSlider(Action<int> changed) : ScanSlider(100, 0, changed)
+internal sealed class MeshSmoothingSlider(Action<int> changed, int initial) : ScanSlider(200, initial, changed)
 {
     protected override string Caption => "Mesh smooth";
     protected override string Readout => $"{Value:F0}%";
+}
+
+internal sealed class ThicknessSlider(Action<int> changed, int initial) : ScanSlider(12, initial, changed)
+{
+    protected override string Caption => "Thickness";
+    protected override string Readout => $"{(Value + 1) / 2:F1} mm";
 }

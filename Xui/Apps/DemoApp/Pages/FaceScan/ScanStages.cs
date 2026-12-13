@@ -1,0 +1,83 @@
+using Xui.Core.Canvas;
+using Xui.Core.Math2D;
+using Xui.Core.UI;
+using Xui.Core.UI.Layout;
+using Xui.ToolKit.UI.Widgets;
+using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
+
+namespace Xui.Apps.DemoApp.Pages.FaceScan;
+
+public enum ScanStage { Capture, Clouds, Controls, Relax, Smooth, Shell }
+
+public sealed class ScanSettings
+{
+    public int CloudRadius { get; set; } = CloudSmoothing.DefaultRadiusPixels;
+    public int Relaxation { get; set; } = 75;
+    public int Smoothing { get; set; } = 100;
+    public int ThicknessStep { get; set; } = 5;
+    public float ThicknessMm => (ThicknessStep + 1) * .5f;
+}
+
+public sealed class ScanStages : FlexBox
+{
+    private readonly List<Tab> tabs = [];
+    public ScanStages(Action<ScanStage> select)
+    {
+        foreach (ScanStage step in Enum.GetValues<ScanStage>())
+        {
+            var tab = new Tab(step) { Id = $"Scan.Tab.{step}", MinimumHeight = 48 };
+            tab[Grow] = 1; tab[Basis] = 0;
+            tab.Clicked = () => { if (tab.Available) select(step); };
+            tabs.Add(tab); Add(tab);
+        }
+        Update(ScanStage.Capture, ScanStage.Capture);
+    }
+    public void Update(ScanStage current, ScanStage available)
+    {
+        foreach (var tab in tabs)
+        {
+            tab.Selected = tab.Stage == current;
+            tab.Available = tab.Stage <= available;
+            tab.InvalidateRender();
+        }
+    }
+
+    private sealed class Tab(ScanStage stage) : Button
+    {
+        public ScanStage Stage => stage;
+        public bool Available, Selected;
+        protected override Size MeasureCore(Size available, IMeasureContext context) => new(48, 48);
+        protected override void RenderCore(IContext ctx)
+        {
+            var ink = Selected ? Blue : Available ? Ink : Muted;
+            ctx.SetFill(Selected ? PaleBlue : Colors.White); ctx.FillRect(Frame);
+            ctx.SetStroke(ink); ctx.LineWidth = 1.5f;
+            var x = Frame.Center.X; var y = Frame.Top + 16;
+            void Line(int ax, int ay, int bx, int by)
+            { ctx.MoveTo(new(x + ax, y + ay)); ctx.LineTo(new(x + bx, y + by)); }
+            void Ring(int dx, int dy, int r)
+            { ctx.MoveTo(new(x + dx + r, y + dy)); ctx.Arc(new(x + dx, y + dy), r, 0, MathF.Tau); }
+            ctx.BeginPath();
+            switch (stage)
+            {
+                case ScanStage.Capture:
+                    ctx.Rect(new(x - 9, y - 6, 18, 12)); Ring(0, 0, 3); break;
+                case ScanStage.Clouds:
+                    Ring(-6, 3, 2); Ring(0, -4, 2); Ring(6, 3, 2); break;
+                case ScanStage.Controls:
+                    Line(-7, 5, -4, -5); Line(-4,-5,7,-4); Line(7,-4,4,6); Line(4,6,-7,5); break;
+                case ScanStage.Relax:
+                    Line(-9, -4, 9, -4); Line(-9, 4, 9, 4); Ring(-3,-4,2); Ring(4,4,2); break;
+                case ScanStage.Smooth:
+                    ctx.MoveTo(new(x-9,y+3)); ctx.CurveTo(new(x-2,y-10),new(x+2,y+10),new(x+9,y-3)); break;
+                case ScanStage.Shell:
+                    Line(-8,-3,0,-7); Line(0,-7,8,-3); Line(8,-3,0,1); Line(0,1,-8,-3);
+                    Line(-8,2,0,6); Line(0,6,8,2); break;
+            }
+            ctx.Stroke();
+            ctx.SetFill(ink); ctx.SetFont(new Font(10, "Inter")); ctx.TextAlign = TextAlign.Center;
+            ctx.TextBaseline = TextBaseline.Middle;
+            ctx.FillText(stage == ScanStage.Capture ? "Scan" : stage.ToString(), new(x, Frame.Top + 36));
+        }
+    }
+}

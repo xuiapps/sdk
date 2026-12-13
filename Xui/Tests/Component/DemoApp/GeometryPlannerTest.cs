@@ -495,6 +495,47 @@ public class GeometryPlannerTest
             Vector3.Distance(p, q) > .25f);
     }
 
+    [Fact]
+    public void RoundedShellExportsClosedOrientedTrianglesAndSurfaceObjKeepsQuads()
+    {
+        var points = CurvedNose();
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        var projected = plan.Project(plan.Relax(.75f));
+        var surface = projected.Smooth(1);
+        Assert.NotEqual(surface.Vertices, projected.Smooth(2).Vertices);
+        var shell = MaskShell.Extrude(surface, 3);
+        using var obj = new MemoryStream();
+        MaskShell.WriteObj(obj, surface);
+        var lines = System.Text.Encoding.UTF8.GetString(obj.ToArray()).Split('\n');
+        Assert.Equal(surface.Quads.Length, lines.Count(line => line.StartsWith("f ")));
+        Assert.All(lines.Where(line => line.StartsWith("f ")), line => Assert.Equal(5, line.Split(' ').Length));
+        using var stl = new MemoryStream();
+        MaskShell.WriteStl(stl, shell);
+        stl.Position = 80;
+        using var reader = new BinaryReader(stl);
+        uint triangles = reader.ReadUInt32();
+        Assert.Equal((uint)shell.Quads.Length * 2, triangles);
+        Assert.Equal(84L + 50L * triangles, stl.Length);
+        var edges = new Dictionary<(Vector3, Vector3), int>();
+        double volume = 0;
+        Vector3 Point() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        for (int i = 0; i < triangles; i++)
+        {
+            var n = Point(); var a = Point(); var b = Point(); var c = Point();
+            reader.ReadUInt16();
+            Assert.InRange(n.Length(), .999f, 1.001f);
+            volume += Vector3.Dot(a, Vector3.Cross(b, c)) / 6;
+            foreach (var edge in new[] { (a,b), (b,c), (c,a) })
+                edges[edge] = edges.GetValueOrDefault(edge) + 1;
+        }
+        Assert.True(volume > 0);
+        Assert.All(edges, edge =>
+        {
+            Assert.Equal(1, edge.Value);
+            Assert.Equal(1, edges[(edge.Key.Item2, edge.Key.Item1)]);
+        });
+    }
+
     private static void RenderControls(FaceGeometryPlan plan, RawDepthShot shot, string file)
     {
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
@@ -517,7 +558,11 @@ public class GeometryPlannerTest
         var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
-        var page = new GeometryPlannerExample(cloud);
+        FaceQuadMesh? surfaceDownload = null, shellDownload = null;
+        var page = new GeometryPlannerExample(cloud)
+        {
+            Export = (solid, mesh) => { if (solid) shellDownload = mesh; else surfaceDownload = mesh; }
+        };
         var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [shot]);
         Assert.Equal(4, plan.TempleLandmarks.Length);
         Assert.Equal(8, plan.VerticalLandmarks.Length);
@@ -609,11 +654,12 @@ public class GeometryPlannerTest
             Touch(TouchPhase.Start, position); Touch(TouchPhase.End, position);
         }
         Tap("Geometry.Next");
-        var atZero = doc.ToSVG();
-        Assert.Contains("Topology refinement", atZero);
+        var initial = doc.ToSVG();
+        Assert.Contains("75%", initial);
+        Assert.Contains("Topology refinement", initial);
         Tap("Geometry.Relaxation", .9f);
         var adjusted = doc.ToSVG();
-        Assert.NotEqual(atZero, adjusted);
+        Assert.NotEqual(initial, adjusted);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerRefinement.png"))) doc.WritePng(png);
         Tap("Geometry.Next");
         var final = doc.ToSVG();
@@ -624,12 +670,32 @@ public class GeometryPlannerTest
         Assert.DoesNotContain("<image", final);
         Assert.DoesNotContain("Purple and orange relaxation", final);
         Assert.Contains("Mesh smooth", final);
+        Assert.Contains("100%", final);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerProjected.png"))) doc.WritePng(png);
         Tap("Geometry.MeshSmooth", .98f);
         Assert.NotEqual(final, doc.ToSVG());
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerSmoothed.png"))) doc.WritePng(png);
-        Tap("Geometry.MeshSmooth", .01f);
+        Tap("Geometry.MeshSmooth", .5f);
         Assert.Equal(final, doc.ToSVG());
+        Tap("Geometry.Next");
+        var thick = doc.ToSVG();
+        Assert.Contains("3.0 mm", thick.Replace(',', '.'));
+        Assert.Contains("Download surface (OBJ)", thick);
+        Assert.Contains("Download shell (STL)", thick);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerShell.png"))) doc.WritePng(png);
+        Tap("Geometry.Thickness", .75f);
+        Assert.NotEqual(thick, doc.ToSVG());
+        Tap("Geometry.DownloadSurface"); Tap("Geometry.DownloadStl");
+        Assert.NotNull(surfaceDownload); Assert.NotNull(shellDownload);
+        Assert.True(shellDownload.Quads.Length > 2 * surfaceDownload.Quads.Length);
+        var previousShell = shellDownload;
+        page.Open(ScanStage.Relax);
+        doc.ToSVG();
+        Tap("Geometry.Relaxation", .01f);
+        page.Open(ScanStage.Shell);
+        doc.ToSVG();
+        Tap("Geometry.DownloadStl");
+        Assert.NotEqual(previousShell.Vertices, shellDownload.Vertices);
         page.Show(partial);
         Assert.Contains("#6CE1D0", doc.ToSVG());
         using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));
