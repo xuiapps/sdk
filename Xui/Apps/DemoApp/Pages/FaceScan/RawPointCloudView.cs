@@ -241,13 +241,19 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         }
         if (!surfaceOnly)
         {
+            void NoseMarker(Vector3? landmark, Color color, float radius)
+            {
+                if (landmark is not { } p) return;
+                ctx.BeginPath(); ctx.Arc(Project(Camera(p)), radius, 0, MathF.Tau);
+                ctx.SetFill(color); ctx.Fill();
+            }
             for (int i = 0; i < controlMesh.Vertices.Length; i++)
             {
                 if (controlMesh.Vertices[i] is not { } p) continue;
                 int col = i % controlMesh.Columns;
+                if (col == 0) continue;
                 var color = col switch
                 {
-                    0 => new Color(0xFFAA43FF),
                     6 or 14 => new Color(0x55EBB0FF),
                     3 or 9 or 11 or 17 => new Color(0x54C9FFFF),
                     _ => new Color(0xC073FFFF)
@@ -260,6 +266,15 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                     ctx.BeginPath(); ctx.Arc(at, 8, 0, MathF.Tau);
                     ctx.SetStroke(color); ctx.LineWidth = 2; ctx.Stroke();
                 }
+            }
+            var referenceGray = new Color(0xA8AEB5FF);
+            NoseMarker(geometry.ClosestToEyes, referenceGray, 4);
+            NoseMarker(geometry.Tip, referenceGray, 4);
+            if (geometry.NoseAnchors is { } anchors)
+            {
+                var anchorOrange = new Color(0xFFAA43FF);
+                NoseMarker(anchors.Upper, anchorOrange, 5);
+                NoseMarker(anchors.Lower, anchorOrange, 5);
             }
         }
         ctx.Restore();

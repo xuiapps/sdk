@@ -449,6 +449,17 @@ public class GeometryPlannerTest
             return sum;
         }
         Assert.True(Bending(relaxed) < Bending(start));
+        foreach (int green in new[] { 6, 14, 26, 34 })
+        {
+            float Turn(FaceQuadMesh mesh)
+            {
+                var p = mesh.Vertices[green]!.Value;
+                var incoming = Vector3.Normalize(p - mesh.Vertices[green - 1]!.Value);
+                var outgoing = Vector3.Normalize(mesh.Vertices[green + 1]!.Value - p);
+                return MathF.Acos(Math.Clamp(Vector3.Dot(incoming, outgoing), -1, 1));
+            }
+            Assert.True(Turn(relaxed) < Turn(start), $"Green control {green}: {Turn(start)} to {Turn(relaxed)} radians");
+        }
         Assert.Contains(Enumerable.Range(0, 40), i => Vector3.Distance(start.Vertices[i]!.Value, relaxed.Vertices[i]!.Value) > .5f);
         var projected = plan.Project(relaxed);
         Assert.Equal(80, projected.Columns);
@@ -553,6 +564,8 @@ public class GeometryPlannerTest
         Assert.DoesNotContain("#71DFDE", front);
         Assert.DoesNotContain("#FFA8EE", front);
         Assert.Contains("#C073FF", front);
+        Assert.Equal(2, front.Split("#A8AEB5").Length - 1);
+        Assert.Equal(2, front.Split("#FFAA43").Length - 1);
         Assert.DoesNotContain("#FFDC48", front);
         Assert.DoesNotContain("#FF39D8", front);
         Assert.DoesNotContain("Show mask wireframe", front);
@@ -596,6 +609,8 @@ public class GeometryPlannerTest
         var final = doc.ToSVG();
         Assert.Contains("Projected surface", final);
         Assert.DoesNotContain("#C073FF", final);
+        Assert.DoesNotContain("#A8AEB5", final);
+        Assert.DoesNotContain("#FFAA43", final);
         Assert.DoesNotContain("<image", final);
         Assert.DoesNotContain("Purple point relaxation", final);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerProjected.png"))) doc.WritePng(png);
