@@ -501,8 +501,11 @@ public class GeometryPlannerTest
         Assert.Equal(4, plan.TempleLandmarks.Length);
         Assert.Equal(8, plan.VerticalLandmarks.Length);
         var vertices = plan.Controls.Vertices;
-        Assert.Equal(plan.ClosestToEyes, vertices[0]);
-        Assert.Equal(plan.Tip, vertices[20]);
+        var anchors = plan.NoseAnchors!.Value;
+        Assert.NotEqual(plan.ClosestToEyes, anchors.Upper);
+        Assert.NotEqual(plan.Tip, anchors.Lower);
+        Assert.Equal(anchors.Upper, vertices[0]);
+        Assert.Equal(anchors.Lower, vertices[plan.Controls.Columns]);
         Assert.All(plan.TempleLandmarks.Concat(plan.VerticalLandmarks), landmark => Assert.Contains(landmark, vertices));
         var masked = new RawDepthShot(points, shot.Normals, Left, Right, shot.Camera, default,
             points.Select(p => p.X < -40 ? (byte)0 : byte.MaxValue).ToArray());
@@ -524,8 +527,8 @@ public class GeometryPlannerTest
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 430), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 430), FontUris = Xui.Core.Fonts.Inter.URIs };
-        Assert.Equal(plan.NoseAnchors.Value.Upper, plan.Contours.InnerArcs[0].From);
-        Assert.Equal(plan.NoseAnchors.Value.Lower, plan.Contours.Arcs[0].From);
+        Assert.Equal(anchors.Upper, plan.Contours.InnerArcs[0].From);
+        Assert.Equal(anchors.Lower, plan.Contours.Arcs[0].From);
         foreach (var rim in new[] { plan.Contours.Arcs, plan.Contours.InnerArcs })
         {
             Assert.Equal(8, rim.Length);

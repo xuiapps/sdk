@@ -38,7 +38,6 @@ internal static class MaskControls
             int[] stations = [0, 3, 6, 9, 10, 11, 14, 17];
             var hits = new Vector3?[20];
             for (int i = 0; i < stations.Length; i++) hits[stations[i]] = baseHits[i];
-            hits[0] = outside ? plan.Tip : plan.ClosestToEyes;
             void Control(int station, Vector3? hit)
             {
                 hits[station] = hit;
