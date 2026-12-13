@@ -15,11 +15,17 @@ public sealed class FaceGeometryPlan
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
     public Vector3[] TempleLandmarks { get; private set; } = [];
-    internal (Vector3? Left, Vector3? Right) OuterTemples { get; private set; }
     public Vector3[] VerticalLandmarks { get; private set; } = [];
     public EllipseContours Contours { get; private set; } = new();
     public Vector3[] AddedControls { get; private set; } = [];
-    public MaskWire[] Mask { get; private set; } = [];
+    public FaceQuadMesh Controls { get; private set; } = FaceQuadMesh.Empty;
+    private readonly MaskSurface surface = new();
+
+    public FaceQuadMesh Relax(float strength, CancellationToken token = default) =>
+        Controls.Relax(strength, surface, token);
+
+    public FaceQuadMesh Project(FaceQuadMesh relaxed, CancellationToken token = default) =>
+        relaxed.SubdivideAndProject(surface, token);
     public Vector3[] Ridge { get; private set; } = [];
     public Vector3[][] UpperRidge { get; private set; } = [];
     public Vector3? ClosestToEyes { get; private set; }
@@ -49,7 +55,7 @@ public sealed class FaceGeometryPlan
         var left = new Dictionary<int, List<float>>();
         var right = new Dictionary<int, List<float>>();
         var horizontal = new Dictionary<int, List<float>>();
-        var surface = new MaskSurface();
+        var surface = plan.surface;
         var nose = new Dictionary<(int X, int Y), List<float>>();
         float half = plan.EyeSpan / 2;
         for (int c = 0; c < positions.Length; c++)
@@ -90,14 +96,13 @@ public sealed class FaceGeometryPlan
                 return (current.Inner ?? nearby.Inner, current.Outer ?? nearby.Outer);
             }
         }
-        plan.OuterTemples = (leftTemple.Outer, rightTemple.Outer);
         plan.TempleLandmarks = new[] { leftTemple.Inner, leftTemple.Outer, rightTemple.Inner, rightTemple.Outer }
             .OfType<Vector3>().ToArray();
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
         var controlSurface = new ControlSurface(surface);
         plan.Contours = EllipseContours.Build(plan, surface, leftTemple, rightTemple, controlSurface, token);
-        plan.Mask = MaskWire.Build(plan, leftTemple, rightTemple, surface, controlSurface, token, out var controls);
+        plan.Controls = MaskControls.Build(plan, leftTemple, rightTemple, surface, controlSurface, token, out var controls);
         plan.AddedControls = controls;
         return plan;
     }

@@ -70,7 +70,7 @@ public class GeometryPlannerTest
         Assert.Empty(empty.Ridge);
         Assert.Empty(empty.EyeLevel);
         Assert.Empty(empty.UpperRidge);
-        Assert.Empty(empty.Mask);
+        Assert.Empty(empty.Controls.Quads);
         Assert.Null(empty.ClosestToEyes);
     }
 
@@ -196,7 +196,7 @@ public class GeometryPlannerTest
         {
             var expected = new Vector3(side * 62, 0, outerZ);
             var outer = Assert.Single(plan.TempleLandmarks, p => Vector3.Distance(p, expected) < 1);
-            Assert.Contains(plan.Mask.Where(w => w.Boundary).Last().Vertices, v => v.Position == outer);
+            Assert.Contains(outer, plan.Controls.Vertices.Skip(20));
         }
         var cropped = data.Where(p => p.X < 60 || p.Z >= -8).ToArray();
         var partial = FaceGeometryPlan.Build(Left, Right, [cropped], [Matrix4x4.Identity]);
@@ -340,7 +340,7 @@ public class GeometryPlannerTest
         var weights = blob.Select(d => new Vector2(origin.Y + d.Y - sampledOrigin.Y, origin.Z + d.Z - sampledOrigin.Z))
             .Select(d => MathF.Pow(1 - d.LengthSquared() / (radius * radius), 2)).ToArray();
         var centroid = origin + (blob[0] * weights[0] + blob[1] * weights[1] + blob[2] * weights[2]) / weights.Sum();
-        var flank = plan.Mask.Where(w => !w.Boundary).ElementAt(1).Vertices[^1].Position;
+        var flank = plan.Controls.Vertices[21]!.Value;
         Assert.Contains(flank, plan.AddedControls);
         Assert.InRange(Vector3.Distance(centroid, flank), 0, .01f);
         if (offset == 0) RenderControls(plan, shot, "GeometryPlannerSparseNose.png");
@@ -352,7 +352,7 @@ public class GeometryPlannerTest
         var points = CurvedNose();
         var complete = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
         static Vector3 TempleThird(FaceGeometryPlan p) =>
-            p.Mask.Where(w => !w.Boundary).ElementAt(7).Vertices[^1].Position;
+            p.Controls.Vertices[27]!.Value;
         var target = TempleThird(complete);
         Assert.Contains(target, complete.AddedControls);
         float DistanceXY(Vector3 p) => new Vector2(p.X - target.X, p.Y - target.Y).Length();
@@ -372,8 +372,8 @@ public class GeometryPlannerTest
     {
         var points = CurvedNose();
         var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
-        var ribs = plan.Mask.Where(w => !w.Boundary).ToArray();
-        Assert.Equal(20, ribs.Length);
+        var controls = plan.Controls.Vertices;
+        Assert.Equal(20, plan.Controls.Quads.Length);
         float Radius(Vector3 p) => new Vector3(p.X, p.Y * (p.Y > 0 ? 1.25f : 100 / 60f), p.Z).Length();
         var anchors = plan.NoseAnchors!.Value;
         var upperAnchor = anchors.Upper with { X = 0 };
@@ -383,7 +383,7 @@ public class GeometryPlannerTest
         if (inward.Z > 0) inward = -inward;
         for (int rim = 0; rim < 2; rim++)
         {
-            Vector3 At(int station) => rim == 0 ? ribs[station].Vertices[0].Position : ribs[station].Vertices[^1].Position;
+            Vector3 At(int station) => controls[rim * 20 + station]!.Value;
             foreach (int side in new[] { -1, 1 })
             {
                 int green = side == 1 ? 6 : 14;
@@ -418,8 +418,8 @@ public class GeometryPlannerTest
             Assert.Contains(forehead, plan.AddedControls);
             Assert.Equal(0, forehead.X, 3);
             var mid = (At(9) + At(11)) / 2;
-            var directionUp = (ribs[9].Vertices[^1].Position + ribs[11].Vertices[^1].Position
-                - ribs[9].Vertices[0].Position - ribs[11].Vertices[0].Position) / 2;
+            var directionUp = (controls[29]!.Value + controls[31]!.Value
+                - controls[9]!.Value - controls[11]!.Value) / 2;
             Assert.InRange(Math.Abs(Vector3.Dot(forehead - mid, Vector3.Normalize(directionUp))), 0, .01f);
             Assert.True(forehead.Z >= mid.Z);
         }
@@ -427,6 +427,51 @@ public class GeometryPlannerTest
         var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
         RenderControls(plan, shot, "GeometryPlannerControls.png");
+    }
+
+    [Fact]
+    public void RelaxationLocksLandmarksAndProjectsSharedFourByFourQuads()
+    {
+        var points = CurvedNose();
+        var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        var start = plan.Controls;
+        var relaxed = plan.Relax(1);
+        Assert.Same(start, plan.Relax(0));
+        float Bending(FaceQuadMesh mesh)
+        {
+            float sum = 0;
+            for (int rim = 0; rim < 2; rim++)
+            for (int col = 0; col < 20; col++)
+            {
+                Vector3 At(int c) => mesh.Vertices[rim * 20 + (c + 20) % 20]!.Value;
+                sum += (At(col - 1) - 2 * At(col) + At(col + 1)).LengthSquared();
+            }
+            return sum;
+        }
+        Assert.True(Bending(relaxed) < Bending(start));
+        Assert.Contains(Enumerable.Range(0, 40), i => Vector3.Distance(start.Vertices[i]!.Value, relaxed.Vertices[i]!.Value) > .5f);
+        var projected = plan.Project(relaxed);
+        Assert.Equal(80, projected.Columns);
+        Assert.Equal(5, projected.Rows);
+        Assert.InRange(projected.Quads.Length, 200, 320);
+        for (int i = 0; i < 40; i++)
+        {
+            if (i % 20 is 0 or 3 or 6 or 9 or 11 or 14 or 17) Assert.Equal(start.Vertices[i], relaxed.Vertices[i]);
+            Assert.Equal(relaxed.Vertices[i], projected.Vertices[i / 20 * 4 * 80 + i % 20 * 4]);
+        }
+        Assert.Contains(projected.Quads, q => q.A % 80 == 79 && q.B % 80 == 0);
+        bool displacedAlongObliqueNormal = false;
+        for (int col = 0; col < 20; col++)
+        {
+            var sample = projected.Vertices[2 * 80 + col * 4 + 2];
+            if (!sample.HasValue) continue;
+            int next = (col + 1) % 20;
+            var seed = (relaxed.Vertices[col]!.Value + relaxed.Vertices[next]!.Value +
+                relaxed.Vertices[col + 20]!.Value + relaxed.Vertices[next + 20]!.Value) / 4;
+            if (new Vector2(seed.X - sample.Value.X, seed.Y - sample.Value.Y).Length() < .25f) continue;
+            if (points.Any(p => Vector3.Distance(p, sample.Value) < 3)) displacedAlongObliqueNormal = true;
+        }
+        Assert.True(displacedAlongObliqueNormal);
     }
 
     private static void RenderControls(FaceGeometryPlan plan, RawDepthShot shot, string file)
@@ -455,25 +500,13 @@ public class GeometryPlannerTest
         var plan = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [shot]);
         Assert.Equal(4, plan.TempleLandmarks.Length);
         Assert.Equal(8, plan.VerticalLandmarks.Length);
-        var rims = plan.Mask.Where(w => w.Boundary).ToArray();
-        Assert.Equal(2, rims.Length);
-        foreach (var rim in rims) Assert.Equal(rim.Vertices[0], rim.Vertices[^1]);
-        Assert.Equal(plan.NoseAnchors!.Value.Upper, rims[0].Vertices[0].Position);
-        Assert.Equal(plan.NoseAnchors.Value.Lower, rims[1].Vertices[0].Position);
-        var vertices = plan.Mask.SelectMany(w => w.Vertices).ToArray();
-        Assert.All(plan.TempleLandmarks.Concat(plan.VerticalLandmarks), landmark =>
-            Assert.Contains(vertices, p => p.Position == landmark));
-        var forehead = vertices.Where(v => v.Supported && v.Position.Y > 26 && Math.Abs(v.Position.X) < 30).ToArray();
-        Assert.NotEmpty(forehead);
-        Assert.All(forehead, v => Assert.InRange(Math.Abs(v.Position.Z - (13 - v.Position.X * v.Position.X / 500)), 0, .3f));
-        // Simulate poor capture confidence across one entire temple. Landmarks still
-        // exist in the raw measurements, but the fitting pass must flag that region.
+        var vertices = plan.Controls.Vertices;
+        Assert.Equal(plan.ClosestToEyes, vertices[0]);
+        Assert.Equal(plan.Tip, vertices[20]);
+        Assert.All(plan.TempleLandmarks.Concat(plan.VerticalLandmarks), landmark => Assert.Contains(landmark, vertices));
         var masked = new RawDepthShot(points, shot.Normals, Left, Right, shot.Camera, default,
             points.Select(p => p.X < -40 ? (byte)0 : byte.MaxValue).ToArray());
         var partial = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity], shots: [masked]);
-        var missing = partial.Mask.SelectMany(w => w.Vertices).Where(v => v.Position.X < -49).ToArray();
-        Assert.NotEmpty(missing);
-        Assert.All(missing, v => Assert.False(v.Supported));
         var leftControls = plan.AddedControls.Where(p => p.X < -49).ToArray();
         Assert.NotEmpty(leftControls);
         Assert.All(leftControls, expected => Assert.Contains(partial.AddedControls,
@@ -513,14 +546,15 @@ public class GeometryPlannerTest
             }
         }
         var front = doc.ToSVG();
-        Assert.Contains("mm right", front);
-        Assert.Contains("#71DFDE", front);
+        Assert.Contains("Control mesh", front);
+        Assert.DoesNotContain("#71DFDE", front);
+        Assert.DoesNotContain("#FFA8EE", front);
         Assert.Contains("#C073FF", front);
         Assert.DoesNotContain("#FFDC48", front);
         Assert.DoesNotContain("#FF39D8", front);
         Assert.DoesNotContain("Show mask wireframe", front);
-        Assert.All(plan.AddedControls, p => Assert.Contains(vertices, v => v.Position == p));
-        Assert.Equal(20, plan.Mask.Count(w => !w.Boundary));
+        Assert.All(plan.AddedControls, p => Assert.Contains(p, vertices));
+        Assert.True(cloud.Frame.Width >= 1.6f * cloud.Frame.Height);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerFront.png"))) doc.WritePng(png);
         void Touch(TouchPhase phase, Point p)
         {
@@ -534,8 +568,36 @@ public class GeometryPlannerTest
         Assert.NotEqual(front, doc.ToSVG());
         using var profile = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerTurn.png"));
         doc.WritePng(profile);
+        void Tap(string id, float part = .5f)
+        {
+            View? Find(View parent)
+            {
+                if (parent.Id == id) return parent;
+                for (int i = 0; i < parent.Count; i++)
+                    if (Find(parent[i]) is { } match) return match;
+                return null;
+            }
+            var control = Find(page);
+            Assert.NotNull(control);
+            var position = control.LocalToGlobal(new(control.Frame.Left + control.Frame.Width * part, control.Frame.Center.Y));
+            Touch(TouchPhase.Start, position); Touch(TouchPhase.End, position);
+        }
+        Tap("Geometry.Next");
+        var atZero = doc.ToSVG();
+        Assert.Contains("Topology refinement", atZero);
+        Tap("Geometry.Relaxation", .9f);
+        var adjusted = doc.ToSVG();
+        Assert.NotEqual(atZero, adjusted);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerRefinement.png"))) doc.WritePng(png);
+        Tap("Geometry.Next");
+        var final = doc.ToSVG();
+        Assert.Contains("Projected surface", final);
+        Assert.DoesNotContain("#C073FF", final);
+        Assert.DoesNotContain("<image", final);
+        Assert.DoesNotContain("Purple point relaxation", final);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerProjected.png"))) doc.WritePng(png);
         page.Show(partial);
-        Assert.Contains("#899AAE", doc.ToSVG());
+        Assert.Contains("#6CE1D0", doc.ToSVG());
         using var gap = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerGap.png"));
         doc.WritePng(gap);
     }

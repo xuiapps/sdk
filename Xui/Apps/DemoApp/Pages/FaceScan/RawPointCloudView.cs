@@ -32,9 +32,16 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         FaceGeometryPlan.Build(clouds[reference].LeftEye, clouds[reference].RightEye,
             smoothed ?? clouds.Select(c => c.Points).ToArray(), transforms, token, clouds);
 
-    public void ShowPlan(FaceGeometryPlan geometry)
+    private FaceQuadMesh controlMesh = FaceQuadMesh.Empty;
+    private FaceQuadMesh? projectedMesh;
+    private bool surfaceOnly;
+
+    internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? projected, bool final)
     {
         plan = geometry;
+        controlMesh = controls;
+        projectedMesh = projected;
+        surfaceOnly = final;
         InvalidateRender();
     }
 
@@ -129,7 +136,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
-        if (w != width || h != height)
+        if (surfaceOnly && plan is { } finalPlan)
+        {
+            width = w; height = h;
+            ctx.SetFill(new Color(0x14232DFF)); ctx.FillRect(Frame);
+            DrawPlan(ctx, finalPlan);
+            return;
+        }
+        if (w != width || h != height || depths.Length != w * h)
         {
             (width, height) = (w, h);
             pixels = new byte[checked(w * h * 4)];
@@ -190,91 +204,64 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     {
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
             Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
-        Point Project(Vector3 local)
+        Vector3 Camera(Vector3 p) => Vector3.Transform(geometry.ToHead(p) - center, rotation);
+        Point Project(Vector3 p)
         {
-            var p = Vector3.Transform(geometry.ToHead(local) - center, rotation);
             float scale = PixelsPerMm * reviewDistance / Math.Max(1, reviewDistance - p.Z);
             return new(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
         }
-        void Mark(Vector3 point, Color color, float r)
-        {
-            ctx.SetFill(color); ctx.BeginPath(); ctx.Arc(Project(point), r, 0, MathF.Tau); ctx.Fill();
-        }
         ctx.Save();
         ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
-        ctx.SetFill(new Color(0x14232D88));
-        ctx.FillRect(Frame);
-        float half = geometry.EyeSpan / 2;
-        var vertical = new Color(0x54C9FFFF);
-        var horizontal = new Color(0x55EBB0FF);
-        var ridge = new Color(0xFFAA43FF);
-        void Segments(EllipseContours.Segment[] segments, Color color, float thickness)
+        if (!surfaceOnly)
         {
-            if (segments.Length == 0) return;
-            ctx.BeginPath();
-            Vector3? last = null;
-            foreach (var segment in segments)
+            ctx.SetFill(new Color(0x14232D88));
+            ctx.FillRect(Frame);
+        }
+        var mesh = projectedMesh ?? controlMesh;
+        var positions = new Vector3[mesh.Vertices.Length];
+        for (int i = 0; i < positions.Length; i++)
+            if (mesh.Vertices[i] is { } p) positions[i] = Camera(p);
+        foreach (var q in mesh.Quads.OrderBy(q => positions[q.A].Z + positions[q.B].Z + positions[q.C].Z + positions[q.D].Z))
+        {
+            var a = positions[q.A]; var b = positions[q.B]; var c = positions[q.C]; var d = positions[q.D];
+            ctx.BeginPath(); ctx.MoveTo(Project(a)); ctx.LineTo(Project(b));
+            ctx.LineTo(Project(c)); ctx.LineTo(Project(d)); ctx.ClosePath();
+            if (projectedMesh is not null)
             {
-                if (segment.A != last) ctx.MoveTo(Project(segment.A));
-                ctx.LineTo(Project(segment.B));
-                last = segment.B;
+                var n = Vector3.Cross(c - a, d - b);
+                float light = n.LengthSquared() < 1e-8f ? 0 :
+                    Math.Abs(Vector3.Dot(Vector3.Normalize(n), new Vector3(-.32f, .43f, .84f)));
+                ctx.SetFill(new Color((byte)(29 + 55 * light), (byte)(93 + 108 * light),
+                    (byte)(105 + 109 * light), (byte)255));
+                ctx.Fill();
             }
-            ctx.SetStroke(color); ctx.LineWidth = thickness; ctx.Stroke();
+            ctx.SetStroke(projectedMesh is null ? new Color(0x6CE1D0FF) : new Color(0x184C56FF));
+            ctx.LineWidth = projectedMesh is null ? 1.6f : .65f;
+            ctx.Stroke();
         }
-        var levels = geometry.Contours.Levels;
-        for (int i = 0; i < levels.Length; i++)
-            if (RawDepthPoints.HorizontalRadiusMm * (i + 1) / levels.Length >= 25)
-                Segments(levels[i], new Color(0x71DFDEFF), 1.4f);
-        foreach (var wire in geometry.Mask)
+        if (!surfaceOnly)
         {
-            var vertices = wire.Vertices;
-            int i = 1;
-            while (i < vertices.Length)
+            for (int i = 0; i < controlMesh.Vertices.Length; i++)
             {
-                bool measured = vertices[i - 1].Supported && vertices[i].Supported;
-                ctx.BeginPath();
-                ctx.MoveTo(Project(vertices[i - 1].Position));
-                do { ctx.LineTo(Project(vertices[i++].Position)); }
-                while (i < vertices.Length && (vertices[i - 1].Supported && vertices[i].Supported) == measured);
-                if (!measured) ctx.SetLineDash([3, 3]);
-                ctx.SetStroke(measured ? new Color(wire.Boundary ? 0xE4ECFAFFu : 0xA9BCD3FFu) : new Color(0x899AAEFF));
-                ctx.LineWidth = wire.Boundary ? 2 : 1.5f;
-                ctx.Stroke();
-                if (!measured) ctx.SetLineDash([]);
+                if (controlMesh.Vertices[i] is not { } p) continue;
+                int col = i % controlMesh.Columns;
+                var color = col switch
+                {
+                    0 => new Color(0xFFAA43FF),
+                    6 or 14 => new Color(0x55EBB0FF),
+                    3 or 9 or 11 or 17 => new Color(0x54C9FFFF),
+                    _ => new Color(0xC073FFFF)
+                };
+                var at = Project(Camera(p));
+                ctx.SetFill(color); ctx.BeginPath();
+                ctx.Arc(at, FaceQuadMesh.IsPurple(col) ? 3.5f : 5, 0, MathF.Tau); ctx.Fill();
+                if (i >= controlMesh.Columns && col is 6 or 14)
+                {
+                    ctx.BeginPath(); ctx.Arc(at, 8, 0, MathF.Tau);
+                    ctx.SetStroke(color); ctx.LineWidth = 2; ctx.Stroke();
+                }
             }
         }
-        foreach (var point in geometry.TempleLandmarks)
-        {
-            Mark(point, horizontal, 5);
-            if (point == geometry.OuterTemples.Left || point == geometry.OuterTemples.Right)
-            {
-                ctx.BeginPath(); ctx.Arc(Project(point), 9, 0, MathF.Tau);
-                ctx.SetStroke(horizontal); ctx.LineWidth = 2; ctx.Stroke();
-            }
-        }
-        foreach (var point in geometry.VerticalLandmarks) Mark(point, vertical, 7);
-        if (geometry.Tip is { } tip) Mark(tip, ridge, 8);
-        if (geometry.ClosestToEyes is { } closest)
-        {
-            Mark(closest, ridge, 8);
-            ctx.BeginPath(); ctx.Arc(Project(closest), 4, 0, MathF.Tau);
-            ctx.SetStroke(new Color(0x14232DFF)); ctx.LineWidth = 2; ctx.Stroke();
-        }
-        if (geometry.NoseAnchors is { } anchors)
-        {
-            var anchorColor = new Color(0xFFA8EEFF);
-            Mark(anchors.Upper, new Color(0x14232DFF), 5);
-            Mark(anchors.Upper, anchorColor, 3.5f);
-            Mark(anchors.Lower, new Color(0x14232DFF), 5);
-            Mark(anchors.Lower, anchorColor, 3.5f);
-        }
-        foreach (var p in geometry.AddedControls)
-        {
-            Mark(p, new Color(0x261835FF), 4.5f);
-            Mark(p, new Color(0xC073FFFF), 3.5f);
-        }
-        Mark(new(-half, 0, 0), Colors.White, 2.5f);
-        Mark(new(half, 0, 0), Colors.White, 2.5f);
         ctx.Restore();
     }
 

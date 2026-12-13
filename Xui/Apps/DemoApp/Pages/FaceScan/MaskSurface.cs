@@ -156,59 +156,49 @@ internal sealed class MaskSurface
         return null;
     }
 
-    public MaskVertex Fit(Vector3 guide, bool nose)
+    // Intersect the bidirectional mesh normal with a small patch of oriented cloud samples.
+    // Use the nearest depth layer and retain raw observations at grazing angles.
+    public Vector3? ProjectNormal(Vector3 origin, Vector3 normal, float reach)
     {
-        float radius = nose ? 4 : 7;
-        const float reach = 25;
-        var neighbors = new List<(Vector3 Delta, Vector3 Normal, float Weight)>();
-        float closest = float.PositiveInfinity, nearestXY = float.PositiveInfinity;
-        Vector3 reference = default, referenceNormal = default;
-        for (int x = Bin(guide.X - radius); x <= Bin(guide.X + radius); x++)
-        for (int y = Bin(guide.Y - radius); y <= Bin(guide.Y + radius); y++)
-        for (int z = Bin(guide.Z - reach); z <= Bin(guide.Z + reach); z++)
+        if (normal.LengthSquared() < .5f) return null;
+        const float radius = 4;
+        var extent = Vector3.Abs(normal) * reach + new Vector3(radius);
+        var lo = origin - extent;
+        var hi = origin + extent;
+        var hits = new List<(float Depth, float Weight)>();
+        float nearest = float.PositiveInfinity, layer = 0;
+        for (int x = Bin(lo.X); x <= Bin(hi.X); x++)
+        for (int y = Bin(lo.Y); y <= Bin(hi.Y); y++)
+        for (int z = Bin(lo.Z); z <= Bin(hi.Z); z++)
         {
-            if (!cells.TryGetValue((x, y, z), out var s) || s.Normal.LengthSquared() < 1e-8f) continue;
-            var d = s.Position / s.Weight - guide;
-            float xy = d.X * d.X + d.Y * d.Y;
-            if (xy >= radius * radius || Math.Abs(d.Z) > reach) continue;
-            float kernel = 1 - xy / (radius * radius);
-            var n = Vector3.Normalize(s.Normal);
-            neighbors.Add((d, n, kernel * kernel * s.Weight / s.Count));
-            float score = xy + .12f * d.Z * d.Z;
-            if (score >= closest) continue;
-            closest = score;
-            reference = d;
-            referenceNormal = n;
+            if (!cells.TryGetValue((x, y, z), out var cell)) continue;
+            var p = cell.Count > 0 ? cell.Position / cell.Weight : cell.CloudPosition / cell.CloudCount;
+            var delta = p - origin;
+            float depth = Vector3.Dot(delta, normal);
+            float radial = (delta - normal * depth).LengthSquared();
+            if (radial >= radius * radius || Math.Abs(depth) > reach) continue;
+            if (cell.Normal.LengthSquared() > 1e-8f)
+            {
+                var n = Vector3.Normalize(cell.Normal);
+                float alignment = Vector3.Dot(n, normal);
+                if (Math.Abs(alignment) > .4f) depth = Vector3.Dot(delta, n) / alignment;
+            }
+            if (Math.Abs(depth) > reach) continue;
+            float kernel = 1 - radial / (radius * radius);
+            float confidence = cell.Count > 0 ? cell.Weight / cell.Count : .1f;
+            hits.Add((depth, kernel * kernel * confidence));
+            float score = depth * depth + radial;
+            if (score < nearest) { nearest = score; layer = depth; }
         }
-
-        // Fit dz = a*dx + b*dy + c. Restrict the fit to one local surface sheet.
-        float w = 0, xx = 0, xySum = 0, yy = 0, xz = 0, yz = 0;
-        var sum = Vector3.Zero;
-        foreach (var (d, n, weight) in neighbors)
+        float weight = 0, depthSum = 0;
+        int count = 0;
+        foreach (var hit in hits)
         {
-            if (Vector3.Dot(n, referenceNormal) < .55f ||
-                Math.Abs(Vector3.Dot(d - reference, referenceNormal)) > (nose ? 3 : 5)) continue;
-            w += weight;
-            sum += weight * d;
-            xx += weight * d.X * d.X;
-            xySum += weight * d.X * d.Y;
-            yy += weight * d.Y * d.Y;
-            xz += weight * d.X * d.Z;
-            yz += weight * d.Y * d.Z;
-            nearestXY = Math.Min(nearestXY, d.X * d.X + d.Y * d.Y);
+            if (Math.Abs(hit.Depth - layer) > 4) continue;
+            weight += hit.Weight;
+            depthSum += hit.Weight * hit.Depth;
+            count++;
         }
-        if (w < .6f || nearestXY > radius * radius / 4) return new(guide, false);
-        var mean = sum / w;
-        xx = xx / w - mean.X * mean.X;
-        xySum = xySum / w - mean.X * mean.Y;
-        yy = yy / w - mean.Y * mean.Y;
-        xz = xz / w - mean.X * mean.Z;
-        yz = yz / w - mean.Y * mean.Z;
-        float determinant = xx * yy - xySum * xySum;
-        if (determinant < .15f) return new(guide, false);
-        float a = (yy * xz - xySum * yz) / determinant;
-        float b = (xx * yz - xySum * xz) / determinant;
-        float shift = mean.Z - a * mean.X - b * mean.Y;
-        return Math.Abs(shift) <= reach ? new(guide with { Z = guide.Z + shift }, true) : new(guide, false);
+        return count >= 3 && weight > 0 ? origin + normal * (depthSum / weight) : null;
     }
 }

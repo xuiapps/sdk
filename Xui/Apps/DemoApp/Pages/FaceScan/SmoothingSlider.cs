@@ -7,16 +7,15 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class SmoothingSlider(Action<int> changed) : View
+public abstract class ScanSlider(int maximum, int initial, Action<int> changed) : View
 {
     private int pointer = -1;
-    public bool Estimated { get; set; }
-    public bool Updating { get; set; }
-    public float RmsShiftMm { get; set; }
+    protected abstract string Caption { get; }
+    protected abstract string Readout { get; }
 
     private Point startPosition;
     private bool dragging;
-    public NFloat Value { get; private set; } = CloudSmoothing.DefaultRadiusPixels;
+    public NFloat Value { get; private set; } = initial;
     private NFloat TrackWidth => NFloat.Max(1, Frame.Width - 24);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(140, 50);
@@ -42,7 +41,7 @@ public sealed class SmoothingSlider(Action<int> changed) : View
         if (e.Type is PointerEventType.Move or PointerEventType.Up)
         {
             var radius = NFloat.Round(NFloat.Clamp((e.State.Position.X - Frame.Left - 12) / TrackWidth, 0, 1)
-                * CloudSmoothing.MaxRadiusPixels);
+                * maximum);
             if (Value != radius)
             {
                 Value = radius;
@@ -63,19 +62,35 @@ public sealed class SmoothingSlider(Action<int> changed) : View
         ctx.FillRect(Frame);
         var y = Frame.Top + 35;
         var start = Frame.Left + 12;
-        var thumb = start + Value / CloudSmoothing.MaxRadiusPixels * TrackWidth;
+        var thumb = start + Value / maximum * TrackWidth;
         ctx.SetFont(new Font(13, "Inter"));
         ctx.SetFill(Blue);
         ctx.TextBaseline = TextBaseline.Middle;
         ctx.TextAlign = TextAlign.Left;
-        ctx.FillText(Estimated ? $"Smooth all · ≈{Value:F0} px" : $"Smooth all · {Value:F0} px", new(start, Frame.Top + 12));
+        ctx.FillText(Caption, new(start, Frame.Top + 12));
         ctx.TextAlign = TextAlign.Right;
         ctx.SetFill(Ink);
-        ctx.FillText(Updating ? "Applying…" : $"RMS shift {RmsShiftMm:F2} mm", new(Frame.Right - 12, Frame.Top + 12));
+        ctx.FillText(Readout, new(Frame.Right - 12, Frame.Top + 12));
         ctx.SetFill(Muted);
         ctx.FillRect(new Rect(start, y - 1, TrackWidth, 2));
         ctx.SetFill(Blue);
         ctx.FillRect(new Rect(start, y - 2, thumb - start, 4));
         ctx.BeginPath(); ctx.Arc(new(thumb, y), 7, 0, MathF.Tau); ctx.Fill();
     }
+}
+
+
+public sealed class SmoothingSlider(Action<int> changed) : ScanSlider(CloudSmoothing.MaxRadiusPixels, CloudSmoothing.DefaultRadiusPixels, changed)
+{
+    public bool Estimated { get; set; }
+    public bool Updating { get; set; }
+    public float RmsShiftMm { get; set; }
+    protected override string Caption => Estimated ? $"Smooth all · ≈{Value:F0} px" : $"Smooth all · {Value:F0} px";
+    protected override string Readout => Updating ? "Applying…" : $"RMS shift {RmsShiftMm:F2} mm";
+}
+
+internal sealed class RefinementSlider(Action<int> changed) : ScanSlider(100, 0, changed)
+{
+    protected override string Caption => "Purple point relaxation";
+    protected override string Readout => $"{Value:F0}%";
 }
