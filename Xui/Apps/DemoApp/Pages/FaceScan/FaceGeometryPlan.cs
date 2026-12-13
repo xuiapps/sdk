@@ -95,7 +95,7 @@ public sealed class FaceGeometryPlan
             .OfType<Vector3>().ToArray();
         plan.VerticalLandmarks = [.. VerticalPoints(plan.LeftSection), .. VerticalPoints(plan.RightSection)];
         plan.Trace(nose);
-        var controlSurface = new ControlSurface();
+        var controlSurface = new ControlSurface(surface);
         plan.Contours = EllipseContours.Build(plan, surface, leftTemple, rightTemple, controlSurface, token);
         plan.Mask = MaskWire.Build(plan, leftTemple, rightTemple, surface, controlSurface, token, out var controls);
         plan.AddedControls = controls;

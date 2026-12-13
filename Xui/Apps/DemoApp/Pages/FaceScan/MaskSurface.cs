@@ -80,53 +80,78 @@ internal sealed class MaskSurface
         return runs.ToArray();
     }
 
-    // The lateral nose rays can pass between samples on a steep or sparsely seen wall.
-    // Each occupied voxel votes once, including observed points with poor normal weights.
-    public Vector3? NoseFlank(Vector3 origin, int side, float reach)
+    public Vector3? AverageNearRay(Vector3 origin, Vector3 direction, float reach = float.PositiveInfinity)
     {
-        const float radius = 5, neighborDistance = 4;
-        var candidates = new List<(Vector3 Point, float Weight)>();
-        float endX = origin.X + side * reach;
-        for (int x = Bin(Math.Min(origin.X, endX)); x <= Bin(Math.Max(origin.X, endX)); x++)
-        for (int y = Bin(origin.Y - radius); y <= Bin(origin.Y + radius); y++)
-        for (int z = Bin(origin.Z - radius); z <= Bin(origin.Z + radius); z++)
+        return AverageNearby(p =>
         {
-            if (!cells.TryGetValue((x, y, z), out var cell)) continue;
-            var p = cell.CloudPosition / cell.CloudCount;
-            var d = p - origin;
-            float along = side * d.X;
-            float radialSquared = d.Y * d.Y + d.Z * d.Z;
-            if (along <= 0 || along > reach || radialSquared >= radius * radius) continue;
-            float kernel = 1 - radialSquared / (radius * radius);
-            candidates.Add((p, kernel * kernel));
-        }
+            var delta = p - origin;
+            float along = Vector3.Dot(delta, direction);
+            if (along <= 0 || along > reach) return (float.PositiveInfinity, along);
+            return ((delta - along * direction).LengthSquared(), along);
+        });
+    }
 
-        // Visit connected groups in ray order so a second surface farther out
-        // cannot pull the first supported nose wall towards the cheek.
-        candidates.Sort((a, b) => side * a.Point.X.CompareTo(b.Point.X));
-        var visited = new bool[candidates.Count];
-        var group = new List<int>();
-        for (int i = 0; i < candidates.Count; i++)
+    // One vote per occupied 2 mm voxel, independent of capture weight and shot count.
+    // Rank chooses the surface branch; error sets the bandwidth and averaging weight.
+    public Vector3? AverageNearby(Func<Vector3, (float ErrorSquared, float Rank)> locate)
+    {
+        const float maxRadius = 12;
+        var candidates = new List<(Vector3 Point, float ErrorSquared, float Rank)>();
+        foreach (var cell in cells.Values)
         {
-            if (visited[i]) continue;
-            group.Clear();
-            group.Add(i);
-            visited[i] = true;
-            Vector3 sum = default;
-            float total = 0;
-            for (int j = 0; j < group.Count; j++)
+            var p = cell.CloudPosition / cell.CloudCount;
+            var (error, rank) = locate(p);
+            if (error < maxRadius * maxRadius) candidates.Add((p, error, rank));
+        }
+        candidates.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) :
+            a.ErrorSquared.CompareTo(b.ErrorSquared));
+
+        var group = new List<int>();
+        var visited = new bool[candidates.Count];
+        foreach (float radius in (ReadOnlySpan<float>)[5, 8, maxRadius])
+        {
+            float radiusSquared = radius * radius;
+            float link = radius == 5 ? 4 : radius / 2;
+            Array.Clear(visited);
+            for (int i = 0; i < candidates.Count; i++)
             {
-                var (p, weight) = candidates[group[j]];
-                sum += p * weight;
-                total += weight;
-                for (int k = i + 1; k < candidates.Count; k++)
+                if (visited[i] || candidates[i].ErrorSquared >= radiusSquared) continue;
+                group.Clear();
+                group.Add(i);
+                visited[i] = true;
+                for (int j = 0; j < group.Count; j++)
                 {
-                    if (visited[k] || Vector3.DistanceSquared(p, candidates[k].Point) > neighborDistance * neighborDistance) continue;
-                    visited[k] = true;
-                    group.Add(k);
+                    var p = candidates[group[j]].Point;
+                    for (int k = i + 1; k < candidates.Count; k++)
+                    {
+                        if (visited[k] || candidates[k].ErrorSquared >= radiusSquared ||
+                            Vector3.DistanceSquared(p, candidates[k].Point) > link * link) continue;
+                        visited[k] = true;
+                        group.Add(k);
+                    }
+                }
+                if (group.Count < 3) continue;
+
+                // Preserve the original narrow nose-wall centroid. For wider searches,
+                // average a compact patch so long connected sheets cannot pull it away.
+                foreach (int seed in group)
+                {
+                    Vector3 sum = default;
+                    float total = 0;
+                    int count = 0;
+                    foreach (int index in group)
+                    {
+                        var sample = candidates[index];
+                        if (radius > 5 && Vector3.DistanceSquared(candidates[seed].Point, sample.Point) > 49) continue;
+                        float kernel = 1 - sample.ErrorSquared / radiusSquared;
+                        float weight = kernel * kernel;
+                        sum += sample.Point * weight;
+                        total += weight;
+                        count++;
+                    }
+                    if (count >= 3) return sum / total;
                 }
             }
-            if (group.Count >= 3) return sum / total;
         }
         return null;
     }

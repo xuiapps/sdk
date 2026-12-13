@@ -305,26 +305,30 @@ public class GeometryPlannerTest
         return points.ToArray();
     }
 
-    [Fact]
-    public void NoseFlankAveragesNearbyCloudThroughAMissingTrianglePatch()
+    [Theory]
+    [InlineData(0f, 5f)]
+    [InlineData(7.5f, 12f)]
+    public void NoseFlankAveragesNearbyCloudThroughAMissingTrianglePatch(float offset, float radius)
     {
         var points = CurvedNose();
         var reference = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
-        var anchors = reference.NoseAnchors!.Value;
-        var lower = anchors.Lower with { X = 0 };
-        var axis = lower - (anchors.Upper with { X = 0 });
-        var inward = Vector3.Normalize(new Vector3(0, -axis.Z, axis.Y));
-        var blue = reference.VerticalLandmarks.Where(p => p.Y == -40).ToArray();
-        var midpoint = ((blue[0] + blue[1]) / 2) with { X = 0 };
-        var origin = lower + inward * (Vector3.Distance(lower, midpoint) / 3);
+        static Vector3 FlankOrigin(FaceGeometryPlan geometry)
+        {
+            var anchors = geometry.NoseAnchors!.Value;
+            var lower = anchors.Lower with { X = 0 };
+            var axis = lower - (anchors.Upper with { X = 0 });
+            var inward = Vector3.Normalize(new Vector3(0, -axis.Z, axis.Y));
+            var blue = geometry.VerticalLandmarks.Where(p => p.Y == -40).ToArray();
+            var midpoint = ((blue[0] + blue[1]) / 2) with { X = 0 };
+            return lower + inward * (Vector3.Distance(lower, midpoint) / 3);
+        }
+        var origin = FlankOrigin(reference);
         var sparse = points.Where(p => p.X <= 0 || p.X > 26 ||
-            Math.Abs(p.Y - origin.Y) > 6 || Math.Abs(p.Z - origin.Z) > 6).ToList();
+            Math.Abs(p.Y - origin.Y) > radius + 1 || Math.Abs(p.Z - origin.Z) > radius + 1).ToList();
         // A singleton by the center, then a cluster offset from the ray, then a second wall.
         sparse.Add(origin + new Vector3(1, 0, 0));
-        sparse.AddRange(new[] { 19f, 21f, 23f }.Select(x => origin + new Vector3(x, 0, 0)));
-        var blob = new[] { new Vector3(8.5f, 1, 0), new(10.5f, 2, 0), new(12.5f, 3, 0) };
-        var weights = blob.Select(d => MathF.Pow(1 - d.Y * d.Y / 25, 2)).ToArray();
-        var centroid = origin + (blob[0] * weights[0] + blob[1] * weights[1] + blob[2] * weights[2]) / weights.Sum();
+        sparse.AddRange(new[] { 19f, 21f, 23f }.Select(x => origin + new Vector3(x, offset + 1, 0)));
+        var blob = new[] { new Vector3(8.5f, offset + 1, 0), new(10.5f, offset + 2, 0), new(12.5f, offset + 3, 0) };
         sparse.AddRange(blob.Select(d => origin + d));
         // Repeated samples in one voxel must not dominate the average.
         sparse.AddRange(Enumerable.Repeat(origin + blob[2], 15));
@@ -332,10 +336,35 @@ public class GeometryPlannerTest
         var shot = new RawDepthShot(data, Enumerable.Repeat(Vector3.UnitZ, data.Length).ToArray(),
             Left, Right, new(0, 0, 250), default, data.Select(p => p.X > 0 && p.X < 26 ? (byte)0 : byte.MaxValue).ToArray());
         var plan = FaceGeometryPlan.Build(Left, Right, [data], [Matrix4x4.Identity], shots: [shot]);
+        var sampledOrigin = FlankOrigin(plan);
+        var weights = blob.Select(d => new Vector2(origin.Y + d.Y - sampledOrigin.Y, origin.Z + d.Z - sampledOrigin.Z))
+            .Select(d => MathF.Pow(1 - d.LengthSquared() / (radius * radius), 2)).ToArray();
+        var centroid = origin + (blob[0] * weights[0] + blob[1] * weights[1] + blob[2] * weights[2]) / weights.Sum();
         var flank = plan.Mask.Where(w => !w.Boundary).ElementAt(1).Vertices[^1].Position;
         Assert.Contains(flank, plan.AddedControls);
         Assert.InRange(Vector3.Distance(centroid, flank), 0, .01f);
-        RenderControls(plan, shot, "GeometryPlannerSparseNose.png");
+        if (offset == 0) RenderControls(plan, shot, "GeometryPlannerSparseNose.png");
+    }
+
+    [Fact]
+    public void MissingTempleThirdUsesNearbyZeroWeightSamples()
+    {
+        var points = CurvedNose();
+        var complete = FaceGeometryPlan.Build(Left, Right, [points], [Matrix4x4.Identity]);
+        static Vector3 TempleThird(FaceGeometryPlan p) =>
+            p.Mask.Where(w => !w.Boundary).ElementAt(7).Vertices[^1].Position;
+        var target = TempleThird(complete);
+        Assert.Contains(target, complete.AddedControls);
+        float DistanceXY(Vector3 p) => new Vector2(p.X - target.X, p.Y - target.Y).Length();
+        var sparse = points.Where(p => DistanceXY(p) >= 7).ToArray();
+        var shot = new RawDepthShot(sparse, Enumerable.Repeat(Vector3.UnitZ, sparse.Length).ToArray(),
+            Left, Right, new(0, 0, 250), default, sparse.Select(p => DistanceXY(p) < 20 ? (byte)0 : byte.MaxValue).ToArray());
+        var plan = FaceGeometryPlan.Build(Left, Right, [sparse], [Matrix4x4.Identity], shots: [shot]);
+        var recovered = TempleThird(plan);
+        Assert.Contains(recovered, plan.AddedControls);
+        Assert.InRange(Vector3.Distance(recovered, target), .5f, 14f);
+        Assert.Contains(sparse, p => Vector3.Distance(p, recovered) < 3 && DistanceXY(p) < 20);
+        RenderControls(plan, shot, "GeometryPlannerAveragedTemple.png");
     }
 
     [Fact]

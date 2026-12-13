@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 /// <summary>Control-point intersections on the same supported triangles as the ellipse contours.</summary>
-internal sealed class ControlSurface
+internal sealed class ControlSurface(MaskSurface? cloud = null)
 {
     private readonly List<(Vector3 A, Vector3 B, Vector3 C)> triangles = [];
     public ControlSurface? LowConfidence { get; set; }
@@ -30,7 +30,7 @@ internal sealed class ControlSurface
             hit = origin + direction * distance;
             limit = distance;
         }
-        return hit ?? LowConfidence?.Ray(origin, direction, limit);
+        return hit ?? LowConfidence?.Ray(origin, direction, limit) ?? cloud?.AverageNearRay(origin, direction, limit);
     }
 
     public Vector3? Third(FaceGeometryPlan plan, Vector3 green, Vector3 blue, float t, float radiusFraction,
@@ -91,6 +91,20 @@ internal sealed class ControlSurface
                 if (u < -.5f || v < -.5f || u + v > 1.5f) break;
             }
         }
-        return result ?? LowConfidence?.Third(plan, green, blue, t, radiusFraction, rim);
+        var exact = result ?? LowConfidence?.Third(plan, green, blue, t, radiusFraction, rim);
+        if (exact.HasValue || cloud is null) return exact;
+        // Guide the wider search even when the traced arc itself has a gap. Put the
+        // green-to-blue chord point on the requested shell in eye coordinates.
+        var chord = Vector3.Lerp(green, blue, t);
+        var shellGuide = chord * (target / Radius(chord));
+        return cloud.AverageNearby(p =>
+        {
+            if (p.X * green.X <= 0 || p.Y * blue.Y < 0) return (float.PositiveInfinity, 0f);
+            float dg = Vector3.Distance(p, green), db = Vector3.Distance(p, blue);
+            if (Math.Abs(dg / (dg + db) - t) > 1f / 6) return (float.PositiveInfinity, 0f);
+            float guideDistance = Vector3.DistanceSquared(p, shellGuide);
+            float error = Fields(p).LengthSquared();
+            return (Math.Max(error, guideDistance / 2.25f), error + guideDistance / 4);
+        });
     }
 }
