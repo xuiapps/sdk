@@ -18,82 +18,82 @@
       <path d="M 0 0 H 214 V 800 H 0 Z " clip-rule="nonzero" />
     </clipPath>
     <clipPath id="clip4">
-      <path d="M 0 1307.9 H 257.67 V 1335.9 H 0 Z " clip-rule="nonzero" />
-    </clipPath>
-    <clipPath id="clip5">
       <path d="M 0 1337.9 H 257.67 V 1365.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip6">
+    <clipPath id="clip5">
       <path d="M 0 1367.9 H 257.67 V 1395.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip7">
+    <clipPath id="clip6">
       <path d="M 0 1397.9 H 257.67 V 1425.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip8">
+    <clipPath id="clip7">
       <path d="M 0 1427.9 H 257.67 V 1455.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip9">
+    <clipPath id="clip8">
       <path d="M 0 1457.9 H 257.67 V 1485.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip10">
+    <clipPath id="clip9">
       <path d="M 0 1487.9 H 257.67 V 1515.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip11">
+    <clipPath id="clip10">
       <path d="M 0 1517.9 H 257.67 V 1545.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip12">
+    <clipPath id="clip11">
       <path d="M 0 1547.9 H 257.67 V 1575.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip13">
+    <clipPath id="clip12">
       <path d="M 0 1577.9 H 257.67 V 1605.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip14">
+    <clipPath id="clip13">
       <path d="M 0 1607.9 H 257.67 V 1635.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip15">
+    <clipPath id="clip14">
       <path d="M 0 1637.9 H 257.67 V 1665.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip16">
+    <clipPath id="clip15">
       <path d="M 0 1667.9 H 257.67 V 1695.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip17">
+    <clipPath id="clip16">
       <path d="M 0 1697.9 H 257.67 V 1725.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip18">
+    <clipPath id="clip17">
       <path d="M 0 1727.9 H 257.67 V 1755.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip19">
+    <clipPath id="clip18">
       <path d="M 0 1757.9 H 257.67 V 1785.9 H 0 Z " clip-rule="nonzero" />
     </clipPath>
+    <clipPath id="clip19">
+      <path d="M 0 1787.9 H 257.67 V 1815.9 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
     <clipPath id="clip20">
-      <path d="M 10 1800.9 H 247.67 V 1813 H 10 Z " clip-rule="nonzero" />
+      <path d="M 10 1830.9 H 247.67 V 1843 H 10 Z " clip-rule="nonzero" />
     </clipPath>
     <clipPath id="clip21">
-      <path d="M 0 1820 H 257.67 V 1848 H 0 Z " clip-rule="nonzero" />
-    </clipPath>
-    <clipPath id="clip22">
       <path d="M 0 1850 H 257.67 V 1878 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip23">
+    <clipPath id="clip22">
       <path d="M 0 1880 H 257.67 V 1908 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip24">
+    <clipPath id="clip23">
       <path d="M 0 1910 H 257.67 V 1938 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip25">
+    <clipPath id="clip24">
       <path d="M 0 1940 H 257.67 V 1968 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip26">
+    <clipPath id="clip25">
       <path d="M 0 1970 H 257.67 V 1998 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip27">
+    <clipPath id="clip26">
       <path d="M 0 2000 H 257.67 V 2028 H 0 Z " clip-rule="nonzero" />
     </clipPath>
-    <clipPath id="clip28">
+    <clipPath id="clip27">
       <path d="M 0 2030 H 257.67 V 2058 H 0 Z " clip-rule="nonzero" />
     </clipPath>
+    <clipPath id="clip28">
+      <path d="M 0 2060 H 257.67 V 2088 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
     <clipPath id="clip29">
-      <path d="M 0 2083 H 257.67 V 2111 H 0 Z " clip-rule="nonzero" />
+      <path d="M 0 2113 H 257.67 V 2141 H 0 Z " clip-rule="nonzero" />
     </clipPath>
     <clipPath id="clip30">
       <path d="M 0 32 C 0 4.16, 4.16 0, 32 0 C 59.84 0, 64 4.16, 64 32 C 64 59.84, 59.84 64, 32 64 C 4.16 64, 0 59.84, 0 32 Z " clip-rule="nonzero" />
@@ -168,25 +168,9 @@
   </g>
   <g transform="translate(10,60)">
     <g clip-path="url(#clip3)">
-      <g transform="translate(-0,-1327)">
+      <g transform="translate(-0,-1357)">
         <g clip-path="url(#clip4)">
-          <text x="38" y="1321.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Pointer and keyboard toggle</text>
-          <g transform="translate(10,1311.9)">
-            <g transform="scale(0.63,0.63)">
-              <g>
-                <g transform="translate(2,2)">
-                  <g transform="scale(1.4,1.4)">
-                    <path d="M 3.5 2 H 16.5 A 1.5 1.5 0 0 1 18 3.5 V 16.5 A 1.5 1.5 0 0 1 16.5 18 H 3.5 A 1.5 1.5 0 0 1 2 16.5 V 3.5 A 1.5 1.5 0 0 1 3.5 2 Z " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M 2 7 L 18 7 " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M 8 7 L 8 18 " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                  </g>
-                </g>
-              </g>
-            </g>
-          </g>
-        </g>
-        <g clip-path="url(#clip5)">
-          <text x="38" y="1351.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Transformed card</text>
+          <text x="38" y="1351.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Pointer and keyboard toggle</text>
           <g transform="translate(10,1341.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -201,8 +185,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip6)">
-          <text x="38" y="1381.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Shapes and paths</text>
+        <g clip-path="url(#clip5)">
+          <text x="38" y="1381.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Transformed card</text>
           <g transform="translate(10,1371.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -217,8 +201,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip7)">
-          <text x="38" y="1411.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Gradients and opacity</text>
+        <g clip-path="url(#clip6)">
+          <text x="38" y="1411.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Shapes and paths</text>
           <g transform="translate(10,1401.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -233,8 +217,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip8)">
-          <text x="38" y="1441.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Canvas transforms</text>
+        <g clip-path="url(#clip7)">
+          <text x="38" y="1441.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Gradients and opacity</text>
           <g transform="translate(10,1431.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -249,8 +233,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip9)">
-          <text x="38" y="1471.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Text metrics</text>
+        <g clip-path="url(#clip8)">
+          <text x="38" y="1471.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Canvas transforms</text>
           <g transform="translate(10,1461.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -265,8 +249,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip10)">
-          <text x="38" y="1501.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Interactive drawing surface</text>
+        <g clip-path="url(#clip9)">
+          <text x="38" y="1501.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Text metrics</text>
           <g transform="translate(10,1491.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -281,8 +265,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip11)">
-          <text x="38" y="1531.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Finite animation</text>
+        <g clip-path="url(#clip10)">
+          <text x="38" y="1531.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Interactive drawing surface</text>
           <g transform="translate(10,1521.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -297,8 +281,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip12)">
-          <text x="38" y="1561.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Your first GPU triangle</text>
+        <g clip-path="url(#clip11)">
+          <text x="38" y="1561.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Finite animation</text>
           <g transform="translate(10,1551.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -313,8 +297,8 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip13)">
-          <text x="38" y="1591.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Framework Guide</text>
+        <g clip-path="url(#clip12)">
+          <text x="38" y="1591.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Your first GPU triangle</text>
           <g transform="translate(10,1581.9)">
             <g transform="scale(0.63,0.63)">
               <g>
@@ -329,9 +313,25 @@
             </g>
           </g>
         </g>
-        <g clip-path="url(#clip14)">
-          <text x="38" y="1621.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Text Layout</text>
+        <g clip-path="url(#clip13)">
+          <text x="38" y="1621.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Framework Guide</text>
           <g transform="translate(10,1611.9)">
+            <g transform="scale(0.63,0.63)">
+              <g>
+                <g transform="translate(2,2)">
+                  <g transform="scale(1.4,1.4)">
+                    <path d="M 3.5 2 H 16.5 A 1.5 1.5 0 0 1 18 3.5 V 16.5 A 1.5 1.5 0 0 1 16.5 18 H 3.5 A 1.5 1.5 0 0 1 2 16.5 V 3.5 A 1.5 1.5 0 0 1 3.5 2 Z " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M 2 7 L 18 7 " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M 8 7 L 8 18 " fill="none" stroke="#8A05FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+        <g clip-path="url(#clip14)">
+          <text x="38" y="1651.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Text Layout</text>
+          <g transform="translate(10,1641.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -346,8 +346,8 @@
           </g>
         </g>
         <g clip-path="url(#clip15)">
-          <text x="38" y="1651.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Nested Stacks</text>
-          <g transform="translate(10,1641.9)">
+          <text x="38" y="1681.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Nested Stacks</text>
+          <g transform="translate(10,1671.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -362,9 +362,9 @@
           </g>
         </g>
         <g clip-path="url(#clip16)">
-          <path d="M 8 1667.9 H 249.67 A 8 8 0 0 1 257.67 1675.9 V 1687.9 A 8 8 0 0 1 249.67 1695.9 H 8 A 8 8 0 0 1 0 1687.9 V 1675.9 A 8 8 0 0 1 8 1667.9 Z " fill="#8A05FF" fill-rule="nonzero" fill-opacity="0.13" />
-          <text x="38" y="1681.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Alignment</text>
-          <g transform="translate(10,1671.9)">
+          <path d="M 8 1697.9 H 249.67 A 8 8 0 0 1 257.67 1705.9 V 1717.9 A 8 8 0 0 1 249.67 1725.9 H 8 A 8 8 0 0 1 0 1717.9 V 1705.9 A 8 8 0 0 1 8 1697.9 Z " fill="#8A05FF" fill-rule="nonzero" fill-opacity="0.13" />
+          <text x="38" y="1711.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Alignment</text>
+          <g transform="translate(10,1701.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -379,8 +379,8 @@
           </g>
         </g>
         <g clip-path="url(#clip17)">
-          <text x="38" y="1711.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Layers &amp; Overlays</text>
-          <g transform="translate(10,1701.9)">
+          <text x="38" y="1741.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Layers &amp; Overlays</text>
+          <g transform="translate(10,1731.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -395,8 +395,8 @@
           </g>
         </g>
         <g clip-path="url(#clip18)">
-          <text x="38" y="1741.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Gift box builder</text>
-          <g transform="translate(10,1731.9)">
+          <text x="38" y="1771.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Gift box builder</text>
+          <g transform="translate(10,1761.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -412,8 +412,8 @@
           </g>
         </g>
         <g clip-path="url(#clip19)">
-          <text x="38" y="1771.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Editable parts list</text>
-          <g transform="translate(10,1761.9)">
+          <text x="38" y="1801.9" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Editable parts list</text>
+          <g transform="translate(10,1791.9)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -428,11 +428,11 @@
           </g>
         </g>
         <g clip-path="url(#clip20)">
-          <text x="10" y="1800.9" fill="#777181" text-anchor="start" dominant-baseline="text-before-edge" font-size="10" font-family="Inter" font-weight="500" xml:space="preserve">TESTING</text>
+          <text x="10" y="1830.9" fill="#777181" text-anchor="start" dominant-baseline="text-before-edge" font-size="10" font-family="Inter" font-weight="500" xml:space="preserve">TESTING</text>
         </g>
         <g clip-path="url(#clip21)">
-          <text x="38" y="1834" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Scroll Rows</text>
-          <g transform="translate(10,1824)">
+          <text x="38" y="1864" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Scroll Rows</text>
+          <g transform="translate(10,1854)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -447,8 +447,8 @@
           </g>
         </g>
         <g clip-path="url(#clip22)">
-          <text x="38" y="1864" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Hover Cards</text>
-          <g transform="translate(10,1854)">
+          <text x="38" y="1894" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Hover Cards</text>
+          <g transform="translate(10,1884)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -463,8 +463,8 @@
           </g>
         </g>
         <g clip-path="url(#clip23)">
-          <text x="38" y="1894" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Load</text>
-          <g transform="translate(10,1884)">
+          <text x="38" y="1924" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Canvas Load</text>
+          <g transform="translate(10,1914)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -479,8 +479,8 @@
           </g>
         </g>
         <g clip-path="url(#clip24)">
-          <text x="38" y="1924" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Clock</text>
-          <g transform="translate(10,1914)">
+          <text x="38" y="1954" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Clock</text>
+          <g transform="translate(10,1944)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -495,8 +495,8 @@
           </g>
         </g>
         <g clip-path="url(#clip25)">
-          <text x="38" y="1954" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Haptics</text>
-          <g transform="translate(10,1944)">
+          <text x="38" y="1984" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Haptics</text>
+          <g transform="translate(10,1974)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -517,8 +517,8 @@
           </g>
         </g>
         <g clip-path="url(#clip26)">
-          <text x="38" y="1984" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Live Vibration</text>
-          <g transform="translate(10,1974)">
+          <text x="38" y="2014" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Live Vibration</text>
+          <g transform="translate(10,2004)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -533,8 +533,8 @@
           </g>
         </g>
         <g clip-path="url(#clip27)">
-          <text x="38" y="2014" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Record &amp; Repeat</text>
-          <g transform="translate(10,2004)">
+          <text x="38" y="2044" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Record &amp; Repeat</text>
+          <g transform="translate(10,2034)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -549,8 +549,8 @@
           </g>
         </g>
         <g clip-path="url(#clip28)">
-          <text x="38" y="2044" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Device Information</text>
-          <g transform="translate(10,2034)">
+          <text x="38" y="2074" fill="#282333" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Device Information</text>
+          <g transform="translate(10,2064)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -565,8 +565,8 @@
           </g>
         </g>
         <g clip-path="url(#clip29)">
-          <text x="38" y="2097" fill="#777181" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Settings</text>
-          <g transform="translate(10,2087)">
+          <text x="38" y="2127" fill="#777181" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Settings</text>
+          <g transform="translate(10,2117)">
             <g transform="scale(0.63,0.63)">
               <g>
                 <g transform="translate(2,2)">
@@ -588,7 +588,7 @@
           </g>
         </g>
       </g>
-      <path d="M 210.5 498.12 H 210.5 A 1.5 1.5 0 0 1 212 499.62 V 794.5 A 1.5 1.5 0 0 1 210.5 796 H 210.5 A 1.5 1.5 0 0 1 209 794.5 V 499.62 A 1.5 1.5 0 0 1 210.5 498.12 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+      <path d="M 210.5 502.26 H 210.5 A 1.5 1.5 0 0 1 212 503.76 V 794.5 A 1.5 1.5 0 0 1 210.5 796 H 210.5 A 1.5 1.5 0 0 1 209 794.5 V 503.76 A 1.5 1.5 0 0 1 210.5 502.26 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
     </g>
   </g>
   <g transform="translate(20,13)">

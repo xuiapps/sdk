@@ -7,7 +7,7 @@ namespace Xui.Apps.DemoApp;
 internal enum MobileDemoIcon
 {
     Drawing, Animation, TextMetrics, Basics, Grid, Flexbox, Gestures, TextInput,
-    Haptics, Vibration, Recording, Cube, Design, Device, Market, Settings,
+    Haptics, Vibration, Recording, Cube, Design, Device, Market, Settings, Rocket,
 }
 
 /// <summary>Purple outline symbols in a 32-point area for the home menu.</summary>
@@ -26,6 +26,9 @@ internal static class MobileDemoIcons
             context.LineCap = LineCap.Round; context.LineJoin = LineJoin.Round;
             switch (icon)
             {
+                case MobileDemoIcon.Rocket:
+                    Path(context, [(10, 1), (13, 9), (18, 15), (12, 13), (10, 17), (8, 13), (2, 15), (7, 9), (10, 1)]);
+                    break;
                 case MobileDemoIcon.Settings:
                     Circle(context, (10, 10), 6);
                     Circle(context, (10, 10), 2);
