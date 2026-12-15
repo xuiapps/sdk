@@ -19,6 +19,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
     public ArcherRange() : this(new RangeGame()) { }
     public ArcherRange(RangeGame game) { this.game = game; Title = "Archer Range"; }
 
+    private RangeLevel OtherLevel => game.Level == RangeLevel.Orchard ? RangeLevel.Workshop : RangeLevel.Orchard;
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
     private float Left => (float)Frame.X + ((float)Frame.Width - Scale * 480) / 2;
     private float Top => (float)Frame.Y + ((float)Frame.Height - Scale * 300) / 2;
@@ -60,9 +61,12 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         float y = ((float)e.State.Position.Y - Top) / Scale;
         if (e.Type == PointerEventType.Down && pointer < 0 && x is >= 0 and <= 480 && y is >= 0 and <= 300)
         {
-            if (game.Finished)
+            bool changeRange = x >= 332 && y >= 248;
+            if (changeRange || game.Finished)
             {
-                game = new();
+                bool advance = changeRange || game.Score == 3;
+                game = new(advance ? OtherLevel : game.Level);
+                if (game.InMotion) RequestAnimationFrame();
                 remainder = 0;
                 InvalidateRender();
                 return;
@@ -100,8 +104,9 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Rect(c, 0, 242, 480, 58, 0x284943FF);
 
             foreach (var stand in game.Stands)
-                Rect(c, X(stand.Position.X - stand.HalfSize.X), Y(2 * stand.HalfSize.Y),
+                Rect(c, X(stand.Position.X - stand.HalfSize.X), Y(stand.Position.Y + stand.HalfSize.Y),
                     X(2 * stand.HalfSize.X), X(2 * stand.HalfSize.Y), 0x855840FF);
+            DrawWorkshop(c);
             for (int i = 0; i < game.Targets.Length; i++)
             {
                 Transform(c, game.Targets[i]);
@@ -146,14 +151,60 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
-            Text(c, "ORCHARD RANGE", 16, 22, 14, 0x24433EFF);
+            Text(c, game.Level == RangeLevel.Orchard ? "ORCHARD RANGE" : "THE WORKSHOP", 16, 22, 14, 0x24433EFF);
             Text(c, Quiver[game.Shots], 16, 41, 12, 0x515C4AFF);
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
-            string hint = game.Finished ? (game.Score == 3 ? "Range cleared! Tap to play again." : "Round over. Tap to try again.")
+            string hint = game.Finished ? (game.Score == 3 ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
                 : game.Shots == 6 ? "Last arrow in flight…" : "Hold to aim  ·  Release to shoot";
-            Text(c, hint, 16, 274, 15, 0xF5E9CEFF);
+            Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
+            Rect(c, 334, 257, 134, 34, 0x41665EFF);
+            Text(c, OtherLevel == RangeLevel.Workshop ? "Workshop  →" : "Orchard  →", 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
+    }
+
+    private void DrawWorkshop(IContext c)
+    {
+        foreach (var crate in game.Crates)
+        {
+            Transform(c, crate);
+            float w = X(crate.HalfSize.X), h = X(crate.HalfSize.Y);
+            if (crate.Vertices.IsEmpty)
+            {
+                Rect(c, -w, -h, 2*w, 2*h, 0x875739FF);
+                Rect(c, 1-w, 1-h, 2*w-2, 2*h-2, 0xCAA16FFF);
+                Stroke(c, 2-w, h-2, w-2, 2-h, 1.5f, 0xA67A50FF);
+            }
+            else
+            {
+                c.BeginPath();
+                var vertices = crate.Vertices;
+                c.MoveTo((X(vertices[0].X), -X(vertices[0].Y)));
+                foreach (var v in vertices[1..]) c.LineTo((X(v.X), -X(v.Y)));
+                c.ClosePath(); c.SetFill(new Color(0xB7754BFF)); c.Fill();
+                c.SetStroke(new Color(0x875739FF)); c.LineWidth = 1.2f; c.Stroke();
+            }
+            c.Restore();
+        }
+        foreach (var link in game.Links)
+        {
+            Transform(c, link);
+            c.BeginPath(); c.RoundRect((-2.2f,-6.8f,4.4f,13.6f), 2.2f);
+            c.SetStroke(new Color(0x455754FF)); c.LineWidth = 1.7f; c.Stroke();
+            c.Restore();
+        }
+        if (game.SpringTop is not { } top) return;
+        Vector2 start = top.Position, end = game.Targets[2].Position;
+        Vector2 delta = end - start;
+        if (delta.LengthSquared() < 1e-8f) return;
+        Vector2 side = Vector2.Normalize(new Vector2(-delta.Y, delta.X)) * .13f;
+        c.BeginPath(); c.MoveTo((X(start.X), Y(start.Y)));
+        for (int i = 1; i < 12; i++)
+        {
+            Vector2 v = start + delta * (i / 12f) + (i % 2 == 0 ? side : -side);
+            c.LineTo((X(v.X), Y(v.Y)));
+        }
+        c.LineTo((X(end.X), Y(end.Y))); c.SetStroke(new Color(0x455754FF)); c.LineWidth = 1.6f; c.Stroke();
     }
 
     private static void Transform(IContext c, Body b)

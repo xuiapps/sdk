@@ -9,6 +9,19 @@ namespace Xui.Tests.DemoApp;
 public class ArcherRangeTest
 {
     [Fact]
+    public void WorkshopSuspendedTargetsCanBeHit()
+    {
+        var game = new RangeGame(RangeLevel.Workshop);
+        foreach (var shot in new System.Numerics.Vector2[] { new(7.6f, 5.05f), new(12, 7.52f), new(20.24f, 4.4f) })
+        {
+            game.Shoot(shot);
+            for (int i = 0; i < 540; i++) game.Step();
+            Assert.Equal(game.Shots, game.Score);
+        }
+        Assert.True(game.Finished);
+    }
+
+    [Fact]
     public void SixMissesEndRound()
     {
         var game = new RangeGame();
@@ -37,11 +50,13 @@ public class ArcherRangeTest
         Assert.True(game.Finished);
     }
 
-    [Fact]
-    public void ImpactLeavesOneMarkedTargetAndFiveArrows()
+    [Theory]
+    [InlineData(RangeLevel.Orchard)]
+    [InlineData(RangeLevel.Workshop)]
+    public void ImpactLeavesOneMarkedTargetAndFiveArrows(RangeLevel level)
     {
-        var game = new RangeGame();
-        game.Shoot(new(8, 4.5f));
+        var game = new RangeGame(level);
+        game.Shoot(level == RangeLevel.Orchard ? new(8, 4.5f) : new(12, 7.52f));
         for (int i = 0; i < 245; i++) game.Step();
         Assert.Equal(1, game.Score);
         var page = new ArcherRange(game);
@@ -60,6 +75,6 @@ public class ArcherRangeTest
         var labels = svg.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value);
         Assert.Contains("5 arrows", labels);
         Assert.Contains("1 / 3", labels);
-        svg.Save(Path.Combine(AppContext.BaseDirectory, "ArcherRange.Impact.svg"));
+        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}.Impact.svg"));
     }
 }

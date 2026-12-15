@@ -10,6 +10,7 @@ public sealed class World
     private readonly List<Body> bodies = [];
     private readonly List<int> sweep = [];
     private readonly List<Contact> contacts = [];
+    private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
     private float inverseStep;
@@ -31,6 +32,18 @@ public sealed class World
             throw new ArgumentOutOfRangeException(nameof(size));
         if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
         var body = new Body(center, size, mass);
+        return Register(body);
+    }
+
+    /// <summary>Vertices are counterclockwise offsets from origin; Position is the resulting centre of mass.</summary>
+    public Body AddPolygon(Vector2 origin, ReadOnlySpan<Vector2> vertices, float mass)
+    {
+        if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
+        return Register(new Body(origin, vertices, mass));
+    }
+
+    private Body Register(Body body)
+    {
         sweep.Add(bodies.Count);
         bodies.Add(body);
         return body;
@@ -44,6 +57,35 @@ public sealed class World
         pivots.Add(new Pivot(a, b, anchor));
     }
 
+    /// <summary>A damped axial spring between body centres. Stiffness is N/m and damping is N·s/m.</summary>
+    public void AddSpring(Body a, Body b, float restLength, float stiffness, float damping)
+    {
+        if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
+            throw new ArgumentException("A spring requires two world bodies including a dynamic body.");
+        if (!(restLength > 0 && float.IsFinite(restLength))) throw new ArgumentOutOfRangeException(nameof(restLength));
+        if (!(stiffness > 0 && float.IsFinite(stiffness))) throw new ArgumentOutOfRangeException(nameof(stiffness));
+        if (!(damping >= 0 && float.IsFinite(damping))) throw new ArgumentOutOfRangeException(nameof(damping));
+        springs.Add(new(a, b, restLength, stiffness, damping));
+    }
+
+    private readonly record struct Spring(Body A, Body B, float RestLength, float Stiffness, float Damping)
+    {
+        public void Step(float dt)
+        {
+            Vector2 delta = B.Position - A.Position;
+            float length = delta.Length();
+            if (length < 1e-6f) return;
+            Vector2 axis = delta / length;
+            float relativeSpeed = Dot(B.Velocity - A.Velocity, axis);
+            float drag = Damping + dt * Stiffness;
+            // Implicit Euler along the instantaneous spring axis.
+            float impulse = -dt * (Stiffness * (length - RestLength) + drag * relativeSpeed)
+                / (1 + dt * drag * (A.InvMass + B.InvMass));
+            A.Velocity -= A.InvMass * impulse * axis;
+            B.Velocity += B.InvMass * impulse * axis;
+        }
+    }
+
     public void Step(float seconds, int iterations = 10)
     {
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
@@ -55,6 +97,8 @@ public sealed class World
             b.UpdateBounds();
             if (b.InvMass != 0) b.Velocity += Gravity * seconds;
         }
+
+        foreach (var spring in springs) spring.Step(seconds);
 
         // Insertion sort reuses last step's ordering; moving boxes usually cross few neighbours.
         var order = CollectionsMarshal.AsSpan(sweep);

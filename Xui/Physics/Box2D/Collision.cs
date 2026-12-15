@@ -8,6 +8,11 @@ internal static class Collision
 {
     internal static void Generate(Body a, Body b, World world)
     {
+        if (!a.Vertices.IsEmpty || !b.Vertices.IsEmpty)
+        {
+            PolygonContacts(a, b, world);
+            return;
+        }
         float best = float.NegativeInfinity;
         int face = 0;
         Vector2 normal = default;
@@ -52,6 +57,57 @@ internal static class Collision
         {
             float depth = -Dot(point - front, outward);
             if (depth >= 0) world.AddContact(a, b, normal, point + depth * outward, depth, faces * 4 + clip);
+        }
+    }
+
+    private static float BestFace(Body reference, Body incident, out int face)
+    {
+        face = 0;
+        float best = float.NegativeInfinity;
+        for (int i = 0; i < reference.CornerCount; i++)
+        {
+            Vector2 n = reference.Normal(i), p = reference.Corner(i);
+            float separation = float.PositiveInfinity;
+            for (int j = 0; j < incident.CornerCount; j++)
+                separation = MathF.Min(separation, Dot(n, incident.Corner(j) - p));
+            if (separation > 0) return separation;
+            if (separation > best) { best = separation; face = i; }
+        }
+        return best;
+    }
+
+    private static void PolygonContacts(Body a, Body b, World world)
+    {
+        float first = BestFace(a, b, out int faceA);
+        if (first > 0) return;
+        float second = BestFace(b, a, out int faceB);
+        if (second > 0) return;
+        bool flip = second > first + .0005f;
+        Body reference = flip ? b : a, incident = flip ? a : b;
+        int face = flip ? faceB : faceA;
+        Vector2 normal = reference.Normal(face);
+        int edge = 0;
+        float smallest = float.PositiveInfinity;
+        for (int i = 0; i < incident.CornerCount; i++)
+        {
+            float dot = Dot(normal, incident.Normal(i));
+            if (dot < smallest) { smallest = dot; edge = i; }
+        }
+        Vector2 start = incident.Corner(edge), end = incident.Corner((edge + 1) % incident.CornerCount);
+        Vector2 left = reference.Corner(face), right = reference.Corner((face + 1) % reference.CornerCount);
+        Vector2 along = Body.Perp(normal);
+        int featureA = 0, featureB = 1;
+        if (!Clip(ref start, ref end, ref featureA, ref featureB, left, -along, 0, 2) ||
+            !Clip(ref start, ref end, ref featureA, ref featureB, right, along, 0, 3)) return;
+        Add(start, featureA);
+        if (DistanceSquared(start, end) > 1e-12f) Add(end, featureB);
+
+        void Add(Vector2 p, int feature)
+        {
+            float depth = Dot(normal, left - p);
+            if (depth >= 0)
+                world.AddContact(a, b, flip ? -normal : normal, p + normal * depth, depth,
+                    ((flip ? 1 : 0) << 12) | (face << 7) | (edge << 2) | feature);
         }
     }
 

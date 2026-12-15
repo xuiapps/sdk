@@ -5,6 +5,17 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void WorkshopReusesPolygonAndJointStorage()
+    {
+        var scene = new Xui.Apps.DemoApp.Pages.Archery.RangeGame(Xui.Apps.DemoApp.Pages.Archery.RangeLevel.Workshop);
+        for (int i = 0; i < 1200; i++) scene.Step();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) scene.Step();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void SettledStackReusesAllStepStorage()
     {
         var world = new World();
