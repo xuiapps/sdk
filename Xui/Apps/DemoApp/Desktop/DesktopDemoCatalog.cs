@@ -47,6 +47,7 @@ internal static class DesktopDemoCatalog
         new("GpuGrid", "GPU spreadsheet", "PERFORMANCE", "Pan a virtual spreadsheet rendered from a glyph atlas.", MobileDemoIcon.Basics, () => new Pages.GpuGrid.GpuGridExample()),
         new("Calculator", "Calculator", "APPLICATIONS", "Simple and scientific calculations with a live result.", MobileDemoIcon.Grid, () => new Pages.Calculator.CalculatorExample()),
         new("AsteroidRun", "Asteroid Run", "APPLICATIONS", "Outfit a courier and fly the asteroid lanes.", MobileDemoIcon.Rocket, () => new Pages.Asteroids.AsteroidRun()),
+        new("ArcherRange", "Archer Range", "APPLICATIONS", "Loose arrows at the orchard targets.", MobileDemoIcon.Target, () => new Pages.Archery.ArcherRange()),
         new("CanvasFundamentals", "Canvas Fundamentals", DocsGroup, "The live view used by the Canvas fundamentals article.", MobileDemoIcon.Drawing, () => new CanvasFundamentalsExample()),
         new("Docs.first-app.first-page", "Build your first page", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsFirstAppFirstPageExample()),
         new("Docs.navigation.pages", "Connect pages with NavigationShell", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsNavigationPagesExample()),

@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../Physics/Box2D/Xui.Physics.Box2D.csproj" />
     <ProjectReference Include="../Core/Xui.Core.csproj" />
     <ProjectReference Include="../../Runtime/Software/Xui.Runtime.Software.csproj" />
   </ItemGroup>
