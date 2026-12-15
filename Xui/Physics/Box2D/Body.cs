@@ -47,7 +47,8 @@ public sealed class Body
         {
             Vector2 a = vertices[i] - centroid, b = vertices[(i + 1) % local.Length] - centroid;
             local[i] = a;
-            localNormals[i] = Vector2.Normalize(Perp(a - b));
+            Vector2 edge = a - b;
+            localNormals[i] = Perp(edge) / edge.Length();
             HalfSize = Vector2.Max(HalfSize, Vector2.Abs(a));
             inertia += Cross(a, b) * (a.LengthSquared() + Vector2.Dot(a, b) + b.LengthSquared());
         }

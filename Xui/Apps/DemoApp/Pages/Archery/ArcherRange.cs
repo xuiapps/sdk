@@ -197,7 +197,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         Vector2 start = top.Position, end = game.Targets[2].Position;
         Vector2 delta = end - start;
         if (delta.LengthSquared() < 1e-8f) return;
-        Vector2 side = Vector2.Normalize(new Vector2(-delta.Y, delta.X)) * .13f;
+        Vector2 side = new Vector2(-delta.Y, delta.X) * (.13f / delta.Length());
         c.BeginPath(); c.MoveTo((X(start.X), Y(start.Y)));
         for (int i = 1; i < 12; i++)
         {
