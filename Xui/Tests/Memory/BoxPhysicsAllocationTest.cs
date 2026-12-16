@@ -1,4 +1,4 @@
-using Xui.Physics.Box2D;
+using Xui.Physics.Box2DLite;
 
 namespace Xui.Tests.Memory;
 

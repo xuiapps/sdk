@@ -1,9 +1,14 @@
 # Xui.Physics.Box2D
 
-Managed port of the rigid-body box collider, sequential impulse contact solver and point-to-point joint from [Erin Catto’s Box2D-Lite](https://github.com/erincatto/box2d-lite). The assembly embeds the upstream MIT license and the original C++ source notices. [Source attribution](../../../NOTICES-Box2D.md) · [MIT license](LICENSE) This library has no Xui rendering or native runtime dependency.
+Managed C# port in progress of Erin Catto’s native Box2D v3.2.0. The first slice provides circle containment, mass, finite ray casts, and local contact manifolds for a circle against another circle or a capsule. A positive manifold separation represents a speculative contact. This slice uses the upstream default of one length unit per metre.
 
-Use metres, kilograms and radians. Call World.Step with a fixed positive timestep. The world caches clipped contact impulses between steps and reuses the contact buffer, broad-phase ordering and dictionaries. Adding bodies or reaching a new contact high-water mark can grow those buffers. A world owns its bodies for its lifetime.
+```csharp
+using System.Numerics;
+using Xui.Physics.Box2D;
 
-AddPivot creates a hinge at a world-space anchor. AddSpring attaches a damped axial spring between two body centres. AddPolygon accepts 3–32 strictly convex counterclockwise vertices and computes the centre of mass and inertia for uniform density.
+var target = new Circle(new Vector2(5, 0), 1);
+var hit = target.CastRay(new Ray(Vector2.Zero, new Vector2(10, 0)));
+// hit.Fraction == 0.4f, hit.Point == (4, 0), hit.Normal == (-1, 0)
+```
 
-Collisions use discrete oriented boxes and convex polygons. Pick a substep that keeps the fastest body's displacement smaller than the thinnest obstacle. Modern Box2D features such as time-of-impact CCD, sleeping, circle fixtures, and SIMD contact batches are outside this implementation.
+World stepping is scheduled for iteration 2. The existing Archer Range game runs on [Xui.Physics.Box2DLite](../Box2DLite/README.md). See the [port checklist and native fixture instructions](TODO.md) and [upstream MIT license](LICENSE).

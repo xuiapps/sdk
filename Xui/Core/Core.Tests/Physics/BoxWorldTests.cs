@@ -1,5 +1,5 @@
 using System.Numerics;
-using Xui.Physics.Box2D;
+using Xui.Physics.Box2DLite;
 using Xunit;
 
 namespace Xui.Core.Tests.Physics;

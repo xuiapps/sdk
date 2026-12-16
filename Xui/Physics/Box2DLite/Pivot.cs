@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Xui.Physics.Box2D;
+namespace Xui.Physics.Box2DLite;
 
 internal sealed class Pivot(Body a, Body b, Vector2 anchor)
 {

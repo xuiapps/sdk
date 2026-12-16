@@ -1,7 +1,7 @@
 using System.Numerics;
 using static System.Numerics.Vector2;
 
-namespace Xui.Physics.Box2D;
+namespace Xui.Physics.Box2DLite;
 
 // Separating-axis face selection and incident-edge clipping from Box2D-Lite.
 internal static class Collision

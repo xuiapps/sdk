@@ -12,5 +12,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-Xui.Physics.Box2D includes portions of Box2D-Lite by Erin Catto. See
-NOTICES-Box2D.md and Xui/Physics/Box2D/LICENSE for its notices and permissions.
+Xui.Physics.Box2DLite includes portions of Box2D-Lite by Erin Catto. See
+NOTICES-Box2DLite.md and Xui/Physics/Box2DLite/LICENSE for its notices and permissions.
+
+Xui.Physics.Box2D ports selected parts of Box2D v3.2.0 by Erin Catto.
+Its MIT license is reproduced in Xui/Physics/Box2D/LICENSE.

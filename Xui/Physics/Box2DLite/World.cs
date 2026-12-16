@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using static System.Numerics.Vector2;
 
-namespace Xui.Physics.Box2D;
+namespace Xui.Physics.Box2DLite;
 
 /// <summary>A single-threaded Box2D-Lite world. Advance it at a fixed timestep.</summary>
 public sealed class World

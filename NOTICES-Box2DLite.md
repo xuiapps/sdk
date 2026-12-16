@@ -1,6 +1,6 @@
 # Box2D-Lite attribution
 
-Xui.Physics.Box2D contains a C# port of portions of Erin Catto’s Box2D-Lite. The upstream repository distributes an MIT license, and the original C++ files also carry the copyright and permission notices reproduced below. [Upstream project](https://github.com/erincatto/box2d-lite) · [MIT license reproduced with the port](Xui/Physics/Box2D/LICENSE)
+Xui.Physics.Box2DLite contains a C# port of portions of Erin Catto’s Box2D-Lite. The upstream repository distributes an MIT license, and the original C++ files also carry the copyright and permission notices reproduced below. [Upstream project](https://github.com/erincatto/box2d-lite) · [MIT license reproduced with the port](Xui/Physics/Box2DLite/LICENSE)
 
 | Xui source | Ported material | Box2D-Lite source |
 | --- | --- | --- |
