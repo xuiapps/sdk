@@ -51,7 +51,7 @@ public class TowerTests
                     Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .015f);
                 }
                 if (step == 137 && i == 0) Assert.True(block.Position.X > 12.02f);
-                if (step == 240 && i == 0) Assert.InRange(Vector2.Distance(block.Position, expected), 0, .20f);
+                if (step == 240 && i == 0) Assert.InRange(Vector2.Distance(block.Position, expected), 0, .05f);
                 if (step == 144) Assert.True(block.Angle > .005f && expectedAngle > .005f);
                 Assert.True(float.IsFinite(block.Position.X + block.Position.Y + block.Angle));
             }
@@ -63,7 +63,7 @@ public class TowerTests
                 trace.Write(FormattableString.Invariant($" {count} {actualImpulse:G9}"));
                 Assert.InRange(count, step == 137 ? 1 : 0, 1);
                 if (count > 0) Assert.Equal(int.Parse(fields[10], CultureInfo.InvariantCulture), impulses[0].FeatureId);
-                Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, step == 137 ? .25f : .001f);
+                Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, step == 137 ? .02f : .001f);
                 count = world.GetContactImpulses(blocks[0], blocks[1], impulses);
                 Assert.Equal(int.Parse(fields[12], CultureInfo.InvariantCulture), count);
                 for (int j = 0; j < count; j++)
@@ -71,6 +71,7 @@ public class TowerTests
                     Assert.Equal(int.Parse(fields[13 + 2 * j], CultureInfo.InvariantCulture), impulses[j].FeatureId);
                     float nativeSupport = float.Parse(fields[14 + 2 * j], CultureInfo.InvariantCulture);
                     float difference = impulses[j].NormalImpulse - nativeSupport;
+                    if (step == 137) Assert.InRange(MathF.Abs(difference), 0, .005f);
                     trace.Write(FormattableString.Invariant($" {impulses[j].FeatureId} {impulses[j].NormalImpulse:G9} {difference:G9}"));
                 }
             }

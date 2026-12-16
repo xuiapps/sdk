@@ -1,5 +1,6 @@
 // Scalar contact equations adapted from Box2D v3.2.0 src/contact_solver.c.
 // SPDX-FileCopyrightText: 2023 Erin Catto
+// SPDX-FileCopyrightText: 2026 Erin Catto (contact_solver.c)
 // SPDX-License-Identifier: MIT
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -11,11 +12,11 @@ namespace Xui.Physics.Box2D;
 public readonly record struct ContactImpulse(int FeatureId, float NormalImpulse);
 
 /// <summary>A single-threaded scalar rigid-body world. Advance it at a fixed timestep.</summary>
-public sealed class World
+public sealed partial class World
 {
     private readonly List<Body> bodies = [];
     private readonly List<int> sweep = [];
-    private readonly List<Contact> contacts = [];
+    private List<Contact> contacts = [];
     private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
@@ -24,6 +25,8 @@ public sealed class World
     private Softness dynamicSoftness, staticSoftness;
 
     public Vector2 Gravity { get; set; } = new(0, -9.81f);
+    /// <summary>Also solve supporting contacts during restitution. Native Box2D disables this by default.</summary>
+    public bool EnableRestitutionPropagation { get; set; }
     public int ContactCount => contacts.Count;
     /// <summary>Whether the two bodies shared a contact during the most recent step.</summary>
     public bool Touching(Body a, Body b)
@@ -97,7 +100,7 @@ public sealed class World
         springs.Add(new(a, b, restLength, stiffness, damping));
     }
 
-    public void Step(float seconds, int iterations = 10)
+    public void Step(float seconds, int iterations = 1)
     {
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
@@ -134,6 +137,7 @@ public sealed class World
             }
         }
 
+        OrderContactsByColor();
         foreach (var b in bodies)
             if (b.InvMass != 0) b.Velocity += Gravity * seconds;
         foreach (var spring in springs) spring.Prepare(seconds);
@@ -169,7 +173,8 @@ public sealed class World
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
         if (hasRestitution)
             for (int pass = 0; pass < 2; pass++)
-                foreach (ref var c in active) c.ApplyRestitution(inverseStep);
+                foreach (ref var c in active)
+                    if (EnableRestitutionPropagation || c.Restitution > 0) c.ApplyRestitution(inverseStep);
         current.Clear();
         foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
