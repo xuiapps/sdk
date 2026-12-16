@@ -15,9 +15,9 @@ The new assembly uses single-precision metres and value types. All seven Archer 
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after convex distance and translational shape casts
+## Full-port estimate after fast projectiles against static scenery
 
-**About 35% (34.5 of 100 estimated engineering points).** Relative to the 30.5-point ray checkpoint, the GJK simplex, closest points and radii earn two geometry points. Translation-only shape casting earns 1.5 sweep points. The pinned native fixture and playable Needle Gate checks earn half a verification point.
+**About 38% (38 of 100 estimated engineering points).** Relative to the 34.5-point GJK checkpoint, static sweeps integrated into world stepping earn 2.5 sweep points. The pinned timestep matrix, restitution and filtering checks, allocation test and fast Needle Gate playthrough earn one verification point. Rotational TOI and dynamic targets remain separate work.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
@@ -26,10 +26,10 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Broad phase, contacts and events | 12 | 10 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
-| Sweeps and continuous collision | 9 | 1.5 |
+| Sweeps and continuous collision | 9 | 4 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 5 |
+| Native comparison, performance and platform verification | 8 | 6 |
 
 ### Special ranges and their acceptance checks
 
@@ -37,7 +37,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
-| Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. Fast bullets and moving targets remain future work. |
+| Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. High-speed stones cross the gate’s thickness within one tick. Moving targets remain future work. |
 | Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal removes the gate ahead. | The gates are destroyed static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
 | Bank Shot (playable) | Rebound off the overhead rail to strike each target. Direct shots earn no points. | Two tree queries predict a face hit and its reflection. Zero-gravity stones bounce in the rigid-body world. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
@@ -73,9 +73,11 @@ Regenerate `removal_reference.txt` from `removal_reference.c` using the pinned f
 
 Regenerate `ray_tree_reference.txt` from `ray_tree_reference.c` with the pinned fixture command. The first 128 masked casts span a grid of 128 boxes. Repeat after rebuilding and compare nearest label and fraction with the native tree and polygon casts. Across those 128 rays the managed index visited 3,730 nodes before rebuilding and 3,122 afterward. The managed full rebuild uses upstream's longest-axis spatial midpoint partition, pooled node IDs and reusable scratch space. Native partial rebuilds and cache-ordered node layout remain open.
 
-Regenerate `convex_reference.txt` from `convex_reference.c` using the pinned fixture command. Compare 297 rounded point, segment and triangle configurations against a rounded box. Assert both distance witnesses and shape-cast hit, fraction, point and normal. Casts retain the simplex between advances and accept a translation, maximum fraction and encroachment flag. Shapes keep a fixed orientation throughout a cast. The range preview uses these queries, while actual shots still advance through the ordinary discrete solver.
+Regenerate `convex_reference.txt` from `convex_reference.c` using the pinned fixture command. Compare 297 rounded point, segment and triangle configurations against a rounded box. Assert both distance witnesses and shape-cast hit, fraction, point and normal. Casts retain the simplex between advances and accept a translation, maximum fraction and encroachment flag. Shapes keep a fixed orientation throughout a cast. Needle Gate uses these queries for the preview and sweeps fast stones during the simulation step.
 
-Next checkpoint target (roughly 39%) is continuous collision for fast projectiles against static scenery. Exercise thin obstacles at several timesteps and measure impact timing against native.
+Regenerate `continuous_reference.txt` from `continuous_reference.c` using the pinned fixture command. It compares first-step positions of a 600 m/s circle and box against a 5 cm wall at 30, 60, 120 and 240 Hz. Centre hits, edge hits and near misses each run with CCD enabled and disabled. Position tolerance is 1.5 mm. Xui uses a translational convex cast in place of native rotational TOI. Spinning circles remain eligible. Turning polygons and capsules, continuous sensor events and sweeps against moving bodies remain open. World contacts and restitution use the next step's usual solver.
+
+Next checkpoint target (roughly 42–43%) is connected islands and sleeping. Use Sleeping Quarry to verify a local impact wakes its connected pile while the other pile remains asleep.
 
 ## Larger work packages
 
@@ -84,7 +86,7 @@ Next checkpoint target (roughly 39%) is continuous collision for fast projectile
 - [ ] **Pair management.** Port dynamic_tree.c, broad_phase.c and persistent contacts, filters, sensors and events. Check query results and begin/end transitions as bodies move and shapes disappear.
 - [ ] **World solver.** Complete constraint graph, islands, solver sets, sleep/wake, force and impulse APIs, and solver stage ordering. Compare stacks and island split/merge scenes with native runs.
 - [ ] **Joint families.** Complete revolute and distance joints including limits and motors, then prismatic, wheel, weld, motor, mover and pogo joints. Use upstream joint scenes to measure constraint errors over time.
-- [ ] **Fast motion.** Port continuous collision and time-of-impact paths. Check a fast moving body against a thin obstacle at multiple fixed timesteps.
+- [ ] **Fast motion.** Extend the verified static translational sweeps with rotational TOI and moving targets. Compare rotating thin shapes and bullet pairs at multiple timesteps.
 - [ ] **Throughput and platform verification.** Benchmark scalar first, then port four/eight-lane contact kernels and task scheduling. Measure simulation time and allocation separately on desktop x64/arm64, mobile AOT and WASM. Compare one-worker and many-worker outcomes.
 - [ ] **Remaining public surface.** Inventory the pinned headers against implemented APIs. Track mover helpers, debug drawing, recording, replay and snapshots individually. Validate save/restore and replay with native fixtures where formats are shared.
 

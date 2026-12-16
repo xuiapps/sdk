@@ -36,6 +36,13 @@ public class RangeStoryboardTest
                 bool solidGate = pixels[index] == 0x85 && pixels[index + 1] == 0x58 && pixels[index + 2] == 0x40;
                 Assert.Equal(panel == 0 || (panel == 1 && gate > 0), solidGate);
             }
+        if (level == RangeLevel.Needle)
+        {
+            // In the impact panel, the stone stops at the lip and its unused travel extends beyond it.
+            int stop = 4 * (383 * width + 669), beyond = 4 * (381 * width + 706);
+            Assert.Equal(new byte[] { 189, 80, 58 }, pixels[stop..(stop + 3)]);
+            Assert.Equal(new byte[] { 121, 89, 78 }, pixels[beyond..(beyond + 3)]);
+        }
         string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}.Storyboard");
         File.WriteAllBytes(path + ".svg", svg.ToArray());
         File.WriteAllBytes(path + ".png", png.ToArray());
@@ -58,13 +65,13 @@ public class RangeStoryboardTest
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         Text(35, 35, needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, needle ? "A line fits. Will the stone?" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(33, 94, needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
         (string Title, string Caption)[] panels = needle ? [
-            ("Skim the opening", "The line clears. The red stone catches the lip."),
-            ("Lose a stone", "The gate takes the shot. All three targets stand."),
-            ("Flatten the angle", "The next stone slips through and scores.")
+            ("Aim past the lip", "One tick would carry the stone past the gate."),
+            ("Stop at impact", "The dots show the rest of the attempted step."),
+            ("Flatten the angle", "Same speed. This shot clears the gate and scores.")
         ] : bank ? [
             ("Read the rebound", "The guide reflects off the underside of the rail."),
             ("Catch the bounce", "The stone turns back toward the first target."),

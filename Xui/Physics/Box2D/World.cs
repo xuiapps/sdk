@@ -95,6 +95,7 @@ public sealed partial class World
     private Body Register(Body body, bool isSensor)
     {
         body.UpdateBounds();
+        body.MeasureExtent();
         broadPhase.Add(new(body.Min, body.Max), body.InvMass != 0);
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
@@ -203,8 +204,12 @@ public sealed partial class World
         foreach (var b in bodies)
         {
             if (b.InvMass == 0) continue;
-            b.Position += b.Velocity * seconds;
-            b.Angle += b.AngularVelocity * seconds;
+            Vector2 delta = b.Velocity * seconds;
+            float fraction = StaticSweep(b, delta);
+            b.MotionFraction = fraction;
+            b.Position += fraction * delta;
+            b.Angle += fraction * (b.AngularVelocity * seconds);
+            if (fraction < 1) b.Velocity -= (1 - fraction) * seconds * Gravity;
         }
         // Native relaxes every normal in a manifold before applying its friction.
         for (int first = 0; first < active.Length;)

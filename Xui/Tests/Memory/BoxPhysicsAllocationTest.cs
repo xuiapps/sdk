@@ -5,6 +5,26 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void RepeatedFastStaticHitsReuseSweepStorage()
+    {
+        var world = new World { Gravity = default };
+        world.AddBox(new(2, 0), new(.05f, 2), 0);
+        var stone = world.AddCircle(default, .1f, 1);
+        void Shoot()
+        {
+            stone.Position = default;
+            stone.Velocity = new(600, 0);
+            world.Step(1f / 60);
+        }
+        for (int i = 0; i < 32; i++) Shoot();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) Shoot();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.InRange(stone.Position.X, 1.879f, 1.881f);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void ConvexCastsReuseSimplexStorage()
     {
         System.Numerics.Vector2[] face = [new(0,0), new(1,0), new(1,2), new(0,2)];

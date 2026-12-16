@@ -215,6 +215,16 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                     if (p.Y <= 0) break;
                     Disk(c, X(p.X), Y(p.Y), 1.5f, 0x586F5DFF);
                 }
+            if (game.ClippedGate && game.GateTrace is { } trace)
+            {
+                // Ghost the rest of the attempted step and mark the physical stop.
+                for (int i = 1; i <= 8; i++)
+                {
+                    var p = Vector2.Lerp(trace.Stop, trace.FreeEnd, i / 8f);
+                    Disk(c, X(p.X), Y(p.Y), 1.4f, 0x79594EFF);
+                }
+                Disk(c, X(trace.Stop.X), Y(trace.Stop.Y), X(.32f), 0xBD503AFF);
+            }
             foreach (var arrow in game.Arrows)
             {
                 if (arrow == null) continue;

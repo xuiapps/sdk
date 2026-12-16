@@ -19,6 +19,8 @@ public sealed class RangeGame
     private readonly DynamicTree? guide;
     private int railProxy;
     private readonly List<Vector2[]> gateFaces = [];
+    private readonly (Vector2 Stop, Vector2 FreeEnd)?[] needleSweeps = new (Vector2, Vector2)?[6];
+    internal (Vector2 Stop, Vector2 FreeEnd)? GateTrace { get; private set; }
     public bool ClippedGate { get; private set; }
     internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
@@ -210,6 +212,7 @@ public sealed class RangeGame
     {
         if (Finished || Shots == Arrows.Length) return;
         ClippedGate = false;
+        GateTrace = null;
         var arrow = UsesStones
             ? World.AddCircle(Bow, Level == RangeLevel.Bank ? BankRadius : .32f, 1.6f)
             : World.AddBox(Bow, new(.95f, .09f), .22f);
@@ -217,7 +220,7 @@ public sealed class RangeGame
         if (Level == RangeLevel.Bank) { arrow.Restitution = 1; arrow.Friction = 0; }
         arrow.EnableSensorEvents = Level == RangeLevel.Switchyard;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
-        arrow.Velocity = velocity;
+        arrow.Velocity = Level == RangeLevel.Needle ? 96 * velocity : velocity;
         Arrows[Shots++] = arrow;
         elapsed = 0;
     }
@@ -252,8 +255,14 @@ public sealed class RangeGame
             for (int i = 0; i < Shots; i++)
             {
                 if (Arrows[i] is not { } stone) continue;
+                // Remember the clipped step before the next tick publishes its contact.
+                if (stone.MotionFraction < 1)
+                    needleSweeps[i] = (stone.Position, stone.Position + (1 - stone.MotionFraction) * Tick * stone.Velocity);
                 if (World.Touching(stone, Stands[0]) || World.Touching(stone, Stands[1]))
+                {
                     ClippedGate = true;
+                    GateTrace = needleSweeps[i];
+                }
                 else
                 {
                     int target = -1;
