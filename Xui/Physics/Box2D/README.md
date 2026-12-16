@@ -1,6 +1,6 @@
 # Xui.Physics.Box2D
 
-Managed port of the rigid-body box collider, sequential impulse contact solver and point-to-point joint from [Erin Catto’s Box2D-Lite](https://github.com/erincatto/box2d-lite). See LICENSE for the upstream notice. This library has no Xui rendering or native runtime dependency.
+Managed port of the rigid-body box collider, sequential impulse contact solver and point-to-point joint from [Erin Catto’s Box2D-Lite](https://github.com/erincatto/box2d-lite). The assembly embeds the upstream MIT license and the original C++ source notices. [Source attribution](../../../NOTICES-Box2D.md) · [MIT license](LICENSE) This library has no Xui rendering or native runtime dependency.
 
 Use metres, kilograms and radians. Call World.Step with a fixed positive timestep. The world caches clipped contact impulses between steps and reuses the contact buffer, broad-phase ordering and dictionaries. Adding bodies or reaching a new contact high-water mark can grow those buffers. A world owns its bodies for its lifetime.
 

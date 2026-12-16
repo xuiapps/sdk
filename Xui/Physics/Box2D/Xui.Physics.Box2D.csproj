@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../../NOTICES-Box2D.md" LogicalName="Box2D-Lite.NOTICE" />
     <EmbeddedResource Include="LICENSE" LogicalName="Box2D-Lite.LICENSE" />
   </ItemGroup>
 </Project>

@@ -11,3 +11,6 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+Xui.Physics.Box2D includes portions of Box2D-Lite by Erin Catto. See
+NOTICES-Box2D.md and Xui/Physics/Box2D/LICENSE for its notices and permissions.
