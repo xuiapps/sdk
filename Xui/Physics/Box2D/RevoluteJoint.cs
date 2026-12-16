@@ -5,11 +5,12 @@ using System.Numerics;
 
 namespace Xui.Physics.Box2D;
 
-public sealed class RevoluteJoint
+public sealed class RevoluteJoint : Joint
 {
     private readonly Body a, b;
     private readonly Vector2 localA, localB;
-    private readonly float referenceAngle, maxTorque, axialMass;
+    private readonly float referenceAngle, maxTorque;
+    private float axialMass;
     private readonly (float Lower, float Upper)? limits;
     private float step, motorImpulse, lowerImpulse, upperImpulse;
 
@@ -22,8 +23,7 @@ public sealed class RevoluteJoint
         referenceAngle = b.Angle - a.Angle;
         this.maxTorque = maxTorque;
         this.limits = limits;
-        float inertia = a.InvInertia + b.InvInertia;
-        axialMass = inertia > 0 ? 1 / inertia : 0;
+
     }
 
     /// <summary>Relative angle from the initial pose in radians, wrapped to ±π.</summary>
@@ -42,6 +42,23 @@ public sealed class RevoluteJoint
         }
     }
 
+    private float springHertz, springDamping, targetAngle, springImpulse;
+    private Softness springSoftness;
+
+    /// <summary>Drive the relative hinge angle toward a target in radians. A frequency of zero disables the spring.</summary>
+    public void SetSpring(float hertz, float dampingRatio, float target = 0)
+    {
+        if (!float.IsFinite(hertz) || hertz < 0) throw new ArgumentOutOfRangeException(nameof(hertz));
+        if (!float.IsFinite(dampingRatio) || dampingRatio < 0) throw new ArgumentOutOfRangeException(nameof(dampingRatio));
+        if (!float.IsFinite(target)) throw new ArgumentOutOfRangeException(nameof(target));
+        springHertz = hertz;
+        springDamping = dampingRatio;
+        targetAngle = target;
+        springImpulse = 0;
+        a.Wake();
+        b.Wake();
+    }
+
     private Vector2 ra, rb, impulse, bias;
     private Softness softness;
     private float xx, xy, yy;
@@ -52,18 +69,20 @@ public sealed class RevoluteJoint
         return new(c * v.X - s * v.Y, s * v.X + c * v.Y);
     }
 
-    internal Body A => a;
-    internal Body B => b;
+    internal override Body A => a;
+    internal override Body B => b;
     public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
-    internal bool IsActive => a.IsAwake || b.IsAwake;
 
     internal bool Connects(Body body) => a == body || b == body;
 
-    internal void Prepare(float seconds, bool warmStart)
+    internal override void Prepare(float seconds, bool warmStart)
     {
-        if (!warmStart) { impulse = default; motorImpulse = lowerImpulse = upperImpulse = 0; }
+        if (!warmStart) { impulse = default; springImpulse = motorImpulse = lowerImpulse = upperImpulse = 0; }
         step = seconds;
+        float inertia = a.InvInertia + b.InvInertia;
+        axialMass = inertia > 0 ? 1 / inertia : 0;
+        springSoftness = Softness.Create(springHertz, springDamping, seconds);
         ra = Rotate(localA, a.Angle);
         rb = Rotate(localB, b.Angle);
         float mass = a.InvMass + b.InvMass;
@@ -76,12 +95,21 @@ public sealed class RevoluteJoint
         xy = -k12 / det;
         softness = Softness.Create(MathF.Min(60, .25f / seconds), 1, seconds);
         bias = softness.BiasRate * (a.Position + ra - b.Position - rb);
-        ApplyTorque(motorImpulse + lowerImpulse - upperImpulse);
+        ApplyTorque(springImpulse + motorImpulse + lowerImpulse - upperImpulse);
         Apply(impulse);
     }
 
-    internal void Solve(bool relax)
+    internal override void Solve(bool relax)
     {
+        if (springHertz > 0)
+        {
+            float error = MathF.IEEERemainder(Angle - targetAngle, MathF.Tau);
+            float speed = b.AngularVelocity - a.AngularVelocity;
+            float change = -springSoftness.MassScale * axialMass * (speed + springSoftness.BiasRate * error)
+                - springSoftness.ImpulseScale * springImpulse;
+            springImpulse += change;
+            ApplyTorque(change);
+        }
         if (maxTorque > 0)
         {
             float old = motorImpulse;
@@ -115,8 +143,8 @@ public sealed class RevoluteJoint
 
     private void ApplyTorque(float torqueImpulse)
     {
-        a.AngularVelocity -= a.InvInertia * torqueImpulse;
-        b.AngularVelocity += b.InvInertia * torqueImpulse;
+        if (a.InvMass > 0) a.AngularVelocity -= a.InvInertia * torqueImpulse;
+        if (b.InvMass > 0) b.AngularVelocity += b.InvInertia * torqueImpulse;
     }
 
     private void Apply(Vector2 delta)

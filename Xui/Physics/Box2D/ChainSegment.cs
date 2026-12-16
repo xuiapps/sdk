@@ -6,7 +6,7 @@ using System.Numerics;
 namespace Xui.Physics.Box2D;
 
 /// <summary>A directed edge with adjacent ghost vertices. The solid side is on the right.</summary>
-public readonly record struct ChainSegment(Vector2 Ghost1, Vector2 Start, Vector2 End, Vector2 Ghost2)
+public readonly partial record struct ChainSegment(Vector2 Ghost1, Vector2 Start, Vector2 End, Vector2 Ghost2)
 {
     public LocalManifold Collide(Circle circle)
     {
@@ -38,9 +38,11 @@ public sealed partial class Body
 {
     private readonly Vector2 ghost1, ghost2;
     public bool IsChainSegment { get; }
-    internal Body(ChainSegment segment) : this(segment.Start, segment.End, 0, 0, chain: true)
+    internal bool SupportsHullTerrain { get; }
+    internal Body(ChainSegment segment, bool supportsHulls) : this(segment.Start, segment.End, 0, 0, chain: true)
     {
         IsChainSegment = true;
+        SupportsHullTerrain = supportsHulls;
         ghost1 = segment.Ghost1 - Position;
         ghost2 = segment.Ghost2 - Position;
     }
@@ -53,7 +55,12 @@ public sealed partial class World
 {
     /// <summary>Create static one-sided terrain for circular visitors. The first and last
     /// vertices are ghosts. Each interior edge gets a removable body.</summary>
-    public Body[] AddCircleTerrain(ReadOnlySpan<Vector2> vertices)
+    public Body[] AddCircleTerrain(ReadOnlySpan<Vector2> vertices) => BuildTerrain(vertices, false);
+
+    /// <summary>Create one-sided chain terrain for circles, capsules and convex polygons.</summary>
+    public Body[] AddTerrain(ReadOnlySpan<Vector2> vertices) => BuildTerrain(vertices, true);
+
+    private Body[] BuildTerrain(ReadOnlySpan<Vector2> vertices, bool supportsHulls)
     {
         if (vertices.Length < 4) throw new ArgumentException("Supply at least four chain vertices.", nameof(vertices));
         for (int i = 0; i < vertices.Length; i++)
@@ -64,7 +71,7 @@ public sealed partial class World
         }
         var edges = new Body[vertices.Length - 3];
         for (int i = 0; i < edges.Length; i++)
-            edges[i] = Register(new Body(new ChainSegment(vertices[i], vertices[i+1], vertices[i+2], vertices[i+3])), false);
+            edges[i] = Register(new Body(new ChainSegment(vertices[i], vertices[i+1], vertices[i+2], vertices[i+3]), supportsHulls), false);
         return edges;
     }
 }

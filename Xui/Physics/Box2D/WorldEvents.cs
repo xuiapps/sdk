@@ -29,7 +29,7 @@ public sealed partial class World
 
     private void PublishMoves()
     {
-        foreach (var b in bodies)
+        foreach (var b in SolverBodies)
         {
             bool slept = b.WasAwake && b.Sleeping;
             if (b.WasAwake || b.IsKinematic && b.InMotion) moves.Add(new(b.Id, b.Position, b.Angle, slept));

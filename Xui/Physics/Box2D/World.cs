@@ -146,6 +146,8 @@ public sealed partial class World
             if (welds[i].A == body || welds[i].B == body) RemoveJoint(welds[i]);
         bodies.RemoveAt(index);
         for (int i = index; i < bodies.Count; i++) bodies[i].DenseIndex = i;
+        for (int i = graphJoints.Count - 1; i >= 0; i--)
+            if (graphJoints[i].A == body || graphJoints[i].B == body) graphJoints.RemoveAt(i);
         RetireId(body.Id);
         topologyChanged = true;
         broadPhase.Remove(index);
@@ -204,6 +206,8 @@ public sealed partial class World
             throw new ArgumentOutOfRangeException(nameof(limits));
         var joint = new WheelJoint(chassis, wheel, anchor, Normalize(axis), frequency, dampingRatio, maxMotorTorque, limits);
         wheels.Add(joint);
+        graphJoints.Add(joint);
+        islandsDirty = true;
         railPairs.Add(new(chassis, wheel));
         railPairs.Add(new(wheel, chassis));
         chassis.Wake();
@@ -225,6 +229,8 @@ public sealed partial class World
         if (!float.IsFinite(maxMotorForce) || maxMotorForce < 0) throw new ArgumentOutOfRangeException(nameof(maxMotorForce));
         var slider = new PrismaticJoint(a, b, anchor, Normalize(axis), lowerLimit, upperLimit, maxMotorForce);
         sliders.Add(slider);
+        graphJoints.Add(slider);
+        islandsDirty = true;
         railPairs.Add(new(a, b));
         railPairs.Add(new(b, a));
         a.Wake(); b.Wake();
@@ -247,6 +253,8 @@ public sealed partial class World
         a.Wake(); b.Wake();
         var joint = new RevoluteJoint(a, b, anchor, maxMotorTorque, limits);
         pivots.Add(joint);
+        graphJoints.Add(joint);
+        islandsDirty = true;
         return joint;
     }
 
@@ -261,7 +269,10 @@ public sealed partial class World
         a.Wake(); b.Wake();
         float mass = 1 / (a.InvMass + b.InvMass);
         float omega = MathF.Sqrt(stiffness / mass);
-        springs.Add(new(a, b, a.Position, b.Position, restLength, omega / MathF.Tau, damping / (2 * mass * omega), null, 0, false));
+        var joint = new DistanceJoint(a, b, a.Position, b.Position, restLength, omega / MathF.Tau, damping / (2 * mass * omega), null, 0, false);
+        springs.Add(joint);
+        graphJoints.Add(joint);
+        islandsDirty = true;
     }
 
     /// <summary>Connect two world-space anchors. With no spring, motor or travel limits this is a rigid rod.
@@ -281,6 +292,8 @@ public sealed partial class World
         var joint = new DistanceJoint(a, b, anchorA, anchorB, restLength, frequency, dampingRatio, limits, maxMotorForce,
             limits == null && frequency == 0 && maxMotorForce == 0);
         springs.Add(joint);
+        graphJoints.Add(joint);
+        islandsDirty = true;
         a.Wake(); b.Wake();
         return joint;
     }
@@ -295,6 +308,7 @@ public sealed partial class World
         LastWideBatchCount = 0;
         eightBatches = 0;
         LastParallelStageCount = 0;
+        LastParallelJointStageCount = 0;
         if (EnableSleep && CanRemainAsleep())
         {
             began.Clear();
@@ -327,27 +341,22 @@ public sealed partial class World
         if (EnableSleep) PrepareIslands();
         OrderContactsByColor();
         foreach (var body in bodies) body.FilterChanged = false;
-        foreach (var b in bodies)
+        foreach (var b in SolverBodies)
             if (b.IsAwake) b.IntegrateLoads(Gravity, seconds);
-        foreach (var spring in springs) if (spring.IsActive) spring.Prepare(seconds, EnableWarmStarting);
+        foreach (var spring in springs) if (spring.IsActive) spring.PrepareStep(seconds, EnableWarmStarting);
         int awakeCount = EnableSleep ? PartitionSleepingContacts() : contacts.Count;
         var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
-        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds, EnableWarmStarting);
-        foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds, EnableWarmStarting);
-        foreach (var weld in welds) if (weld.IsActive) weld.Prepare(seconds, EnableWarmStarting);
-        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds, EnableWarmStarting);
+        foreach (var pivot in pivots) if (pivot.IsActive) pivot.PrepareStep(seconds, EnableWarmStarting);
+        foreach (var slider in sliders) if (slider.IsActive) slider.PrepareStep(seconds, EnableWarmStarting);
+        foreach (var weld in welds) if (weld.IsActive) weld.PrepareStep(seconds, EnableWarmStarting);
+        foreach (var wheel in wheels) if (wheel.IsActive) wheel.PrepareStep(seconds, EnableWarmStarting);
         for (int i = 0; i < iterations; i++)
         {
-            SolveContactStage(active, relax: false);
-            foreach (var weld in welds) if (weld.IsActive) weld.Solve(relax: false);
-            foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
-            foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
-            foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
-            foreach (var spring in springs) if (spring.IsActive) spring.Solve(relax: false);
+            SolveGraph(active, relax: false);
         }
         bool hasBullet = false;
-        foreach (var b in bodies)
+        foreach (var b in SolverBodies)
         {
             if (b.InMotion) LimitSpeed(b);
             hasBullet |= b.IsBullet;
@@ -355,7 +364,7 @@ public sealed partial class World
         }
         if (EnableContinuous && hasBullet) ClipMovingPairs(seconds);
         if (EnableContinuous && sensors.Count != 0) SweepSensors(seconds);
-        foreach (var b in bodies)
+        foreach (var b in SolverBodies)
         {
             b.WasAwake = b.IsAwake;
             if (!b.InMotion) continue;
@@ -365,12 +374,7 @@ public sealed partial class World
             b.Angle += fraction * (b.AngularVelocity * seconds);
             if (!b.IsKinematic) b.FinishLoads(Gravity, seconds);
         }
-        SolveContactStage(active, relax: true);
-        foreach (var weld in welds) if (weld.IsActive) weld.Solve(relax: true);
-        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
-        foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
-        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: true);
-        foreach (var spring in springs) if (spring.IsActive) spring.Solve(relax: true);
+        SolveGraph(active, relax: true);
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
         if (hasRestitution)

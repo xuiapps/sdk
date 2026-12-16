@@ -5,11 +5,10 @@ using System.Numerics;
 
 namespace Xui.Physics.Box2D;
 
-public sealed class WeldJoint
+public sealed class WeldJoint : Joint
 {
-    internal Body A { get; }
-    internal Body B { get; }
-    internal bool IsActive => A.IsAwake || B.IsAwake;
+    internal override Body A { get; }
+    internal override Body B { get; }
     private readonly Vector2 localA, localB;
     private readonly float referenceAngle, linearHertz, angularHertz, damping;
     private Softness linear, angular;
@@ -30,7 +29,7 @@ public sealed class WeldJoint
         linearHertz = linearHz; angularHertz = angularHz; damping = dampingRatio;
     }
 
-    internal void Prepare(float step, bool warm)
+    internal override void Prepare(float step, bool warm)
     {
         dt = step;
         var hard = Softness.Create(MathF.Min(60, .25f / step), 2, step);
@@ -39,11 +38,11 @@ public sealed class WeldJoint
         if (!warm) { impulse = default; spinImpulse = 0; }
         A.Apply(-impulse, Rotate(localA, A.Angle));
         B.Apply(impulse, Rotate(localB, B.Angle));
-        A.AngularVelocity -= A.InvInertia * spinImpulse;
-        B.AngularVelocity += B.InvInertia * spinImpulse;
+        if (A.InvMass > 0) A.AngularVelocity -= A.InvInertia * spinImpulse;
+        if (B.InvMass > 0) B.AngularVelocity += B.InvInertia * spinImpulse;
     }
 
-    internal void Solve(bool relax)
+    internal override void Solve(bool relax)
     {
         var angularScale = relax && angularHertz == 0 ? new Softness(0,1,0) : angular;
         float angle = MathF.IEEERemainder(B.Angle - A.Angle - referenceAngle, MathF.Tau);
@@ -51,8 +50,8 @@ public sealed class WeldJoint
         float twist = inertia == 0 ? 0 : -angularScale.MassScale *
             (B.AngularVelocity - A.AngularVelocity + angularScale.BiasRate * angle) / inertia - angularScale.ImpulseScale * spinImpulse;
         spinImpulse += twist;
-        A.AngularVelocity -= A.InvInertia * twist;
-        B.AngularVelocity += B.InvInertia * twist;
+        if (A.InvMass > 0) A.AngularVelocity -= A.InvInertia * twist;
+        if (B.InvMass > 0) B.AngularVelocity += B.InvInertia * twist;
 
         var ra = Rotate(localA, A.Angle); var rb = Rotate(localB, B.Angle);
         var scale = relax && linearHertz == 0 ? new Softness(0,1,0) : linear;
@@ -79,10 +78,12 @@ public sealed partial class World
         if (!float.IsFinite(anchor.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(anchor));
         var joint = new WeldJoint(a,b,anchor,FiniteNonnegative(linearHertz),FiniteNonnegative(angularHertz),FiniteNonnegative(dampingRatio));
         welds.Add(joint);
+        graphJoints.Add(joint);
+        islandsDirty = true;
         railPairs.Add(new(a,b)); railPairs.Add(new(b,a));
         a.Wake(); b.Wake();
         return joint;
     }
 
-    public bool RemoveJoint(WeldJoint joint) => welds.Remove(joint) && ReleaseJoint(joint.A, joint.B, true);
+    public bool RemoveJoint(WeldJoint joint) => welds.Remove(joint) && ReleaseJoint(joint, true);
 }

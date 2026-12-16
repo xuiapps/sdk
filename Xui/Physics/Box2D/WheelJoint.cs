@@ -6,13 +6,12 @@ using System.Numerics;
 namespace Xui.Physics.Box2D;
 
 /// <summary>A sprung axle that permits independent wheel rotation about the anchor.</summary>
-public sealed class WheelJoint
+public sealed class WheelJoint : Joint
 {
-    internal Body A { get; }
-    internal Body B { get; }
+    internal override Body A { get; }
+    internal override Body B { get; }
     public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
-    internal bool IsActive => A.IsAwake || B.IsAwake;
     private readonly Vector2 localA, localB, localAxis;
     private readonly float hertz, damping, maxTorque;
     private Vector2 axis, perp;
@@ -70,7 +69,7 @@ public sealed class WheelJoint
         s2 = Body.Cross(rb, perp);
     }
 
-    internal void Prepare(float seconds, bool warmStart)
+    internal override void Prepare(float seconds, bool warmStart)
     {
         if (!warmStart) { springImpulse = sideImpulse = motorImpulse = lowerImpulse = upperImpulse = 0; }
         step = seconds;
@@ -90,7 +89,7 @@ public sealed class WheelJoint
     private float Speed(Vector2 direction, float armA, float armB) =>
         Vector2.Dot(direction, B.Velocity - A.Velocity) + armB * B.AngularVelocity - armA * A.AngularVelocity;
 
-    internal void Solve(bool relax)
+    internal override void Solve(bool relax)
     {
         if (relax) Geometry();
         float previous = motorImpulse;
@@ -129,16 +128,16 @@ public sealed class WheelJoint
 
     private void ApplyTorque(float impulse)
     {
-        A.AngularVelocity -= A.InvInertia * impulse;
-        B.AngularVelocity += B.InvInertia * impulse;
+        if (A.InvMass > 0) A.AngularVelocity -= A.InvInertia * impulse;
+        if (B.InvMass > 0) B.AngularVelocity += B.InvInertia * impulse;
     }
 
     private void Apply(Vector2 direction, float armA, float armB, float impulse)
     {
         var p = impulse * direction;
-        A.Velocity -= A.InvMass * p;
-        B.Velocity += B.InvMass * p;
-        A.AngularVelocity -= A.InvInertia * armA * impulse;
-        B.AngularVelocity += B.InvInertia * armB * impulse;
+        if (A.InvMass > 0) A.Velocity -= A.InvMass * p;
+        if (B.InvMass > 0) B.Velocity += B.InvMass * p;
+        if (A.InvMass > 0) A.AngularVelocity -= A.InvInertia * armA * impulse;
+        if (B.InvMass > 0) B.AngularVelocity += B.InvInertia * armB * impulse;
     }
 }

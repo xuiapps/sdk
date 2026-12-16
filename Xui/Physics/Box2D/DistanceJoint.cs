@@ -6,11 +6,10 @@ using System.Numerics;
 namespace Xui.Physics.Box2D;
 
 /// <summary>A spring, rigid rod or force-limited winch between body-local anchors.</summary>
-public sealed class DistanceJoint
+public sealed class DistanceJoint : Joint
 {
-    internal Body A { get; }
-    internal Body B { get; }
-    internal bool IsActive => A.IsAwake || B.IsAwake;
+    internal override Body A { get; }
+    internal override Body B { get; }
     internal bool Connects(Body body) => A == body || B == body;
 
     private readonly Vector2 localA, localB;
@@ -61,7 +60,7 @@ public sealed class DistanceJoint
         axis = PhysicsMath.Normalize(B.Position - A.Position + rb - ra, out length);
     }
 
-    internal void Prepare(float seconds, bool warmStart)
+    internal override void Prepare(float seconds, bool warmStart)
     {
         if (!warmStart) { impulse = lower = upper = motor = 0; }
         step = seconds;
@@ -76,7 +75,7 @@ public sealed class DistanceJoint
 
     private float Speed => Vector2.Dot(axis, B.SpeedAt(rb) - A.SpeedAt(ra));
 
-    internal void Solve(bool relax)
+    internal override void Solve(bool relax)
     {
         if (relax) Geometry();
         if (rigid || frequency > 0)

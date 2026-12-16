@@ -27,7 +27,12 @@ public sealed partial class World
     }
 
     private Island[] islands = [];
-    private bool topologyChanged;
+    private bool topologyChanged, islandsDirty = true;
+    private readonly List<Body> activeBodies = [];
+    /// <summary>Full island connectivity rebuilds since world creation. New contacts can merge existing sets.</summary>
+    public int IslandRebuildCount { get; private set; }
+    private ReadOnlySpan<Body> SolverBodies =>
+        CollectionsMarshal.AsSpan(EnableSleep ? activeBodies : bodies);
 
     public int AwakeBodyCount
     {
@@ -56,6 +61,7 @@ public sealed partial class World
         {
             if (value == field) return;
             field = value;
+            islandsDirty = true;
             foreach (var b in bodies)
             {
                 b.Wake();
@@ -88,22 +94,31 @@ public sealed partial class World
     private void PrepareIslands()
     {
         if (islands.Length < bodies.Count) Array.Resize(ref islands, bodies.Capacity);
+        bool rebuild = islandsDirty || topologyChanged;
+        foreach (var pair in ended) rebuild |= pair.A.InvMass != 0 && pair.B.InvMass != 0;
+        bool movingSupport = false;
         for (int i = 0; i < bodies.Count; i++)
         {
             var b = bodies[i];
             b.IslandIndex = i;
-            islands[i] = new Island { Parent = i, Size = 1 };
-            if (b.Position != b.PreviousPosition || b.Angle != b.PreviousAngle || b.FilterChanged ||
-                (b.Sleeping && (b.Velocity != default || b.AngularVelocity != 0))) b.Wake();
+            if (rebuild) islands[i] = new Island { Parent = i, Size = 1 };
+            else islands[i].HasAwake = islands[i].HasSleeper = islands[i].StillMoving = false;
+            bool moved = b.Position != b.PreviousPosition || b.Angle != b.PreviousAngle;
+            movingSupport |= b.InvMass == 0 && (moved || b.InMotion);
+            if (moved || b.FilterChanged || (b.Sleeping && (b.Velocity != default || b.AngularVelocity != 0))) b.Wake();
         }
         foreach (var pair in began) { pair.A.Wake(); pair.B.Wake(); }
         foreach (var pair in ended) { pair.A.Wake(); pair.B.Wake(); }
-        foreach (var pair in lastManifolds) Join(pair.A, pair.B);
-        foreach (var joint in welds) Join(joint.A, joint.B);
-        foreach (var joint in springs) Join(joint.A, joint.B);
-        foreach (var joint in pivots) Join(joint.A, joint.B);
-        foreach (var joint in sliders) Join(joint.A, joint.B);
-        foreach (var joint in wheels) Join(joint.A, joint.B);
+        if (rebuild || movingSupport)
+        {
+            foreach (var pair in lastManifolds) Join(pair.A, pair.B);
+            foreach (var joint in graphJoints) Join(joint.A, joint.B);
+        }
+        if (!rebuild)
+            foreach (var pair in began) Connect(pair.A, pair.B);
+        if (rebuild) IslandRebuildCount++;
+        islandsDirty = false;
+        activeBodies.Clear();
         foreach (var b in bodies)
         {
             if (b.InvMass == 0) continue;
@@ -115,6 +130,7 @@ public sealed partial class World
         {
             var island = islands[Root(b.IslandIndex)];
             if (island.HasAwake && island.HasSleeper) b.Wake();
+            if (b.IsAwake || b.IsKinematic) activeBodies.Add(b);
             b.PreviousPosition = b.Position;
             b.PreviousAngle = b.Angle;
         }
@@ -123,7 +139,7 @@ public sealed partial class World
         {
             if (a.InvMass == 0 && (a.InMotion || a.PreviousPosition != a.Position || a.PreviousAngle != a.Angle)) b.Wake();
             if (b.InvMass == 0 && (b.InMotion || b.PreviousPosition != b.Position || b.PreviousAngle != b.Angle)) a.Wake();
-            Connect(a, b);
+            if (rebuild) Connect(a, b);
         }
     }
 

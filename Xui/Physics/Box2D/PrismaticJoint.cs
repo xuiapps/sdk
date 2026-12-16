@@ -6,10 +6,10 @@ using System.Numerics;
 namespace Xui.Physics.Box2D;
 
 /// <summary>A slider along A's local rail. Distances are metres, force is newtons.</summary>
-public sealed class PrismaticJoint
+public sealed class PrismaticJoint : Joint
 {
-    internal Body A { get; }
-    internal Body B { get; }
+    internal override Body A { get; }
+    internal override Body B { get; }
     private readonly Vector2 localA, localB, localAxis;
     private readonly float referenceAngle, lower, upper, maxForce;
     private Softness softness;
@@ -45,10 +45,9 @@ public sealed class PrismaticJoint
 
     public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
-    internal bool IsActive => A.IsAwake || B.IsAwake;
     internal bool Connects(Body body) => A == body || B == body;
 
-    internal void Prepare(float seconds, bool warmStart)
+    internal override void Prepare(float seconds, bool warmStart)
     {
         if (!warmStart) { motor = low = high = side = twist = 0; }
         dt = seconds;
@@ -81,7 +80,7 @@ public sealed class PrismaticJoint
     private float Speed(Vector2 direction, float armA, float armB) =>
         Vector2.Dot(direction, B.Velocity - A.Velocity) + armB * B.AngularVelocity - armA * A.AngularVelocity;
 
-    internal void Solve(bool relax)
+    internal override void Solve(bool relax)
     {
         if (relax) UpdateGeometry();
         float old = motor;
@@ -123,9 +122,9 @@ public sealed class PrismaticJoint
     private void Apply(Vector2 direction, float armA, float armB, float linear, float angular)
     {
         var p = direction * linear;
-        A.Velocity -= A.InvMass * p;
-        A.AngularVelocity -= A.InvInertia * (armA * linear + angular);
-        B.Velocity += B.InvMass * p;
-        B.AngularVelocity += B.InvInertia * (armB * linear + angular);
+        if (A.InvMass > 0) A.Velocity -= A.InvMass * p;
+        if (A.InvMass > 0) A.AngularVelocity -= A.InvInertia * (armA * linear + angular);
+        if (B.InvMass > 0) B.Velocity += B.InvMass * p;
+        if (B.InvMass > 0) B.AngularVelocity += B.InvInertia * (armB * linear + angular);
     }
 }

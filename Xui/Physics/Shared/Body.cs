@@ -97,7 +97,11 @@ public sealed partial class Body
         get;
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = .5f;
+#if BOX2D_LITE
     internal readonly float InvMass, InvInertia;
+#else
+    internal float InvMass, InvInertia;
+#endif
     internal Vector2 X, Y, Min, Max;
 
     internal void UpdateBounds()

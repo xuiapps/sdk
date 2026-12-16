@@ -5,13 +5,16 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class World
 {
-    public bool RemoveJoint(RevoluteJoint joint) => pivots.Remove(joint) && ReleaseJoint(joint.A, joint.B, false);
-    public bool RemoveJoint(DistanceJoint joint) => springs.Remove(joint) && ReleaseJoint(joint.A, joint.B, false);
-    public bool RemoveJoint(WheelJoint joint) => wheels.Remove(joint) && ReleaseJoint(joint.A, joint.B, true);
-    public bool RemoveJoint(PrismaticJoint joint) => sliders.Remove(joint) && ReleaseJoint(joint.A, joint.B, true);
+    public bool RemoveJoint(RevoluteJoint joint) => pivots.Remove(joint) && ReleaseJoint(joint, false);
+    public bool RemoveJoint(DistanceJoint joint) => springs.Remove(joint) && ReleaseJoint(joint, false);
+    public bool RemoveJoint(WheelJoint joint) => wheels.Remove(joint) && ReleaseJoint(joint, true);
+    public bool RemoveJoint(PrismaticJoint joint) => sliders.Remove(joint) && ReleaseJoint(joint, true);
 
-    private bool ReleaseJoint(Body a, Body b, bool suppressedCollision)
+    private bool ReleaseJoint(Joint removed, bool suppressedCollision)
     {
+        graphJoints.Remove(removed);
+        var a = removed.A;
+        var b = removed.B;
         a.Wake(); b.Wake();
         topologyChanged = true;
         if (!suppressedCollision) return true;

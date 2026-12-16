@@ -70,6 +70,16 @@ internal sealed class BroadPhase
         pairs.Clear();
     }
 
+    internal void SetDynamic(int id, bool dynamic)
+    {
+        ref var proxy = ref CollectionsMarshal.AsSpan(proxies)[id];
+        if (proxy.Dynamic == dynamic) return;
+        proxy.Dynamic = dynamic;
+        if (proxy.Buffered) return;
+        proxy.Buffered = true;
+        moved.Add(id);
+    }
+
     internal void Update(int id, Aabb bounds)
     {
         ref var proxy = ref CollectionsMarshal.AsSpan(proxies)[id];
@@ -129,7 +139,7 @@ internal sealed class BroadPhase
             ref readonly var b = ref all[pair.B];
             if (!a.Fat.Overlaps(b.Fat)) { known.Remove(pair); continue; }
             potential[kept++] = pair;
-            if (a.Tight.Overlaps(b.Tight)) pairs.Add(pair);
+            if ((a.Dynamic || b.Dynamic) && a.Tight.Overlaps(b.Tight)) pairs.Add(pair);
         }
         potential.RemoveRange(kept, potential.Count - kept);
         // Solver graph assignment must be independent of tree traversal and rotations.

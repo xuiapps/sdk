@@ -15,20 +15,20 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and solves contacts in graph colors with optional SIMD and worker threads. Joint graph scheduling, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after the cargo hoist
+## Full-port estimate after mixed constraint scheduling
 
-**75 of 100 estimated engineering points.** The previous checkpoint earned 71.5. Eight-lane contact kernels earn one scheduling point. Density-based rounded geometry earns one geometry point. Hard and compliant weld constraints earn half a joint point. Shape, bounds, joint and contact debug drawing earns one public API point. The estimate tracks implementation effort against the pinned revision.
+**81 of 100 estimated engineering points.** Since the 75-point cargo-hoist checkpoint, chain manifolds earn 1.5 geometry points, runtime body-type transitions earn 0.5 world points, persistent island connectivity and shared joint/contact color ordering earn 2.5 solver points, independent worker joint blocks earn 1 scheduling point, and the plane mover earns 0.5 public API points.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 14.5 |
-| World API and storage | 11 | 6.5 |
+| Geometry, queries and manifolds | 17 | 16 |
+| World API and storage | 11 | 7 |
 | Broad phase, contacts and events | 12 | 12 |
-| Solver, islands and sleep | 19 | 9.5 |
+| Solver, islands and sleep | 19 | 12 |
 | Joints | 9 | 7.5 |
 | Sweeps and continuous collision | 9 | 9 |
-| Scheduling and SIMD | 9 | 6 |
-| Remaining public API, tools and replay | 6 | 2.5 |
+| Scheduling and SIMD | 9 | 7 |
+| Remaining public API, tools and replay | 6 | 3 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
 
 ### Special ranges and their acceptance checks
@@ -134,11 +134,15 @@ The hoist uses a rounded cargo body with a welded latch. Compare 12 mass, centro
 
 Eight-lane kernels use hardware-accelerated Vector256 when enabled. Four-lane kernels and the scalar path handle unsupported hardware, mixed manifold widths and tails. The scalar parity test exercises both one- and two-point manifolds. In two warmed Linux x64 runs per width (256 resting boxes, eight solver iterations, 600 measured steps), four lanes took 0.243–0.353 ms/step and eight lanes took 0.275–0.318 ms/step. Each run allocated zero bytes on the stepping thread. The timing ranges overlap, so eight lanes remain opt-in.
 
+### Mixed-constraint verification
+
+Regenerate `chain_hull_reference.c` and `mover_reference.c` with the pinned fixture flags below. The first compares contact counts, ordered IDs, normals, separation and points on 312 rotated box/capsule configurations around straight, convex and concave terrain. The second compares 81 limited plane projections, iteration counts, pushes and clipped velocities. Cart Run uses the general terrain factory. A 192-hinge scene with ground contacts reproduces every serial pose and velocity with two workers over 90 steps. The native sleep timeline still passes with retained island connectivity. Runtime type changes retain body identity, invalidate joint warm-start impulses and reconsider static pairs.
+
 ### Next checkpoints
 
 1. Introduce independent shape handles and compound bodies. Check mass changes, sensor events and stale handles when just one fixture is removed.
-2. Port the remaining chain manifolds for capsules and polygons. Exercise a loaded sled crossing convex and concave terrain seams.
-3. Bring joints into graph scheduling and compare replayed mixed joint/contact scenes across worker counts. Profile representative desktop and mobile targets.
+2. Extend chain sweep comparisons to rotating fast capsules and polygons.
+3. Compare mixed joint/contact scenes and full replay against the pinned native world. Profile representative desktop and mobile targets.
 
 ## Larger work packages
 

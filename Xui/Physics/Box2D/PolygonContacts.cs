@@ -29,8 +29,21 @@ internal static class PolygonContacts
         if (a.IsChainSegment || b.IsChainSegment)
         {
             if (!a.IsChainSegment) (a, b) = (b, a);
-            if (b.CornerCount != 1) return;
-            var m = a.Terrain.Collide(new(b.Position, b.Radius));
+            if (b.IsChainSegment || (b.CornerCount != 1 && !a.SupportsHullTerrain)) return;
+            LocalManifold m;
+            if (b.CornerCount == 1) m = a.Terrain.Collide(new(b.Position, b.Radius));
+            else
+            {
+                Span<Vector2> vertices = stackalloc Vector2[b.CornerCount];
+                for (int i = 0; i < vertices.Length; i++) vertices[i] = b.Corner(i);
+                m = a.Terrain.CollideHull(vertices, b.Position, b.Radius);
+            }
+            if (m.Count == 2)
+            {
+                world.AddContact(a, b, m.Normal, m.First.Point, m.First.Separation, m.First.Id);
+                world.AddContact(a, b, m.Normal, m.Second.Point, m.Second.Separation, m.Second.Id);
+                return;
+            }
             if (m.Count != 0) world.AddContact(a, b, m.Normal, m.First.Point, m.First.Separation, m.First.Id);
             return;
         }

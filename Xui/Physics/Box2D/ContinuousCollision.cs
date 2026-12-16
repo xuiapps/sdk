@@ -58,22 +58,35 @@ public sealed partial class World
         {
             var other = bodies[index];
             if (other.InvMass != 0 || (other.IsKinematic && other.InMotion) || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
-            if (other.IsChainSegment && (body.CornerCount != 1 ||
+            if (other.IsChainSegment && ((!other.SupportsHullTerrain && body.CornerCount != 1) ||
                 Body.Cross(other.Corner(1) - other.Corner(0), body.Position - other.Corner(0)) > 0)) continue;
             var points = scenery[..other.CornerCount];
             for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - body.Position;
             var obstacle = new ConvexProxy(points, other.Radius);
             if (rotating)
             {
-                fraction = ConvexQuery.RotatingFraction(obstacle, projectile, delta, angle, fraction);
+                float stop = ConvexQuery.RotatingFraction(obstacle, projectile, delta, angle, fraction);
+                if (stop < fraction && (!other.IsChainSegment || AcceptTerrainHit(other, body, stop * delta, stop * angle)))
+                    fraction = stop;
                 continue;
             }
             var hit = ConvexQuery.Cast(obstacle, projectile, delta, fraction);
             if (hit.Hit && hit.Fraction == 0) hit = ConvexQuery.Cast(obstacle, inner, delta, fraction);
             if (hit.Hit && hit.Fraction > 0 && (!other.IsChainSegment ||
-                other.Terrain.Collide(new(body.Position + hit.Fraction * delta, body.Radius)).Count != 0))
+                AcceptTerrainHit(other, body, hit.Fraction * delta, 0)))
                 fraction = hit.Fraction;
         }
         return fraction;
+    }
+
+    private static bool AcceptTerrainHit(Body terrain, Body body, Vector2 delta, float angle)
+    {
+        var center = body.Position + delta;
+        if (body.CornerCount == 1) return terrain.Terrain.Collide(new(center, body.Radius)).Count != 0;
+        Span<Vector2> vertices = stackalloc Vector2[body.CornerCount];
+        var turn = Matrix3x2.CreateRotation(angle);
+        for (int i = 0; i < vertices.Length; i++)
+            vertices[i] = center + Vector2.Transform(body.Corner(i) - body.Position, turn);
+        return terrain.Terrain.CollideHull(vertices, center, body.Radius).Count != 0;
     }
 }

@@ -97,7 +97,7 @@ public sealed partial class World
     private int stageStart, stageCount, workerBatches;
     private bool stageRelax;
 
-    private void SolveContactStage(Span<Contact> active, bool relax)
+    private void SolveContactStage(Span<Contact> active, bool relax, int offset = 0)
     {
         var pool = Workers;
         if (pool == null || pool.Count == 1 || active.Length < 128 * pool.Count)
@@ -113,7 +113,7 @@ public sealed partial class World
                 LastWideBatchCount += SolveContactRange(active[i..end], relax);
             else
             {
-                stageStart = i; stageCount = end - i; stageRelax = relax;
+                stageStart = offset + i; stageCount = end - i; stageRelax = relax;
                 workerBatches = 0;
                 pool.Run(workerCallback ??= SolveBlock);
                 LastWideBatchCount += workerBatches;

@@ -23,6 +23,7 @@ public sealed partial class World
     private void OrderContactsByColor()
     {
         foreach (var body in bodies) body.ContactColorMask = 0;
+        ReserveExistingJoints();
         var source = CollectionsMarshal.AsSpan(contacts);
         newColors.Clear();
         // Keep surviving manifolds in their colors before assigning new pairs.
@@ -32,6 +33,7 @@ public sealed partial class World
             else if (oldColors.TryGetValue((point.A, point.B), out int color))
                 ReserveColor(point.A, point.B, color);
 
+        AssignJointColors();
         Span<int> offsets = stackalloc int[ColorCount];
         offsets.Clear();
         foreach (ref readonly var point in source)
