@@ -37,6 +37,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         RangeLevel.Bank => RangeLevel.Needle,
         RangeLevel.Needle => RangeLevel.Cart,
         RangeLevel.Cart => RangeLevel.SignalWorks,
+        RangeLevel.SignalWorks => RangeLevel.ParcelRelay,
         _ => RangeLevel.Orchard
     };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
@@ -92,6 +93,16 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 InvalidateRender();
                 return;
             }
+            if (game.Relay is { } relay)
+            {
+                if (y is >= 256 and <= 292 && (x is >= 12 and <= 157 || (!relay.Attempted && x is >= 162 and <= 307)))
+                {
+                    if (relay.Attempted) game.PrepareParcelDock();
+                    else game.DispatchParcel(x >= 162);
+                    InvalidateRender();
+                }
+                return;
+            }
             if (game.Level == RangeLevel.SignalWorks)
             {
                 if (y is >= 256 and <= 292 && x is >= 12 and <= 307 && (x <= 157 || x >= 162))
@@ -128,6 +139,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             c.Translate((Left, Top)); c.Scale((Scale, Scale));
             c.BeginPath(); c.Rect((0, 0, 480, 300)); c.Clip();
             Rect(c, 0, 0, 480, 300, 0xF5E9CEFF);
+            if (game.Relay is { } relay)
+            {
+                DrawRelay(c, relay);
+                return;
+            }
             if (game.Level == RangeLevel.SignalWorks)
             {
                 DrawSignalWorks(c);
@@ -293,6 +309,70 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         finally { c.Restore(); }
     }
 
+    private void DrawRelay(IContext c, ParcelRelay relay)
+    {
+        Text(c, "PARCEL RELAY", 16, 25, 16, 0x24433EFF);
+        Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
+        string hint = game.Cleared ? "All parcels delivered! Tap for the next range."
+            : relay.Delivered ? "Handoff complete. Both stopped at the crossing."
+            : relay.Attempted ? "Missed the courier. Try the other dispatch time."
+            : "Send the parcel when the courier will cross its belt.";
+        Text(c, hint, 16, 49, 14, 0x515C4AFF);
+        float lane = X(relay.Start.X), belt = Y(5);
+        Rect(c, lane - 16, 60, 32, 174, 0xBDCDC0FF);
+        Rect(c, 44, belt - 14, 388, 28, 0x657D74FF);
+        Rect(c, 44, belt - 10, 388, 20, 0xD4DCC7FF);
+        for (int x = 56; x < 432; x += 16) Stroke(c, x, belt - 9, x, belt + 9, 1, 0xA4B5A7FF);
+        for (int i = 1; i <= 2; i++)
+        {
+            // Where the courier will be when the parcel reaches the crossing.
+            float y = Y((relay.Start + relay.Route * (i == 1 ? .75f : 1.25f)).Y);
+            Stroke(c, lane + 20, y, lane + 35, y, 2, 0x57776AFF);
+            Text(c, i == 1 ? "Now" : "Later", lane + 39, y + 4, 12, 0x31574EFF);
+        }
+        // Centre-line trails show both paths up to their actual end poses.
+        if (relay.Attempted)
+        {
+            for (float x = X(4) + 10; x < X(relay.Parcel.Position.X) - 8; x += 11)
+                Stroke(c, x - 4, belt, x, belt, 2, 0xB06439FF);
+            float length = MathF.Abs(relay.Courier.Position.Y - relay.Start.Y);
+            for (float d = .45f; d < length - .4f; d += .45f)
+                Disk(c, lane, Y(relay.Start.Y + MathF.CopySign(d, relay.Route.Y)), 1.8f, 0x35675AFF);
+        }
+        // A chevron at the entrance of each lane shows its direction before dispatch.
+        Stroke(c, 46, belt - 4, 51, belt, 2, 0x657D74FF);
+        Stroke(c, 51, belt, 46, belt + 4, 2, 0x657D74FF);
+        float entrance = relay.Route.Y > 0 ? 230 : 64;
+        float tip = entrance - MathF.CopySign(5, relay.Route.Y);
+        Stroke(c, lane - 5, entrance, lane, tip, 2, 0x35675AFF);
+        Stroke(c, lane, tip, lane + 5, entrance, 2, 0x35675AFF);
+        var courier = relay.Courier.Position;
+        float cx = X(courier.X), cy = Y(courier.Y);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Rect(c, cx + 10 * side - 2, cy - 9, 4, 5, 0x284943FF);
+            Rect(c, cx + 10 * side - 2, cy + 4, 4, 5, 0x284943FF);
+        }
+        Rect(c, cx - 12, cy - 8, 24, 16, 0x35675AFF);
+        Rect(c, cx - 8, cy - 5, 16, 10, 0xA5C9AEFF);
+        var parcel = relay.Parcel.Position;
+        Rect(c, X(parcel.X)-8, Y(parcel.Y)-6.5f, 16, 13, 0xB06439FF);
+        Rect(c, X(parcel.X)-2, Y(parcel.Y)-6.5f, 4, 13, 0xF5CD83FF);
+        Rect(c, 0, 242, 480, 58, 0x284943FF);
+        if (!game.Cleared)
+        {
+            Rect(c, 12, 256, 145, 36, 0x41665EFF);
+            Text(c, relay.Attempted ? (relay.Delivered ? "Next dock" : "Retry dock") : "Dispatch now", 29, 279, 14, 0xF5E9CEFF);
+            if (!relay.Attempted)
+            {
+                Rect(c, 162, 256, 145, 36, 0x41665EFF);
+                Text(c, "Dispatch later", 179, 279, 14, 0xF5E9CEFF);
+            }
+        }
+        Rect(c, 334, 257, 134, 34, 0x41665EFF);
+        Text(c, "Orchard  →", 345, 279, 14, 0xF5E9CEFF);
+    }
+
     private void DrawSignalWorks(IContext c)
     {
         Text(c, "SIGNAL WORKS", 16, 25, 16, 0x24433EFF);
@@ -332,7 +412,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Text(c, "Clockwise", 196, 279, 14, 0xF5E9CEFF);
         }
         Rect(c, 334, 257, 134, 34, 0x41665EFF);
-        Text(c, "Orchard  →", 345, 279, 14, 0xF5E9CEFF);
+        Text(c, "Parcel Relay  →", 345, 279, 14, 0xF5E9CEFF);
     }
 
     private void DrawCart(IContext c, CartRun cart)

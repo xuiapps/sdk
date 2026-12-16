@@ -11,6 +11,7 @@ public class RangeStoryboardTest
 {
     [Theory]
     [InlineData(RangeLevel.Switchyard)]
+    [InlineData(RangeLevel.ParcelRelay)]
     [InlineData(RangeLevel.SignalWorks)]
     [InlineData(RangeLevel.Cart)]
     [InlineData(RangeLevel.Bank)]
@@ -65,16 +66,21 @@ public class RangeStoryboardTest
         ctx.FillRect((0, 0, 1600, 620));
         ctx.SetFill(new Color(0x193E38FF));
         ctx.FillRect((0, 0, 1600, 125));
+        bool relay = level == RangeLevel.ParcelRelay;
         bool signal = level == RangeLevel.SignalWorks;
         bool cart = level == RangeLevel.Cart;
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
-        Text(35, 35, signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(35, 35, relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
-        (string Title, string Caption)[] panels = signal ? [
+        (string Title, string Caption)[] panels = relay ? [
+            ("Read the crossing", "The parcel rides east. The courier heads north."),
+            ("Wait too long", "The courier is already beyond the belt."),
+            ("Dispatch on time", "One parcel delivered. Nobody missed a tick.")
+        ] : signal ? [
             ("Inspect the arc", "The first red stop sits inside the upper arc."),
             ("Catch the tip", "The arm hits mid-turn. Both end poses fit."),
             ("Reverse the turn", "Take the lower arc. Signal one clears.")
@@ -101,10 +107,13 @@ public class RangeStoryboardTest
         ];
         for (int i = 0; i < panels.Length; i++)
         {
+            if (relay && i == 1) game.DispatchParcel(true);
+            if (relay && i == 2) { game.PrepareParcelDock(); game.DispatchParcel(false); }
+            if (relay) Assert.Equal(i == 2 ? 1 : 0, game.Score);
             if (signal && i > 0) game.TurnSignal(clockwise: i == 2);
             if (signal && i == 1) Assert.InRange(game.LastTurnFraction, .3f, .5f);
             if (signal) Assert.Equal(i == 2 ? 1 : 0, game.Score);
-            if (!signal && i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
+            if (!relay && !signal && i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
             if (needle && i == 2) game.Shoot(new(16, .4f));
             int steps = i switch { 1 => cart ? 340 : bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => cart ? 1800 : quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();

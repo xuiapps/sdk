@@ -300,12 +300,18 @@ public sealed partial class World
             foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
             foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         }
+        bool hasBullet = false;
+        foreach (var b in bodies)
+        {
+            hasBullet |= b.IsBullet;
+            b.MotionFraction = b.IsAwake ? StaticSweep(b, b.Velocity * seconds, b.AngularVelocity * seconds) : 1;
+        }
+        if (EnableContinuous && hasBullet) ClipMovingPairs(seconds);
         foreach (var b in bodies)
         {
             if (!b.IsAwake) continue;
             Vector2 delta = b.Velocity * seconds;
-            float fraction = StaticSweep(b, delta, b.AngularVelocity * seconds);
-            b.MotionFraction = fraction;
+            float fraction = b.MotionFraction;
             b.Position += fraction * delta;
             b.Angle += fraction * (b.AngularVelocity * seconds);
             if (fraction < 1) b.Velocity -= (1 - fraction) * seconds * Gravity;

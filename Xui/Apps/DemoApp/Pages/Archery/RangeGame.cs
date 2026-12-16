@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay }
 
 public sealed class RangeGame
 {
@@ -28,6 +28,7 @@ public sealed class RangeGame
     public bool QuarryDisturbed { get; private set; }
     internal readonly List<PrismaticJoint> GateMotors = [];
     public float GateTravel(int gate) => GateMotors[gate].Translation;
+    internal ParcelRelay? Relay { get; }
     internal CartRun? Cart { get; }
     public Vector2? CartPosition => Cart?.Chassis.Position;
     internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
@@ -52,7 +53,7 @@ public sealed class RangeGame
     {
         get
         {
-            if (Level == RangeLevel.SignalWorks) return false;
+            if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return false;
             if (Cart is { Started: true }) return !Finished;
             if (Level == RangeLevel.Quarry && Finished) return false;
             if (Level == RangeLevel.Orchard) return Shots > 0 && elapsed < 4;
@@ -74,6 +75,13 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.ParcelRelay)
+        {
+            World.Gravity = default;
+            Targets = [];
+            Relay = new(World);
+            return;
+        }
         if (level == RangeLevel.SignalWorks)
         {
             World.Gravity = default;
@@ -253,6 +261,18 @@ public sealed class RangeGame
 
     public float LastTurnFraction { get; private set; } = 1;
 
+    public void DispatchParcel(bool delayed)
+    {
+        if (Relay is not { Attempted: false } relay || Finished) return;
+        relay.Dispatch(delayed);
+        if (relay.Delivered) Score++;
+    }
+
+    public void PrepareParcelDock()
+    {
+        if (Relay is { Attempted: true } relay && !Finished) relay.Prepare(Score);
+    }
+
     public void TurnSignal(bool clockwise)
     {
         if (Level != RangeLevel.SignalWorks || Finished) return;
@@ -267,7 +287,7 @@ public sealed class RangeGame
 
     public void Shoot(Vector2 velocity)
     {
-        if (Level == RangeLevel.SignalWorks || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
         ClippedGate = false;
         GateTrace = null;
         var arrow = UsesStones
@@ -284,7 +304,7 @@ public sealed class RangeGame
 
     public void Step()
     {
-        if (Level == RangeLevel.SignalWorks) return;
+        if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return;
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if ((Level is RangeLevel.Quarry or RangeLevel.Cart) && Finished) return;
         World.Step(Tick, Level is RangeLevel.Switchyard or RangeLevel.Cart ? 8 : 1);

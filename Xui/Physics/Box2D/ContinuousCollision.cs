@@ -9,7 +9,7 @@ public sealed partial class Body
 {
     internal float MinimumExtent, MaximumExtent;
 
-    /// <summary>Fraction of the last step's displacement allowed by the static-scene sweep.</summary>
+    /// <summary>Fraction of the last step's displacement allowed by continuous collision.</summary>
     public float MotionFraction { get; internal set; } = 1;
 
     internal void MeasureExtent()
