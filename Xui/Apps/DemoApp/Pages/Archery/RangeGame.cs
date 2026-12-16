@@ -304,7 +304,8 @@ public sealed class RangeGame
         if (Level == RangeLevel.Bank) { arrow.Restitution = 1; arrow.Friction = 0; }
         arrow.EnableSensorEvents = Level is RangeLevel.Switchyard or RangeLevel.Cart or RangeLevel.Needle;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
-        arrow.Velocity = Level == RangeLevel.Needle ? 96 * velocity : velocity;
+        var launchVelocity = Level == RangeLevel.Needle ? 96 * velocity : velocity;
+        arrow.ApplyLinearImpulseToCenter(arrow.Mass * launchVelocity);
         Arrows[Shots++] = arrow;
         elapsed = 0;
     }

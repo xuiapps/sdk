@@ -21,7 +21,7 @@ public sealed partial class World
     private readonly List<Body> bodies = [];
     private readonly BroadPhase broadPhase = new();
     private List<Contact> contacts = [];
-    private readonly List<Spring> springs = [];
+    private readonly List<DistanceJoint> springs = [];
     private readonly List<RevoluteJoint> pivots = [];
     private readonly List<PrismaticJoint> sliders = [];
     private readonly List<WheelJoint> wheels = [];
@@ -112,6 +112,7 @@ public sealed partial class World
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
         bodies.Add(body);
+        AssignId(body);
         topologyChanged = true;
         return body;
     }
@@ -137,6 +138,7 @@ public sealed partial class World
             foreach (var joint in wheels) if (joint.A == body || joint.B == body) { joint.A.Wake(); joint.B.Wake(); }
         }
         bodies.RemoveAt(index);
+        RetireId(body.Id);
         topologyChanged = true;
         broadPhase.Remove(index);
         if (body.IsSensor) sensors.Remove(body);
@@ -249,7 +251,30 @@ public sealed partial class World
         if (!(stiffness > 0 && float.IsFinite(stiffness))) throw new ArgumentOutOfRangeException(nameof(stiffness));
         if (!(damping >= 0 && float.IsFinite(damping))) throw new ArgumentOutOfRangeException(nameof(damping));
         a.Wake(); b.Wake();
-        springs.Add(new(a, b, restLength, stiffness, damping));
+        float mass = 1 / (a.InvMass + b.InvMass);
+        float omega = MathF.Sqrt(stiffness / mass);
+        springs.Add(new(a, b, a.Position, b.Position, restLength, omega / MathF.Tau, damping / (2 * mass * omega), null, 0, false));
+    }
+
+    /// <summary>Connect two world-space anchors. With no spring, motor or travel limits this is a rigid rod.
+    /// Positive motor speed pays out line, and negative speed reels it in.</summary>
+    public DistanceJoint AddDistance(Body a, Body b, Vector2 anchorA, Vector2 anchorB, float restLength,
+        float frequency = 0, float dampingRatio = 0, (float Min, float Max)? limits = null, float maxMotorForce = 0)
+    {
+        if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
+            throw new ArgumentException("Distance joints require two registered bodies including a dynamic body.");
+        if (!float.IsFinite(anchorA.LengthSquared()) || !float.IsFinite(anchorB.LengthSquared())) throw new ArgumentException("Anchors must be finite.");
+        if (!(restLength > 0 && float.IsFinite(restLength))) throw new ArgumentOutOfRangeException(nameof(restLength));
+        if (!(frequency >= 0 && float.IsFinite(frequency))) throw new ArgumentOutOfRangeException(nameof(frequency));
+        if (!(dampingRatio >= 0 && float.IsFinite(dampingRatio))) throw new ArgumentOutOfRangeException(nameof(dampingRatio));
+        if (!(maxMotorForce >= 0 && float.IsFinite(maxMotorForce))) throw new ArgumentOutOfRangeException(nameof(maxMotorForce));
+        if (limits is { } stops && !(stops.Min > 0 && stops.Max > stops.Min && float.IsFinite(stops.Max)))
+            throw new ArgumentOutOfRangeException(nameof(limits));
+        var joint = new DistanceJoint(a, b, anchorA, anchorB, restLength, frequency, dampingRatio, limits, maxMotorForce,
+            limits == null && frequency == 0 && maxMotorForce == 0);
+        springs.Add(joint);
+        a.Wake(); b.Wake();
+        return joint;
     }
 
     public void Step(float seconds, int iterations = 1)
@@ -295,7 +320,7 @@ public sealed partial class World
         OrderContactsByColor();
         foreach (var body in bodies) body.FilterChanged = false;
         foreach (var b in bodies)
-            if (b.IsAwake) b.Velocity += Gravity * seconds;
+            if (b.IsAwake) b.IntegrateLoads(Gravity, seconds);
         foreach (var spring in springs) if (spring.IsActive) spring.Prepare(seconds);
         int awakeCount = EnableSleep ? PartitionSleepingContacts() : contacts.Count;
         var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
@@ -309,7 +334,7 @@ public sealed partial class World
             foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
             foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
             foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
-            foreach (var spring in springs) if (spring.IsActive) spring.Solve();
+            foreach (var spring in springs) if (spring.IsActive) spring.Solve(relax: false);
         }
         bool hasBullet = false;
         foreach (var b in bodies)
@@ -326,7 +351,7 @@ public sealed partial class World
             float fraction = b.MotionFraction;
             b.Position += fraction * delta;
             b.Angle += fraction * (b.AngularVelocity * seconds);
-            if (fraction < 1) b.Velocity -= (1 - fraction) * seconds * Gravity;
+            b.FinishLoads(Gravity, seconds);
         }
         // Native relaxes every normal in a manifold before applying its friction.
         for (int first = 0; first < active.Length;)
@@ -342,7 +367,7 @@ public sealed partial class World
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
         foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
         foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: true);
-        foreach (var spring in springs) if (spring.IsActive) spring.Solve();
+        foreach (var spring in springs) if (spring.IsActive) spring.Solve(relax: true);
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
         if (hasRestitution)

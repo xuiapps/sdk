@@ -15,17 +15,17 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after circle terrain and driven hinges
+## Full-port estimate after the cargo hoist, body loads and stable body IDs
 
-**58 of 100 estimated engineering points.** The one-sided circle manifold, ghost ownership and world integration earn one geometry point. Driven and limited revolute joints earn half a joint point.
+**61 of 100 estimated engineering points.** Since 58, the distance joint earns half a joint point, the force/impulse surface and stable generation-checked body slots earn 1.5 world points, and load integration, damping and sleeping-body behavior earn one solver point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 12 |
-| World API and storage | 11 | 3 |
+| World API and storage | 11 | 4.5 |
 | Broad phase, contacts and events | 12 | 11.5 |
-| Solver, islands and sleep | 19 | 7.5 |
-| Joints | 9 | 6.5 |
+| Solver, islands and sleep | 19 | 8.5 |
+| Joints | 9 | 7 |
 | Sweeps and continuous collision | 9 | 9 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
@@ -116,7 +116,13 @@ Regenerate `sensor_sweep_reference.txt` using the pinned fixture command and `se
 
 ### Next checkpoints
 
-1. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
+The Cart Run hoist raises its suspended cargo using the same green start signal as the barrier. The distance joint supports offset anchors, rigid and spring modes, force-limited motors and length stops. Compare 300 winch steps with `winch_reference.c` at 60 Hz within 0.1 mm, 0.001 m/s and 0.002 N. Spring-force limits and editing settings on an existing joint remain open.
+
+`force_reference.c` compares 120 steps of off-centre force, torque, impulses, damping, gravity scaling and unloaded coasting. Check position, linear and angular velocity within 0.0001. Native's default velocity cap remains open; Xui's fast-motion levels use higher speeds. Body IDs use a free list independently of dense solver order. The stale-handle test keeps a survivor live through 2,048 reuses and checks world isolation.
+
+1. Port native convex hull construction, degeneracy handling and validation.
+2. Extend exact world-level shape queries and ray casts, with filters and current transforms.
+3. Continue world storage and solver staging, including measured SIMD contact batches. Keep the 75-point target tied to tested features in the existing budget.
 
 ## Larger work packages
 

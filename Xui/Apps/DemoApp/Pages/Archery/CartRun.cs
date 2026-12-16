@@ -7,6 +7,8 @@ internal sealed class CartRun
 {
     internal static readonly float[] Flags = [10, 14, 19];
     internal Body Signal { get; }
+    internal DistanceJoint Hoist { get; }
+    internal Body Cargo { get; }
     internal Body Barrier { get; }
     internal static readonly Vector2 BarrierAnchor = new(10, 1.65f);
     private readonly RevoluteJoint hinge;
@@ -23,6 +25,10 @@ internal sealed class CartRun
         post.Filter = new(1, 0);
         Barrier = world.AddBox(BarrierAnchor + new Vector2(1.25f, 0), new(2.5f, .12f), .8f);
         hinge = world.AddRevolute(post, Barrier, BarrierAnchor, 24, (0, 1.45f));
+        var pulley = world.AddCircle(new(17, 5), .1f, 0);
+        Cargo = world.AddBox(new(17, 1.15f), new(.9f), 1);
+        Hoist = world.AddDistance(pulley, Cargo, pulley.Position, Cargo.Position + new Vector2(0, .45f),
+            3.4f, limits: (1, 3.4f), maxMotorForce: 22);
         Chassis = world.AddBox(new(6.7f, 1.25f), new(3.3f, .55f), 3);
         for (int i = 0; i < Tires.Length; i++)
         {
@@ -37,6 +43,7 @@ internal sealed class CartRun
     {
         Started = true;
         hinge.MotorSpeed = 3;
+        Hoist.MotorSpeed = -2;
         foreach (var axle in axles) axle.MotorSpeed = -9;
     }
 }
