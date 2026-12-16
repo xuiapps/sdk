@@ -34,7 +34,16 @@ public sealed partial class World
     private float inverseStep;
     private Softness dynamicSoftness, staticSoftness;
 
-    public Vector2 Gravity { get; set; } = new(0, -9.81f);
+    public Vector2 Gravity
+    {
+        get;
+        set
+        {
+            if (value == field) return;
+            field = value;
+            if (EnableSleep) foreach (var b in bodies) b.Wake();
+        }
+    } = new(0, -9.81f);
     /// <summary>Also solve supporting contacts during restitution. Native Box2D disables this by default.</summary>
     public bool EnableRestitutionPropagation { get; set; }
     public int ContactCount => contacts.Count;
@@ -100,6 +109,7 @@ public sealed partial class World
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
         bodies.Add(body);
+        topologyChanged = true;
         return body;
     }
 
@@ -111,7 +121,18 @@ public sealed partial class World
     {
         int index = bodies.IndexOf(body);
         if (index < 0) return false;
+        if (EnableSleep)
+        {
+            foreach (var pair in lastManifolds)
+            {
+                if (pair.A == body) pair.B.Wake();
+                if (pair.B == body) pair.A.Wake();
+            }
+            foreach (var joint in springs) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
+            foreach (var joint in pivots) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
+        }
         bodies.RemoveAt(index);
+        topologyChanged = true;
         broadPhase.Remove(index);
         if (body.IsSensor) sensors.Remove(body);
         for (int i = springs.Count - 1; i >= 0; i--)
@@ -141,6 +162,7 @@ public sealed partial class World
     {
         if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
             throw new ArgumentException("A pivot requires two bodies in this world, including a dynamic body.");
+        a.Wake(); b.Wake();
         pivots.Add(new Pivot(a, b, anchor));
     }
 
@@ -152,6 +174,7 @@ public sealed partial class World
         if (!(restLength > 0 && float.IsFinite(restLength))) throw new ArgumentOutOfRangeException(nameof(restLength));
         if (!(stiffness > 0 && float.IsFinite(stiffness))) throw new ArgumentOutOfRangeException(nameof(stiffness));
         if (!(damping >= 0 && float.IsFinite(damping))) throw new ArgumentOutOfRangeException(nameof(damping));
+        a.Wake(); b.Wake();
         springs.Add(new(a, b, restLength, stiffness, damping));
     }
 
@@ -159,6 +182,12 @@ public sealed partial class World
     {
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
+        if (EnableSleep && CanRemainAsleep())
+        {
+            began.Clear();
+            ended.Clear();
+            return;
+        }
         inverseStep = 1 / seconds;
         float frequency = MathF.Min(30, .125f * inverseStep);
         dynamicSoftness = Softness.Create(frequency, 10, seconds);
@@ -187,23 +216,25 @@ public sealed partial class World
             if (pair.A.FilterChanged || pair.B.FilterChanged || !stepManifolds.Contains(pair)) ended.Add(pair);
         (lastManifolds, stepManifolds) = (stepManifolds, lastManifolds);
 
+        if (EnableSleep) PrepareIslands();
         OrderContactsByColor();
         foreach (var body in bodies) body.FilterChanged = false;
         foreach (var b in bodies)
-            if (b.InvMass != 0) b.Velocity += Gravity * seconds;
-        foreach (var spring in springs) spring.Prepare(seconds);
-        var active = CollectionsMarshal.AsSpan(contacts);
+            if (b.IsAwake) b.Velocity += Gravity * seconds;
+        foreach (var spring in springs) if (spring.IsActive) spring.Prepare(seconds);
+        int awakeCount = EnableSleep ? PartitionSleepingContacts() : contacts.Count;
+        var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
-        foreach (var pivot in pivots) pivot.Prepare(seconds);
+        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds);
         for (int i = 0; i < iterations; i++)
         {
             foreach (ref var c in active) c.SolveNormal(inverseStep, relax: false);
-            foreach (var pivot in pivots) pivot.Solve(relax: false);
-            foreach (var spring in springs) spring.Solve();
+            foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
+            foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         }
         foreach (var b in bodies)
         {
-            if (b.InvMass == 0) continue;
+            if (!b.IsAwake) continue;
             Vector2 delta = b.Velocity * seconds;
             float fraction = StaticSweep(b, delta);
             b.MotionFraction = fraction;
@@ -222,8 +253,8 @@ public sealed partial class World
             for (int j = first; j < end; j++) active[j].SolveFriction();
             first = end;
         }
-        foreach (var pivot in pivots) pivot.Solve(relax: true);
-        foreach (var spring in springs) spring.Solve();
+        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
+        foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
         if (hasRestitution)
@@ -231,8 +262,10 @@ public sealed partial class World
                 foreach (ref var c in active)
                     if (EnableRestitutionPropagation || c.Restitution > 0) c.ApplyRestitution(inverseStep);
         current.Clear();
-        foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
+        foreach (ref var c in CollectionsMarshal.AsSpan(contacts)) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
+        topologyChanged = false;
+        if (EnableSleep) FinishIslands(seconds);
         if (sensors.Count > 0 || lastOverlaps.Count > 0 || exits.Count > 0) UpdateSensors();
     }
 

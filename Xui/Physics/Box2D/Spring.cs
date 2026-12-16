@@ -11,6 +11,10 @@ internal sealed class Spring(Body a, Body b, float restLength, float stiffness, 
     private float impulse;
     private Softness softness;
 
+    internal Body A => a;
+    internal Body B => b;
+    internal bool IsActive => a.IsAwake || b.IsAwake;
+
     internal bool Connects(Body body) => a == body || b == body;
 
     internal void Prepare(float step)

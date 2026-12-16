@@ -7,13 +7,17 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class Body
 {
-    internal float MinimumExtent;
+    internal float MinimumExtent, MaximumExtent;
 
     /// <summary>Fraction of the last step's displacement allowed by the static-scene sweep.</summary>
     public float MotionFraction { get; internal set; } = 1;
 
     internal void MeasureExtent()
     {
+        float coreRadiusSquared = 0;
+        for (int i = 0; i < CornerCount; i++)
+            coreRadiusSquared = MathF.Max(coreRadiusSquared, Vector2.DistanceSquared(Corner(i), Position));
+        MaximumExtent = Radius + MathF.Sqrt(coreRadiusSquared);
         if (CornerCount <= 2) { MinimumExtent = Radius; return; }
         MinimumExtent = float.MaxValue;
         for (int i = 0; i < CornerCount; i++)

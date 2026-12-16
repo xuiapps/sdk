@@ -5,6 +5,34 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void SettledIslandsSkipTheSolverWithoutAllocating()
+    {
+        var world = new World();
+        world.AddBox(new(0,-.5f), new(30,1), 0);
+        for (int pile = 0; pile < 2; pile++)
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 4 - row; col++)
+                    world.AddBox(new(8 * pile + col + .5f * row, .5f + row), new(.99f,1), 1);
+
+        (TimeSpan Time, long Bytes) Measure()
+        {
+            for (int i = 0; i < 1000; i++) world.Step(1f / 240);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 2000; i++) world.Step(1f / 240);
+            return (System.Diagnostics.Stopwatch.GetElapsedTime(start), GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        var awake = Measure();
+        Assert.Equal(18, world.AwakeBodyCount);
+        world.EnableSleep = true;
+        var asleep = Measure();
+        Assert.Equal(0, world.AwakeBodyCount);
+        Assert.Equal(0, asleep.Bytes);
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "IslandStepTime.txt"),
+            $"2000 steps: 18 awake {awake.Time.TotalMilliseconds:F3} ms; 0 awake {asleep.Time.TotalMilliseconds:F3} ms");
+    }
+
+    [Fact]
     public void RepeatedFastStaticHitsReuseSweepStorage()
     {
         var world = new World { Gravity = default };

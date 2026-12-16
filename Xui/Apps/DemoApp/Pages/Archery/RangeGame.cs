@@ -12,6 +12,19 @@ public sealed class RangeGame
     internal readonly World World = new();
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
     private readonly List<Vector2> protectedOrigins = [];
+    public (int Left, int Right) SleepingSlate
+    {
+        get
+        {
+            int left = 0, right = 0;
+            for (int i = 0; i < protectedOrigins.Count; i++)
+            {
+                if (Crates[i].IsAwake) continue;
+                if (protectedOrigins[i].X < TowerX) left++; else right++;
+            }
+            return (left, right);
+        }
+    }
     public bool QuarryDisturbed { get; private set; }
     internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
     private const float BankRadius = .16f;
@@ -153,6 +166,7 @@ public sealed class RangeGame
 
     private void BuildQuarry()
     {
+        World.EnableSleep = true;
         // Stepped quarry faces leave a low firing lane through the marked pocket.
         foreach (float x in new[] { 6f, 19.5f })
         {

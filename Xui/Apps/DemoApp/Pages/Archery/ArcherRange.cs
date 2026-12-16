@@ -244,6 +244,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
 
             Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", RangeLevel.Bank => "BANK SHOT", _ => "NEEDLE GATE" }, 16, 22, 14, 0x24433EFF);
             Text(c, (game.UsesStones ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
+            if (game.Level == RangeLevel.Quarry)
+            {
+                var slate = game.SleepingSlate;
+                Text(c, $"Slate asleep   L {slate.Left}/9   R {slate.Right}/9", 165, 26, 13, 0x31574EFF);
+            }
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.QuarryDisturbed ? "Slate fell! Tap to try again."
                 : game.Finished ? (game.Cleared ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
@@ -268,7 +273,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             if (game.Level == RangeLevel.Quarry)
             {
                 Rect(c, -w, -h, 2*w, 2*h, 0x3D5959FF);
-                Rect(c, 1-w, 1-h, 2*w-2, 2*h-2, 0x75908BFF);
+                Rect(c, 1-w, 1-h, 2*w-2, 2*h-2, crate.IsAwake ? 0xD18B54FF : 0x75908BFF);
                 Stroke(c, 2-w, 1, w-2, -2, 1, 0xA4BAB1FF);
             }
             else if (crate.Vertices.IsEmpty)

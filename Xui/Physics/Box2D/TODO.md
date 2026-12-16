@@ -15,28 +15,28 @@ The new assembly uses single-precision metres and value types. All seven Archer 
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after fast projectiles against static scenery
+## Full-port estimate after connected sleeping islands
 
-**About 38% (38 of 100 estimated engineering points).** Relative to the 34.5-point GJK checkpoint, static sweeps integrated into world stepping earn 2.5 sweep points. The pinned timestep matrix, restitution and filtering checks, allocation test and fast Needle Gate playthrough earn one verification point. Rotational TOI and dynamic targets remain separate work.
+**About 42% (42 of 100 estimated engineering points).** Relative to the 38-point static sweep checkpoint, dynamic contact/joint connectivity, island-wide quiet time and local wake propagation earn 3.5 solver points. Native sleep timing, allocation checks and the Quarry comparison earn half a verification point. Native persistent solver sets and incremental island splitting remain open.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 9.5 |
 | World API and storage | 11 | 3 |
 | Broad phase, contacts and events | 12 | 10 |
-| Solver, islands and sleep | 19 | 3.5 |
+| Solver, islands and sleep | 19 | 7 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 4 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 6 |
+| Native comparison, performance and platform verification | 8 | 6.5 |
 
 ### Special ranges and their acceptance checks
 
 | Range | Player objective | Physics check |
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
-| Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
+| Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. The HUD counts sleeping slate in each pocket. A high shot wakes the near nine while the far nine remain asleep. |
 | Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. High-speed stones cross the gate’s thickness within one tick. Moving targets remain future work. |
 | Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal removes the gate ahead. | The gates are destroyed static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
 | Bank Shot (playable) | Rebound off the overhead rail to strike each target. Direct shots earn no points. | Two tree queries predict a face hit and its reflection. Zero-gravity stones bounce in the rigid-body world. |
@@ -77,7 +77,11 @@ Regenerate `convex_reference.txt` from `convex_reference.c` using the pinned fix
 
 Regenerate `continuous_reference.txt` from `continuous_reference.c` using the pinned fixture command. It compares first-step positions of a 600 m/s circle and box against a 5 cm wall at 30, 60, 120 and 240 Hz. Centre hits, edge hits and near misses each run with CCD enabled and disabled. Position tolerance is 1.5 mm. Xui uses a translational convex cast in place of native rotational TOI. Spinning circles remain eligible. Turning polygons and capsules, continuous sensor events and sweeps against moving bodies remain open. World contacts and restitution use the next step's usual solver.
 
-Next checkpoint target (roughly 42–43%) is connected islands and sleeping. Use Sleeping Quarry to verify a local impact wakes its connected pile while the other pile remains asleep.
+Regenerate `sleep_reference.txt` from `sleep_reference.c` using the pinned fixture command. Compare each body's awake flag over 70 steps with two touching pairs sharing a static floor. Both pairs sleep on tick 30 at 60 Hz. A velocity edit wakes only the first pair on tick 61. The component storyboard tests local wake-up in Quarry. The memory suite writes `IslandStepTime.txt` for two 2,000-step runs with the same settled geometry and sleep disabled/enabled. One Linux Debug run measured 407.872 ms for 18 awake blocks and 0.861 ms for zero awake blocks, with zero allocated bytes in the sleeping loop. Timings are machine dependent.
+
+Managed islands are rebuilt from current manifolds, pivots and springs at each active step. Static anchors do not connect dynamic islands. Fully sleeping sensor-free worlds check for edits and skip collision and solver work. Mixed worlds continue to collect contacts and sensor events while solving only awake constraints. Sleep is opt-in in the managed API. Native solver-set storage, incremental island maintenance and worker scheduling remain open.
+
+Next checkpoint target (roughly 46%) is the prismatic joint. Replace Switchyard's disappearing gates with motorized sliding gates, compare travel, limits and motor force against native, and test a physical obstruction.
 
 ## Larger work packages
 

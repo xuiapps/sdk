@@ -13,6 +13,7 @@ public class RangeStoryboardTest
     [InlineData(RangeLevel.Switchyard)]
     [InlineData(RangeLevel.Bank)]
     [InlineData(RangeLevel.Needle)]
+    [InlineData(RangeLevel.Quarry)]
     public void RenderRangeToSvgAndPng(RangeLevel level)
     {
         const int width = 1600, height = 620;
@@ -64,11 +65,16 @@ public class RangeStoryboardTest
         ctx.FillRect((0, 0, 1600, 125));
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
-        Text(35, 35, needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        bool quarry = level == RangeLevel.Quarry;
+        Text(35, 35, quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
-        (string Title, string Caption)[] panels = needle ? [
+        (string Title, string Caption)[] panels = quarry ? [
+            ("Wait for quiet", "Both piles settle. All eighteen blocks sleep."),
+            ("Lob a stone", "The stone arcs toward the near pocket."),
+            ("Wake the neighbors", "The near pile stirs. The far nine sleep on.")
+        ] : needle ? [
             ("Aim past the lip", "One tick would carry the stone past the gate."),
             ("Stop at impact", "The dots show the rest of the attempted step."),
             ("Flatten the angle", "Same speed. This shot clears the gate and scores.")
@@ -83,10 +89,16 @@ public class RangeStoryboardTest
         ];
         for (int i = 0; i < panels.Length; i++)
         {
-            if (i == 1) game.Shoot(needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
+            if (i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
             if (needle && i == 2) game.Shoot(new(16, .4f));
-            int steps = i switch { 1 => bank ? 165 : 100, 2 => 300, _ => 0 };
+            int steps = i switch { 1 => bank ? 165 : 100, 2 => quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
+            if (quarry)
+            {
+                Assert.Equal(9, game.SleepingSlate.Right);
+                if (i == 0) Assert.Equal(9, game.SleepingSlate.Left);
+                if (i == 2) { Assert.True(game.QuarryDisturbed); Assert.True(game.SleepingSlate.Left < 9); }
+            }
             if (needle) Assert.Equal(i == 1, game.ClippedGate);
             if (needle || bank) Assert.Equal(i == 2 ? 1 : 0, game.Score);
             int x = 33 + 528 * i;
