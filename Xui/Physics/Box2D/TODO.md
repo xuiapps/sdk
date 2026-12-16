@@ -15,13 +15,13 @@ The new assembly uses single-precision metres and value types. All three Archer 
 
 The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Native graph scheduling, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after the restitution pass
+## Full-port estimate after speculative polygon corners
 
-**About 12.5% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The additional half point covers the scalar restitution pass and impulse verification. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+**About 13% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 5 |
+| Geometry, queries and manifolds | 17 | 5.25 |
 | World API and storage | 11 | 1 |
 | Broad phase, contacts and events | 12 | 0 |
 | Solver, islands and sleep | 19 | 3.5 |
@@ -37,7 +37,7 @@ The playable subset rebuilds constraints each game tick, uses Xui’s incrementa
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (planned) | Pick one pocket of a large quarry and collapse it without disturbing its neighbours. | Compare dynamic-tree query and ray results with brute force, then verify only connected sleeping islands wake. |
-| Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. |
+| Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. Add a slow square projectile that slips past a corner with 1 cm clearance to exercise speculative contacts before the fast round. |
 | Switchyard (planned) | Trigger a sensor to open a sliding gate, then drive a wheeled cart onto a platform. | Check filtered contacts, one begin/end event per crossing, motor travel limits and suspension. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
 | Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
@@ -49,6 +49,8 @@ Build `tower_reference.c` with the compiler flags below and write its stdout to 
 Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpoints through tick 136 all three centres agree within 1 mm. Through tick 138 the differences stay below 1 cm. By tick 144 all three blocks rotate in the same direction in both engines. In the initial game release the bottom block's position differed by 7.7 cm at tick 144 and 1.12 m at tick 240. Later it leaves the finite floor. Full stack trajectory parity remains open. Next compare the mixed circle/box and box/box manifold IDs and impulses around ticks 137–139 before changing solver behavior.
 
 The updated scalar restitution pass includes warm-start compression and revisits the supporting contacts when a restitutive pair is present. The native stone impulse at tick 137 is 10.089 N·s and the managed impulse is 9.889 N·s. Both use contact ID zero and apply zero stone impulse on ticks 138 and 139. On tick 139 native retains a zero-impulse stone contact while Xui drops it. With these changes the bottom block differs by 0.87 cm at tick 144 and 17.5 cm at tick 240. Relaxation solves both normals before either friction impulse in each two-point manifold. The bottom/middle crate pair agrees on point IDs 513 and 768 on all three impact ticks. On tick 137 the first point still carries 0.899 N·s in Xui versus 0.340 N·s in native. Next compare graph ordering, iteration count and the broad-phase contact lifetime.
+
+Regenerate `box_reference.txt` with `box_reference.c` using the same flags as the other native cases. Six native calls cover all four speculative box corners, a diagonal miss outside the distance threshold, and an offset face with two contact IDs.
 
 ## Larger work packages
 

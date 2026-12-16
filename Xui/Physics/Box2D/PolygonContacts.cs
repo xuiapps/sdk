@@ -57,7 +57,8 @@ internal static class PolygonContacts
         float upper = Dot(high - origin, tangent), lower = Dot(low - origin, tangent);
         if (upper < 0 || lower > width)
         {
-            if (radius > 0) ClosestCorners(a, b, world);
+            // Native tests separated vertices once a face gap exceeds one tenth of linear slop.
+            if (radius > 0 || MathF.Max(sa, sb) > .0005f) ClosestCorners(a, b, world);
             return;
         }
         float span = upper - lower;
@@ -120,7 +121,7 @@ internal static class PolygonContacts
             world.AddContact(other, ball, manifold.Normal, manifold.First.Point, manifold.First.Separation, manifold.First.Id);
     }
 
-    // When the projected face intervals miss, only the rounded ends can touch.
+    // Vertex contacts can be speculative even on polygons with zero skin radius.
     private static void ClosestCorners(Body a, Body b, World world)
     {
         float minimum = float.PositiveInfinity;
