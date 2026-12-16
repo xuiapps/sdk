@@ -60,33 +60,43 @@ public sealed partial class World
     }
 
     /// <summary>Creates a box with the given full dimensions. Zero mass creates static scenery.</summary>
-    public Body AddBox(Vector2 center, Vector2 size, float mass)
+    public Body AddBox(Vector2 center, Vector2 size, float mass) => AddBox(center, size, mass, false);
+
+    public Body AddBox(Vector2 center, Vector2 size, float mass, bool isSensor)
     {
         if (!(size.X > 0 && size.Y > 0 && float.IsFinite(size.LengthSquared())))
             throw new ArgumentOutOfRangeException(nameof(size));
         if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
         var body = new Body(center, size, mass);
-        return Register(body);
+        return Register(body, isSensor);
     }
 
     /// <summary>Vertices are counterclockwise offsets from origin; Position is the resulting centre of mass.</summary>
-    public Body AddPolygon(Vector2 origin, ReadOnlySpan<Vector2> vertices, float mass)
+    public Body AddPolygon(Vector2 origin, ReadOnlySpan<Vector2> vertices, float mass) => AddPolygon(origin, vertices, mass, false);
+
+    public Body AddPolygon(Vector2 origin, ReadOnlySpan<Vector2> vertices, float mass, bool isSensor)
     {
         if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
-        return Register(new Body(origin, vertices, mass));
+        return Register(new Body(origin, vertices, mass), isSensor);
     }
 
-    public Body AddCircle(Vector2 center, float radius, float mass) =>
-        Register(new Body(center, center, radius, mass));
+    public Body AddCircle(Vector2 center, float radius, float mass) => AddCircle(center, radius, mass, false);
+
+    public Body AddCircle(Vector2 center, float radius, float mass, bool isSensor) =>
+        Register(new Body(center, center, radius, mass), isSensor);
 
     /// <summary>Cap centres are in world coordinates. Coincident centres create a circle.</summary>
-    public Body AddCapsule(Vector2 center1, Vector2 center2, float radius, float mass) =>
-        Register(new Body(center1, center2, radius, mass));
+    public Body AddCapsule(Vector2 center1, Vector2 center2, float radius, float mass) => AddCapsule(center1, center2, radius, mass, false);
 
-    private Body Register(Body body)
+    public Body AddCapsule(Vector2 center1, Vector2 center2, float radius, float mass, bool isSensor) =>
+        Register(new Body(center1, center2, radius, mass), isSensor);
+
+    private Body Register(Body body, bool isSensor)
     {
         body.UpdateBounds();
         broadPhase.Add(new(body.Min, body.Max), body.InvMass != 0);
+        body.IsSensor = isSensor;
+        if (isSensor) sensors.Add(body);
         bodies.Add(body);
         return body;
     }
@@ -131,7 +141,7 @@ public sealed partial class World
         foreach (var (a, b) in broadPhase.FindPairs())
         {
             var pair = new BodyPair(bodies[a], bodies[b]);
-            if (!pair.A.Filter.Allows(pair.B.Filter)) continue;
+            if (pair.A.IsSensor || pair.B.IsSensor || !pair.A.Filter.Allows(pair.B.Filter)) continue;
             int before = contacts.Count;
             PolygonContacts.Generate(pair.A, pair.B, this);
             if (contacts.Count == before) continue;
@@ -184,6 +194,7 @@ public sealed partial class World
         current.Clear();
         foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
+        if (sensors.Count > 0) UpdateSensors();
     }
 
     internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)

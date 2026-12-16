@@ -4,6 +4,7 @@ Xui.Physics.Box2D contains managed C# translations and adaptations of Box2D v3.2
 
 | Managed implementation | Original source |
 | --- | --- |
+| Sensors.cs | [src/sensor.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/sensor.c) |
 | BroadPhase.cs | [src/broad_phase.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/broad_phase.c) |
 | CollisionFilter.cs | [src/shape.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/shape.h), [src/types.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/types.c) |
 | DynamicTree.cs | [src/dynamic_tree.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/dynamic_tree.c), [include/box2d/collision.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/collision.h) |

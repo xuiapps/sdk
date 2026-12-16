@@ -101,6 +101,18 @@ public class ArcherRangeTest
         Assert.Equal(!clean, game.QuarryDisturbed);
     }
 
+    [Fact]
+    public void SwitchyardOpensThreeGatesInOneFlight()
+    {
+        var game = new RangeGame(RangeLevel.Switchyard);
+        game.Shoot(new(16, 4.8f));
+        for (int i = 0; i < 100; i++) game.Step();
+        Assert.Equal(1, game.Score);
+        CaptureImpact(game, "5 arrows", "1 / 3");
+        for (int i = 100; i < 400; i++) game.Step();
+        Assert.True(game.Cleared);
+    }
+
     private static void CaptureImpact(RangeGame game, string ammunition, string score)
     {
         var page = new ArcherRange(game);

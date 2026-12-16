@@ -64,6 +64,15 @@ internal sealed class BroadPhase
         proxy.Tight = tight;
     }
 
+    internal ReadOnlySpan<int> QueryBodies(Aabb bounds)
+    {
+        int count = tree.Query(bounds, hits);
+        var result = hits.AsSpan(0, count);
+        for (int i = 0; i < count; i++) result[i] = proxyToBody[result[i]];
+        result.Sort();
+        return result;
+    }
+
     internal ReadOnlySpan<(int A, int B)> FindPairs()
     {
         pairs.Clear();

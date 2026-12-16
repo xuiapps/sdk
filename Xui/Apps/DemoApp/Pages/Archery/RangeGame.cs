@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard }
 
 public sealed class RangeGame
 {
@@ -47,6 +47,17 @@ public sealed class RangeGame
     {
         Level = level;
         World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.Switchyard)
+        {
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                float x = 7 + 5 * i;
+                Targets[i] = World.AddCircle(new(x, i == 2 ? 2.6f : 3.5f), .68f, 0, isSensor: true);
+                Targets[i].EnableSensorEvents = true;
+                Stands.Add(World.AddBox(new(x + 2, 2.5f), new(.32f, 5), 0));
+            }
+            return;
+        }
         if (UsesStones)
         {
             if (level == RangeLevel.Quarry) BuildQuarry();
@@ -128,6 +139,7 @@ public sealed class RangeGame
             ? World.AddCircle(Bow, .32f, 1.6f)
             : World.AddBox(Bow, new(.95f, .09f), .22f);
         if (UsesStones) arrow.Restitution = .45f;
+        arrow.EnableSensorEvents = Level == RangeLevel.Switchyard;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
         arrow.Velocity = velocity;
         Arrows[Shots++] = arrow;
@@ -140,6 +152,18 @@ public sealed class RangeGame
         if (Level == RangeLevel.Quarry && Finished) return;
         World.Step(Tick);
         elapsed += Tick;
+        if (Level == RangeLevel.Switchyard)
+        {
+            foreach (var entry in World.SensorBeginEvents)
+            {
+                int i = Array.IndexOf(Targets, entry.Sensor);
+                if (i != Score) continue;
+                Hits[i] = true;
+                Score++;
+                Stands[i].Position += new Vector2(0, 5.2f);
+            }
+            return;
+        }
         if (UsesStones)
         {
             if (Level == RangeLevel.Quarry && Shots > 0)

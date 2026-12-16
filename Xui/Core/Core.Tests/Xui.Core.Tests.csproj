@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Physics/Native/box_reference.txt" LogicalName="Box2D.BoxReference" />
     <EmbeddedResource Include="Physics/Native/tree_reference.txt" LogicalName="Box2D.TreeReference" />
     <EmbeddedResource Include="Physics/Native/filter_reference.txt" LogicalName="Box2D.FilterReference" />
+    <EmbeddedResource Include="Physics/Native/sensor_reference.txt" LogicalName="Box2D.SensorReference" />
     <EmbeddedResource Include="Physics/Native/drop_reference.txt" LogicalName="Box2D.DropReference" />
     <EmbeddedResource Include="Physics/Native/circle_reference.txt" LogicalName="Box2D.CircleReference" />
     <ProjectReference Include="../../Physics/Box2DLite/Xui.Physics.Box2DLite.csproj" />

@@ -16,6 +16,33 @@ public class BoxPhysicsAllocationTest
     }
 
     [Fact]
+    public void RepeatedSensorCrossingsReuseEventStorage()
+    {
+        var world = new World();
+        var sensor = world.AddCircle(default, 1, 0, isSensor: true);
+        var visitor = world.AddBox(default, new(1), 0);
+        sensor.EnableSensorEvents = visitor.EnableSensorEvents = true;
+        void Simulate(int tick)
+        {
+            visitor.Position = new(tick % 4 < 2 ? 0 : 4, 0);
+            world.Step(1f / 120);
+        }
+        for (int i = 0; i < 32; i++) Simulate(i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int begins = 0, ends = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            Simulate(i);
+            begins += world.SensorBeginEvents.Length;
+            ends += world.SensorEndEvents.Length;
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(250, begins);
+        Assert.Equal(250, ends);
+    }
+
+    [Fact]
     public void SettledStackReusesAllStepStorage()
     {
         var world = new World();

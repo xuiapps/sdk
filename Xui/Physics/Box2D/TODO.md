@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. All four Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All five Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -15,21 +15,21 @@ The new assembly uses single-precision metres and value types. All four Archer R
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after buffered pair discovery and contact transitions
+## Full-port estimate after discrete sensor queries and events
 
-**About 20% (19.5 of 100 estimated engineering points).** The previous checkpoint earned 16 points. Buffered queries with persistent candidate pairs, collision filtering with invalidation, and begin/end transitions add three points. Native filter comparisons and the playable Quarry checks add half a verification point. The weights estimate implementation and verification effort across the pinned release.
+**About 23% (23 of 100 estimated engineering points).** The previous checkpoint earned 19.5 points. Discrete convex overlap queries add one geometry point. Deterministic sensor membership, visitor filtering and begin/end transitions add two event points. Native comparisons, allocation checks and a browser playthrough add half a verification point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 5.5 |
+| Geometry, queries and manifolds | 17 | 6.5 |
 | World API and storage | 11 | 1 |
-| Broad phase, contacts and events | 12 | 5 |
+| Broad phase, contacts and events | 12 | 7 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 2.5 |
+| Native comparison, performance and platform verification | 8 | 3 |
 
 ### Special ranges and their acceptance checks
 
@@ -38,7 +38,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
 | Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. Add a slow square projectile that slips past a corner with 1 cm clearance to exercise speculative contacts before the fast round. |
-| Switchyard (planned) | Trigger a sensor to open a sliding gate, then drive a wheeled cart onto a platform. | Check filtered contacts, one begin/end event per crossing, motor travel limits and suspension. |
+| Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal raises the gate ahead. | The gates are repositioned static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
 | Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
 
@@ -66,7 +66,9 @@ World.Step maintains proxies for every body, updates them even when application 
 
 The world keeps overlapping fat-bound pairs and tests their tight bounds every step. Changing a filter invalidates contact state on the next step. Regenerate `filter_reference.txt` from `filter_reference.c` with the fixture command below. ContactLifecycleTests compares begin/end transitions across eight native scenarios, including refiltering a pair that stays eligible.
 
-Next checkpoint target (roughly 24%): sensor overlap events, native crossing and refilter fixtures, and a playable Switchyard sensor objective. Tree rebuilds, ray and shape casts, generational handles, body destruction and island sleeping remain open.
+Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. The managed geometry check uses convex separating axes with radii and native overlap tolerance. Native uses GJK and supports larger world coordinates. Swept sensor hits, custom callbacks and destruction events remain open.
+
+Next checkpoint target (roughly 27%): remove bodies and their proxies, clean up joints and contact caches, and compare the resulting end events and repeated reuse against native. Tree rebuilds, ray and shape casts and island sleeping remain open.
 
 ## Larger work packages
 
