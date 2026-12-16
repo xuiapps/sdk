@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle }
 
 public sealed class RangeGame
 {
@@ -13,11 +13,13 @@ public sealed class RangeGame
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
     private readonly List<Vector2> protectedOrigins = [];
     public bool QuarryDisturbed { get; private set; }
-    internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank;
+    internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
     private const float BankRadius = .16f;
     private readonly bool[] banked = new bool[6];
     private readonly DynamicTree? guide;
     private int railProxy;
+    private readonly List<Vector2[]> gateFaces = [];
+    public bool ClippedGate { get; private set; }
     internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
     internal Body? SpringTop { get; private set; }
@@ -51,6 +53,15 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.Needle)
+        {
+            World.Gravity = Vector2.Zero;
+            AddGatePanel(0, 1.65f);
+            AddGatePanel(3.4f, 9.5f);
+            for (int i = 0; i < Targets.Length; i++)
+                Targets[i] = World.AddBox(new(18, 1 + 1.8f * i), new(1.2f), 0);
+            return;
+        }
         if (level == RangeLevel.Bank)
         {
             World.Gravity = Vector2.Zero;
@@ -95,6 +106,26 @@ public sealed class RangeGame
             Stands.Add(World.AddBox(new(x, height / 2), new(.54f, height), 0));
             Targets[i] = World.AddBox(new(x, height + .6f), new(1.2f), .38f);
         }
+    }
+
+    private void AddGatePanel(float bottom, float top)
+    {
+        const float left = 5.6f, right = 6.4f;
+        Stands.Add(World.AddBox(new(6, (bottom + top) / 2), new(right - left, top - bottom), 0));
+        gateFaces.Add([new(left, bottom), new(right, bottom), new(right, top), new(left, top)]);
+    }
+
+    internal CastResult NeedleGuide(Vector2 translation, float radius)
+    {
+        ReadOnlySpan<Vector2> origin = [Bow];
+        var projectile = new ConvexProxy(origin, radius);
+        CastResult nearest = default;
+        foreach (var panel in gateFaces)
+        {
+            var hit = ConvexQuery.Cast(new(panel), projectile, translation, nearest.Hit ? nearest.Fraction : 1);
+            if (hit.Hit) nearest = hit;
+        }
+        return nearest;
     }
 
     private int AddGuideBox(Body body)
@@ -178,6 +209,7 @@ public sealed class RangeGame
     public void Shoot(Vector2 velocity)
     {
         if (Finished || Shots == Arrows.Length) return;
+        ClippedGate = false;
         var arrow = UsesStones
             ? World.AddCircle(Bow, Level == RangeLevel.Bank ? BankRadius : .32f, 1.6f)
             : World.AddBox(Bow, new(.95f, .09f), .22f);
@@ -212,6 +244,26 @@ public sealed class RangeGame
                 Score++;
                 World.RemoveBody(Stands[0]);
                 Stands.RemoveAt(0);
+            }
+            return;
+        }
+        if (Level == RangeLevel.Needle)
+        {
+            for (int i = 0; i < Shots; i++)
+            {
+                if (Arrows[i] is not { } stone) continue;
+                if (World.Touching(stone, Stands[0]) || World.Touching(stone, Stands[1]))
+                    ClippedGate = true;
+                else
+                {
+                    int target = -1;
+                    for (int j = 0; j < Targets.Length; j++)
+                        if (World.Touching(stone, Targets[j])) { target = j; break; }
+                    if (target < 0) continue;
+                    if (!Hits[target]) { Hits[target] = true; Score++; }
+                }
+                World.RemoveBody(stone);
+                Arrows[i] = null;
             }
             return;
         }

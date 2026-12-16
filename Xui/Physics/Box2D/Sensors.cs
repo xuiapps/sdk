@@ -59,42 +59,12 @@ public sealed partial class World
         (overlaps, lastOverlaps) = (lastOverlaps, overlaps);
     }
 
-    // SAT for convex cores expanded by a disk. Edge normals handle faces;
-    // vertex-pair directions cover the curved arcs between adjacent faces.
     private static bool OverlapsShape(Body a, Body b)
     {
-        const double tolerance = 10.0 / 8388608.0;
-        double radius = a.Radius + (double)b.Radius + tolerance;
-        for (int i = 0; i < a.CornerCount; i++)
-        {
-            if (Separated(a, b, a.Normal(i), radius)) return false;
-            for (int j = 0; j < b.CornerCount; j++)
-                if (Separated(a, b, b.Corner(j) - a.Corner(i), radius)) return false;
-        }
-        for (int j = 0; j < b.CornerCount; j++)
-            if (Separated(a, b, b.Normal(j), radius)) return false;
-        return true;
-    }
-
-    private static bool Separated(Body a, Body b, Vector2 axis, double radius)
-    {
-        if (axis == Vector2.Zero) return false;
-        var (minA, maxA) = Project(a, axis);
-        var (minB, maxB) = Project(b, axis);
-        double gap = Math.Max(minA - maxB, minB - maxA);
-        return gap > 0 && gap * gap >= radius * radius * ((double)axis.X * axis.X + (double)axis.Y * axis.Y);
-    }
-
-    private static (double Min, double Max) Project(Body body, Vector2 axis)
-    {
-        double min = double.PositiveInfinity, max = double.NegativeInfinity;
-        for (int i = 0; i < body.CornerCount; i++)
-        {
-            var vertex = body.Corner(i);
-            double distance = (double)axis.X * vertex.X + (double)axis.Y * vertex.Y;
-            min = Math.Min(min, distance);
-            max = Math.Max(max, distance);
-        }
-        return (min, max);
+        Span<Vector2> first = stackalloc Vector2[a.CornerCount];
+        Span<Vector2> second = stackalloc Vector2[b.CornerCount];
+        for (int i = 0; i < first.Length; i++) first[i] = a.Corner(i) - a.Position;
+        for (int i = 0; i < second.Length; i++) second[i] = b.Corner(i) - a.Position;
+        return ConvexQuery.Distance(new(first, a.Radius), new(second, b.Radius)).Distance < 10f / 8388608f;
     }
 }

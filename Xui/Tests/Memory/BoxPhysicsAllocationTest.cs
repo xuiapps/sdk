@@ -5,6 +5,23 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void ConvexCastsReuseSimplexStorage()
+    {
+        System.Numerics.Vector2[] face = [new(0,0), new(1,0), new(1,2), new(0,2)];
+        System.Numerics.Vector2[] edge = [new(-2,1), new(-2,1.3f)];
+        var a = new ConvexProxy(face);
+        var b = new ConvexProxy(edge, .2f);
+        ConvexQuery.Cast(a, b, new(4,0));
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int hits = 0;
+        for (int i = 0; i < 1000; i++)
+            if (ConvexQuery.Cast(a, b, new(4,0)).Hit) hits++;
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(1000, hits);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void WorkshopReusesPolygonAndJointStorage()
     {
         var scene = new Xui.Apps.DemoApp.Pages.Archery.RangeGame(Xui.Apps.DemoApp.Pages.Archery.RangeLevel.Workshop);

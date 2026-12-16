@@ -12,7 +12,8 @@ public class RangeStoryboardTest
     [Theory]
     [InlineData(RangeLevel.Switchyard)]
     [InlineData(RangeLevel.Bank)]
-    public void RenderOneShotToSvgAndPng(RangeLevel level)
+    [InlineData(RangeLevel.Needle)]
+    public void RenderRangeToSvgAndPng(RangeLevel level)
     {
         const int width = 1600, height = 620;
         using var svg = new MemoryStream();
@@ -55,11 +56,16 @@ public class RangeStoryboardTest
         ctx.SetFill(new Color(0x193E38FF));
         ctx.FillRect((0, 0, 1600, 125));
         bool bank = level == RangeLevel.Bank;
-        Text(35, 35, bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        bool needle = level == RangeLevel.Needle;
+        Text(35, 35, needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, needle ? "A line fits. Will the stone?" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
-        (string Title, string Caption)[] panels = bank ? [
+        (string Title, string Caption)[] panels = needle ? [
+            ("Skim the opening", "The line clears. The red stone catches the lip."),
+            ("Lose a stone", "The gate takes the shot. All three targets stand."),
+            ("Flatten the angle", "The next stone slips through and scores.")
+        ] : bank ? [
             ("Read the rebound", "The guide reflects off the underside of the rail."),
             ("Catch the bounce", "The stone turns back toward the first target."),
             ("Score off the rail", "One banked shot. One target down.")
@@ -70,10 +76,12 @@ public class RangeStoryboardTest
         ];
         for (int i = 0; i < panels.Length; i++)
         {
-            if (i == 1) game.Shoot(bank ? new(8, 8) : new(16, 4.8f));
+            if (i == 1) game.Shoot(needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
+            if (needle && i == 2) game.Shoot(new(16, .4f));
             int steps = i switch { 1 => bank ? 165 : 100, 2 => 300, _ => 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
-            if (bank) Assert.Equal(i == 2 ? 1 : 0, game.Score);
+            if (needle) Assert.Equal(i == 1, game.ClippedGate);
+            if (needle || bank) Assert.Equal(i == 2 ? 1 : 0, game.Score);
             int x = 33 + 528 * i;
             Text(x, 181, $"0{i + 1}", 22, 0xAC4628FF, true);
             Text(x + 48, 181, panels[i].Title, 27, bold: true);

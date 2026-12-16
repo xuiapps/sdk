@@ -132,6 +132,24 @@ public class ArcherRangeTest
         CaptureImpact(game, "2 stones", "3 / 3");
     }
 
+    [Fact]
+    public void NeedleGateClipsAGrazingStoneThenAllowsThreeCleanShots()
+    {
+        var game = new RangeGame(RangeLevel.Needle);
+        game.Shoot(new(16, 3.55f));
+        for (int i = 0; i < 300; i++) game.Step();
+        Assert.True(game.ClippedGate);
+        Assert.Equal(0, game.Score);
+        for (int i = 0; i < 3; i++)
+        {
+            game.Shoot(new(16, -1.4f + 1.8f * i));
+            for (int tick = 0; tick < 300; tick++) game.Step();
+            Assert.False(game.ClippedGate);
+            Assert.Equal(i + 1, game.Score);
+        }
+        Assert.True(game.Cleared);
+    }
+
     private static void CaptureImpact(RangeGame game, string ammunition, string score, string state = "Impact")
     {
         var page = new ArcherRange(game);

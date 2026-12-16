@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. All six Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All seven Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -15,21 +15,21 @@ The new assembly uses single-precision metres and value types. All six Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after tree ray casts and full rebuilds
+## Full-port estimate after convex distance and translational shape casts
 
-**About 31% (30.5 of 100 estimated engineering points).** Relative to the 26.5-point destruction checkpoint, segment/box clipping and hit refinement earn one geometry point. Masked tree traversal and full midpoint rebuilds earn two broad-phase points. The pinned native trace, measured traversal work, allocation check and playable ricochet verification earn one verification point.
+**About 35% (34.5 of 100 estimated engineering points).** Relative to the 30.5-point ray checkpoint, the GJK simplex, closest points and radii earn two geometry points. Translation-only shape casting earns 1.5 sweep points. The pinned native fixture and playable Needle Gate checks earn half a verification point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 7.5 |
+| Geometry, queries and manifolds | 17 | 9.5 |
 | World API and storage | 11 | 3 |
 | Broad phase, contacts and events | 12 | 10 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
-| Sweeps and continuous collision | 9 | 0 |
+| Sweeps and continuous collision | 9 | 1.5 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 4.5 |
+| Native comparison, performance and platform verification | 8 | 5 |
 
 ### Special ranges and their acceptance checks
 
@@ -37,7 +37,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
-| Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. Add a slow square projectile that slips past a corner with 1 cm clearance to exercise speculative contacts before the fast round. |
+| Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. Fast bullets and moving targets remain future work. |
 | Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal removes the gate ahead. | The gates are destroyed static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
 | Bank Shot (playable) | Rebound off the overhead rail to strike each target. Direct shots earn no points. | Two tree queries predict a face hit and its reflection. Zero-gravity stones bounce in the rigid-body world. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
@@ -67,18 +67,20 @@ World.Step maintains proxies for every body, updates them even when application 
 
 The world keeps overlapping fat-bound pairs and tests their tight bounds every step. Changing a filter invalidates contact state on the next step. Regenerate `filter_reference.txt` from `filter_reference.c` with the fixture command below. ContactLifecycleTests compares begin/end transitions across eight native scenarios, including refiltering a pair that stays eligible.
 
-Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. The managed geometry check uses convex separating axes with radii and native overlap tolerance. Native uses GJK and supports larger world coordinates. Swept sensor hits and custom callbacks remain open.
+Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. Managed sensors use GJK distance, radii and the native overlap tolerance. Both proxy cores are supplied in a common frame. Large-world transforms remain open. Swept sensor hits and custom callbacks remain open.
 
 Regenerate `removal_reference.txt` from `removal_reference.c` using the pinned fixture command. Compare all four contact/sensor event counts across 12 steps, including removal of both ends of a sensor pair before the next step. Managed body references keep their identity after removal. The world compacts registration indices and remaps surviving candidates in linear time in body and candidate counts. Native generational IDs, pools and independently removable shapes remain open.
 
 Regenerate `ray_tree_reference.txt` from `ray_tree_reference.c` with the pinned fixture command. The first 128 masked casts span a grid of 128 boxes. Repeat after rebuilding and compare nearest label and fraction with the native tree and polygon casts. Across those 128 rays the managed index visited 3,730 nodes before rebuilding and 3,122 afterward. The managed full rebuild uses upstream's longest-axis spatial midpoint partition, pooled node IDs and reusable scratch space. Native partial rebuilds and cache-ordered node layout remain open.
 
-Next checkpoint target (roughly 35%) is GJK convex distance and finite-width shape casts. Needle Gate should distinguish a ray that fits through the opening from a stone that catches its edge.
+Regenerate `convex_reference.txt` from `convex_reference.c` using the pinned fixture command. Compare 297 rounded point, segment and triangle configurations against a rounded box. Assert both distance witnesses and shape-cast hit, fraction, point and normal. Casts retain the simplex between advances and accept a translation, maximum fraction and encroachment flag. Shapes keep a fixed orientation throughout a cast. The range preview uses these queries, while actual shots still advance through the ordinary discrete solver.
+
+Next checkpoint target (roughly 39%) is continuous collision for fast projectiles against static scenery. Exercise thin obstacles at several timesteps and measure impact timing against native.
 
 ## Larger work packages
 
 - [ ] **World and storage.** Complete generational IDs, pools, world configuration, multiple shapes per body and create/destroy operations. Exercise stale handles and repeated slot reuse.
-- [ ] **Queries and collision.** Complete primitive geometry, hulls, GJK distance, casts, AABBs and remaining segment, polygon, capsule and chain manifolds. Compare native hit fractions, normals, point IDs and near-degenerate cases.
+- [ ] **Queries and collision.** Complete primitive geometry, hulls, tree shape casts, AABBs and remaining segment, polygon, capsule and chain manifolds. Compare native hit fractions, normals, point IDs and near-degenerate cases.
 - [ ] **Pair management.** Port dynamic_tree.c, broad_phase.c and persistent contacts, filters, sensors and events. Check query results and begin/end transitions as bodies move and shapes disappear.
 - [ ] **World solver.** Complete constraint graph, islands, solver sets, sleep/wake, force and impulse APIs, and solver stage ordering. Compare stacks and island split/merge scenes with native runs.
 - [ ] **Joint families.** Complete revolute and distance joints including limits and motors, then prismatic, wheel, weld, motor, mover and pogo joints. Use upstream joint scenes to measure constraint errors over time.
