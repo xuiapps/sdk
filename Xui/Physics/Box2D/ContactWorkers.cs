@@ -135,7 +135,7 @@ public sealed partial class World
     private static int Boundary(ReadOnlySpan<Contact> stage, int worker, int count)
     {
         int cut = (int)((long)stage.Length * worker / count);
-        if (cut > 0 && cut < stage.Length && stage[cut - 1].A == stage[cut].A && stage[cut - 1].B == stage[cut].B) cut++;
+        if (cut > 0 && cut < stage.Length && stage[cut - 1].ShapeA == stage[cut].ShapeA && stage[cut - 1].ShapeB == stage[cut].ShapeB) cut++;
         return cut;
     }
 }

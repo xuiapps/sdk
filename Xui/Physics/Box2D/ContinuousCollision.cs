@@ -33,35 +33,44 @@ public sealed partial class World
     private float StaticSweep(Body body, Vector2 delta, float angle)
     {
         if (!EnableContinuous || body.IsSensor) return 1;
-        bool rotating = angle != 0 && body.CornerCount > 1;
+        if (body.Fixtures != null)
+        {
+            float earliest = 1;
+            foreach (var fixture in body.Fixtures)
+                earliest = MathF.Min(earliest, StaticSweep(fixture,delta,angle));
+            return earliest;
+        }
+        var pivot = body.Rigid.Position;
+        float reach = body.MaximumExtent + Vector2.Distance(body.Position,pivot);
+        bool rotating = angle != 0 && (body.CornerCount > 1 || body.Position != pivot);
         if (rotating)
         {
-            if (delta.Length() + MathF.Abs(angle) * body.MaximumExtent <= .5f * body.MinimumExtent) return 1;
+            if (delta.Length() + MathF.Abs(angle) * reach <= .5f * body.MinimumExtent) return 1;
         }
         else if (delta.LengthSquared() <= .25f * body.MinimumExtent * body.MinimumExtent) return 1;
 
         var swept = new Aabb(Vector2.Min(body.Min, body.Min + delta), Vector2.Max(body.Max, body.Max + delta));
         if (rotating)
         {
-            var end = body.Position + delta;
-            var extent = new Vector2(body.MaximumExtent);
-            swept = new(Vector2.Min(body.Position, end) - extent, Vector2.Max(body.Position, end) + extent);
+            var end = pivot + delta;
+            var extent = new Vector2(reach);
+            swept = new(Vector2.Min(pivot, end) - extent, Vector2.Max(pivot, end) + extent);
         }
         Span<Vector2> moving = stackalloc Vector2[body.CornerCount];
-        for (int i = 0; i < moving.Length; i++) moving[i] = body.Corner(i) - body.Position;
+        for (int i = 0; i < moving.Length; i++) moving[i] = body.Corner(i) - pivot;
         var projectile = new ConvexProxy(moving, body.Radius);
-        ReadOnlySpan<Vector2> center = [Vector2.Zero];
+        ReadOnlySpan<Vector2> center = [body.Position - pivot];
         var inner = new ConvexProxy(center, .25f * body.MinimumExtent);
         Span<Vector2> scenery = stackalloc Vector2[32];
         float fraction = 1;
         foreach (int index in broadPhase.QueryBodies(swept))
         {
-            var other = bodies[index];
-            if (other.InvMass != 0 || (other.IsKinematic && other.InMotion) || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
+            var other = shapes[index];
+            if (other.Rigid == body.Rigid || other.Rigid.InvMass != 0 || (other.Rigid.IsKinematic && other.Rigid.InMotion) || other.IsSensor || !body.EffectiveFilter.Allows(other.EffectiveFilter) || railPairs.Contains(new(body.Rigid, other.Rigid))) continue;
             if (other.IsChainSegment && ((!other.SupportsHullTerrain && body.CornerCount != 1) ||
                 Body.Cross(other.Corner(1) - other.Corner(0), body.Position - other.Corner(0)) > 0)) continue;
             var points = scenery[..other.CornerCount];
-            for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - body.Position;
+            for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - pivot;
             var obstacle = new ConvexProxy(points, other.Radius);
             if (rotating)
             {
@@ -81,10 +90,11 @@ public sealed partial class World
 
     private static bool AcceptTerrainHit(Body terrain, Body body, Vector2 delta, float angle)
     {
-        var center = body.Position + delta;
+        var turn = Matrix3x2.CreateRotation(angle);
+        var pivot = body.Rigid.Position;
+        var center = pivot + delta + Vector2.Transform(body.Position - pivot,turn);
         if (body.CornerCount == 1) return terrain.Terrain.Collide(new(center, body.Radius)).Count != 0;
         Span<Vector2> vertices = stackalloc Vector2[body.CornerCount];
-        var turn = Matrix3x2.CreateRotation(angle);
         for (int i = 0; i < vertices.Length; i++)
             vertices[i] = center + Vector2.Transform(body.Corner(i) - body.Position, turn);
         return terrain.Terrain.CollideHull(vertices, center, body.Radius).Count != 0;

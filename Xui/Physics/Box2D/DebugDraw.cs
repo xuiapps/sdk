@@ -28,15 +28,15 @@ public sealed partial class World
         SyncQueryBounds();
         Span<Vector2> buffer = stackalloc Vector2[32];
         if ((layers & (DebugLayers.Shapes | DebugLayers.Bounds)) != 0)
-            foreach (var b in bodies)
+            foreach (var b in shapes)
             {
                 if ((layers & DebugLayers.Shapes) != 0)
                 {
                     var vertices = buffer[..b.CornerCount];
                     for (int i = 0; i < vertices.Length; i++) vertices[i] = b.Corner(i);
-                    draw.Shape(b.Id,b.Type,b.IsSensor,vertices,b.Radius);
+                    draw.Shape(b.Rigid.Id,b.Rigid.Type,b.IsSensor,vertices,b.Radius);
                 }
-                if ((layers & DebugLayers.Bounds) != 0) draw.Bounds(b.Id, new(b.Min,b.Max));
+                if ((layers & DebugLayers.Bounds) != 0) draw.Bounds(b.Rigid.Id, new(b.Min,b.Max));
             }
         if ((layers & DebugLayers.Joints) != 0)
         {

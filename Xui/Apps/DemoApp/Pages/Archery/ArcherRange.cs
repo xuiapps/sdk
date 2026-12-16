@@ -82,6 +82,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         float y = ((float)e.State.Position.Y - Top) / Scale;
         if (e.Type == PointerEventType.Down && pointer < 0 && x is >= 0 and <= 480 && y is >= 0 and <= 300)
         {
+            if (game.CanRewind && x is >= 180 and <= 290 && y is >= 10 and <= 34)
+            {
+                game.RewindShot();
+                remainder = 0;
+                InvalidateRender();
+                RequestAnimationFrame();
+                return;
+            }
             if (game.Cart != null && x is >= 180 and <= 290 && y is >= 10 and <= 34)
             {
                 game.TogglePhysics();
@@ -313,6 +321,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 if (game.ShowPhysics) overlay.Render(c, game.World);
                 Rect(c, 180, 10, 110, 24, 0x284943FF);
                 Text(c, game.ShowPhysics ? "Hide physics" : "Show physics", 193, 26, 13, 0xFFF5DBFF);
+            }
+            if (game.CanRewind)
+            {
+                Rect(c,180,10,110,24,0x284943FF);
+                Text(c,"Rewind shot",193,26,13,0xFFF5DBFF);
             }
             Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", RangeLevel.Bank => "BANK SHOT", RangeLevel.Cart => "CART RUN", _ => "NEEDLE GATE" }, 16, 22, 14, 0x24433EFF);
             Text(c, (game.UsesStones ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
@@ -567,7 +580,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         for (int i = 0; i < cart.Tires.Length; i++)
         {
             var tire = cart.Tires[i];
-            var mount = cart.Chassis.Position + Vector2.Transform(new Vector2(i == 0 ? -1.05f : 1.05f, 0),
+            var mount = cart.Chassis.Origin + Vector2.Transform(new Vector2(i == 0 ? -1.05f : 1.05f, 0),
                 Matrix3x2.CreateRotation(cart.Chassis.Angle));
             var previous = mount;
             for (int j = 1; j <= 6; j++)
@@ -583,10 +596,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Stroke(c, -5, 0, 5, 0, 2, 0x6E5542FF);
             c.Restore();
         }
-        Transform(c, cart.Chassis);
+        c.Save();
+        c.Translate((X(cart.Chassis.Origin.X),Y(cart.Chassis.Origin.Y)));
+        c.Rotate(-cart.Chassis.Angle);
+        if (cart.ReleasedBumper == null) Disk(c,33,0,4,0xC65336FF);
         Rect(c, -33, -6, 66, 12, 0x35675AFF);
         Rect(c, -22, -14, 30, 8, 0xB47846FF);
         c.Restore();
+        if (cart.ReleasedBumper is { } bumper) Disk(c,X(bumper.Position.X),Y(bumper.Position.Y),4,0xC65336FF);
     }
 
     private void DrawWorkshop(IContext c)

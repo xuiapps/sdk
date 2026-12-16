@@ -29,8 +29,8 @@ public sealed partial class World
         // Keep surviving manifolds in their colors before assigning new pairs.
         // Disappearing pairs implicitly release their bits when masks are rebuilt.
         foreach (ref readonly var point in source)
-            if (point.A.FilterChanged || point.B.FilterChanged) oldColors.Remove((point.A, point.B));
-            else if (oldColors.TryGetValue((point.A, point.B), out int color))
+            if (point.A.FilterChanged || point.B.FilterChanged) oldColors.Remove((point.ShapeA, point.ShapeB));
+            else if (oldColors.TryGetValue((point.ShapeA, point.ShapeB), out int color))
                 ReserveColor(point.A, point.B, color);
 
         AssignJointColors();
@@ -38,7 +38,7 @@ public sealed partial class World
         offsets.Clear();
         foreach (ref readonly var point in source)
         {
-            var pair = (point.A, point.B);
+            var pair = (point.ShapeA, point.ShapeB);
             if (!newColors.TryGetValue(pair, out int color))
             {
                 if (!oldColors.TryGetValue(pair, out color))
@@ -64,7 +64,7 @@ public sealed partial class World
         var destination = CollectionsMarshal.AsSpan(sortedContacts);
         foreach (ref readonly var point in source)
         {
-            int color = newColors[(point.A, point.B)];
+            int color = newColors[(point.ShapeA, point.ShapeB)];
             ref var stored = ref destination[offsets[color]++];
             stored = point;
             stored.Color = color;

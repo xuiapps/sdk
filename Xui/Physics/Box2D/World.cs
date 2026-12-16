@@ -108,7 +108,7 @@ public sealed partial class World
     {
         body.UpdateBounds();
         body.MeasureExtent();
-        broadPhase.Add(new(body.Min, body.Max), body.InvMass != 0);
+        if (body.Fixtures == null) AddProxy(body);
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
         body.Owner = this;
@@ -150,7 +150,13 @@ public sealed partial class World
             if (graphJoints[i].A == body || graphJoints[i].B == body) graphJoints.RemoveAt(i);
         RetireId(body.Id);
         topologyChanged = true;
-        broadPhase.Remove(index);
+        if (body.Fixtures == null) RemoveProxy(body);
+        else foreach (var fixture in body.Fixtures)
+        {
+            RemoveProxy(fixture);
+            fixtureIds.Remove(fixture.FixtureId);
+            if (fixture.IsSensor) sensors.Remove(fixture);
+        }
         if (body.IsSensor) sensors.Remove(body);
         for (int i = springs.Count - 1; i >= 0; i--)
             if (springs[i].Connects(body)) springs.RemoveAt(i);
@@ -180,8 +186,8 @@ public sealed partial class World
         {
             var c = span[i];
             if (c.A != body && c.B != body) { span[kept++] = c; continue; }
-            previous.Remove((c.A, c.B, c.Feature));
-            oldColors.Remove((c.A, c.B));
+            previous.Remove((c.ShapeA, c.ShapeB, c.Feature));
+            oldColors.Remove((c.ShapeA, c.ShapeB));
         }
         contacts.RemoveRange(kept, contacts.Count - kept);
         sortedContacts.Clear();
@@ -298,10 +304,16 @@ public sealed partial class World
         return joint;
     }
 
-    public void Step(float seconds, int iterations = 1)
+    public void Step(float seconds, int iterations = 1) => StepFrame(seconds, 1, iterations);
+
+    /// <summary>Advance one frame using a persistent set of contacts and several solver substeps.
+    /// Loads last the full frame. Event fractions are relative to the frame.</summary>
+    public void StepFrame(float seconds, int substeps, int iterations = 1)
     {
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
+        if (substeps < 1 || !float.IsFinite(substeps / seconds)) throw new ArgumentOutOfRangeException(nameof(substeps));
+        float step = seconds / substeps;
         crossings.Clear();
         moves.Clear();
         hits.Clear();
@@ -315,10 +327,10 @@ public sealed partial class World
             ended.Clear();
             return;
         }
-        inverseStep = 1 / seconds;
+        inverseStep = 1 / step;
         float frequency = MathF.Min(ContactHertz, .125f * inverseStep);
-        dynamicSoftness = Softness.Create(frequency, ContactDampingRatio, seconds);
-        staticSoftness = Softness.Create(2 * frequency, ContactDampingRatio, seconds);
+        dynamicSoftness = Softness.Create(frequency, ContactDampingRatio, step);
+        staticSoftness = Softness.Create(2 * frequency, ContactDampingRatio, step);
         contacts.Clear();
         SyncQueryBounds();
         began.Clear();
@@ -326,12 +338,16 @@ public sealed partial class World
         stepManifolds.Clear();
         foreach (var (a, b) in broadPhase.FindPairs())
         {
-            var pair = new BodyPair(bodies[a], bodies[b]);
-            if (pair.A.IsSensor || pair.B.IsSensor || !pair.A.Filter.Allows(pair.B.Filter) || railPairs.Contains(pair)) continue;
+            var shapeA = shapes[a];
+            var shapeB = shapes[b];
+            if (shapeA.Rigid.DenseIndex > shapeB.Rigid.DenseIndex) (shapeA, shapeB) = (shapeB, shapeA);
+            var pair = new BodyPair(shapeA.Rigid, shapeB.Rigid);
+            if (pair.A == pair.B || shapeA.IsSensor || shapeB.IsSensor) continue;
+            if (!shapeA.EffectiveFilter.Allows(shapeB.EffectiveFilter) || railPairs.Contains(pair)) continue;
             int before = contacts.Count;
-            PolygonContacts.Generate(pair.A, pair.B, this);
+            PolygonContacts.Generate(shapeA, shapeB, this);
             if (contacts.Count == before) continue;
-            stepManifolds.Add(pair);
+            if (!stepManifolds.Add(pair)) continue;
             if (pair.A.FilterChanged || pair.B.FilterChanged || !lastManifolds.Contains(pair)) began.Add(pair);
         }
         foreach (var pair in lastManifolds)
@@ -341,40 +357,50 @@ public sealed partial class World
         if (EnableSleep) PrepareIslands();
         OrderContactsByColor();
         foreach (var body in bodies) body.FilterChanged = false;
-        foreach (var b in SolverBodies)
-            if (b.IsAwake) b.IntegrateLoads(Gravity, seconds);
-        foreach (var spring in springs) if (spring.IsActive) spring.PrepareStep(seconds, EnableWarmStarting);
         int awakeCount = EnableSleep ? PartitionSleepingContacts() : contacts.Count;
         var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
-        foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
-        foreach (var pivot in pivots) if (pivot.IsActive) pivot.PrepareStep(seconds, EnableWarmStarting);
-        foreach (var slider in sliders) if (slider.IsActive) slider.PrepareStep(seconds, EnableWarmStarting);
-        foreach (var weld in welds) if (weld.IsActive) weld.PrepareStep(seconds, EnableWarmStarting);
-        foreach (var wheel in wheels) if (wheel.IsActive) wheel.PrepareStep(seconds, EnableWarmStarting);
-        for (int i = 0; i < iterations; i++)
+        for (int substepIndex = 0; substepIndex < substeps; substepIndex++)
         {
-            SolveGraph(active, relax: false);
+            bool warm = substepIndex > 0 || EnableWarmStarting;
+            bool lastSubstep = substepIndex == substeps - 1;
+            if (substepIndex > 0)
+            {
+                SyncQueryBounds();
+                foreach (ref var point in active) point.UpdatePushSeparation();
+            }
+            foreach (var b in SolverBodies)
+                if (b.IsAwake) b.IntegrateLoads(Gravity, step);
+            foreach (var spring in springs) if (spring.IsActive) spring.PrepareStep(step, warm);
+            foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
+            foreach (var pivot in pivots) if (pivot.IsActive) pivot.PrepareStep(step, warm);
+            foreach (var slider in sliders) if (slider.IsActive) slider.PrepareStep(step, warm);
+            foreach (var weld in welds) if (weld.IsActive) weld.PrepareStep(step, warm);
+            foreach (var wheel in wheels) if (wheel.IsActive) wheel.PrepareStep(step, warm);
+            for (int i = 0; i < iterations; i++)
+            {
+                SolveGraph(active, relax: false);
+            }
+            bool hasBullet = false;
+            foreach (var b in SolverBodies)
+            {
+                if (b.InMotion) LimitSpeed(b);
+                hasBullet |= b.IsBullet;
+                b.MotionFraction = b.IsAwake ? StaticSweep(b, b.Velocity * step, b.AngularVelocity * step) : 1;
+            }
+            if (EnableContinuous && hasBullet) ClipMovingPairs(step);
+            if (EnableContinuous && sensors.Count != 0) SweepSensors(step, substepIndex, substeps);
+            foreach (var b in SolverBodies)
+            {
+                b.WasAwake = b.IsAwake;
+                if (!b.InMotion) continue;
+                Vector2 delta = b.Velocity * step;
+                float fraction = b.MotionFraction;
+                b.Position += fraction * delta;
+                b.Angle += fraction * (b.AngularVelocity * step);
+                if (!b.IsKinematic) b.FinishLoads(Gravity, step, lastSubstep);
+            }
+            SolveGraph(active, relax: true);
         }
-        bool hasBullet = false;
-        foreach (var b in SolverBodies)
-        {
-            if (b.InMotion) LimitSpeed(b);
-            hasBullet |= b.IsBullet;
-            b.MotionFraction = b.IsAwake ? StaticSweep(b, b.Velocity * seconds, b.AngularVelocity * seconds) : 1;
-        }
-        if (EnableContinuous && hasBullet) ClipMovingPairs(seconds);
-        if (EnableContinuous && sensors.Count != 0) SweepSensors(seconds);
-        foreach (var b in SolverBodies)
-        {
-            b.WasAwake = b.IsAwake;
-            if (!b.InMotion) continue;
-            Vector2 delta = b.Velocity * seconds;
-            float fraction = b.MotionFraction;
-            b.Position += fraction * delta;
-            b.Angle += fraction * (b.AngularVelocity * seconds);
-            if (!b.IsKinematic) b.FinishLoads(Gravity, seconds);
-        }
-        SolveGraph(active, relax: true);
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
         if (hasRestitution)
@@ -383,7 +409,7 @@ public sealed partial class World
                     if (EnableRestitutionPropagation || c.Restitution > 0) c.ApplyRestitution(inverseStep, RestitutionThreshold);
         PublishHits(active);
         current.Clear();
-        foreach (ref var c in CollectionsMarshal.AsSpan(contacts)) current[(c.A, c.B, c.Feature)] = c.Impulse;
+        foreach (ref var c in CollectionsMarshal.AsSpan(contacts)) current[(c.ShapeA, c.ShapeB, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
         topologyChanged = false;
         if (EnableSleep) FinishIslands(seconds);
@@ -394,19 +420,21 @@ public sealed partial class World
     internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)
     {
         Vector2 impulse = default;
-        if (EnableWarmStarting && !a.FilterChanged && !b.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
-        var softness = a.InvMass == 0 || b.InvMass == 0 ? staticSoftness : dynamicSoftness;
-        contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness, ContactPushSpeed));
+        if (EnableWarmStarting && !a.Rigid.FilterChanged && !b.Rigid.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
+        var softness = a.Rigid.InvMass == 0 || b.Rigid.InvMass == 0 ? staticSoftness : dynamicSoftness;
+        contacts.Add(new Contact(a.Rigid, b.Rigid, a, b, point, normal, separation, feature, impulse, softness, ContactPushSpeed));
     }
 
-    private partial struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness, float pushSpeed)
+    private partial struct Contact(Body a, Body b, Body shapeA, Body shapeB, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness, float pushSpeed)
     {
-        internal readonly Body A = a, B = b;
+        internal Body A = a, B = b, ShapeA = shapeA, ShapeB = shapeB;
         internal readonly int Feature = feature;
         internal int Color;
         internal readonly Vector2 Normal = normal, Tangent = Body.Perp(normal);
         internal Vector2 Impulse = impulse;
         private readonly Vector2 ra = point - a.Position, rb = point - b.Position;
+        private float pushSeparation = separation;
+        internal void UpdatePushSeparation() => pushSeparation = CurrentSeparation();
         internal bool IsTouching => separation <= 0 || Impulse.X > 0;
         private readonly Vector2 initialDelta = b.Position - a.Position;
         private readonly float angleA = a.Angle, angleB = b.Angle;
@@ -462,7 +490,7 @@ public sealed partial class World
 
         internal void SolveNormal(float invStep, bool relax)
         {
-            float s = relax ? CurrentSeparation() : separation;
+            float s = relax ? CurrentSeparation() : pushSeparation;
             float vn = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
             float bias = s > 0 ? s * invStep : (relax ? 0 : MathF.Max(softness.MassScale * softness.BiasRate * s, -pushSpeed));
             bool soft = !relax && s <= 0;

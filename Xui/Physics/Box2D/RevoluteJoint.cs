@@ -7,8 +7,8 @@ namespace Xui.Physics.Box2D;
 
 public sealed class RevoluteJoint : Joint
 {
-    private readonly Body a, b;
-    private readonly Vector2 localA, localB;
+    private Body a, b;
+    private Vector2 localA, localB;
     private readonly float referenceAngle, maxTorque;
     private float axialMass;
     private readonly (float Lower, float Upper)? limits;
@@ -75,6 +75,20 @@ public sealed class RevoluteJoint : Joint
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
 
     internal bool Connects(Body body) => a == body || b == body;
+
+    internal override Joint CloneFor(Body first, Body second)
+    {
+        var clone = (RevoluteJoint)MemberwiseClone();
+        clone.a = first;
+        clone.b = second;
+        return clone;
+    }
+
+    internal override void ShiftCenter(Body body, Vector2 shift)
+    {
+        if (A == body) localA -= shift;
+        else localB -= shift;
+    }
 
     internal override void Prepare(float seconds, bool warmStart)
     {

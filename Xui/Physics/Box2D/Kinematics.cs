@@ -78,7 +78,8 @@ public sealed partial class World
         body.ClearLoads();
         body.Wake();
         body.FilterChanged = true;
-        broadPhase.SetDynamic(body.DenseIndex, type == BodyType.Dynamic);
+        if (body.Fixtures == null) broadPhase.SetDynamic(body.ProxyIndex, type == BodyType.Dynamic);
+        else foreach (var fixture in body.Fixtures) broadPhase.SetDynamic(fixture.ProxyIndex,type == BodyType.Dynamic);
         topologyChanged = true;
         foreach (var joint in graphJoints)
         {

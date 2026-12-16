@@ -10,6 +10,8 @@ public abstract class Joint
     internal abstract Body A { get; }
     internal abstract Body B { get; }
     internal bool IsActive => A.IsAwake || B.IsAwake;
+    internal abstract Joint CloneFor(Body first, Body second);
+    internal abstract void ShiftCenter(Body body, System.Numerics.Vector2 shift);
     internal abstract void Prepare(float seconds, bool warmStart);
     internal abstract void Solve(bool relax);
     internal int Color = -1;

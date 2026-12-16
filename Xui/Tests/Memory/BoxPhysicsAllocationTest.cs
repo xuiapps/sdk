@@ -14,6 +14,22 @@ public class BoxPhysicsAllocationTest
     }
 
     [Fact]
+    public void CompoundFeetAndFourSubstepsReuseContactStorage()
+    {
+        var world = new World();
+        world.AddBox(new(0,-.5f),new(20,1),0);
+        var cart = world.AddCompound(new(0,1));
+        world.AttachShape(cart,new([new(-1,0)],.4f),1);
+        world.AttachShape(cart,new([new(1,0)],.4f),1);
+        for (int i = 0; i < 250; i++) world.StepFrame(1f/60,4);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 500; i++) world.StepFrame(1f/60,4);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, bytes);
+        Assert.Equal(2, world.ContactCount);
+    }
+
+    [Fact]
     public void WideStepAndGeometryTraversalReuseSteppingThreadStorage()
     {
         using var workers = new ContactWorkers(2);

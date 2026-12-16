@@ -17,8 +17,8 @@ public sealed partial class World
     public int LastWideBatchCount { get; private set; }
 
     private static int PointCount(ReadOnlySpan<Contact> active, int first) =>
-        first + 1 < active.Length && active[first].A == active[first + 1].A &&
-        active[first].B == active[first + 1].B ? 2 : 1;
+        first + 1 < active.Length && active[first].ShapeA == active[first + 1].ShapeA &&
+        active[first].ShapeB == active[first + 1].ShapeB ? 2 : 1;
 
     private int SolveContactRange(Span<Contact> active, bool relax)
     {
@@ -69,7 +69,7 @@ public sealed partial class World
 
         private NormalRow Row(float invStep, bool relax)
         {
-            float s = relax ? CurrentSeparation() : separation;
+            float s = relax ? CurrentSeparation() : pushSeparation;
             float speed = Vector2.Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
             bool soft = !relax && s <= 0;
             float bias = s > 0 ? s * invStep : soft ? MathF.Max(softness.MassScale * softness.BiasRate * s, -pushSpeed) : 0;

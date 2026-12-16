@@ -23,9 +23,9 @@ public sealed partial class World
 
     private readonly List<SweepPair> sweepPairs = [];
 
-    private static float Turn(Body b, float dt) => b.InMotion && b.CornerCount > 1 ? b.AngularVelocity * dt : 0;
-    private static float AngularReach(Body b, float dt) => MathF.Min(2, MathF.Abs(Turn(b, dt))) * b.MaximumExtent;
-    private static Vector2 Travel(Body b, float dt) => b.InMotion ? b.Velocity * dt : default;
+    private static float Turn(Body b, float dt) => b.Rigid.InMotion && (b.CornerCount > 1 || b.Position != b.Rigid.Position) ? b.Rigid.AngularVelocity * dt : 0;
+    private static float AngularReach(Body b, float dt) => MathF.Min(2, MathF.Abs(Turn(b, dt))) * (b.MaximumExtent + Vector2.Distance(b.Position,b.Rigid.Position));
+    private static Vector2 Travel(Body b, float dt) => b.Rigid.InMotion ? b.Rigid.Velocity * dt : default;
 
     private static Aabb TravelBounds(Body body, float dt)
     {
@@ -38,13 +38,13 @@ public sealed partial class World
     {
         // Query start-pose proxies with room for targets to enter the bullet's path.
         Vector2 reach = default;
-        foreach (var b in bodies)
-            if ((b.InvMass != 0 || b.IsKinematic) && !b.IsBullet && !b.IsSensor)
+        foreach (var b in shapes)
+            if ((b.Rigid.InvMass != 0 || b.Rigid.IsKinematic) && !b.Rigid.IsBullet && !b.IsSensor)
                 reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt)) + new Vector2(AngularReach(b, dt)));
         sweepPairs.Clear();
-        foreach (var bullet in bodies)
+        foreach (var bullet in shapes)
         {
-            if (!bullet.IsBullet || bullet.IsSensor || bullet.InvMass == 0) continue;
+            if (!bullet.Rigid.IsBullet || bullet.IsSensor || bullet.Rigid.InvMass == 0) continue;
             var path = TravelBounds(bullet, dt);
             // Include the speculative skin used by the narrow phase.
             var padding = new Vector2(SpeculativeDistance);
@@ -52,9 +52,9 @@ public sealed partial class World
             var box = new Aabb(corridor.Lower - reach, corridor.Upper + reach);
             foreach (int i in broadPhase.QueryBodies(box))
             {
-                var target = bodies[i];
-                if ((!target.IsKinematic && target.InvMass == 0) || target.IsBullet || target.IsSensor ||
-                    !bullet.Filter.Allows(target.Filter) || railPairs.Contains(new(bullet, target))) continue;
+                var target = shapes[i];
+                if ((!target.Rigid.IsKinematic && target.Rigid.InvMass == 0) || target.Rigid.IsBullet || target.IsSensor ||
+                    bullet.Rigid == target.Rigid || !bullet.EffectiveFilter.Allows(target.EffectiveFilter) || railPairs.Contains(new(bullet.Rigid, target.Rigid))) continue;
                 if (corridor.Overlaps(TravelBounds(target, dt))) sweepPairs.Add(new(bullet, target));
             }
         }
@@ -76,10 +76,10 @@ public sealed partial class World
             {
                 if (pair.Resolved || pair.Time != earliest) continue;
                 pair.Resolved = true;
-                pair.Bullet.MotionFraction = MathF.Min(earliest, pair.Bullet.MotionFraction);
-                if (!pair.Target.IsKinematic) pair.Target.MotionFraction = MathF.Min(earliest, pair.Target.MotionFraction);
-                pair.Bullet.Wake();
-                pair.Target.Wake();
+                pair.Bullet.Rigid.MotionFraction = MathF.Min(earliest, pair.Bullet.Rigid.MotionFraction);
+                if (!pair.Target.Rigid.IsKinematic) pair.Target.Rigid.MotionFraction = MathF.Min(earliest, pair.Target.Rigid.MotionFraction);
+                pair.Bullet.Rigid.Wake();
+                pair.Target.Rigid.Wake();
             }
         }
     }
@@ -88,8 +88,8 @@ public sealed partial class World
     {
         var a = Travel(target, dt);
         var b = Travel(bullet, dt);
-        float first = MathF.Min(target.MotionFraction, bullet.MotionFraction);
-        float end = MathF.Max(target.MotionFraction, bullet.MotionFraction);
+        float first = MathF.Min(target.Rigid.MotionFraction, bullet.Rigid.MotionFraction);
+        float end = MathF.Max(target.Rigid.MotionFraction, bullet.Rigid.MotionFraction);
         float angleA = Turn(target, dt), angleB = Turn(bullet, dt);
         if (angleA != 0 || angleB != 0)
         {
@@ -114,7 +114,7 @@ public sealed partial class World
         if (end <= first) return 1;
         // Beyond the first stop only the other body advances.
         for (int i = 0; i < movingPoints.Length; i++) movingPoints[i] += first * relative;
-        relative = bullet.MotionFraction > first ? b : -a;
+        relative = bullet.Rigid.MotionFraction > first ? b : -a;
         if (relative == default) return 1;
         var later = ConvexQuery.Cast(obstacle, moving, relative, end - first);
         if (!later.Hit) return 1;
@@ -132,12 +132,12 @@ public sealed partial class World
         var rotationA = Matrix3x2.CreateRotation(angleA * start);
         var rotationB = Matrix3x2.CreateRotation(angleB * start);
         for (int i = 0; i < pointsA.Length; i++)
-            pointsA[i] = Vector2.Transform(a.Corner(i) - a.Position, rotationA);
+            pointsA[i] = Vector2.Transform(a.Corner(i) - a.Rigid.Position, rotationA);
         for (int i = 0; i < pointsB.Length; i++)
-            pointsB[i] = Vector2.Transform(b.Corner(i) - b.Position, rotationB);
-        var offset = b.Position - a.Position + start * (travelB - travelA);
-        if (a.MotionFraction <= start) { travelA = default; angleA = 0; }
-        if (b.MotionFraction <= start) { travelB = default; angleB = 0; }
+            pointsB[i] = Vector2.Transform(b.Corner(i) - b.Rigid.Position, rotationB);
+        var offset = b.Rigid.Position - a.Rigid.Position + start * (travelB - travelA);
+        if (a.Rigid.MotionFraction <= start) { travelA = default; angleA = 0; }
+        if (b.Rigid.MotionFraction <= start) { travelB = default; angleB = 0; }
         float duration = end - start;
         float time = ConvexQuery.AngularFraction(new(pointsA, a.Radius), new(pointsB, b.Radius),
             offset, travelB - travelA, angleA, angleB, duration, start == 0);

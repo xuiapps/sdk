@@ -7,9 +7,10 @@ namespace Xui.Physics.Box2D;
 
 public sealed class WeldJoint : Joint
 {
-    internal override Body A { get; }
-    internal override Body B { get; }
-    private readonly Vector2 localA, localB;
+    private Body a, b;
+    internal override Body A => a;
+    internal override Body B => b;
+    private Vector2 localA, localB;
     private readonly float referenceAngle, linearHertz, angularHertz, damping;
     private Softness linear, angular;
     private float spinImpulse, dt;
@@ -22,11 +23,25 @@ public sealed class WeldJoint : Joint
 
     internal WeldJoint(Body a, Body b, Vector2 anchor, float linearHz, float angularHz, float dampingRatio)
     {
-        A = a; B = b;
+        this.a = a; this.b = b;
         localA = Rotate(anchor - a.Position, -a.Angle);
         localB = Rotate(anchor - b.Position, -b.Angle);
         referenceAngle = b.Angle - a.Angle;
         linearHertz = linearHz; angularHertz = angularHz; damping = dampingRatio;
+    }
+
+    internal override Joint CloneFor(Body first, Body second)
+    {
+        var clone = (WeldJoint)MemberwiseClone();
+        clone.a = first;
+        clone.b = second;
+        return clone;
+    }
+
+    internal override void ShiftCenter(Body body, Vector2 shift)
+    {
+        if (A == body) localA -= shift;
+        else localB -= shift;
     }
 
     internal override void Prepare(float step, bool warm)

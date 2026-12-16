@@ -15,20 +15,20 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and solves contacts in graph colors with optional SIMD and worker threads. Joint graph scheduling, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after mixed constraint scheduling
+## Full-port estimate after compound bodies, replay and substeps
 
-**81 of 100 estimated engineering points.** Since the 75-point cargo-hoist checkpoint, chain manifolds earn 1.5 geometry points, runtime body-type transitions earn 0.5 world points, persistent island connectivity and shared joint/contact color ordering earn 2.5 solver points, independent worker joint blocks earn 1 scheduling point, and the plane mover earns 0.5 public API points.
+**88 of 100 estimated engineering points.** Since 81, fixture storage and compound mass earn three world points. Independent replayable world forks earn two public API points. Retaining manifolds across solver substeps and applying forces over the full frame earn two solver points.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 16 |
-| World API and storage | 11 | 7 |
+| World API and storage | 11 | 10 |
 | Broad phase, contacts and events | 12 | 12 |
-| Solver, islands and sleep | 19 | 12 |
+| Solver, islands and sleep | 19 | 14 |
 | Joints | 9 | 7.5 |
 | Sweeps and continuous collision | 9 | 9 |
 | Scheduling and SIMD | 9 | 7 |
-| Remaining public API, tools and replay | 6 | 3 |
+| Remaining public API, tools and replay | 6 | 5 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
 
 ### Special ranges and their acceptance checks
@@ -138,9 +138,15 @@ Eight-lane kernels use hardware-accelerated Vector256 when enabled. Four-lane ke
 
 Regenerate `chain_hull_reference.c` and `mover_reference.c` with the pinned fixture flags below. The first compares contact counts, ordered IDs, normals, separation and points on 312 rotated box/capsule configurations around straight, convex and concave terrain. The second compares 81 limited plane projections, iteration counts, pushes and clipped velocities. Cart Run uses the general terrain factory. A 192-hinge scene with ground contacts reproduces every serial pose and velocity with two workers over 90 steps. The native sleep timeline still passes with retained island connectivity. Runtime type changes retain body identity, invalidate joint warm-start impulses and reconsider static pairs.
 
+### Compound bodies, replay and substeps
+
+The Cart Run chassis, detachable bumper and scanner share one center of mass. At the checkpoint the scanner releases the bumper. The native compound fixture compares mass, centroid, inertia, linear velocity and angular velocity before and after an off-center impulse and removal. World queries return the owning body, and sensor events identify the fixture. The fork test independently removes the bumper in two worlds and compares every pose and velocity for 180 ticks. Siege Tower lets the player rewind a shot with its warm contacts and previous ammunition. Forks are managed in-memory snapshots between steps. Native recordings and disk serialization remain open.
+
+`StepFrame` generates contacts once per frame, warms, pushes, integrates and relaxes per substep, then publishes frame events. The 180 native records in `substep_reference.txt` compare lift-off, flight and landing at 1, 2, 4 and 8 substeps. Peak center error was 0.113 mm. Landing speed differed by up to 0.00971 m/s at tick 23. Long mixed articulated-scene parity is still a separate check.
+
 ### Next checkpoints
 
-1. Introduce independent shape handles and compound bodies. Check mass changes, sensor events and stale handles when just one fixture is removed.
+1. Complete runtime fixture editing and audit remaining shape/chain handles against the pinned headers.
 2. Extend chain sweep comparisons to rotating fast capsules and polygons.
 3. Compare mixed joint/contact scenes and full replay against the pinned native world. Profile representative desktop and mobile targets.
 

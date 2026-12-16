@@ -14,9 +14,9 @@ public sealed partial class Body
     public bool EnableSensorEvents { get; set; }
 }
 
-public readonly record struct SensorOverlap(Body Sensor, Body Visitor);
+public readonly record struct SensorOverlap(Body Sensor, Body Visitor, ShapeId SensorShape = default, ShapeId VisitorShape = default);
 
-public readonly record struct SensorCrossing(Body Sensor, Body Visitor, float Fraction, bool Entering);
+public readonly record struct SensorCrossing(Body Sensor, Body Visitor, float Fraction, bool Entering, ShapeId SensorShape = default, ShapeId VisitorShape = default);
 
 public sealed partial class World
 {
@@ -45,11 +45,11 @@ public sealed partial class World
             if (!sensor.EnableSensorEvents) continue;
             foreach (int index in broadPhase.QueryBodies(new(sensor.Min, sensor.Max)))
             {
-                var visitor = bodies[index];
-                if (sensor == visitor || !visitor.EnableSensorEvents ||
-                    (sensor.Filter.MaskBits & visitor.Filter.CategoryBits) == 0 ||
-                    !sensor.Filter.Allows(visitor.Filter) || !OverlapsShape(sensor, visitor)) continue;
-                var pair = new SensorOverlap(sensor, visitor);
+                var visitor = shapes[index];
+                if (sensor.Rigid == visitor.Rigid || !visitor.EnableSensorEvents ||
+                    (sensor.EffectiveFilter.MaskBits & visitor.EffectiveFilter.CategoryBits) == 0 ||
+                    !sensor.EffectiveFilter.Allows(visitor.EffectiveFilter) || !OverlapsShape(sensor, visitor)) continue;
+                var pair = new SensorOverlap(sensor.Rigid, visitor.Rigid, sensor.FixtureId, visitor.FixtureId);
                 overlaps.Add(pair);
                 membership.Add(pair);
                 if (!lastMembership.Contains(pair)) entries.Add(pair);
@@ -61,25 +61,30 @@ public sealed partial class World
         (overlaps, lastOverlaps) = (lastOverlaps, overlaps);
     }
 
-    private void SweepSensors(float dt)
+    private void SweepSensors(float dt, int substep, int count)
     {
         if (!sensors.Exists(static s => s.EnableSensorEvents && s.EnableSensorSweeps)) return;
+        int firstCrossing = crossings.Count;
         Vector2 reach = default;
-        foreach (var b in bodies)
-            if (b.EnableSensorEvents) reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt) * b.MotionFraction));
+        foreach (var b in shapes)
+            if (b.EnableSensorEvents) reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt) * b.Rigid.MotionFraction));
         foreach (var sensor in sensors)
         {
             if (!sensor.EnableSensorSweeps || !sensor.EnableSensorEvents || Turn(sensor, dt) != 0) continue;
             var bounds = TravelBounds(sensor, dt);
             foreach (int i in broadPhase.QueryBodies(new(bounds.Lower - reach, bounds.Upper + reach)))
             {
-                var visitor = bodies[i];
-                if (visitor == sensor || !visitor.EnableSensorEvents || Turn(visitor, dt) != 0 ||
-                    (sensor.Filter.MaskBits & visitor.Filter.CategoryBits) == 0 ||
-                    !sensor.Filter.Allows(visitor.Filter) || !bounds.Overlaps(TravelBounds(visitor, dt))) continue;
+                var visitor = shapes[i];
+                if (visitor.Rigid == sensor.Rigid || !visitor.EnableSensorEvents || Turn(visitor, dt) != 0 ||
+                    (sensor.EffectiveFilter.MaskBits & visitor.EffectiveFilter.CategoryBits) == 0 ||
+                    !sensor.EffectiveFilter.Allows(visitor.EffectiveFilter) || !bounds.Overlaps(TravelBounds(visitor, dt))) continue;
                 SweepSensorPair(sensor, visitor, dt);
             }
         }
+        if (count > 1)
+            for (int i = firstCrossing; i < crossings.Count; i++)
+                crossings[i] = crossings[i] with { Fraction = (substep + crossings[i].Fraction) / count };
+        if (substep != count - 1) return;
         crossings.Sort(static (a, b) =>
         {
             int order = a.Fraction.CompareTo(b.Fraction);
@@ -98,11 +103,11 @@ public sealed partial class World
         for (int i = 0; i < pointsB.Length; i++) pointsB[i] = visitor.Corner(i) - sensor.Position;
         var a = new ConvexProxy(pointsA, sensor.Radius);
         var b = new ConvexProxy(pointsB, visitor.Radius);
-        float first = MathF.Min(sensor.MotionFraction, visitor.MotionFraction);
+        float first = MathF.Min(sensor.Rigid.MotionFraction, visitor.Rigid.MotionFraction);
         var middle = first * (dv - ds);
         RecordInterval(sensor, visitor, a, b, default, middle, 0, first);
-        float last = MathF.Max(sensor.MotionFraction, visitor.MotionFraction);
-        var end = visitor.MotionFraction * dv - sensor.MotionFraction * ds;
+        float last = MathF.Max(sensor.Rigid.MotionFraction, visitor.Rigid.MotionFraction);
+        var end = visitor.Rigid.MotionFraction * dv - sensor.Rigid.MotionFraction * ds;
         RecordInterval(sensor, visitor, a, b, middle, end - middle, first, last);
     }
 
@@ -115,13 +120,13 @@ public sealed partial class World
         {
             float entry = Boundary(a, b, start, displacement);
             earliestExit = from + (to - from) * entry;
-            crossings.Add(new(sensor, visitor, earliestExit, true));
+            crossings.Add(new(sensor.Rigid, visitor.Rigid, earliestExit, true, sensor.FixtureId, visitor.FixtureId));
         }
         var end = start + displacement;
         if (!ConvexQuery.SweptOverlap(a, b, end, default))
         {
             float reverse = Boundary(a, b, end, -displacement);
-            crossings.Add(new(sensor, visitor, MathF.Max(earliestExit, to - (to - from) * reverse), false));
+            crossings.Add(new(sensor.Rigid, visitor.Rigid, MathF.Max(earliestExit, to - (to - from) * reverse), false, sensor.FixtureId, visitor.FixtureId));
         }
     }
 

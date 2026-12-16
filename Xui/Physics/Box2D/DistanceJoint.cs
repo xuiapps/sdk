@@ -8,11 +8,12 @@ namespace Xui.Physics.Box2D;
 /// <summary>A spring, rigid rod or force-limited winch between body-local anchors.</summary>
 public sealed class DistanceJoint : Joint
 {
-    internal override Body A { get; }
-    internal override Body B { get; }
+    private Body a, b;
+    internal override Body A => a;
+    internal override Body B => b;
     internal bool Connects(Body body) => A == body || B == body;
 
-    private readonly Vector2 localA, localB;
+    private Vector2 localA, localB;
     private readonly float restLength, frequency, damping, maxForce;
     private readonly (float Min, float Max)? limits;
     private readonly bool rigid;
@@ -24,7 +25,7 @@ public sealed class DistanceJoint : Joint
     internal DistanceJoint(Body a, Body b, Vector2 anchorA, Vector2 anchorB, float restLength,
         float frequency, float damping, (float Min, float Max)? limits, float maxForce, bool rigid)
     {
-        A = a; B = b;
+        this.a = a; this.b = b;
         localA = Rotate(anchorA - a.Position, -a.Angle);
         localB = Rotate(anchorB - b.Position, -b.Angle);
         this.restLength = restLength;
@@ -58,6 +59,20 @@ public sealed class DistanceJoint : Joint
         ra = Rotate(localA, A.Angle);
         rb = Rotate(localB, B.Angle);
         axis = PhysicsMath.Normalize(B.Position - A.Position + rb - ra, out length);
+    }
+
+    internal override Joint CloneFor(Body first, Body second)
+    {
+        var clone = (DistanceJoint)MemberwiseClone();
+        clone.a = first;
+        clone.b = second;
+        return clone;
+    }
+
+    internal override void ShiftCenter(Body body, Vector2 shift)
+    {
+        if (A == body) localA -= shift;
+        else localB -= shift;
     }
 
     internal override void Prepare(float seconds, bool warmStart)

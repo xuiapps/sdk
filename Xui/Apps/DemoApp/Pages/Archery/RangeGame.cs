@@ -9,7 +9,7 @@ public sealed class RangeGame
 {
     internal const float Tick = 1f / 240;
     internal static readonly Vector2 Bow = new(2, 2.4f);
-    internal readonly World World = new();
+    internal World World { get; private set; } = new();
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
     private readonly List<Vector2> protectedOrigins = [];
     public (int Left, int Right) SleepingSlate
@@ -34,6 +34,7 @@ public sealed class RangeGame
     public void TogglePhysics() => ShowPhysics = !ShowPhysics;
     public float? CableLength => Cart?.Hoist.Length;
     public float? TrolleyX => Cart?.Trolley.Position.X;
+    public bool BumperReleased => Cart?.ReleasedBumper != null;
     public Vector2? CartPosition => Cart?.Chassis.Position;
     internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
     private const float BankRadius = .16f;
@@ -289,9 +290,35 @@ public sealed class RangeGame
         if (LastTurnFraction == 1) Hits[Score++] = true;
     }
 
+    private sealed record ShotCheckpoint(World World, WorldRemap Map, bool[] Hits, Body?[] Arrows,
+        int Score, int Shots, float Elapsed);
+    private ShotCheckpoint? checkpoint;
+    public bool CanRewind => checkpoint != null;
+
+    public bool RewindShot()
+    {
+        if (checkpoint is not { } last) return false;
+        World = last.World;
+        for (int i = 0; i < Stands.Count; i++) Stands[i] = last.Map.Resolve(Stands[i]);
+        for (int i = 0; i < Targets.Length; i++) Targets[i] = last.Map.Resolve(Targets[i]);
+        last.Hits.CopyTo(Hits,0);
+        last.Arrows.CopyTo(Arrows,0);
+        Score = last.Score;
+        Shots = last.Shots;
+        elapsed = last.Elapsed;
+        checkpoint = null;
+        return true;
+    }
+
     public void Shoot(Vector2 velocity)
     {
         if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        if (Level == RangeLevel.Siege)
+        {
+            var saved = World.Fork(out var map);
+            var projectiles = Array.ConvertAll(Arrows, a => a == null ? null : map.Resolve(a));
+            checkpoint = new(saved,map,(bool[])Hits.Clone(),projectiles,Score,Shots,elapsed);
+        }
         PassedScanner = false;
         ClippedGate = false;
         GateTrace = null;
@@ -334,6 +361,7 @@ public sealed class RangeGame
                         cart.Start();
                         elapsed = 0;
                     }
+            cart.CheckBumper(World);
             while (cart.Started && Score < CartRun.Flags.Length && cart.Chassis.Position.X >= CartRun.Flags[Score])
                 Score++;
             return;

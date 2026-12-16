@@ -42,3 +42,7 @@ In **Parcel Relay**, choose when to dispatch a parcel so it meets the courier at
 In **Cart Run**, shoot the green signal to open the barrier, start the wheel motors and reel in the suspended crate. The kinematic trolley travels once the cable is short. Select **Show physics** to see the collision cores, joint anchors and contact normals while playing. Supply an `IPhysicsDebugDraw` implementation to `World.Draw` to inspect these layers from another renderer. Shape vertices and radii are in metres.
 
 Use `AddRoundedHull` with unordered points, skin radius and density to construct a rounded polygon. Use `AddWeld` to join two bodies at a world-space anchor. Linear and angular frequencies can be configured independently. Zero hertz locks the corresponding motion.
+
+Use `AddCompound` and `AttachShape` to build one rigid body with multiple local shapes. Removing a shape updates the center of mass and inertia and preserves joint anchor positions. A sensor fixture can use zero density. In Cart Run the scanner releases the red bumper at the checkpoint.
+
+Use `StepFrame(seconds, substeps)` for several constraint steps per collision update. The existing `Step(seconds, iterations)` continues to run one integration step. Use `World.Fork(out var handles)` between frames to capture an independently playable world. Resolve bodies, joints and shape handles through the returned map. Siege Tower's **Rewind shot** restores its pre-launch world and ammunition.

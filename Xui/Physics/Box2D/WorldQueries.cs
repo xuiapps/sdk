@@ -8,7 +8,7 @@ namespace Xui.Physics.Box2D;
 public readonly record struct QueryFilter(ulong CategoryBits, ulong MaskBits)
 {
     public static QueryFilter Default => new(1, ulong.MaxValue);
-    internal bool Allows(Body b) => (CategoryBits & b.Filter.MaskBits) != 0 && (MaskBits & b.Filter.CategoryBits) != 0;
+    internal bool Allows(Body b) => (CategoryBits & b.EffectiveFilter.MaskBits) != 0 && (MaskBits & b.EffectiveFilter.CategoryBits) != 0;
 }
 
 public sealed partial class Body
@@ -35,15 +35,27 @@ public sealed partial class World
         foreach (var b in changedPoses)
         {
             b.BoundsQueued = false;
-            b.UpdateBounds();
-            broadPhase.Update(b.DenseIndex, new(b.Min, b.Max));
+            if (b.Fixtures == null)
+            {
+                b.UpdateBounds();
+                broadPhase.Update(b.ProxyIndex, new(b.Min, b.Max));
+            }
+            else foreach (var fixture in b.Fixtures)
+            {
+                SyncFixture(fixture);
+                broadPhase.Update(fixture.ProxyIndex,new(fixture.Min,fixture.Max));
+            }
         }
         changedPoses.Clear();
     }
 
     /// <summary>Cast against registered shapes. Equal fractions select the earliest registered body.</summary>
-    public CastResult CastRay(Ray ray, out BodyId id, QueryFilter? filter = null, bool includeSensors = true)
+    public CastResult CastRay(Ray ray, out BodyId id, QueryFilter? filter = null, bool includeSensors = true) =>
+        CastRay(ray, out id, out _, filter, includeSensors);
+
+    public CastResult CastRay(Ray ray, out BodyId id, out ShapeId fixture, QueryFilter? filter = null, bool includeSensors = true)
     {
+        fixture = default;
         var end = ray.Origin + ray.Translation * ray.MaxFraction;
         if (!(ray.MaxFraction >= 0 && float.IsFinite(end.LengthSquared()) && float.IsFinite(ray.Origin.LengthSquared())))
             throw new ArgumentOutOfRangeException(nameof(ray));
@@ -53,12 +65,13 @@ public sealed partial class World
         CastResult best = default;
         foreach (int i in broadPhase.QueryBodies(new(Vector2.Min(ray.Origin, end), Vector2.Max(ray.Origin, end))))
         {
-            var body = bodies[i];
+            var body = shapes[i];
             if ((!includeSensors && body.IsSensor) || !query.Allows(body)) continue;
             var hit = ShapeRay.Cast(body, ray);
             if (!hit.Hit || (best.Hit && hit.Fraction >= best.Fraction)) continue;
             best = hit;
-            id = body.Id;
+            id = body.Rigid.Id;
+            fixture = body.FixtureId;
             ray = ray with { MaxFraction = hit.Fraction };
         }
         return best;
@@ -78,12 +91,12 @@ public sealed partial class World
         int count = 0;
         foreach (int i in broadPhase.QueryBodies(new(min - pad, max + pad)))
         {
-            var body = bodies[i];
+            var body = shapes[i];
             if ((!includeSensors && body.IsSensor) || !query.Allows(body)) continue;
             var core = vertices[..body.CornerCount];
             for (int j = 0; j < core.Length; j++) core[j] = body.Corner(j);
             if (!ConvexQuery.SweptOverlap(shape, new(core, body.Radius), default, default)) continue;
-            if (count < destination.Length) destination[count] = body.Id;
+            if (count < destination.Length) destination[count] = body.Rigid.Id;
             count++;
         }
         return count;
@@ -106,7 +119,7 @@ public sealed partial class World
         id = default;
         foreach (int i in broadPhase.QueryBodies(bounds))
         {
-            var b = bodies[i];
+            var b = shapes[i];
             if ((!includeSensors && b.IsSensor) || !query.Allows(b)) continue;
             var core = vertices[..b.CornerCount];
             for (int j = 0; j < core.Length; j++) core[j] = b.Corner(j);
@@ -119,7 +132,7 @@ public sealed partial class World
             var hit = ConvexQuery.Cast(new(core, b.Radius), shape, translation, best.Hit ? best.Fraction : maxFraction);
             if (!hit.Hit || (best.Hit && hit.Fraction >= best.Fraction)) continue;
             best = hit;
-            id = b.Id;
+            id = b.Rigid.Id;
         }
         return best;
     }

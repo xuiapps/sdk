@@ -8,11 +8,13 @@ namespace Xui.Physics.Box2D;
 /// <summary>A sprung axle that permits independent wheel rotation about the anchor.</summary>
 public sealed class WheelJoint : Joint
 {
-    internal override Body A { get; }
-    internal override Body B { get; }
+    private Body a, b;
+    internal override Body A => a;
+    internal override Body B => b;
     public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
-    private readonly Vector2 localA, localB, localAxis;
+    private readonly Vector2 localAxis;
+    private Vector2 localA, localB;
     private readonly float hertz, damping, maxTorque;
     private Vector2 axis, perp;
     private float travel, offset, a1, a2, s1, s2, step;
@@ -25,8 +27,8 @@ public sealed class WheelJoint : Joint
     internal WheelJoint(Body chassis, Body wheel, Vector2 anchor, Vector2 direction,
         float hertz, float damping, float maxTorque, (float Lower, float Upper)? limits)
     {
-        A = chassis;
-        B = wheel;
+        this.a = chassis;
+        this.b = wheel;
         localA = Rotate(anchor - A.Position, -A.Angle);
         localB = Rotate(anchor - B.Position, -B.Angle);
         localAxis = Rotate(direction, -A.Angle);
@@ -67,6 +69,20 @@ public sealed class WheelJoint : Joint
         a2 = Body.Cross(rb, axis);
         s1 = Body.Cross(d + ra, perp);
         s2 = Body.Cross(rb, perp);
+    }
+
+    internal override Joint CloneFor(Body first, Body second)
+    {
+        var clone = (WheelJoint)MemberwiseClone();
+        clone.a = first;
+        clone.b = second;
+        return clone;
+    }
+
+    internal override void ShiftCenter(Body body, Vector2 shift)
+    {
+        if (A == body) localA -= shift;
+        else localB -= shift;
     }
 
     internal override void Prepare(float seconds, bool warmStart)

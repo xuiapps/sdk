@@ -64,7 +64,12 @@ public sealed partial class Body
         }
     }
 
-    private readonly Vector2[]? local, localNormals, corners, normals;
+    private readonly Vector2[]? local, localNormals;
+#if BOX2D_LITE
+    private readonly Vector2[]? corners, normals;
+#else
+    private Vector2[]? corners, normals;
+#endif
     /// <summary>Core vertices relative to the centre of mass, or empty for a box.</summary>
     public ReadOnlySpan<Vector2> Vertices => local;
     internal int CornerCount => local?.Length ?? 4;

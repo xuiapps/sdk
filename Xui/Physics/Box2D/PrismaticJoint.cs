@@ -8,9 +8,11 @@ namespace Xui.Physics.Box2D;
 /// <summary>A slider along A's local rail. Distances are metres, force is newtons.</summary>
 public sealed class PrismaticJoint : Joint
 {
-    internal override Body A { get; }
-    internal override Body B { get; }
-    private readonly Vector2 localA, localB, localAxis;
+    private Body a, b;
+    internal override Body A => a;
+    internal override Body B => b;
+    private readonly Vector2 localAxis;
+    private Vector2 localA, localB;
     private readonly float referenceAngle, lower, upper, maxForce;
     private Softness softness;
     private Vector2 axis, perp;
@@ -20,7 +22,7 @@ public sealed class PrismaticJoint : Joint
 
     internal PrismaticJoint(Body a, Body b, Vector2 anchor, Vector2 direction, float lower, float upper, float maxForce)
     {
-        A = a; B = b;
+        this.a = a; this.b = b;
         localA = Rotate(anchor - a.Position, -a.Angle);
         localB = Rotate(anchor - b.Position, -b.Angle);
         localAxis = Rotate(direction, -a.Angle);
@@ -46,6 +48,20 @@ public sealed class PrismaticJoint : Joint
     public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
     public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     internal bool Connects(Body body) => A == body || B == body;
+
+    internal override Joint CloneFor(Body first, Body second)
+    {
+        var clone = (PrismaticJoint)MemberwiseClone();
+        clone.a = first;
+        clone.b = second;
+        return clone;
+    }
+
+    internal override void ShiftCenter(Body body, Vector2 shift)
+    {
+        if (A == body) localA -= shift;
+        else localB -= shift;
+    }
 
     internal override void Prepare(float seconds, bool warmStart)
     {

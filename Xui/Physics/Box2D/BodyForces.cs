@@ -70,7 +70,7 @@ public sealed partial class Body
         AngularVelocity = AngularVelocity / (1 + seconds * AngularDamping) + seconds * InvInertia * torque;
     }
 
-    internal void FinishLoads(Vector2 gravity, float seconds)
+    internal void FinishLoads(Vector2 gravity, float seconds, bool lastSubstep)
     {
         if (MotionFraction < 1)
         {
@@ -78,7 +78,6 @@ public sealed partial class Body
             Velocity -= remaining * (GravityScale * gravity + InvMass * force);
             AngularVelocity -= remaining * InvInertia * torque;
         }
-        force = default;
-        torque = 0;
+        if (lastSubstep) ClearLoads();
     }
 }

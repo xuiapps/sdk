@@ -15,6 +15,7 @@ public class RangeStoryboardTest
     [InlineData(RangeLevel.ParcelRelay, true)]
     [InlineData(RangeLevel.SignalWorks)]
     [InlineData(RangeLevel.SignalWorks, true)]
+    [InlineData(RangeLevel.Siege)]
     [InlineData(RangeLevel.Cart)]
     [InlineData(RangeLevel.Cart, true)]
     [InlineData(RangeLevel.Bank)]
@@ -78,13 +79,14 @@ public class RangeStoryboardTest
         bool signal = level == RangeLevel.SignalWorks;
         bool swingDock = relay && finalStation;
         bool returnStop = signal && finalStation;
+        bool rewind = level == RangeLevel.Siege;
         bool cart = level == RangeLevel.Cart;
         bool hoist = cart && finalStation;
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
-        Text(35, 35, relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(35, 35, rewind ? "XUI   /   PHYSICS FIELD NOTES     •     SIEGE TOWER" : relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, rewind ? "One more shot at yesterday" : hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
         if (returnStop) { game.TurnSignal(true); game.TurnSignal(false); Assert.Equal(2, game.Score); }
@@ -96,7 +98,11 @@ public class RangeStoryboardTest
             game.PrepareParcelDock();
             Assert.Equal(2, game.Score);
         }
-        (string Title, string Caption)[] panels = hoist ? [
+        (string Title, string Caption)[] panels = rewind ? [
+            ("Pick a tower", "Three crates, six stones and a settled world."),
+            ("Make a dent", "The first stone carries the stack off its plinth."),
+            ("Rewind the shot", "The tower is back. So is your stone.")
+        ] : hoist ? [
             ("Load up", "The cable hangs low. A welded latch holds the lid."),
             ("Reel it in", "Purple marks the anchors as the winch lifts."),
             ("Carry it across", "The trolley carries the load to the last flag.")
@@ -146,16 +152,27 @@ public class RangeStoryboardTest
             if (signal && i == 1) Assert.InRange(game.LastTurnFraction, returnStop ? .55f : .3f, returnStop ? .7f : .5f);
             if (signal) Assert.Equal((returnStop ? 2 : 0) + (i == 2 ? 1 : 0), game.Score);
             if (!relay && !signal && i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
+            if (rewind && i == 2) Assert.True(game.RewindShot());
             if (needle && i == 2) game.Shoot(new(16, .4f));
             int steps = i switch { 1 => cart ? 340 : bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => cart ? 1800 : quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
+            if (rewind) steps = i == 0 ? 120 : i == 1 ? 440 : 0;
             for (int tick = 0; tick < steps; tick++) game.Step();
+            if (rewind)
+            {
+                Assert.Equal(i == 1 ? 1 : 0,game.Shots);
+                if (i == 2) Assert.Equal(0,game.Score);
+            }
             if (hoist)
             {
                 if (i > 0) game.TogglePhysics();
                 if (i == 1) Assert.True(game.CableLength < 2);
                 if (i == 2) Assert.True(game.TrolleyX > 17.5f);
             }
-            if (cart && i == 2) Assert.True(game.Cleared, $"Cart reached {game.Score} flags.");
+            if (cart && i == 2)
+            {
+                Assert.True(game.Cleared, $"Cart reached {game.Score} flags.");
+                Assert.True(game.BumperReleased);
+            }
             if (quarry)
             {
                 Assert.Equal(9, game.SleepingSlate.Right);
