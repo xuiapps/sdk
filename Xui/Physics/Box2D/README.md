@@ -11,6 +11,6 @@ var hit = target.CastRay(new Ray(Vector2.Zero, new Vector2(10, 0)));
 // hit.Fraction == 0.4f, hit.Point == (4, 0), hit.Normal == (-1, 0)
 ```
 
-Both Archer Range levels use the managed polygon world. AddBox and AddPolygon create static scenery (zero mass) or dynamic rigid bodies. AddPivot connects two anchors, and AddSpring suspends one body from another. Advance World.Step at a fixed timestep, then use World.Touching to check contacts that overlap or carry a normal impulse.
+Both Archer Range levels use the managed rigid-body world. AddBox and AddPolygon create static scenery (zero mass) or dynamic rigid bodies. AddCircle takes a centre, radius and mass. AddCapsule takes two world-space cap centres, a radius and mass. Set Body.Restitution to control rebound; the larger coefficient in a pair applies to impacts approaching faster than 1 m/s. AddPivot connects two anchors, and AddSpring suspends one body from another. Advance World.Step at a fixed timestep, then use World.Touching to check contacts that overlap or carry a normal impulse.
 
 The game uses the scalar contact and joint equations adapted from native Box2D v3.2.0. Xui supplies the sweep broad phase and managed storage. The new assembly shares the polygon body representation with Box2DLite at compile time. Its runtime dependencies exclude both Box2DLite and the native library. See the [port checklist and native fixture instructions](TODO.md), [native MIT license](LICENSE), and [Box2D-Lite source notices](../../../NOTICES-Box2DLite.md).

@@ -7,7 +7,7 @@ namespace Xui.Physics.Box2D;
 #endif
 
 /// <summary>A convex rigid body. Lengths are metres, angles radians and mass kilograms.</summary>
-public sealed class Body
+public sealed partial class Body
 {
     internal Body(Vector2 center, Vector2 size, float mass)
     {
@@ -65,7 +65,7 @@ public sealed class Body
     }
 
     private readonly Vector2[]? local, localNormals, corners, normals;
-    /// <summary>Polygon vertices relative to the centre of mass, or empty for a box.</summary>
+    /// <summary>Core vertices relative to the centre of mass, or empty for a box.</summary>
     public ReadOnlySpan<Vector2> Vertices => local;
     internal int CornerCount => local?.Length ?? 4;
 
@@ -109,6 +109,10 @@ public sealed class Body
                 Min = Vector2.Min(Min, corners[i]);
                 Max = Vector2.Max(Max, corners[i]);
             }
+#if !BOX2D_LITE
+            Min -= new Vector2(Radius);
+            Max += new Vector2(Radius);
+#endif
             return;
         }
         var radius = Vector2.Abs(X) * HalfSize.X + Vector2.Abs(Y) * HalfSize.Y;

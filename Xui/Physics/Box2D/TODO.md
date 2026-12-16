@@ -9,7 +9,7 @@ The new assembly uses single-precision metres and value types. Both Archer Range
 | State | Iteration and upstream scope | Observable result and acceptance check |
 | --- | --- | --- |
 | [x] | **1. Circle queries and contacts.** Circle point test, mass and ray cast from geometry.c. Circle–circle and capsule–circle local manifolds from manifold.c, plus their normalization and transform helpers. | Cast a finite ray or inspect the normal, point and signed separation for a shape pair. Compare touches, initial overlaps, degenerate rays, speculative contacts, misses and rotated offsets against the pinned C build. |
-| Partial | **2. Drop and rest.** World stepping now integrates dynamic polygons and solves scalar soft contacts with warm starting and relaxation. | A falling box is checked against five native position and velocity checkpoints through free fall and rest. Circle/capsule world fixtures, bounce and restitution remain open. |
+| [x] | **2. Drop, bounce and rest.** World stepping accepts circle and capsule bodies, rounded contacts and restitution. | Compare the ball’s height and vertical velocity on every step of a three-second drop onto a capsule. Check mixed polygon/round contacts and resting stability. |
 | Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. General hull construction is outstanding. |
 | [x] | **4. Playable Archer Range.** Orchard and Workshop now use the modern scalar polygon world, point-to-point revolute constraint, and centred distance spring. | Existing aiming, scoring, level progression and replay work through the normal DemoApp entry. Keep the tests for all three Workshop hits and steady-state allocations. |
 
@@ -41,3 +41,5 @@ dotnet test Xui/Core/Core.Tests --filter FullyQualifiedName~Box2DNativeParityTes
 Compare hit flags, point counts and IDs exactly. The initial float comparisons allow an absolute error of 0.000001. Set scene-specific tolerances when adding multi-step tests and report the first divergent step alongside accumulated drift.
 
 Use the same compile command with `drop_reference.c` to regenerate `drop_reference.txt`. The drop test steps at 240 Hz and checks height within 5 mm and vertical speed within 0.01 m/s.
+
+Use `bounce_reference.c` with the same compiler command to regenerate `bounce_reference.txt`. The reference disables sleep and contact recycling because the managed scalar path solves active bodies and rebuilds manifolds each step. A radius-0.5 m circle drops from 2 m with restitution 0.65. The test compares all 720 steps at 240 Hz within 0.1 mm and 0.001 m/s.

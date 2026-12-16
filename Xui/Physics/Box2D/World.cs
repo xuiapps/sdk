@@ -7,7 +7,7 @@ using static System.Numerics.Vector2;
 
 namespace Xui.Physics.Box2D;
 
-/// <summary>A single-threaded scalar polygon world. Advance it at a fixed timestep.</summary>
+/// <summary>A single-threaded scalar rigid-body world. Advance it at a fixed timestep.</summary>
 public sealed class World
 {
     private readonly List<Body> bodies = [];
@@ -47,6 +47,13 @@ public sealed class World
         return Register(new Body(origin, vertices, mass));
     }
 
+    public Body AddCircle(Vector2 center, float radius, float mass) =>
+        Register(new Body(center, center, radius, mass));
+
+    /// <summary>Cap centres are in world coordinates. Coincident centres create a circle.</summary>
+    public Body AddCapsule(Vector2 center1, Vector2 center2, float radius, float mass) =>
+        Register(new Body(center1, center2, radius, mass));
+
     private Body Register(Body body)
     {
         sweep.Add(bodies.Count);
@@ -82,13 +89,8 @@ public sealed class World
         dynamicSoftness = Softness.Create(frequency, 10, seconds);
         staticSoftness = Softness.Create(2 * frequency, 10, seconds);
         contacts.Clear();
-        foreach (var b in bodies)
-        {
-            b.UpdateBounds();
-            if (b.InvMass != 0) b.Velocity += Gravity * seconds;
-        }
+        foreach (var b in bodies) b.UpdateBounds();
 
-        foreach (var spring in springs) spring.Prepare(seconds);
 
         // Insertion sort reuses last step's ordering; moving boxes usually cross few neighbours.
         var order = CollectionsMarshal.AsSpan(sweep);
@@ -115,6 +117,9 @@ public sealed class World
             }
         }
 
+        foreach (var b in bodies)
+            if (b.InvMass != 0) b.Velocity += Gravity * seconds;
+        foreach (var spring in springs) spring.Prepare(seconds);
         var active = CollectionsMarshal.AsSpan(contacts);
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
         foreach (var pivot in pivots) pivot.Prepare(seconds);
@@ -133,6 +138,8 @@ public sealed class World
         foreach (ref var c in active) c.Solve(inverseStep, relax: true);
         foreach (var pivot in pivots) pivot.Solve(relax: true);
         foreach (var spring in springs) spring.Solve();
+        for (int pass = 0; pass < 2; pass++)
+            foreach (ref var c in active) c.ApplyRestitution();
         current.Clear();
         foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
@@ -155,6 +162,9 @@ public sealed class World
         internal bool IsTouching => separation <= 0 || Impulse.X > 0;
         private readonly Vector2 initialDelta = b.Position - a.Position;
         private readonly float angleA = a.Angle, angleB = b.Angle;
+        private readonly float restitution = MathF.Max(a.Restitution, b.Restitution);
+        private readonly float approachSpeed = Dot(b.SpeedAt(point - b.Position) - a.SpeedAt(point - a.Position), normal);
+        private float compression, recovered;
         private readonly float friction = MathF.Sqrt(a.Friction * b.Friction);
         private readonly float normalMass = Mass(a, b, point, normal);
         private readonly float tangentMass = Mass(a, b, point, Body.Perp(normal));
@@ -169,6 +179,20 @@ public sealed class World
         {
             A.Apply(-delta, ra);
             B.Apply(delta, rb);
+        }
+
+        internal void ApplyRestitution()
+        {
+            if (restitution == 0 || approachSpeed >= -1 || compression <= 0) return;
+            float speed = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
+            float change = MathF.Max(-Impulse.X, -normalMass * (speed + restitution * approachSpeed));
+            float approach = Math.Clamp(-normalMass * speed, 0, MathF.Max(0, change));
+            float allowance = restitution * (compression + approach) - recovered;
+            change = MathF.Min(change, approach + MathF.Max(0, allowance));
+            Impulse.X += change;
+            compression += approach;
+            recovered += change - approach;
+            Apply(change * Normal);
         }
 
         private static Vector2 RotateDelta(Vector2 arm, float angle)
@@ -192,6 +216,7 @@ public sealed class World
             float change = -normalMass * ((soft ? softness.MassScale : 1) * vn + bias)
                 - (soft ? softness.ImpulseScale * Impulse.X : 0);
             float next = MathF.Max(0, Impulse.X + change);
+            compression += next - Impulse.X;
             Apply((next - Impulse.X) * Normal);
             Impulse.X = next;
             if (!relax) return;

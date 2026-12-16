@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Physics/Native/bounce_reference.txt" LogicalName="Box2D.BounceReference" />
     <EmbeddedResource Include="Physics/Native/drop_reference.txt" LogicalName="Box2D.DropReference" />
     <EmbeddedResource Include="Physics/Native/circle_reference.txt" LogicalName="Box2D.CircleReference" />
     <ProjectReference Include="../../Physics/Box2DLite/Xui.Physics.Box2DLite.csproj" />
