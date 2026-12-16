@@ -28,7 +28,7 @@ public sealed partial class DynamicTree
         public Aabb Box;
         public int Parent, Left, Right;
         public ulong Categories;
-        public bool IsProxy;
+        public bool IsProxy, Dirty;
     }
 
     private Node[] nodes = new Node[16];
@@ -93,6 +93,7 @@ public sealed partial class DynamicTree
     private void Refit(int id)
     {
         ref var n = ref nodes[id];
+        n.Dirty = true;
         n.Box = nodes[n.Left].Box.Union(nodes[n.Right].Box);
         n.Categories = nodes[n.Left].Categories | nodes[n.Right].Categories;
     }

@@ -56,6 +56,23 @@ public sealed partial class World
                 mass = density * size.X * size.Y;
                 inertia = mass * size.LengthSquared() / 12;
             }
+            else if (body.Vertices.Length > ConvexHull.MaxPoints)
+            {
+                // AddPolygon also accepts prevalidated Xui polygons with up to 32 corners.
+                // Integrate this existing core around its centroid.
+                var points = body.Vertices;
+                float twiceArea = 0, moment = 0;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var a = points[i];
+                    var b = points[(i+1)%points.Length];
+                    float cross = Body.Cross(a,b);
+                    twiceArea += cross;
+                    moment += cross * (a.LengthSquared() + Vector2.Dot(a,b) + b.LengthSquared());
+                }
+                mass = density * twiceArea / 2;
+                inertia = density * moment / 12;
+            }
             else
             {
                 var unit = ShapeMass.Compute(new(body.Vertices,body.Radius),density);

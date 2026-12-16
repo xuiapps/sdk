@@ -9,12 +9,15 @@ namespace Xui.Physics.Box2D;
 public sealed class DistanceJoint : Joint
 {
     private Body a, b;
+    internal override bool SuppressesCollision => false;
     internal override Body A => a;
     internal override Body B => b;
     internal bool Connects(Body body) => A == body || B == body;
 
     private Vector2 localA, localB;
-    private readonly float restLength, frequency, damping, maxForce;
+    private float restLength;
+    private readonly float frequency, damping, maxForce;
+    private float minSpringForce = -float.MaxValue, maxSpringForce = float.MaxValue;
     private readonly (float Min, float Max)? limits;
     private readonly bool rigid;
     private float step, mass, impulse, lower, upper, motor;
@@ -37,11 +40,33 @@ public sealed class DistanceJoint : Joint
     }
 
     private static Vector2 Rotate(Vector2 v, float angle) => Vector2.Transform(v, Matrix3x2.CreateRotation(angle));
-    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
-    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
+    public override Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public override Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     public float Length => Vector2.Distance(AnchorA, AnchorB);
     public float MotorForce => step > 0 ? motor / step : 0;
     public float AxialForce => step > 0 ? (impulse + lower - upper + motor) / step : 0;
+    public float SpringForce => step > 0 ? impulse / step : 0;
+    public float RestLength
+    {
+        get => restLength;
+        set
+        {
+            if (!(value > 0 && float.IsFinite(value))) throw new ArgumentOutOfRangeException(nameof(value));
+            restLength = value;
+            impulse = lower = upper = 0;
+            A.Wake(); B.Wake();
+        }
+    }
+
+    /// <summary>Limit signed axial spring force, in newtons. Negative force pulls the anchors together.</summary>
+    public void SetSpringForceRange(float lowerForce, float upperForce)
+    {
+        if (!float.IsFinite(lowerForce) || !float.IsFinite(upperForce)) throw new ArgumentOutOfRangeException(nameof(lowerForce));
+        minSpringForce = MathF.Min(lowerForce, upperForce);
+        maxSpringForce = MathF.Max(lowerForce, upperForce);
+        A.Wake(); B.Wake();
+    }
+
     public float MotorSpeed
     {
         get;
@@ -98,8 +123,9 @@ public sealed class DistanceJoint : Joint
             var soft = rigid ? guide : spring;
             float change = rigid && relax ? -mass * Speed :
                 -soft.MassScale * mass * (Speed + soft.BiasRate * (length - restLength)) - soft.ImpulseScale * impulse;
-            impulse += change;
-            Apply(change);
+            float previous = impulse;
+            impulse = rigid ? previous + change : Math.Clamp(previous + change,step*minSpringForce,step*maxSpringForce);
+            Apply(impulse-previous);
         }
         if (rigid) return;
         if (maxForce > 0)

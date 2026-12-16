@@ -101,9 +101,12 @@ internal sealed class BroadPhase
         proxy.Tight = tight;
     }
 
-    internal ReadOnlySpan<int> QueryBodies(Aabb bounds)
+    internal ReadOnlySpan<int> QueryBodies(Aabb bounds) => BodyIndices(tree.Query(bounds, hits));
+    internal ReadOnlySpan<int> QuerySweep(Aabb box, System.Numerics.Vector2 translation, float maxFraction) =>
+        BodyIndices(tree.QuerySweep(box, translation, maxFraction, hits));
+
+    private ReadOnlySpan<int> BodyIndices(int count)
     {
-        int count = tree.Query(bounds, hits);
         var result = hits.AsSpan(0, count);
         for (int i = 0; i < count; i++) result[i] = proxyToBody[result[i]];
         result.Sort();

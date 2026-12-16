@@ -15,6 +15,7 @@ public class RangeStoryboardTest
     [InlineData(RangeLevel.ParcelRelay, true)]
     [InlineData(RangeLevel.SignalWorks)]
     [InlineData(RangeLevel.SignalWorks, true)]
+    [InlineData(RangeLevel.FreightDock)]
     [InlineData(RangeLevel.Siege)]
     [InlineData(RangeLevel.Cart)]
     [InlineData(RangeLevel.Cart, true)]
@@ -79,14 +80,15 @@ public class RangeStoryboardTest
         bool signal = level == RangeLevel.SignalWorks;
         bool swingDock = relay && finalStation;
         bool returnStop = signal && finalStation;
+        bool dock = level == RangeLevel.FreightDock;
         bool rewind = level == RangeLevel.Siege;
         bool cart = level == RangeLevel.Cart;
         bool hoist = cart && finalStation;
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
-        Text(35, 35, rewind ? "XUI   /   PHYSICS FIELD NOTES     •     SIEGE TOWER" : relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, rewind ? "One more shot at yesterday" : hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(35, 35, dock ? "XUI   /   PHYSICS FIELD NOTES     •     FREIGHT DOCK" : rewind ? "XUI   /   PHYSICS FIELD NOTES     •     SIEGE TOWER" : relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, dock ? "Special delivery, springs attached" : rewind ? "One more shot at yesterday" : hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
         if (returnStop) { game.TurnSignal(true); game.TurnSignal(false); Assert.Equal(2, game.Score); }
@@ -98,9 +100,13 @@ public class RangeStoryboardTest
             game.PrepareParcelDock();
             Assert.Equal(2, game.Score);
         }
-        (string Title, string Caption)[] panels = rewind ? [
+        (string Title, string Caption)[] panels = dock ? [
+            ("Raise the pallet", "The suspension takes the parcel up to rail height."),
+            ("Cross the yard", "The drive hauls sideways. The clamp holds tight."),
+            ("Set it down", "Three controls, one parcel delivered upright.")
+        ] : rewind ? [
             ("Pick a tower", "Three crates, six stones and a settled world."),
-            ("Make a dent", "The first stone carries the stack off its plinth."),
+            ("Make a dent", "The first stone knocks a crate off the plinth."),
             ("Rewind the shot", "The tower is back. So is your stone.")
         ] : hoist ? [
             ("Load up", "The cable hangs low. A welded latch holds the lid."),
@@ -145,6 +151,12 @@ public class RangeStoryboardTest
         ];
         for (int i = 0; i < panels.Length; i++)
         {
+            if (dock)
+            {
+                game.DispatchFreight();
+                for (int tick = 0; tick < 2400 && game.FreightMoving; tick++) game.Step();
+                Assert.Equal(i+1,game.Score);
+            }
             if (relay && i == 1) game.DispatchParcel(true);
             if (relay && i == 2) { game.PrepareParcelDock(); game.DispatchParcel(false); }
             if (relay) Assert.Equal((swingDock ? 2 : 0) + (i == 2 ? 1 : 0), game.Score);

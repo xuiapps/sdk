@@ -55,3 +55,60 @@ public static class CharacterMover
         return velocity;
     }
 }
+
+public readonly record struct MoverHit(BodyId Body, ShapeId Shape, Vector2 Point, CollisionPlane Plane);
+
+public sealed partial class World
+{
+    /// <summary>Collect capsule collision planes in displacement space. Returns the total even if the buffer is short.</summary>
+    public int CollideMover(Capsule mover, Span<MoverHit> hits, QueryFilter? filter = null)
+    {
+        if (!(mover.Radius > 0 && float.IsFinite(mover.Radius))) throw new ArgumentOutOfRangeException(nameof(mover));
+        var proxy = new ConvexProxy([mover.Center1,mover.Center2]);
+        var pad = new Vector2(mover.Radius);
+        var bounds = new Aabb(Vector2.Min(mover.Center1,mover.Center2)-pad,Vector2.Max(mover.Center1,mover.Center2)+pad);
+        var query = filter ?? QueryFilter.Default;
+        SyncQueryBounds();
+        Span<Vector2> vertices = stackalloc Vector2[32];
+        int count = 0;
+        foreach (int i in broadPhase.QueryBodies(bounds))
+        {
+            var shape = shapes[i];
+            if (shape.IsSensor || !query.Allows(shape)) continue;
+            var core = vertices[..shape.CornerCount];
+            for (int j = 0; j < core.Length; j++) core[j] = shape.Corner(j);
+            var result = ConvexQuery.Distance(new(core),proxy);
+            float push = mover.Radius + shape.Radius - result.Distance;
+            if (push < 0 || result.Normal.LengthSquared() < .99f) continue;
+            if (count < hits.Length) hits[count] = new(shape.Rigid.Id,shape.FixtureId,result.PointA,new(result.Normal,push));
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>Cast a character capsule with encroachment. Initial overlaps do not block escape.</summary>
+    public float CastMover(Capsule mover, Vector2 translation, QueryFilter? filter = null)
+    {
+        if (!(mover.Radius > 0 && float.IsFinite(mover.Radius)) || !float.IsFinite(translation.LengthSquared()))
+            throw new ArgumentOutOfRangeException(nameof(mover));
+        var proxy = new ConvexProxy([mover.Center1,mover.Center2],mover.Radius);
+        var pad = new Vector2(mover.Radius+SpeculativeDistance);
+        var min = Vector2.Min(mover.Center1,mover.Center2) - pad;
+        var max = Vector2.Max(mover.Center1,mover.Center2) + pad;
+        var query = filter ?? QueryFilter.Default;
+        float fraction = 1;
+        Span<Vector2> vertices = stackalloc Vector2[32];
+        SyncQueryBounds();
+        foreach (int i in broadPhase.QuerySweep(new(min,max), translation, 1))
+        {
+            var shape = shapes[i];
+            if (shape.IsSensor || !query.Allows(shape)) continue;
+            var core = vertices[..shape.CornerCount];
+            for (int j = 0; j < core.Length; j++) core[j] = shape.Corner(j);
+            if (shape.IsChainSegment && Body.Cross(core[1]-core[0],.5f*(mover.Center1+mover.Center2)-core[0]) > 0) continue;
+            var hit = ConvexQuery.Cast(new(core,shape.Radius),proxy,translation,fraction,canEncroach:true);
+            if (hit.Hit && hit.Fraction > 0) fraction = hit.Fraction;
+        }
+        return fraction;
+    }
+}

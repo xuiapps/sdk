@@ -69,10 +69,11 @@ public sealed class RevoluteJoint : Joint
         return new(c * v.X - s * v.Y, s * v.X + c * v.Y);
     }
 
+    internal override bool SuppressesCollision => false;
     internal override Body A => a;
     internal override Body B => b;
-    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
-    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
+    public override Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public override Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
 
     internal bool Connects(Body body) => a == body || b == body;
 

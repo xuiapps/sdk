@@ -40,11 +40,7 @@ public sealed partial class World
             }
         if ((layers & DebugLayers.Joints) != 0)
         {
-            foreach (var joint in springs) draw.Joint(joint.AnchorA, joint.AnchorB);
-            foreach (var joint in pivots) draw.Joint(joint.AnchorA, joint.AnchorB);
-            foreach (var joint in sliders) draw.Joint(joint.AnchorA, joint.AnchorB);
-            foreach (var joint in wheels) draw.Joint(joint.AnchorA, joint.AnchorB);
-            foreach (var joint in welds) draw.Joint(joint.AnchorA, joint.AnchorB);
+            foreach (var joint in graphJoints) draw.Joint(joint.AnchorA, joint.AnchorB);
         }
         if ((layers & DebugLayers.Contacts) != 0)
             foreach (ref readonly var c in CollectionsMarshal.AsSpan(contacts))

@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay, FreightDock }
 
 public sealed class RangeGame
 {
@@ -28,6 +28,9 @@ public sealed class RangeGame
     public bool QuarryDisturbed { get; private set; }
     internal readonly List<PrismaticJoint> GateMotors = [];
     public float GateTravel(int gate) => GateMotors[gate].Translation;
+    internal FreightDock? Dock { get; }
+    public void DispatchFreight() => Dock?.Dispatch();
+    public bool FreightMoving => Dock?.Running == true;
     internal ParcelRelay? Relay { get; }
     internal CartRun? Cart { get; }
     public bool ShowPhysics { get; private set; }
@@ -59,6 +62,7 @@ public sealed class RangeGame
     {
         get
         {
+            if (Dock != null) return Dock.Running;
             if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return false;
             if (Cart is { Started: true }) return !Finished;
             if (Level == RangeLevel.Quarry && Finished) return false;
@@ -81,6 +85,12 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.FreightDock)
+        {
+            Targets = [];
+            Dock = new(World);
+            return;
+        }
         if (level == RangeLevel.ParcelRelay)
         {
             World.Gravity = default;
@@ -312,7 +322,7 @@ public sealed class RangeGame
 
     public void Shoot(Vector2 velocity)
     {
-        if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        if (Dock != null || Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
         if (Level == RangeLevel.Siege)
         {
             var saved = World.Fork(out var map);
@@ -337,6 +347,12 @@ public sealed class RangeGame
 
     public void Step()
     {
+        if (Dock != null)
+        {
+            Dock.Tick(Tick);
+            Score = Dock.Stage;
+            return;
+        }
         if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return;
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if ((Level is RangeLevel.Quarry or RangeLevel.Cart) && Finished) return;

@@ -39,6 +39,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         RangeLevel.Needle => RangeLevel.Cart,
         RangeLevel.Cart => RangeLevel.SignalWorks,
         RangeLevel.SignalWorks => RangeLevel.ParcelRelay,
+        RangeLevel.ParcelRelay => RangeLevel.FreightDock,
         _ => RangeLevel.Orchard
     };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
@@ -108,6 +109,16 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 InvalidateRender();
                 return;
             }
+            if (game.Dock != null)
+            {
+                if (y is >= 250 and <= 296 && x is >= 12 and <= 180)
+                {
+                    game.DispatchFreight();
+                    RequestAnimationFrame();
+                    InvalidateRender();
+                }
+                return;
+            }
             if (game.Relay is { } relay)
             {
                 if (y is >= 256 and <= 292 && (x is >= 12 and <= 157 || (!relay.Attempted && x is >= 162 and <= 307)))
@@ -154,6 +165,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             c.Translate((Left, Top)); c.Scale((Scale, Scale));
             c.BeginPath(); c.Rect((0, 0, 480, 300)); c.Clip();
             Rect(c, 0, 0, 480, 300, 0xF5E9CEFF);
+            if (game.Dock is { } dock)
+            {
+                DrawFreight(c,dock);
+                return;
+            }
             if (game.Relay is { } relay)
             {
                 DrawRelay(c, relay);
@@ -350,6 +366,42 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         finally { c.Restore(); }
     }
 
+    private static void DrawFreight(IContext c, FreightDock dock)
+    {
+        Text(c,"FREIGHT DOCK",16,25,16,0x24433EFF);
+        string hint = dock.Stage switch
+        {
+            0 => "Raise the pallet above the loading bay.",
+            1 => "Carry the parcel to the receiving platform.",
+            2 => "Lower the parcel onto its delivery mark.",
+            _ => "Delivery complete. The parcel stayed upright."
+        };
+        Text(c,hint,16,48,14,0x515C4AFF);
+        Text(c,Scores[dock.Stage],427,26,17,0x24433EFF);
+        Hills(c,178,22,0xBBD1B9FF);
+        Rect(c,0,240,480,60,0x284943FF);
+        for (int x=80;x<=360;x+=20) Stroke(c,x,236,x,244,2,0xB99158FF);
+        Rect(c,323,229,74,8,0xAB6A41FF);
+        Text(c,"RECEIVING",325,221,11,0x39584FFF);
+        float px=X(dock.Carrier.Position.X), py=Y(dock.Carrier.Position.Y);
+        Stroke(c,px,239,px,py,6,0x47786BFF);
+        for (int y=(int)py+7;y<238;y+=8) Stroke(c,px-5,y,px+5,y+3,2,0xC68E47FF);
+        Transform(c,dock.Carrier);
+        Rect(c,-24,-4,48,8,0x35675AFF);
+        c.Restore();
+        Transform(c,dock.Parcel);
+        Rect(c,-12,-12,24,24,0xAA6A40FF);
+        Rect(c,-3,-12,6,24,0xE2B672FF);
+        c.Restore();
+        if (dock.Stage < 3)
+        {
+            Rect(c,12,255,164,34,dock.Running ? 0x426757FFu : 0x397963FFu);
+            Text(c,dock.Running ? "In transit" : dock.Stage switch { 0 => "Raise pallet", 1 => "Move across", _ => "Lower pallet" },27,277,14,0xFFF5DBFF);
+        }
+        Rect(c,334,255,134,34,0x41665EFF);
+        Text(c,"Orchard  →",345,277,14,0xFFF5DBFF);
+    }
+
     private void DrawRelay(IContext c, ParcelRelay relay)
     {
         Text(c, relay.SwingDock ? "PARCEL RELAY   /   SWING DOCK" : "PARCEL RELAY", 16, 25, 16, 0x24433EFF);
@@ -442,7 +494,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             }
         }
         Rect(c, 334, 257, 134, 34, 0x41665EFF);
-        Text(c, "Orchard  →", 345, 279, 14, 0xF5E9CEFF);
+        Text(c, "Freight Dock  →", 345, 279, 14, 0xF5E9CEFF);
     }
 
     private void DrawSignalWorks(IContext c)

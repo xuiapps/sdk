@@ -5,25 +5,23 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class World
 {
-    public bool RemoveJoint(RevoluteJoint joint) => pivots.Remove(joint) && ReleaseJoint(joint, false);
-    public bool RemoveJoint(DistanceJoint joint) => springs.Remove(joint) && ReleaseJoint(joint, false);
-    public bool RemoveJoint(WheelJoint joint) => wheels.Remove(joint) && ReleaseJoint(joint, true);
-    public bool RemoveJoint(PrismaticJoint joint) => sliders.Remove(joint) && ReleaseJoint(joint, true);
+    public bool RemoveJoint(DistanceJoint joint) => RemoveJoint((Joint)joint);
+    public bool RemoveJoint(RevoluteJoint joint) => RemoveJoint((Joint)joint);
+    public bool RemoveJoint(WheelJoint joint) => RemoveJoint((Joint)joint);
+    public bool RemoveJoint(WeldJoint joint) => RemoveJoint((Joint)joint);
+    public bool RemoveJoint(PrismaticJoint joint) => RemoveJoint((Joint)joint);
 
-    private bool ReleaseJoint(Joint removed, bool suppressedCollision)
+    public bool RemoveJoint(Joint joint)
     {
-        graphJoints.Remove(removed);
-        var a = removed.A;
-        var b = removed.B;
-        a.Wake(); b.Wake();
+        if (!graphJoints.Remove(joint)) return false;
+        var a = joint.A;
+        var b = joint.B;
+        a.Wake();
+        b.Wake();
         topologyChanged = true;
-        if (!suppressedCollision) return true;
-        foreach (var joint in welds)
-            if ((joint.A == a && joint.B == b) || (joint.A == b && joint.B == a)) return true;
-        foreach (var slider in sliders)
-            if (slider.Connects(a) && slider.Connects(b)) return true;
-        foreach (var wheel in wheels)
-            if ((wheel.A == a && wheel.B == b) || (wheel.A == b && wheel.B == a)) return true;
+        if (!joint.SuppressesCollision) return true;
+        foreach (var other in graphJoints)
+            if (other.SuppressesCollision && ((other.A == a && other.B == b) || (other.A == b && other.B == a))) return true;
         railPairs.Remove(new(a, b));
         railPairs.Remove(new(b, a));
         return true;

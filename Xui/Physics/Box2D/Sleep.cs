@@ -8,6 +8,16 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class Body
 {
+    public bool AllowSleep
+    {
+        get;
+        set { field = value; if (!value) Wake(); }
+    } = true;
+    public float SleepThreshold
+    {
+        get;
+        set { World.CheckNonnegative(value); field = value; Wake(); }
+    } = .05f;
     internal int IslandIndex;
     internal bool Sleeping;
     internal float QuietTime, PreviousAngle;
@@ -27,6 +37,9 @@ public sealed partial class World
     }
 
     private Island[] islands = [];
+    private readonly HashSet<int> splitRoots = [];
+    private bool[] splitMembers = [];
+    public int LastSplitBodyCount { get; private set; }
     private bool topologyChanged, islandsDirty = true;
     private readonly List<Body> activeBodies = [];
     /// <summary>Full island connectivity rebuilds since world creation. New contacts can merge existing sets.</summary>
@@ -95,13 +108,28 @@ public sealed partial class World
     {
         if (islands.Length < bodies.Count) Array.Resize(ref islands, bodies.Capacity);
         bool rebuild = islandsDirty || topologyChanged;
-        foreach (var pair in ended) rebuild |= pair.A.InvMass != 0 && pair.B.InvMass != 0;
+        splitRoots.Clear();
+        LastSplitBodyCount = 0;
+        if (!rebuild)
+            foreach (var pair in ended)
+                if (pair.A.InvMass != 0 && pair.B.InvMass != 0) splitRoots.Add(Root(pair.A.IslandIndex));
+        bool splitting = splitRoots.Count != 0;
+        if (splitting)
+        {
+            if (splitMembers.Length < bodies.Count) Array.Resize(ref splitMembers, bodies.Capacity);
+            // Capture membership before resetting any of the old roots.
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                splitMembers[i] = splitRoots.Contains(Root(i));
+                if (splitMembers[i]) LastSplitBodyCount++;
+            }
+        }
         bool movingSupport = false;
         for (int i = 0; i < bodies.Count; i++)
         {
             var b = bodies[i];
             b.IslandIndex = i;
-            if (rebuild) islands[i] = new Island { Parent = i, Size = 1 };
+            if (rebuild || (splitting && splitMembers[i])) islands[i] = new Island { Parent = i, Size = 1 };
             else islands[i].HasAwake = islands[i].HasSleeper = islands[i].StillMoving = false;
             bool moved = b.Position != b.PreviousPosition || b.Angle != b.PreviousAngle;
             movingSupport |= b.InvMass == 0 && (moved || b.InMotion);
@@ -109,7 +137,7 @@ public sealed partial class World
         }
         foreach (var pair in began) { pair.A.Wake(); pair.B.Wake(); }
         foreach (var pair in ended) { pair.A.Wake(); pair.B.Wake(); }
-        if (rebuild || movingSupport)
+        if (rebuild || splitting || movingSupport)
         {
             foreach (var pair in lastManifolds) Join(pair.A, pair.B);
             foreach (var joint in graphJoints) Join(joint.A, joint.B);
@@ -139,7 +167,7 @@ public sealed partial class World
         {
             if (a.InvMass == 0 && (a.InMotion || a.PreviousPosition != a.Position || a.PreviousAngle != a.Angle)) b.Wake();
             if (b.InvMass == 0 && (b.InMotion || b.PreviousPosition != b.Position || b.PreviousAngle != b.Angle)) a.Wake();
-            if (rebuild) Connect(a, b);
+            if (rebuild || (splitting && (splitMembers[a.IslandIndex] || splitMembers[b.IslandIndex]))) Connect(a, b);
         }
     }
 
@@ -151,7 +179,7 @@ public sealed partial class World
             float radius = b.MaximumExtent;
             float speed = b.Velocity.Length() + MathF.Abs(b.AngularVelocity) * radius;
             float motion = Vector2.Distance(b.Position, b.PreviousPosition) + MathF.Abs(b.Angle - b.PreviousAngle) * radius;
-            b.QuietTime = MathF.Max(speed, .5f * motion / seconds) > .05f ? 0 : b.QuietTime + seconds;
+            b.QuietTime = MathF.Max(speed, .5f * motion / seconds) > b.SleepThreshold || !b.AllowSleep ? 0 : b.QuietTime + seconds;
             islands[Root(b.IslandIndex)].StillMoving |= b.QuietTime < .5f;
             b.PreviousPosition = b.Position;
             b.PreviousAngle = b.Angle;

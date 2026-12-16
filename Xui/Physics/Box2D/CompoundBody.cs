@@ -12,10 +12,13 @@ public sealed partial class Body
 {
     internal Body? Parent;
     internal Body Rigid => Parent ?? this;
-    internal CollisionFilter EffectiveFilter => Parent != null && Filter == CollisionFilter.Default ? Parent.Filter : Filter;
+    internal CollisionFilter EffectiveFilter => Parent != null && !HasFilterOverride ? Parent.Filter : Filter;
+    internal bool HasFilterOverride;
+    internal SurfaceMaterial? MaterialOverride;
+    public ShapeId PrimaryShape => FixtureId;
     internal List<Body>? Fixtures;
     internal Vector2 FixtureCenter, LocalCenter;
-    internal float FixtureMass, FixtureInertia;
+    internal float FixtureMass, FixtureInertia, UnitMass, UnitInertia;
     internal ShapeId FixtureId;
     internal int ProxyIndex = -1;
     /// <summary>World position of the local frame used to attach fixtures.</summary>
@@ -46,7 +49,9 @@ public sealed partial class World
     {
         if (body?.Owner != this || body.Fixtures == null) throw new ArgumentException("Supply a registered compound body.");
         var points = localShape.Points;
-        var data = ShapeMass.Compute(localShape, density);
+        CheckNonnegative(density);
+        var unit = ShapeMass.Compute(localShape, 1);
+        var data = new MassData(unit.Mass * density, unit.Center, unit.RotationalInertia * density);
         if (!float.IsFinite(data.Mass) || !float.IsFinite(data.RotationalInertia) ||
             !float.IsFinite(data.Center.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(localShape));
         Body fixture = points.Length switch
@@ -57,6 +62,8 @@ public sealed partial class World
         };
         fixture.Parent = body;
         fixture.FixtureCenter = data.Center;
+        fixture.UnitMass = unit.Mass;
+        fixture.UnitInertia = unit.RotationalInertia;
         fixture.FixtureMass = data.Mass;
         fixture.FixtureInertia = data.RotationalInertia;
         fixture.IsSensor = isSensor;
@@ -76,22 +83,36 @@ public sealed partial class World
     public bool TryGetShapeBody(ShapeId id, out Body? body)
     {
         bool found = fixtureIds.TryGetValue(id,out var fixture);
-        body = fixture?.Parent;
+        body = fixture?.Rigid;
         return found;
     }
 
     public bool SetShapeFilter(ShapeId id, CollisionFilter filter)
     {
         if (!fixtureIds.TryGetValue(id,out var fixture)) return false;
+        fixture.HasFilterOverride = true;
         fixture.Filter = filter;
         fixture.Rigid.FilterChanged = true;
         fixture.Rigid.Wake();
         return true;
     }
 
+    public bool SetFixtureDensity(ShapeId id, float density)
+    {
+        if (!fixtureIds.TryGetValue(id,out var fixture) || fixture.Parent == null) return false;
+        CheckNonnegative(density);
+        float mass = fixture.UnitMass * density, inertia = fixture.UnitInertia * density;
+        if (!float.IsFinite(mass) || !float.IsFinite(inertia)) throw new ArgumentOutOfRangeException(nameof(density));
+        fixture.FixtureMass = mass;
+        fixture.FixtureInertia = inertia;
+        RecomputeCompoundMass(fixture.Parent);
+        return true;
+    }
+
     public bool RemoveShape(ShapeId id)
     {
-        if (!fixtureIds.Remove(id,out var fixture)) return false;
+        if (!fixtureIds.TryGetValue(id,out var fixture) || fixture.Parent == null) return false;
+        fixtureIds.Remove(id);
         var body = fixture.Rigid;
         body.Fixtures!.Remove(fixture);
         RemoveProxy(fixture);

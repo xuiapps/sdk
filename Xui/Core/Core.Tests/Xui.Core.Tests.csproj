@@ -23,6 +23,11 @@
     <EmbeddedResource Include="Physics/Native/filter_reference.txt" LogicalName="Box2D.FilterReference" />
     <EmbeddedResource Include="Physics/Native/sensor_reference.txt" LogicalName="Box2D.SensorReference" />
     <EmbeddedResource Include="Physics/Native/chain_reference.txt" LogicalName="Box2D.ChainReference" />
+    <EmbeddedResource Include="Physics/Native/recycle_reference.txt" LogicalName="Box2D.RecycleReference" />
+    <EmbeddedResource Include="Physics/Native/spring_cap_reference.txt" LogicalName="Box2D.SpringCapReference" />
+    <EmbeddedResource Include="Physics/Native/radial_reference.txt" LogicalName="Box2D.RadialReference" />
+    <EmbeddedResource Include="Physics/Native/conveyor_reference.txt" LogicalName="Box2D.ConveyorReference" />
+    <EmbeddedResource Include="Physics/Native/drive_reference.txt" LogicalName="Box2D.DriveReference" />
     <EmbeddedResource Include="Physics/Native/substep_reference.txt" LogicalName="Box2D.SubstepReference" />
     <EmbeddedResource Include="Physics/Native/compound_reference.txt" LogicalName="Box2D.CompoundReference" />
     <EmbeddedResource Include="Physics/Native/mover_reference.txt" LogicalName="Box2D.MoverReference" />

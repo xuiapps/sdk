@@ -63,7 +63,7 @@ public sealed partial class World
         var query = filter ?? QueryFilter.Default;
         id = default;
         CastResult best = default;
-        foreach (int i in broadPhase.QueryBodies(new(Vector2.Min(ray.Origin, end), Vector2.Max(ray.Origin, end))))
+        foreach (int i in broadPhase.QuerySweep(new(ray.Origin, ray.Origin), ray.Translation, ray.MaxFraction))
         {
             var body = shapes[i];
             if ((!includeSensors && body.IsSensor) || !query.Allows(body)) continue;
@@ -111,13 +111,13 @@ public sealed partial class World
         var min = shape.Points[0]; var max = min;
         foreach (var p in shape.Points) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
         var pad = new Vector2(shape.Radius + World.SpeculativeDistance);
-        var bounds = new Aabb(min + Vector2.Min(end, default) - pad, max + Vector2.Max(end, default) + pad);
+        var bounds = new Aabb(min - pad, max + pad);
         Span<Vector2> vertices = stackalloc Vector2[32];
         var query = filter ?? QueryFilter.Default;
         SyncQueryBounds();
         CastResult best = default;
         id = default;
-        foreach (int i in broadPhase.QueryBodies(bounds))
+        foreach (int i in broadPhase.QuerySweep(bounds, translation, maxFraction))
         {
             var b = shapes[i];
             if ((!includeSensors && b.IsSensor) || !query.Allows(b)) continue;

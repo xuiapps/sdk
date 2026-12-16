@@ -38,6 +38,8 @@ public sealed partial class World
         SyncQueryBounds();
         var copy = new World
         {
+            ContactRecycleDistance = ContactRecycleDistance, LastRecycledPairs = LastRecycledPairs,
+            MixFriction = MixFriction, MixRestitution = MixRestitution,
             Gravity = Gravity, EnableSleep = EnableSleep, EnableContinuous = EnableContinuous,
             EnableRestitutionPropagation = EnableRestitutionPropagation, EnableWarmStarting = EnableWarmStarting,
             RestitutionThreshold = RestitutionThreshold, ContactHertz = ContactHertz,
@@ -45,9 +47,9 @@ public sealed partial class World
             MaxLinearSpeed = MaxLinearSpeed, HitEventThreshold = HitEventThreshold,
             EnableWideContacts = EnableWideContacts, EnableEightLaneContacts = EnableEightLaneContacts,
             LastWideBatchCount = LastWideBatchCount, eightBatches = eightBatches,
-            LastParallelStageCount = LastParallelStageCount, LastParallelJointStageCount = LastParallelJointStageCount,
+            LastParallelBodyStageCount = LastParallelBodyStageCount, LastParallelStageCount = LastParallelStageCount, LastParallelJointStageCount = LastParallelJointStageCount,
             topologyChanged = topologyChanged, islandsDirty = islandsDirty,
-            islands = (Island[])islands.Clone(), IslandRebuildCount = IslandRebuildCount,
+            islands = (Island[])islands.Clone(), IslandRebuildCount = IslandRebuildCount, LastSplitBodyCount = LastSplitBodyCount,
             inverseStep = inverseStep, nextShapeSerial = nextShapeSerial, freeBodySlot = freeBodySlot
         };
         var map = handles = new WorldRemap();
@@ -82,8 +84,7 @@ public sealed partial class World
             var c = Clone(shape);
             copy.AddProxy(c);
             if (c.IsSensor) copy.sensors.Add(c);
-            if (c.Parent == null) continue;
-            c.Parent.Fixtures!.Add(c);
+            if (c.Parent != null) c.Parent.Fixtures!.Add(c);
             copy.fixtureIds.Add(c.FixtureId,c);
         }
         foreach (var joint in graphJoints)
@@ -91,15 +92,6 @@ public sealed partial class World
             var c = joint.CloneFor(Clone(joint.A),Clone(joint.B));
             map.Joints.Add(joint,c);
             copy.graphJoints.Add(c);
-            switch (c)
-            {
-                case DistanceJoint spring: copy.springs.Add(spring); break;
-                case RevoluteJoint pivot: copy.pivots.Add(pivot); break;
-                case PrismaticJoint slider: copy.sliders.Add(slider); break;
-                case WheelJoint wheel: copy.wheels.Add(wheel); break;
-                case WeldJoint weld: copy.welds.Add(weld); break;
-                default: throw new InvalidOperationException("Unregistered joint type.");
-            }
         }
         BodyPair Pair(BodyPair p) => new(Clone(p.A), Clone(p.B));
         foreach (var p in railPairs) copy.railPairs.Add(Pair(p));
@@ -114,6 +106,8 @@ public sealed partial class World
             copy.contacts.Add(c);
         }
         foreach (var ((a,b,feature), impulse) in previous) copy.previous.Add((Clone(a),Clone(b),feature),impulse);
+        foreach (var ((a,b),value) in rollingPrevious) copy.rollingPrevious.Add((Clone(a),Clone(b)),value);
+        foreach (var ((a,b),cache) in recycle) copy.recycle.Add((Clone(a),Clone(b)),cache);
         foreach (var ((a,b),color) in oldColors) copy.oldColors.Add((Clone(a),Clone(b)),color);
         ShapeId Id(ShapeId id) => id == default ? default : id with { WorldId = copy.worldId };
         SensorOverlap Overlap(SensorOverlap p) => new(Clone(p.Sensor),Clone(p.Visitor),Id(p.SensorShape),Id(p.VisitorShape));

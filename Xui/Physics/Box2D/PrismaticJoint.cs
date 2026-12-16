@@ -45,8 +45,8 @@ public sealed class PrismaticJoint : Joint
         }
     }
 
-    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
-    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
+    public override Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public override Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     internal bool Connects(Body body) => A == body || B == body;
 
     internal override Joint CloneFor(Body first, Body second)

@@ -21,10 +21,6 @@ public sealed partial class World
     private readonly List<Body> bodies = [];
     private readonly BroadPhase broadPhase = new();
     private List<Contact> contacts = [];
-    private readonly List<DistanceJoint> springs = [];
-    private readonly List<RevoluteJoint> pivots = [];
-    private readonly List<PrismaticJoint> sliders = [];
-    private readonly List<WheelJoint> wheels = [];
     private readonly HashSet<BodyPair> railPairs = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
     private HashSet<BodyPair> lastManifolds = [], stepManifolds = [];
@@ -108,7 +104,12 @@ public sealed partial class World
     {
         body.UpdateBounds();
         body.MeasureExtent();
-        if (body.Fixtures == null) AddProxy(body);
+        if (body.Fixtures == null)
+        {
+            body.FixtureId = new(worldId, checked(++nextShapeSerial));
+            fixtureIds.Add(body.FixtureId,body);
+            AddProxy(body);
+        }
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
         body.Owner = this;
@@ -134,23 +135,23 @@ public sealed partial class World
                 if (pair.A == body) pair.B.Wake();
                 if (pair.B == body) pair.A.Wake();
             }
-            foreach (var joint in springs) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
-            foreach (var joint in pivots) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
-            foreach (var joint in sliders) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
-            foreach (var joint in wheels) if (joint.A == body || joint.B == body) { joint.A.Wake(); joint.B.Wake(); }
+            foreach (var joint in graphJoints)
+                if (joint.A == body || joint.B == body) { joint.A.Wake(); joint.B.Wake(); }
         }
         if (body.BoundsQueued) changedPoses.Remove(body);
         body.BoundsQueued = false;
         body.Owner = null;
-        for (int i = welds.Count - 1; i >= 0; i--)
-            if (welds[i].A == body || welds[i].B == body) RemoveJoint(welds[i]);
         bodies.RemoveAt(index);
         for (int i = index; i < bodies.Count; i++) bodies[i].DenseIndex = i;
         for (int i = graphJoints.Count - 1; i >= 0; i--)
-            if (graphJoints[i].A == body || graphJoints[i].B == body) graphJoints.RemoveAt(i);
+            if (graphJoints[i].A == body || graphJoints[i].B == body) RemoveJoint(graphJoints[i]);
         RetireId(body.Id);
         topologyChanged = true;
-        if (body.Fixtures == null) RemoveProxy(body);
+        if (body.Fixtures == null)
+        {
+            fixtureIds.Remove(body.FixtureId);
+            RemoveProxy(body);
+        }
         else foreach (var fixture in body.Fixtures)
         {
             RemoveProxy(fixture);
@@ -158,27 +159,6 @@ public sealed partial class World
             if (fixture.IsSensor) sensors.Remove(fixture);
         }
         if (body.IsSensor) sensors.Remove(body);
-        for (int i = springs.Count - 1; i >= 0; i--)
-            if (springs[i].Connects(body)) springs.RemoveAt(i);
-        for (int i = pivots.Count - 1; i >= 0; i--)
-            if (pivots[i].Connects(body)) pivots.RemoveAt(i);
-        for (int i = sliders.Count - 1; i >= 0; i--)
-        {
-            var rail = sliders[i];
-            if (!rail.Connects(body)) continue;
-            railPairs.Remove(new(rail.A, rail.B));
-            railPairs.Remove(new(rail.B, rail.A));
-            sliders.RemoveAt(i);
-        }
-        for (int i = wheels.Count - 1; i >= 0; i--)
-        {
-            var rail = wheels[i];
-            if (rail.A != body && rail.B != body) continue;
-            railPairs.Remove(new(rail.A, rail.B));
-            railPairs.Remove(new(rail.B, rail.A));
-            wheels.RemoveAt(i);
-        }
-
         // These are last step's solved constraints. Keep survivor impulses and colors warm.
         var span = CollectionsMarshal.AsSpan(contacts);
         int kept = 0;
@@ -211,7 +191,6 @@ public sealed partial class World
         if (limits is { } stops && (!float.IsFinite(stops.Lower) || !float.IsFinite(stops.Upper) || stops.Lower > stops.Upper))
             throw new ArgumentOutOfRangeException(nameof(limits));
         var joint = new WheelJoint(chassis, wheel, anchor, Normalize(axis), frequency, dampingRatio, maxMotorTorque, limits);
-        wheels.Add(joint);
         graphJoints.Add(joint);
         islandsDirty = true;
         railPairs.Add(new(chassis, wheel));
@@ -234,7 +213,6 @@ public sealed partial class World
             throw new ArgumentException("Rail limits must be finite and ordered.");
         if (!float.IsFinite(maxMotorForce) || maxMotorForce < 0) throw new ArgumentOutOfRangeException(nameof(maxMotorForce));
         var slider = new PrismaticJoint(a, b, anchor, Normalize(axis), lowerLimit, upperLimit, maxMotorForce);
-        sliders.Add(slider);
         graphJoints.Add(slider);
         islandsDirty = true;
         railPairs.Add(new(a, b));
@@ -258,7 +236,6 @@ public sealed partial class World
             throw new ArgumentOutOfRangeException(nameof(limits));
         a.Wake(); b.Wake();
         var joint = new RevoluteJoint(a, b, anchor, maxMotorTorque, limits);
-        pivots.Add(joint);
         graphJoints.Add(joint);
         islandsDirty = true;
         return joint;
@@ -276,7 +253,6 @@ public sealed partial class World
         float mass = 1 / (a.InvMass + b.InvMass);
         float omega = MathF.Sqrt(stiffness / mass);
         var joint = new DistanceJoint(a, b, a.Position, b.Position, restLength, omega / MathF.Tau, damping / (2 * mass * omega), null, 0, false);
-        springs.Add(joint);
         graphJoints.Add(joint);
         islandsDirty = true;
     }
@@ -297,7 +273,6 @@ public sealed partial class World
             throw new ArgumentOutOfRangeException(nameof(limits));
         var joint = new DistanceJoint(a, b, anchorA, anchorB, restLength, frequency, dampingRatio, limits, maxMotorForce,
             limits == null && frequency == 0 && maxMotorForce == 0);
-        springs.Add(joint);
         graphJoints.Add(joint);
         islandsDirty = true;
         a.Wake(); b.Wake();
@@ -314,6 +289,7 @@ public sealed partial class World
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
         if (substeps < 1 || !float.IsFinite(substeps / seconds)) throw new ArgumentOutOfRangeException(nameof(substeps));
         float step = seconds / substeps;
+        LastRecycledPairs = 0;
         crossings.Clear();
         moves.Clear();
         hits.Clear();
@@ -321,6 +297,7 @@ public sealed partial class World
         eightBatches = 0;
         LastParallelStageCount = 0;
         LastParallelJointStageCount = 0;
+        LastParallelBodyStageCount = 0;
         if (EnableSleep && CanRemainAsleep())
         {
             began.Clear();
@@ -336,6 +313,7 @@ public sealed partial class World
         began.Clear();
         ended.Clear();
         stepManifolds.Clear();
+        nextRecycle.Clear();
         foreach (var (a, b) in broadPhase.FindPairs())
         {
             var shapeA = shapes[a];
@@ -345,13 +323,14 @@ public sealed partial class World
             if (pair.A == pair.B || shapeA.IsSensor || shapeB.IsSensor) continue;
             if (!shapeA.EffectiveFilter.Allows(shapeB.EffectiveFilter) || railPairs.Contains(pair)) continue;
             int before = contacts.Count;
-            PolygonContacts.Generate(shapeA, shapeB, this);
+            GeneratePair(shapeA, shapeB);
             if (contacts.Count == before) continue;
             if (!stepManifolds.Add(pair)) continue;
             if (pair.A.FilterChanged || pair.B.FilterChanged || !lastManifolds.Contains(pair)) began.Add(pair);
         }
         foreach (var pair in lastManifolds)
             if (pair.A.FilterChanged || pair.B.FilterChanged || !stepManifolds.Contains(pair)) ended.Add(pair);
+        (recycle,nextRecycle) = (nextRecycle,recycle);
         (lastManifolds, stepManifolds) = (stepManifolds, lastManifolds);
 
         if (EnableSleep) PrepareIslands();
@@ -368,14 +347,8 @@ public sealed partial class World
                 SyncQueryBounds();
                 foreach (ref var point in active) point.UpdatePushSeparation();
             }
-            foreach (var b in SolverBodies)
-                if (b.IsAwake) b.IntegrateLoads(Gravity, step);
-            foreach (var spring in springs) if (spring.IsActive) spring.PrepareStep(step, warm);
-            foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
-            foreach (var pivot in pivots) if (pivot.IsActive) pivot.PrepareStep(step, warm);
-            foreach (var slider in sliders) if (slider.IsActive) slider.PrepareStep(step, warm);
-            foreach (var weld in welds) if (weld.IsActive) weld.PrepareStep(step, warm);
-            foreach (var wheel in wheels) if (wheel.IsActive) wheel.PrepareStep(step, warm);
+            IntegrateBodies(step,positions:false,lastSubstep);
+            WarmGraph(active,step,warm);
             for (int i = 0; i < iterations; i++)
             {
                 SolveGraph(active, relax: false);
@@ -389,16 +362,7 @@ public sealed partial class World
             }
             if (EnableContinuous && hasBullet) ClipMovingPairs(step);
             if (EnableContinuous && sensors.Count != 0) SweepSensors(step, substepIndex, substeps);
-            foreach (var b in SolverBodies)
-            {
-                b.WasAwake = b.IsAwake;
-                if (!b.InMotion) continue;
-                Vector2 delta = b.Velocity * step;
-                float fraction = b.MotionFraction;
-                b.Position += fraction * delta;
-                b.Angle += fraction * (b.AngularVelocity * step);
-                if (!b.IsKinematic) b.FinishLoads(Gravity, step, lastSubstep);
-            }
+            IntegrateBodies(step,positions:true,lastSubstep);
             SolveGraph(active, relax: true);
         }
         bool hasRestitution = false;
@@ -410,6 +374,10 @@ public sealed partial class World
         PublishHits(active);
         current.Clear();
         foreach (ref var c in CollectionsMarshal.AsSpan(contacts)) current[(c.ShapeA, c.ShapeB, c.Feature)] = c.Impulse;
+        rollingCurrent.Clear();
+        foreach (ref var c in CollectionsMarshal.AsSpan(contacts))
+            if (c.RollingImpulse != 0) rollingCurrent[(c.ShapeA,c.ShapeB)] = c.RollingImpulse;
+        (rollingCurrent, rollingPrevious) = (rollingPrevious, rollingCurrent);
         (current, previous) = (previous, current);
         topologyChanged = false;
         if (EnableSleep) FinishIslands(seconds);
@@ -417,37 +385,49 @@ public sealed partial class World
         if (sensors.Count > 0 || lastOverlaps.Count > 0 || exits.Count > 0) UpdateSensors();
     }
 
-    internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)
+    internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature) =>
+        AddAnchoredContact(a, b, normal, point - a.Rigid.Position, point - b.Rigid.Position, separation, feature);
+
+    private void AddAnchoredContact(Body a, Body b, Vector2 normal, Vector2 armA, Vector2 armB, float separation, int feature)
     {
         Vector2 impulse = default;
         if (EnableWarmStarting && !a.Rigid.FilterChanged && !b.Rigid.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
         var softness = a.Rigid.InvMass == 0 || b.Rigid.InvMass == 0 ? staticSoftness : dynamicSoftness;
-        contacts.Add(new Contact(a.Rigid, b.Rigid, a, b, point, normal, separation, feature, impulse, softness, ContactPushSpeed));
+        var contact = new Contact(a.Rigid, b.Rigid, a, b, armA, armB, normal, separation, feature, impulse, softness, ContactPushSpeed, ContactMaterial(a,b));
+        if (contact.RollingCoefficient > 0 && EnableWarmStarting && !a.Rigid.FilterChanged && !b.Rigid.FilterChanged &&
+            (contacts.Count == 0 || contacts[^1].ShapeA != a || contacts[^1].ShapeB != b))
+            rollingPrevious.TryGetValue((a,b),out contact.RollingImpulse);
+        contacts.Add(contact);
     }
 
-    private partial struct Contact(Body a, Body b, Body shapeA, Body shapeB, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness, float pushSpeed)
+    private partial struct Contact(Body a, Body b, Body shapeA, Body shapeB, Vector2 armA, Vector2 armB, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness, float pushSpeed, SurfaceMaterial material)
     {
         internal Body A = a, B = b, ShapeA = shapeA, ShapeB = shapeB;
         internal readonly int Feature = feature;
+        internal float RollingImpulse;
+        internal readonly float RollingCoefficient = material.RollingResistance;
+        private readonly float conveyor = material.TangentSpeed;
+
         internal int Color;
         internal readonly Vector2 Normal = normal, Tangent = Body.Perp(normal);
         internal Vector2 Impulse = impulse;
-        private readonly Vector2 ra = point - a.Position, rb = point - b.Position;
+        private readonly Vector2 ra = armA, rb = armB;
+        private readonly float initialSeparation = separation;
         private float pushSeparation = separation;
         internal void UpdatePushSeparation() => pushSeparation = CurrentSeparation();
-        internal bool IsTouching => separation <= 0 || Impulse.X > 0;
+        internal bool IsTouching => initialSeparation <= 0 || Impulse.X > 0;
         private readonly Vector2 initialDelta = b.Position - a.Position;
         private readonly float angleA = a.Angle, angleB = b.Angle;
-        internal readonly float Restitution = MathF.Max(a.Restitution, b.Restitution);
-        private readonly float approachSpeed = Dot(b.SpeedAt(point - b.Position) - a.SpeedAt(point - a.Position), normal);
+        internal readonly float Restitution = material.Restitution;
+        private readonly float approachSpeed = Dot(b.SpeedAt(armB) - a.SpeedAt(armA), normal);
         private float compression = impulse.X, recovered;
-        private readonly float friction = MathF.Sqrt(a.Friction * b.Friction);
-        private readonly float normalMass = Mass(a, b, point, normal);
-        private readonly float tangentMass = Mass(a, b, point, Body.Perp(normal));
+        private readonly float friction = material.Friction;
+        private readonly float normalMass = Mass(a, b, armA, armB, normal);
+        private readonly float tangentMass = Mass(a, b, armA, armB, Body.Perp(normal));
 
-        private static float Mass(Body a, Body b, Vector2 p, Vector2 axis)
+        private static float Mass(Body a, Body b, Vector2 offsetA, Vector2 offsetB, Vector2 axis)
         {
-            float armA = Body.Cross(p - a.Position, axis), armB = Body.Cross(p - b.Position, axis);
+            float armA = Body.Cross(offsetA, axis), armB = Body.Cross(offsetB, axis);
             return 1 / (a.InvMass + b.InvMass + a.InvInertia * armA * armA + b.InvInertia * armB * armB);
         }
 
@@ -485,7 +465,7 @@ public sealed partial class World
         {
             Vector2 delta = B.Position - A.Position - initialDelta;
             delta += RotateDelta(rb, B.Angle - angleB) - RotateDelta(ra, A.Angle - angleA);
-            return separation + Dot(delta, Normal);
+            return initialSeparation + Dot(delta, Normal);
         }
 
         internal void SolveNormal(float invStep, bool relax)
@@ -504,7 +484,7 @@ public sealed partial class World
 
         internal void SolveFriction()
         {
-            float vt = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Tangent);
+            float vt = TangentSpeed();
             float limit = friction * Impulse.X;
             float next = Math.Clamp(Impulse.Y - vt * tangentMass, -limit, limit);
             Apply((next - Impulse.Y) * Tangent);

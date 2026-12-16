@@ -9,6 +9,9 @@ public abstract class Joint
     private protected Joint() { }
     internal abstract Body A { get; }
     internal abstract Body B { get; }
+    public abstract System.Numerics.Vector2 AnchorA { get; }
+    public abstract System.Numerics.Vector2 AnchorB { get; }
+    internal virtual bool SuppressesCollision => true;
     internal bool IsActive => A.IsAwake || B.IsAwake;
     internal abstract Joint CloneFor(Body first, Body second);
     internal abstract void ShiftCenter(Body body, System.Numerics.Vector2 shift);
@@ -73,6 +76,23 @@ public sealed partial class World
                 ReserveColor(joint.A, joint.B, joint.Color);
             }
             if (joint.IsActive) (jointColors[joint.Color] ??= []).Add(joint);
+        }
+    }
+
+    private void WarmGraph(Span<Contact> active, float step, bool warm)
+    {
+        int start = 0;
+        for (int stage = -1; stage < Overflow; stage++)
+        {
+            int color = stage == -1 ? Overflow : stage;
+            if (jointColors[color] is { } joints)
+                foreach (var joint in joints) joint.PrepareStep(step,warm);
+            while (start < active.Length && active[start].Color == color)
+            {
+                ref var point = ref active[start++];
+                if (point.RollingImpulse != 0) point.ApplyRolling(point.RollingImpulse);
+                point.Apply(point.Normal * point.Impulse.X + point.Tangent * point.Impulse.Y);
+            }
         }
     }
 

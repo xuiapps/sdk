@@ -39,6 +39,7 @@ public sealed partial class World
                 {
                     var group = active.Slice(i, 8 * points);
                     for (int j = 0; j < points; j++) Contact.Normal8(group[j..], points, inverseStep, relax);
+                    if (relax) SolveRolling(group, points);
                     if (relax) for (int j = 0; j < points; j++) Contact.Friction8(group[j..], points);
                     batches++; eight++;
                     i += 8 * points;
@@ -47,6 +48,7 @@ public sealed partial class World
                 for (int j = 0; j < points; j++)
                     Contact.Normal4(ref active[i+j], ref active[i+j+points], ref active[i+j+2*points],
                         ref active[i+j+3*points], inverseStep, relax);
+                if (relax) SolveRolling(active.Slice(i, 4 * points), points);
                 if (relax)
                     for (int j = 0; j < points; j++)
                         Contact.Friction4(ref active[i+j], ref active[i+j+points], ref active[i+j+2*points], ref active[i+j+3*points]);
@@ -56,6 +58,7 @@ public sealed partial class World
             }
 
             for (int j = i; j < next; j++) active[j].SolveNormal(inverseStep, relax);
+            if (relax) SolveRolling(active.Slice(i, points), points);
             if (relax) for (int j = i; j < next; j++) active[j].SolveFriction();
             i = next;
         }
@@ -118,7 +121,7 @@ public sealed partial class World
             Impulse.X = next;
         }
 
-        private float TangentSpeed() => Vector2.Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Tangent);
+        private float TangentSpeed() => Vector2.Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Tangent) + conveyor;
 
         private readonly record struct FrictionPack(Vector4 Speed, Vector4 Mass, Vector4 Limit, Vector4 Old);
 

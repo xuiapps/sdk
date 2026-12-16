@@ -11,8 +11,8 @@ public sealed class WheelJoint : Joint
     private Body a, b;
     internal override Body A => a;
     internal override Body B => b;
-    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
-    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
+    public override Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public override Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     private readonly Vector2 localAxis;
     private Vector2 localA, localB;
     private readonly float hertz, damping, maxTorque;

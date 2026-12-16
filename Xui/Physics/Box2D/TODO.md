@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. All ten Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All eleven Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -13,23 +13,31 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 | Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. Unordered inputs now use the native hull construction algorithm. |
 | [x] | **4. Playable Archer Range.** Orchard and Workshop now use the modern scalar polygon world, point-to-point revolute constraint, and centred distance spring. | Existing aiming, scoring, level progression and replay work through the normal DemoApp entry. Keep the tests for all three Workshop hits and steady-state allocations. |
 
-The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and solves contacts in graph colors with optional SIMD and worker threads. Joint graph scheduling, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
+## Full-port estimate after Freight Dock
 
-## Full-port estimate after compound bodies, replay and substeps
+**96.5 of 100 engineering points (about 97%).** This weights the work packages agreed for the port. It measures engineering scope. Exact trajectory agreement, every C entry point and every target ABI have separate acceptance checks. The retained discrepancy in the Siege Tower impact trace below still matters for deterministic cross-engine replay.
 
-**88 of 100 estimated engineering points.** Since 81, fixture storage and compound mass earn three world points. Independent replayable world forks earn two public API points. Retaining manifolds across solver substeps and applying forces over the full frame earn two solver points.
+| Work package | Budget | Earned | Verification or remaining work |
+| --- | ---: | ---: | --- |
+| Geometry, queries and manifolds | 17 | 17 | Primitive and hull fixtures, character planes, terrain, tree box sweeps and partial rebuilds |
+| World API and storage | 11 | 10.5 | Editable fixture density, material and filter, primary shape IDs and open/closed chain ownership. Finish runtime enable/disable and translation/rotation locks. |
+| Broad phase, contacts and events | 12 | 12 | Pair persistence, events, sensors and manifold recycling |
+| Solver, islands and sleep | 19 | 18 | Per-island splits, per-body sleep policy, material mixing, rolling resistance and conveyors. Match long mixed-scene impulses and solver ordering. |
+| Joints | 9 | 8.5 | All nine upstream families. Audit the remaining in-place options and joint events against the pin. |
+| Sweeps and continuous collision | 9 | 9 | Linear, rotating and moving-pair tests. Expand cross-engine regression scenes as changes land. |
+| Scheduling and SIMD | 9 | 8.5 | Body stages, graph colors, worker and 4/8-lane kernels. Native task stage scheduling and overflow profiling remain. |
+| Remaining public API, tools and replay | 6 | 5.5 | In-memory world forks, rewind, debug draw and radial impulses. Native snapshot and recording formats, custom filter/pre-solve callbacks and profiler API remain. |
+| Native comparison, performance and platform verification | 8 | 7.5 | Native C fixtures, x64, Chromium WASM. Measure arm64 desktop and mobile AOT on devices. |
 
-| Work package | Budget out of 100 | Earned |
-| --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 16 |
-| World API and storage | 11 | 10 |
-| Broad phase, contacts and events | 12 | 12 |
-| Solver, islands and sleep | 19 | 14 |
-| Joints | 9 | 7.5 |
-| Sweeps and continuous collision | 9 | 9 |
-| Scheduling and SIMD | 9 | 7 |
-| Remaining public API, tools and replay | 6 | 5 |
-| Native comparison, performance and platform verification | 8 | 7.5 |
+### Freight Dock and the native reference fixtures
+
+Lift a parcel, move it across the bay and lower it onto the receiving platform. Pogo suspension carries the load, a mover drives the carriage and motor springs hold the parcel upright. The storyboard drives the same three controls as the browser. Regenerate the following fixtures with the pinned C build command below.
+
+- `drive_reference.c` exercises relative motor velocities, springs, pogo and mover constraints. `spring_cap_reference.c` tests asymmetric spring caps and a rest-length change over 300 steps. Its peak force difference was 0.00037 N.
+- `recycle_reference.c` compares the recycle count, center and velocity for 120 resting and rolling steps. Recycled points retain their original solver anchors. Rotation updates separation.
+- `conveyor_reference.c` compares 120 steps of belt motion, spin and rolling drag. `radial_reference.c` compares signed linear and angular impulses at 49 origins including interior points.
+- The split regression separates one touching pair while a second pair sleeps. The partial rebuild retains untouched tree branches. Compound loops rotate and translate as one body and retire all edge IDs together.
+- A warmed Linux x64 Release run on 256 resting boxes, 600 measured steps and eight solver iterations took 0.315–0.401 ms/step with four lanes and 0.260–0.315 ms/step with eight. Both allocated zero bytes on the stepping thread. These ranges describe this scene and machine.
 
 ### Special ranges and their acceptance checks
 
@@ -43,7 +51,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. High-speed stones cross the gate’s thickness within one tick. Parcel Relay exercises translating targets. |
 | Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal raises the gate ahead. | Two sliders reach their upper stops. A crate jams the third against the overhead beam. |
 | Bank Shot (playable) | Rebound off the overhead rail to strike each target. Direct shots earn no points. | Two tree queries predict a face hit and its reflection. Zero-gravity stones bounce in the rigid-body world. |
-| Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
+| Freight Dock (playable) | Raise, transfer and lower a parcel. | The actuator, suspension and clamp complete a three-stage delivery. |
 | Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
 
 ### Siege Tower native comparison
@@ -144,22 +152,12 @@ The Cart Run chassis, detachable bumper and scanner share one center of mass. At
 
 `StepFrame` generates contacts once per frame, warms, pushes, integrates and relaxes per substep, then publishes frame events. The 180 native records in `substep_reference.txt` compare lift-off, flight and landing at 1, 2, 4 and 8 substeps. Peak center error was 0.113 mm. Landing speed differed by up to 0.00971 m/s at tick 23. Long mixed articulated-scene parity is still a separate check.
 
-### Next checkpoints
+### Closing the remaining differences
 
-1. Complete runtime fixture editing and audit remaining shape/chain handles against the pinned headers.
-2. Extend chain sweep comparisons to rotating fast capsules and polygons.
-3. Compare mixed joint/contact scenes and full replay against the pinned native world. Profile representative desktop and mobile targets.
-
-## Larger work packages
-
-- [ ] **World and storage.** Complete generational IDs, pools, world configuration, multiple shapes per body and create/destroy operations. Exercise stale handles and repeated slot reuse.
-- [ ] **Queries and collision.** Complete primitive geometry, hulls, tree shape casts, AABBs and remaining segment, polygon, capsule and chain manifolds. Compare native hit fractions, normals, point IDs and near-degenerate cases.
-- [ ] **Pair management.** Port dynamic_tree.c, broad_phase.c and persistent contacts, filters, sensors and events. Check query results and begin/end transitions as bodies move and shapes disappear.
-- [ ] **World solver.** Complete constraint graph, islands, solver sets, sleep/wake, force and impulse APIs, and solver stage ordering. Compare stacks and island split/merge scenes with native runs.
-- [ ] **Joint families.** Complete revolute and distance joints including limits and motors, then prismatic, wheel, weld, motor, mover and pogo joints. Use upstream joint scenes to measure constraint errors over time.
-- [ ] **Fast motion.** Broaden coverage for compound motion and continuous sensor crossings. Compare rotating thin shapes and bullet pairs at multiple timesteps.
-- [ ] **Throughput and platform verification.** Benchmark scalar first, then port four/eight-lane contact kernels and task scheduling. Measure simulation time and allocation separately on desktop x64/arm64, mobile AOT and WASM. Compare one-worker and many-worker outcomes.
-- [ ] **Remaining public surface.** Inventory the pinned headers against implemented APIs. Track mover helpers, debug drawing, recording, replay and snapshots individually. Validate save/restore and replay with native fixtures where formats are shared.
+1. Reproduce the Siege Tower impact divergence at ticks 137–144 and compare per-point normal impulses, graph order and lifetime. Add a long mixed joint/contact replay. Use the existing native traces as regression gates.
+2. Finish the pinned public API audit around motion locks, body disable/enable, per-fixture event switches, pre-solve/filter callbacks and joint setters. Commands used in a replay need stable handle and ownership semantics.
+3. Implement native snapshot/recording interoperability against `snapshot.c`, `recording.c` and `replay.c`. Test native-to-managed and managed-to-native loads, contact caches, seek, corrupt/truncated input and divergence reporting. The independent managed world fork already supports in-memory rewind.
+4. Profile mixed workloads on arm64 desktop and iOS/Android AOT, including worker allocations and native versus managed step times. Keep scalar/SIMD and worker determinism tests in the same run.
 
 ## Regenerating the first native cases
 

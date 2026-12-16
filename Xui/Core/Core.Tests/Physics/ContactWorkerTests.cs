@@ -20,6 +20,7 @@ public class ContactWorkerTests
             serial.Step(1f / 120, 4);
             parallel.Step(1f / 120, 4);
             parallelStages += parallel.LastParallelStageCount;
+            Assert.Equal(2,parallel.LastParallelBodyStageCount);
             for (int i = 0; i < a.Length; i++)
             {
                 Assert.Equal(a[i].Position, b[i].Position);

@@ -28,6 +28,10 @@ Xui.Physics.Box2D contains managed C# translations and adaptations of Box2D v3.2
 | PrismaticJoint.cs | [src/prismatic_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/prismatic_joint.c) |
 | WeldJoint.cs | [src/weld_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/weld_joint.c) |
 | WheelJoint.cs | [src/wheel_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/wheel_joint.c) |
+| DriveJoints.cs and MoverJoint.cs | [src/motor_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/motor_joint.c), [src/pogo_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/pogo_joint.c), [src/mover_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/mover_joint.c), [src/joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/joint.c) |
+| SurfaceMaterial.cs and ManifoldCache.cs | [src/contact.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/contact.c), [src/contact_solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/contact_solver.c), [src/physics_world.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/physics_world.c) |
+| BodyStages.cs | [src/solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.c) |
+| RadialImpulse.cs | [src/shape.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/shape.c), [src/physics_world.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/physics_world.c) |
 | DistanceJoint.cs | [src/distance_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/distance_joint.c) |
 
 The [Box2D-Lite notice](NOTICES-Box2DLite.md) covers the shared polygon body representation separately.

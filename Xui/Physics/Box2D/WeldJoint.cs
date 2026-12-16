@@ -16,8 +16,8 @@ public sealed class WeldJoint : Joint
     private float spinImpulse, dt;
     private Vector2 impulse;
     private static Vector2 Rotate(Vector2 v, float angle) => Vector2.Transform(v, Matrix3x2.CreateRotation(angle));
-    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
-    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
+    public override Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public override Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     public Vector2 Force => dt > 0 ? impulse / dt : default;
     public float Torque => dt > 0 ? spinImpulse / dt : 0;
 
@@ -85,14 +85,12 @@ public sealed class WeldJoint : Joint
 
 public sealed partial class World
 {
-    private readonly List<WeldJoint> welds = [];
     public WeldJoint AddWeld(Body a, Body b, Vector2 anchor, float linearHertz = 0, float angularHertz = 0, float dampingRatio = 1)
     {
         if (a == b || a.Owner != this || b.Owner != this || a.InvMass + b.InvMass == 0)
             throw new ArgumentException("A weld requires two registered bodies including a dynamic body.");
         if (!float.IsFinite(anchor.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(anchor));
         var joint = new WeldJoint(a,b,anchor,FiniteNonnegative(linearHertz),FiniteNonnegative(angularHertz),FiniteNonnegative(dampingRatio));
-        welds.Add(joint);
         graphJoints.Add(joint);
         islandsDirty = true;
         railPairs.Add(new(a,b)); railPairs.Add(new(b,a));
@@ -100,5 +98,4 @@ public sealed partial class World
         return joint;
     }
 
-    public bool RemoveJoint(WeldJoint joint) => welds.Remove(joint) && ReleaseJoint(joint, true);
 }

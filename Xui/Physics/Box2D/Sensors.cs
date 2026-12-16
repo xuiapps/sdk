@@ -14,7 +14,10 @@ public sealed partial class Body
     public bool EnableSensorEvents { get; set; }
 }
 
-public readonly record struct SensorOverlap(Body Sensor, Body Visitor, ShapeId SensorShape = default, ShapeId VisitorShape = default);
+public readonly record struct SensorOverlap(Body Sensor, Body Visitor, ShapeId SensorShape = default, ShapeId VisitorShape = default)
+{
+    public SensorOverlap(Body sensor, Body visitor) : this(sensor, visitor, sensor.PrimaryShape, visitor.PrimaryShape) { }
+}
 
 public readonly record struct SensorCrossing(Body Sensor, Body Visitor, float Fraction, bool Entering, ShapeId SensorShape = default, ShapeId VisitorShape = default);
 

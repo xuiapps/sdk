@@ -10,7 +10,7 @@ public delegate CastResult ProxyRayCast(int proxyId, Ray ray);
 
 public sealed partial class DynamicTree
 {
-    private int[] leaves = [];
+    private int[] leaves = [], rebuildStack = [];
 
     private int Next(int index)
     {
@@ -60,6 +60,32 @@ public sealed partial class DynamicTree
         return best;
     }
 
+    /// <summary>Collect proxies intersected by a translating box. Returns the total, including hits beyond the buffer.</summary>
+    public int QuerySweep(Aabb box, Vector2 translation, float maxFraction, Span<int> destination,
+        ulong mask = ulong.MaxValue)
+    {
+        box.Validate();
+        if (!float.IsFinite(translation.LengthSquared()) || !(maxFraction >= 0 && float.IsFinite(maxFraction)))
+            throw new ArgumentOutOfRangeException(nameof(translation));
+        var ray = new Ray(box.Center, translation, maxFraction);
+        var half = .5f * (box.Upper - box.Lower);
+        int count = 0;
+        for (int i = root; i >= 0;)
+        {
+            ref var node = ref nodes[i];
+            bool intersects = (node.Categories & mask) != 0 &&
+                Entry(new(node.Box.Lower - half, node.Box.Upper + half), ray).Hit;
+            if (intersects && !node.IsProxy) { i = node.Left; continue; }
+            if (intersects)
+            {
+                if (count < destination.Length) destination[count] = i;
+                count++;
+            }
+            i = Next(i);
+        }
+        return count;
+    }
+
     private static CastResult Entry(Aabb box, Ray ray)
     {
         double enter = 0, exit = ray.MaxFraction;
@@ -81,16 +107,33 @@ public sealed partial class DynamicTree
     }
 
     /// <summary>Repartitions all live proxies by spatial midpoint. Leaf IDs and masks are preserved.</summary>
-    public int Rebuild()
+    public int Rebuild() => Rebuild(full: true);
+
+    /// <summary>A partial rebuild retains untouched subtrees as units. Returns units used by the partitioner.</summary>
+    public int Rebuild(bool full)
     {
         if (root < 0) return 0;
-        if (nodes[root].IsProxy) return 1;
-        if (leaves.Length < used) Array.Resize(ref leaves, nodes.Length);
-        int count = 0;
-        free = -1;
-        for (int i = 0; i < used; i++)
-            if (nodes[i].IsProxy) leaves[count++] = i;
-            else Release(i);
+        if (nodes[root].IsProxy || (!full && !nodes[root].Dirty)) return 1;
+        if (leaves.Length < used)
+        {
+            Array.Resize(ref leaves, nodes.Length);
+            Array.Resize(ref rebuildStack, nodes.Length);
+        }
+        int count = 0, pending = 0;
+        rebuildStack[pending++] = root;
+        while (pending != 0)
+        {
+            int id = rebuildStack[--pending];
+            ref var node = ref nodes[id];
+            if (node.IsProxy || (!full && !node.Dirty))
+            {
+                leaves[count++] = id;
+                continue;
+            }
+            rebuildStack[pending++] = node.Right;
+            rebuildStack[pending++] = node.Left;
+            Release(id);
+        }
         root = Build(0, count, 0);
         nodes[root].Parent = -1;
         return count;
@@ -127,6 +170,7 @@ public sealed partial class DynamicTree
         nodes[branch] = new Node { Left = a, Right = b };
         nodes[a].Parent = nodes[b].Parent = branch;
         Refit(branch);
+        nodes[branch].Dirty = false;
         return branch;
     }
 }
