@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry }
 
 public sealed class RangeGame
 {
@@ -11,6 +11,9 @@ public sealed class RangeGame
     internal static readonly Vector2 Bow = new(2, 2.4f);
     internal readonly World World = new();
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
+    private readonly List<Vector2> protectedOrigins = [];
+    public bool QuarryDisturbed { get; private set; }
+    internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry;
     internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
     internal Body? SpringTop { get; private set; }
@@ -24,6 +27,7 @@ public sealed class RangeGame
     {
         get
         {
+            if (Level == RangeLevel.Quarry && Finished) return false;
             if (Level == RangeLevel.Orchard) return Shots > 0 && elapsed < 4;
             if (elapsed < 4) return true;
             foreach (var target in Targets) if (Moving(target)) return true;
@@ -36,14 +40,16 @@ public sealed class RangeGame
 
     private static bool Moving(Body body) => body.Position.X is >= -1 and <= 25 && body.Position.Y >= -1 &&
         (body.Velocity.LengthSquared() > .0004f || MathF.Abs(body.AngularVelocity) > .02f);
-    public bool Finished => Score == 3 || (Shots == Arrows.Length && elapsed >= 4);
+    public bool Cleared => Score == 3 && !QuarryDisturbed && (Level != RangeLevel.Quarry || elapsed >= 4);
+    public bool Finished => Cleared || QuarryDisturbed || (Shots == Arrows.Length && elapsed >= 4);
 
     public RangeGame(RangeLevel level = RangeLevel.Orchard)
     {
         Level = level;
         World.AddBox(new(12, -.5f), new(30, 1), 0);
-        if (Level == RangeLevel.Siege)
+        if (UsesStones)
         {
+            if (level == RangeLevel.Quarry) BuildQuarry();
             Stands.Add(World.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0));
             for (int i = 0; i < Targets.Length; i++)
                 Targets[i] = World.AddBox(new(TowerX, 1.1f + 1.2f * i), new(1.2f), .55f);
@@ -55,6 +61,23 @@ public sealed class RangeGame
             float x = 10 + 4.5f * i, height = 1.4f + 1.6f * i;
             Stands.Add(World.AddBox(new(x, height / 2), new(.54f, height), 0));
             Targets[i] = World.AddBox(new(x, height + .6f), new(1.2f), .38f);
+        }
+    }
+
+    private void BuildQuarry()
+    {
+        // Stepped quarry faces leave a low firing lane through the marked pocket.
+        foreach (float x in new[] { 6f, 19.5f })
+        {
+            float top = x < TowerX ? 5.2f : 3.8f;
+            Stands.Add(World.AddBox(new(x, top - .18f), new(4.4f, .36f), 0));
+            for (int row = 0; row < 3; row++)
+                for (int column = 0; column < 4 - row; column++)
+                {
+                    Vector2 center = new(x + (column - (3 - row) * .5f) * .94f, top + .36f + row * .72f);
+                    Crates.Add(World.AddBox(center, new(.92f, .72f), .55f));
+                    protectedOrigins.Add(center);
+                }
         }
     }
 
@@ -101,10 +124,10 @@ public sealed class RangeGame
     public void Shoot(Vector2 velocity)
     {
         if (Finished || Shots == Arrows.Length) return;
-        var arrow = Level == RangeLevel.Siege
+        var arrow = UsesStones
             ? World.AddCircle(Bow, .32f, 1.6f)
             : World.AddBox(Bow, new(.95f, .09f), .22f);
-        if (Level == RangeLevel.Siege) arrow.Restitution = .45f;
+        if (UsesStones) arrow.Restitution = .45f;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
         arrow.Velocity = velocity;
         Arrows[Shots++] = arrow;
@@ -114,10 +137,18 @@ public sealed class RangeGame
     public void Step()
     {
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
+        if (Level == RangeLevel.Quarry && Finished) return;
         World.Step(Tick);
         elapsed += Tick;
-        if (Level == RangeLevel.Siege)
+        if (UsesStones)
         {
+            if (Level == RangeLevel.Quarry && Shots > 0)
+                for (int i = 0; i < Crates.Count; i++)
+                    if (Vector2.DistanceSquared(Crates[i].Position, protectedOrigins[i]) > .09f)
+                    {
+                        QuarryDisturbed = true;
+                        return;
+                    }
             for (int i = 0; i < Targets.Length; i++)
             {
                 var block = Targets[i];

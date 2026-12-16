@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. All three Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All four Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -15,28 +15,28 @@ The new assembly uses single-precision metres and value types. All three Archer 
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after tree-based world pair discovery
+## Full-port estimate after buffered pair discovery and contact transitions
 
-**About 16% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. Scalar contact scheduling and the native solve defaults brought the estimate to 13.75 points. Polygon/capsule dispatch and validation of both creation orders brought the estimate to 14 points. Standalone tree mutation and query parity earned one point in broad phase. World integration and moving-pair parity earn a second. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+**About 20% (19.5 of 100 estimated engineering points).** The previous checkpoint earned 16 points. Buffered queries with persistent candidate pairs, collision filtering with invalidation, and begin/end transitions add three points. Native filter comparisons and the playable Quarry checks add half a verification point. The weights estimate implementation and verification effort across the pinned release.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 5.5 |
 | World API and storage | 11 | 1 |
-| Broad phase, contacts and events | 12 | 2 |
+| Broad phase, contacts and events | 12 | 5 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 2 |
+| Native comparison, performance and platform verification | 8 | 2.5 |
 
 ### Special ranges and their acceptance checks
 
 | Range | Player objective | Physics check |
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
-| Sleeping Quarry (planned) | Pick one pocket of a large quarry and collapse it without disturbing its neighbours. | Compare dynamic-tree query and ray results with brute force, then verify only connected sleeping islands wake. |
+| Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
 | Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. Add a slow square projectile that slips past a corner with 1 cm clearance to exercise speculative contacts before the fast round. |
 | Switchyard (planned) | Trigger a sensor to open a sliding gate, then drive a wheeled cart onto a platform. | Check filtered contacts, one begin/end event per crossing, motor travel limits and suspension. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
@@ -62,9 +62,11 @@ DynamicTree supports proxy creation, removal, movement, insertion rotations, per
 
 Run DynamicTreeTests or the physics filter. Regenerate `tree_reference.txt` from `tree_reference.c` using the pinned fixture command below. Its 182 operations include 69 queries, verified against native and a linear scan. The test emits `Box2D.QuarryQuery.svg`. The allocation test moves and queries a proxy 1,000 times after warm-up.
 
-World.Step maintains proxies for every body, updates them even when application code teleports static scenery and queries dynamic bodies each step. The managed adapter retains a 5 cm margin to amortize reinsertion and rechecks the exact 2 cm speculative gap before admitting a pair. It sorts candidate IDs before building contacts. BroadPhaseTests compares the world adapter with an independent sweep and a full scan for 96 bodies over 80 frames. It also checks the exact speculative boundary and the next representable float outside it. Both Siege Tower creation orders still pass the native impulse and pose limits.
+World.Step maintains proxies for every body, updates them even when application code teleports static scenery and buffers new or moved proxies for queries when their tight bounds escape their fat bounds. The managed adapter retains a 5 cm margin to amortize reinsertion and rechecks the exact 2 cm speculative gap before admitting a pair. It sorts candidate IDs before building contacts. BroadPhaseTests compares the world adapter with an independent sweep and a full scan for 96 bodies over 80 frames. It also checks the exact speculative boundary and the next representable float outside it. Both Siege Tower creation orders still pass the native impulse and pose limits.
 
-Next, build the playable Sleeping Quarry pocket-collapse level using the tree-backed World. Measure dense and sparse scenes separately. Moved-only pair updates, persistent contact creation/destruction, native tree rebuilds, ray and shape casts, and island sleeping remain open.
+The world keeps overlapping fat-bound pairs and tests their tight bounds every step. Changing a filter invalidates contact state on the next step. Regenerate `filter_reference.txt` from `filter_reference.c` with the fixture command below. ContactLifecycleTests compares begin/end transitions across eight native scenarios, including refiltering a pair that stays eligible.
+
+Next checkpoint target (roughly 24%): sensor overlap events, native crossing and refilter fixtures, and a playable Switchyard sensor objective. Tree rebuilds, ray and shape casts, generational handles, body destruction and island sleeping remain open.
 
 ## Larger work packages
 

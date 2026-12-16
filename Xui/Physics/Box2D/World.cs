@@ -11,6 +11,9 @@ namespace Xui.Physics.Box2D;
 /// <summary>Feature ID in manifold order and solved normal impulse in N·s.</summary>
 public readonly record struct ContactImpulse(int FeatureId, float NormalImpulse);
 
+/// <summary>A pair of bodies in registration order.</summary>
+public readonly record struct BodyPair(Body A, Body B);
+
 /// <summary>A single-threaded scalar rigid-body world. Advance it at a fixed timestep.</summary>
 public sealed partial class World
 {
@@ -20,6 +23,12 @@ public sealed partial class World
     private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
+    private HashSet<BodyPair> lastManifolds = [], stepManifolds = [];
+    private readonly List<BodyPair> began = [], ended = [];
+    /// <summary>Pairs that gained a manifold, including speculative points. Valid until the next step.</summary>
+    public ReadOnlySpan<BodyPair> BeginContacts => CollectionsMarshal.AsSpan(began);
+    /// <summary>Pairs that lost their manifold during the last step. Valid until the next step.</summary>
+    public ReadOnlySpan<BodyPair> EndContacts => CollectionsMarshal.AsSpan(ended);
     internal const float SpeculativeDistance = .02f;
     private float inverseStep;
     private Softness dynamicSoftness, staticSoftness;
@@ -116,10 +125,25 @@ public sealed partial class World
             body.UpdateBounds();
             broadPhase.Update(i, new(body.Min, body.Max));
         }
+        began.Clear();
+        ended.Clear();
+        stepManifolds.Clear();
         foreach (var (a, b) in broadPhase.FindPairs())
-            PolygonContacts.Generate(bodies[a], bodies[b], this);
+        {
+            var pair = new BodyPair(bodies[a], bodies[b]);
+            if (!pair.A.Filter.Allows(pair.B.Filter)) continue;
+            int before = contacts.Count;
+            PolygonContacts.Generate(pair.A, pair.B, this);
+            if (contacts.Count == before) continue;
+            stepManifolds.Add(pair);
+            if (pair.A.FilterChanged || pair.B.FilterChanged || !lastManifolds.Contains(pair)) began.Add(pair);
+        }
+        foreach (var pair in lastManifolds)
+            if (pair.A.FilterChanged || pair.B.FilterChanged || !stepManifolds.Contains(pair)) ended.Add(pair);
+        (lastManifolds, stepManifolds) = (stepManifolds, lastManifolds);
 
         OrderContactsByColor();
+        foreach (var body in bodies) body.FilterChanged = false;
         foreach (var b in bodies)
             if (b.InvMass != 0) b.Velocity += Gravity * seconds;
         foreach (var spring in springs) spring.Prepare(seconds);
@@ -164,7 +188,8 @@ public sealed partial class World
 
     internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)
     {
-        previous.TryGetValue((a, b, feature), out var impulse);
+        Vector2 impulse = default;
+        if (!a.FilterChanged && !b.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
         var softness = a.InvMass == 0 || b.InvMass == 0 ? staticSoftness : dynamicSoftness;
         contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness));
     }

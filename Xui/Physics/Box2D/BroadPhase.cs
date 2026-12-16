@@ -1,3 +1,6 @@
+// Move-buffer pair discovery adapted from Box2D v3.2.0, src/broad_phase.c.
+// SPDX-FileCopyrightText: 2026 Erin Catto
+// SPDX-License-Identifier: MIT
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -10,13 +13,17 @@ internal sealed class BroadPhase
     {
         public int TreeId;
         public Aabb Tight, Fat;
-        public bool Dynamic;
+        public bool Dynamic, Buffered;
     }
 
     private readonly DynamicTree tree = new();
     private readonly List<Proxy> proxies = [];
     private readonly List<int> proxyToBody = [];
     private readonly List<(int A, int B)> pairs = [];
+    private readonly List<int> moved = [];
+    private readonly List<(int A, int B)> potential = [];
+    private readonly HashSet<(int A, int B)> known = [];
+    internal int LastQueryCount { get; private set; }
     private int[] hits = [];
 
     // Extra margin amortizes reinsertion. The exact speculative bounds decide pair membership.
@@ -31,7 +38,8 @@ internal sealed class BroadPhase
         int treeId = tree.CreateProxy(fat);
         while (proxyToBody.Count <= treeId) proxyToBody.Add(-1);
         proxyToBody[treeId] = proxies.Count;
-        proxies.Add(new Proxy { TreeId = treeId, Tight = tight, Fat = fat, Dynamic = dynamic });
+        moved.Add(proxies.Count);
+        proxies.Add(new Proxy { TreeId = treeId, Tight = tight, Fat = fat, Dynamic = dynamic, Buffered = true });
         if (hits.Length < proxies.Count) Array.Resize(ref hits, proxies.Capacity);
     }
 
@@ -47,6 +55,11 @@ internal sealed class BroadPhase
             fat = Fatten(tight);
             tree.MoveProxy(proxy.TreeId, fat);
             proxy.Fat = fat;
+            if (!proxy.Buffered)
+            {
+                moved.Add(id);
+                proxy.Buffered = true;
+            }
         }
         proxy.Tight = tight;
     }
@@ -55,19 +68,34 @@ internal sealed class BroadPhase
     {
         pairs.Clear();
         var all = CollectionsMarshal.AsSpan(proxies);
-        for (int i = 0; i < all.Length; i++)
+        LastQueryCount = moved.Count;
+        foreach (int i in moved)
         {
             ref readonly var a = ref all[i];
-            if (!a.Dynamic) continue;
-            int count = tree.Query(a.Tight, hits);
+            int count = tree.Query(a.Fat, hits);
             for (int h = 0; h < count; h++)
             {
                 int j = proxyToBody[hits[h]];
                 ref readonly var b = ref all[j];
-                if (b.Dynamic && j <= i) continue;
-                if (a.Tight.Overlaps(b.Tight)) pairs.Add((Math.Min(i, j), Math.Max(i, j)));
+                if (j == i || (!a.Dynamic && !b.Dynamic)) continue;
+                var pair = (Math.Min(i, j), Math.Max(i, j));
+                if (known.Add(pair)) potential.Add(pair);
             }
         }
+        foreach (int i in moved) all[i].Buffered = false;
+        moved.Clear();
+
+        int kept = 0;
+        for (int i = 0; i < potential.Count; i++)
+        {
+            var pair = potential[i];
+            ref readonly var a = ref all[pair.A];
+            ref readonly var b = ref all[pair.B];
+            if (!a.Fat.Overlaps(b.Fat)) { known.Remove(pair); continue; }
+            potential[kept++] = pair;
+            if (a.Tight.Overlaps(b.Tight)) pairs.Add(pair);
+        }
+        potential.RemoveRange(kept, potential.Count - kept);
         // Solver graph assignment must be independent of tree traversal and rotations.
         var candidates = CollectionsMarshal.AsSpan(pairs);
         candidates.Sort();

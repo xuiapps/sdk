@@ -11,8 +11,10 @@ var hit = target.CastRay(new Ray(Vector2.Zero, new Vector2(10, 0)));
 // hit.Fraction == 0.4f, hit.Point == (4, 0), hit.Normal == (-1, 0)
 ```
 
-Open **Archer Range** in DemoApp. Use the bottom-right button to cycle through Orchard, Workshop and Siege Tower. In Siege Tower, aim low at the bottom crate and release to send a stone through the stack. All three ranges use the managed rigid-body world.
+Open **Archer Range** in DemoApp. Use the bottom-right button to cycle through Orchard, Workshop, Siege Tower and Sleeping Quarry. In Siege Tower, aim low at the bottom crate and release to send a stone through the stack. In Sleeping Quarry, displace the three marked blocks while keeping the slate in both side pockets still for four seconds after launch.
 
 AddBox and AddPolygon create static scenery (zero mass) or dynamic rigid bodies. AddCircle takes a centre, radius and mass. AddCapsule takes two world-space cap centres, a radius and mass. Set Body.Restitution to control rebound; the larger coefficient in a pair applies to impacts approaching faster than 1 m/s. AddPivot connects two anchors, and AddSpring suspends one body from another. World.Step defaults to one push iteration per fixed step, as in the pinned native solver. Pass an explicit iteration count for additional solves. Enable World.EnableRestitutionPropagation to include supporting contacts in restitution. Advance World.Step at a fixed timestep, then use World.Touching to check contacts that overlap or carry a normal impulse.
 
 The game uses the scalar contact and joint equations adapted from native Box2D v3.2.0. World.Step uses the managed dynamic AABB tree to find candidate body pairs, then tests their shapes for contact. The new assembly shares the polygon body representation with Box2DLite at compile time. Its runtime dependencies exclude both Box2DLite and the native library. See the [port checklist and native fixture instructions](TODO.md), [pinned upstream source notices](../../../NOTICES-Box2D.md), [native MIT license](LICENSE), and [Box2D-Lite source notices](../../../NOTICES-Box2DLite.md).
+
+Set the category, mask and signed group through `Body.Filter`. After each step, read `World.BeginContacts` and `World.EndContacts` for newly created and ended manifold pairs, including speculative contacts. Consume these spans before the next step.

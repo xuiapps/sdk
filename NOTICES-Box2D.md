@@ -4,6 +4,8 @@ Xui.Physics.Box2D contains managed C# translations and adaptations of Box2D v3.2
 
 | Managed implementation | Original source |
 | --- | --- |
+| BroadPhase.cs | [src/broad_phase.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/broad_phase.c) |
+| CollisionFilter.cs | [src/shape.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/shape.h), [src/types.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/types.c) |
 | DynamicTree.cs | [src/dynamic_tree.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/dynamic_tree.c), [include/box2d/collision.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/collision.h) |
 | ContactGraph.cs | [src/constraint_graph.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/constraint_graph.c), [src/constraint_graph.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/constraint_graph.h), [include/box2d/constants.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/constants.h) |
 | World.cs | [src/contact_solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/contact_solver.c), [src/solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.c) |

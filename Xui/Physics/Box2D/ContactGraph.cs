@@ -28,7 +28,8 @@ public sealed partial class World
         // Keep surviving manifolds in their colors before assigning new pairs.
         // Disappearing pairs implicitly release their bits when masks are rebuilt.
         foreach (ref readonly var point in source)
-            if (oldColors.TryGetValue((point.A, point.B), out int color))
+            if (point.A.FilterChanged || point.B.FilterChanged) oldColors.Remove((point.A, point.B));
+            else if (oldColors.TryGetValue((point.A, point.B), out int color))
                 ReserveColor(point.A, point.B, color);
 
         Span<int> offsets = stackalloc int[ColorCount];

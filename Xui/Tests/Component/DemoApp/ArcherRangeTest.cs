@@ -85,6 +85,22 @@ public class ArcherRangeTest
         Assert.True(game.Finished);
     }
 
+    [Theory]
+    [InlineData(16f, .2f, true)]
+    [InlineData(3f, 10f, false)]
+    public void QuarryProtectsTheSlatePockets(float vx, float vy, bool clean)
+    {
+        var game = new RangeGame(RangeLevel.Quarry);
+        for (int i = 0; i < 300; i++) game.Step();
+        game.Shoot(new(vx, vy));
+        for (int i = 0; i < 192; i++) game.Step();
+        if (clean) CaptureImpact(game, "5 stones", "1 / 3");
+        for (int i = 192; i < 1500; i++) game.Step();
+        Assert.True(game.Finished);
+        Assert.Equal(clean, game.Cleared);
+        Assert.Equal(!clean, game.QuarryDisturbed);
+    }
+
     private static void CaptureImpact(RangeGame game, string ammunition, string score)
     {
         var page = new ArcherRange(game);
