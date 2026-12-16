@@ -64,7 +64,12 @@ public sealed partial class Body
         }
     }
 
-    private readonly Vector2[]? local, localNormals, corners, normals;
+    private readonly Vector2[]? local, localNormals;
+#if BOX2D_LITE
+    private readonly Vector2[]? corners, normals;
+#else
+    private Vector2[]? corners, normals;
+#endif
     /// <summary>Core vertices relative to the centre of mass, or empty for a box.</summary>
     public ReadOnlySpan<Vector2> Vertices => local;
     internal int CornerCount => local?.Length ?? 4;
@@ -79,8 +84,17 @@ public sealed partial class Body
     internal Vector2 Normal(int i) => normals != null ? normals[i] : i switch { 0 => -Y, 1 => X, 2 => Y, _ => -X };
 
     public Vector2 HalfSize { get; }
-    public Vector2 Position { get; set; }
-    public float Angle { get; set; }
+    partial void PoseChanged();
+    public Vector2 Position
+    {
+        get;
+        set { if (field != value) { field = value; PoseChanged(); } }
+    }
+    public float Angle
+    {
+        get;
+        set { if (field != value) { field = value; PoseChanged(); } }
+    }
     public Vector2 Velocity { get; set; }
     public float AngularVelocity { get; set; }
     public float Friction
@@ -88,7 +102,11 @@ public sealed partial class Body
         get;
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = .5f;
+#if BOX2D_LITE
     internal readonly float InvMass, InvInertia;
+#else
+    internal float InvMass, InvInertia;
+#endif
     internal Vector2 X, Y, Min, Max;
 
     internal void UpdateBounds()
@@ -125,6 +143,7 @@ public sealed partial class Body
     internal Vector2 SpeedAt(Vector2 radius) => Velocity + AngularVelocity * Perp(radius);
     internal void Apply(Vector2 impulse, Vector2 radius)
     {
+        if (InvMass == 0) return;
         Velocity += InvMass * impulse;
         AngularVelocity += InvInertia * Cross(radius, impulse);
     }

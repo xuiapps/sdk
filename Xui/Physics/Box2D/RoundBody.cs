@@ -17,9 +17,9 @@ public sealed partial class Body
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
-    internal Body(Vector2 start, Vector2 end, float radius, float mass)
+    internal Body(Vector2 start, Vector2 end, float radius, float mass, bool chain = false)
     {
-        if (!(radius > 0 && float.IsFinite(radius))) throw new ArgumentOutOfRangeException(nameof(radius));
+        if (!chain && !(radius > 0 && float.IsFinite(radius))) throw new ArgumentOutOfRangeException(nameof(radius));
         if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
         Vector2 axis = end - start;
         float length = axis.Length();
