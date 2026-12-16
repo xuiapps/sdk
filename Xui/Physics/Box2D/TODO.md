@@ -15,7 +15,7 @@ The new assembly uses single-precision metres and value types. All eleven Archer
 
 ## Full-port estimate after Freight Dock
 
-**96.5 of 100 engineering points (about 97%).** This weights the work packages agreed for the port. It measures engineering scope. Exact trajectory agreement, every C entry point and every target ABI have separate acceptance checks. The retained discrepancy in the Siege Tower impact trace below still matters for deterministic cross-engine replay.
+**96.5 of 100 engineering points (about 97%).** This weights the work packages agreed for the port. It measures engineering scope. Exact trajectory agreement, every C entry point and every target ABI have separate acceptance checks. The Siege Tower regression bounds pose error through five seconds. Cross-engine deterministic replay still needs comparisons in other mixed scenes.
 
 | Work package | Budget | Earned | Verification or remaining work |
 | --- | ---: | ---: | --- |
@@ -60,9 +60,11 @@ Build `tower_reference.c` with the compiler flags below and write its stdout to 
 
 Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpoints through tick 136 all three centres agree within 1 mm. Through tick 138 the differences stay below 1 cm. By tick 144 all three blocks rotate in the same direction in both engines. In the initial game release the bottom block's position differed by 7.7 cm at tick 144 and 1.12 m at tick 240. Later it leaves the finite floor. Full stack trajectory parity remains open. Next compare the mixed circle/box and box/box manifold IDs and impulses around ticks 137–139 before changing solver behavior.
 
-The updated scalar restitution pass includes warm-start compression and revisits the supporting contacts when a restitutive pair is present. The native stone impulse at tick 137 is 10.089 N·s and the managed impulse is 9.889 N·s. Both use contact ID zero and apply zero stone impulse on ticks 138 and 139. On tick 139 native retains a zero-impulse stone contact while Xui drops it. With these changes the bottom block differs by 0.87 cm at tick 144 and 17.5 cm at tick 240. Relaxation solves both normals before either friction impulse in each two-point manifold. The bottom/middle crate pair agrees on point IDs 513 and 768 on all three impact ticks. On tick 137 the first point still carries 0.899 N·s in Xui versus 0.340 N·s in native. Next compare graph ordering, iteration count and the broad-phase contact lifetime.
+At the historical checkpoint before graph scheduling and the polygon/capsule dispatch fix, the updated scalar restitution pass included warm-start compression and revisits the supporting contacts when a restitutive pair is present. The native stone impulse at tick 137 is 10.089 N·s and the managed impulse is 9.889 N·s. Both use contact ID zero and apply zero stone impulse on ticks 138 and 139. On tick 139 native retains a zero-impulse stone contact while Xui drops it. With these changes the bottom block differs by 0.87 cm at tick 144 and 17.5 cm at tick 240. Relaxation solves both normals before either friction impulse in each two-point manifold. The bottom/middle crate pair agrees on point IDs 513 and 768 on all three impact ticks. On tick 137 the first point still carries 0.899 N·s in Xui versus 0.340 N·s in native. Next compare graph ordering, iteration count and the broad-phase contact lifetime.
 
 The scalar contact scheduler now retains colors across steps, assigns dynamic pairs from the low end and static pairs from the high end, and solves overflow first. The default step uses native’s single push iteration. Restitution propagation is opt-in. Ordering mixed polygon/capsule contacts the same way as the pinned native registry resolves the second-tick discrepancy. With the plinth created either before or after the crates, both support impulses stay within 0.001 N·s of native on ticks 137–139. At tick 138 the first point measures 0.0802164 N·s versus native’s 0.0802115 N·s. The bottom-crate position error is 0.0092 mm at one second and 3.13 mm at five seconds in the recorded Linux run. Joints still use a separate scalar loop.
+
+On the current Linux x64 build, tick 137 gives stone impulses of 10.088562 (managed) and 10.0885563 N·s (native). Support point 513 gives 0.3402487 and 0.3402452 N·s respectively. Across all three crate centres and both registration orders the largest sampled error through tick 240 is 0.0092 mm, increasing to 3.13 mm through tick 1200. The test gates both timelines through one second at 0.1 mm and 0.0002 rad, and thereafter through five seconds at 5 mm and 0.02 rad. These are scene-specific bounds.
 
 For a playable overflow stress case, add a breakable quarry platform supported by 24 pegs. Shooting the pegs changes the active contact set. Verify that surviving supports retain their colors and continue carrying the platform.
 
@@ -154,7 +156,7 @@ The Cart Run chassis, detachable bumper and scanner share one center of mass. At
 
 ### Closing the remaining differences
 
-1. Reproduce the Siege Tower impact divergence at ticks 137–144 and compare per-point normal impulses, graph order and lifetime. Add a long mixed joint/contact replay. Use the existing native traces as regression gates.
+1. Keep the Siege Tower five-second regression green in both plinth registration orders. Add a long mixed joint/contact replay, and capture the first divergent per-point impulses if a scene exceeds its tolerances.
 2. Finish the pinned public API audit around motion locks, body disable/enable, per-fixture event switches, pre-solve/filter callbacks and joint setters. Commands used in a replay need stable handle and ownership semantics.
 3. Implement native snapshot/recording interoperability against `snapshot.c`, `recording.c` and `replay.c`. Test native-to-managed and managed-to-native loads, contact caches, seek, corrupt/truncated input and divergence reporting. The independent managed world fork already supports in-memory rewind.
 4. Profile mixed workloads on arm64 desktop and iOS/Android AOT, including worker allocations and native versus managed step times. Keep scalar/SIMD and worker determinism tests in the same run.
