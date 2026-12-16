@@ -57,7 +57,7 @@ public sealed partial class World
         foreach (int index in broadPhase.QueryBodies(swept))
         {
             var other = bodies[index];
-            if (other.InvMass != 0 || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
+            if (other.InvMass != 0 || (other.IsKinematic && other.InMotion) || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
             if (other.IsChainSegment && (body.CornerCount != 1 ||
                 Body.Cross(other.Corner(1) - other.Corner(0), body.Position - other.Corner(0)) > 0)) continue;
             var points = scenery[..other.CornerCount];

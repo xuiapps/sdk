@@ -79,8 +79,17 @@ public sealed partial class Body
     internal Vector2 Normal(int i) => normals != null ? normals[i] : i switch { 0 => -Y, 1 => X, 2 => Y, _ => -X };
 
     public Vector2 HalfSize { get; }
-    public Vector2 Position { get; set; }
-    public float Angle { get; set; }
+    partial void PoseChanged();
+    public Vector2 Position
+    {
+        get;
+        set { if (field != value) { field = value; PoseChanged(); } }
+    }
+    public float Angle
+    {
+        get;
+        set { if (field != value) { field = value; PoseChanged(); } }
+    }
     public Vector2 Velocity { get; set; }
     public float AngularVelocity { get; set; }
     public float Friction

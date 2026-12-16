@@ -23,9 +23,9 @@ public sealed partial class World
 
     private readonly List<SweepPair> sweepPairs = [];
 
-    private static float Turn(Body b, float dt) => b.IsAwake && b.CornerCount > 1 ? b.AngularVelocity * dt : 0;
+    private static float Turn(Body b, float dt) => b.InMotion && b.CornerCount > 1 ? b.AngularVelocity * dt : 0;
     private static float AngularReach(Body b, float dt) => MathF.Min(2, MathF.Abs(Turn(b, dt))) * b.MaximumExtent;
-    private static Vector2 Travel(Body b, float dt) => b.IsAwake ? b.Velocity * dt : default;
+    private static Vector2 Travel(Body b, float dt) => b.InMotion ? b.Velocity * dt : default;
 
     private static Aabb TravelBounds(Body body, float dt)
     {
@@ -39,7 +39,7 @@ public sealed partial class World
         // Query start-pose proxies with room for targets to enter the bullet's path.
         Vector2 reach = default;
         foreach (var b in bodies)
-            if (b.InvMass != 0 && !b.IsBullet && !b.IsSensor)
+            if ((b.InvMass != 0 || b.IsKinematic) && !b.IsBullet && !b.IsSensor)
                 reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt)) + new Vector2(AngularReach(b, dt)));
         sweepPairs.Clear();
         foreach (var bullet in bodies)
@@ -53,7 +53,7 @@ public sealed partial class World
             foreach (int i in broadPhase.QueryBodies(box))
             {
                 var target = bodies[i];
-                if (target.InvMass == 0 || target.IsBullet || target.IsSensor ||
+                if ((!target.IsKinematic && target.InvMass == 0) || target.IsBullet || target.IsSensor ||
                     !bullet.Filter.Allows(target.Filter) || railPairs.Contains(new(bullet, target))) continue;
                 if (corridor.Overlaps(TravelBounds(target, dt))) sweepPairs.Add(new(bullet, target));
             }
@@ -77,7 +77,7 @@ public sealed partial class World
                 if (pair.Resolved || pair.Time != earliest) continue;
                 pair.Resolved = true;
                 pair.Bullet.MotionFraction = MathF.Min(earliest, pair.Bullet.MotionFraction);
-                pair.Target.MotionFraction = MathF.Min(earliest, pair.Target.MotionFraction);
+                if (!pair.Target.IsKinematic) pair.Target.MotionFraction = MathF.Min(earliest, pair.Target.MotionFraction);
                 pair.Bullet.Wake();
                 pair.Target.Wake();
             }

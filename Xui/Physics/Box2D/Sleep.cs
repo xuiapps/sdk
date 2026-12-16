@@ -43,7 +43,7 @@ public sealed partial class World
     {
         if (topologyChanged || sensors.Count != 0 || lastOverlaps.Count != 0 || exits.Count != 0) return false;
         foreach (var b in bodies)
-            if (b.IsAwake || b.Position != b.PreviousPosition || b.Angle != b.PreviousAngle ||
+            if (b.InMotion || b.Position != b.PreviousPosition || b.Angle != b.PreviousAngle ||
                 b.FilterChanged || (b.Sleeping && (b.Velocity != default || b.AngularVelocity != 0))) return false;
         return true;
     }
@@ -120,8 +120,8 @@ public sealed partial class World
 
         void Join(Body a, Body b)
         {
-            if (a.InvMass == 0 && (a.PreviousPosition != a.Position || a.PreviousAngle != a.Angle)) b.Wake();
-            if (b.InvMass == 0 && (b.PreviousPosition != b.Position || b.PreviousAngle != b.Angle)) a.Wake();
+            if (a.InvMass == 0 && (a.InMotion || a.PreviousPosition != a.Position || a.PreviousAngle != a.Angle)) b.Wake();
+            if (b.InvMass == 0 && (b.InMotion || b.PreviousPosition != b.Position || b.PreviousAngle != b.Angle)) a.Wake();
             Connect(a, b);
         }
     }

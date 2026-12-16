@@ -472,6 +472,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Rect(c, x, Y(3), 16, 11, i < game.Score ? 0x397963FF : 0xC58042FF);
             Text(c, Signals[i], x + 5, Y(3) + 9, 9, 0xFFF5DBFF);
         }
+        Stroke(c, X(16.8f), Y(5.1f), X(19.2f), Y(5.1f), 3, 0x73968AFF);
         var top = cart.Hoist.AnchorA;
         var hook = cart.Hoist.AnchorB;
         Stroke(c, X(top.X), Y(top.Y), X(hook.X), Y(hook.Y), 2, 0x41665EFF);

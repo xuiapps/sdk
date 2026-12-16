@@ -34,12 +34,7 @@ public sealed partial class World
     private void UpdateSensors()
     {
         // Native samples final transforms, after integration and constraints.
-        for (int i = 0; i < bodies.Count; i++)
-        {
-            var body = bodies[i];
-            body.UpdateBounds();
-            broadPhase.Update(i, new(body.Min, body.Max));
-        }
+        SyncQueryBounds();
 
         overlaps.Clear();
         membership.Clear();

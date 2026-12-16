@@ -15,20 +15,20 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after the cargo hoist, body loads and stable body IDs
+## Full-port estimate after hulls, world queries and four-lane contacts
 
-**61 of 100 estimated engineering points.** Since 58, the distance joint earns half a joint point, the force/impulse surface and stable generation-checked body slots earn 1.5 world points, and load integration, damping and sleeping-body behavior earn one solver point.
+**67 of 100 estimated engineering points.** Since 61, hull construction, validation and shape-specific rays earn 1.5 geometry points. The filtered world overlap and cast surface earns one public API point. Batching independent one- and two-point manifolds and vectorizing the normal/friction impulse calculations earn two scheduling/SIMD points. Kinematic factories and target poses earn one world point; moving supports, sleeping riders and moving-pair integration earn half a solver point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 12 |
-| World API and storage | 11 | 4.5 |
+| Geometry, queries and manifolds | 17 | 13.5 |
+| World API and storage | 11 | 5.5 |
 | Broad phase, contacts and events | 12 | 11.5 |
-| Solver, islands and sleep | 19 | 8.5 |
+| Solver, islands and sleep | 19 | 9 |
 | Joints | 9 | 7 |
 | Sweeps and continuous collision | 9 | 9 |
-| Scheduling and SIMD | 9 | 1 |
-| Remaining public API, tools and replay | 6 | 0 |
+| Scheduling and SIMD | 9 | 3 |
+| Remaining public API, tools and replay | 6 | 1 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
 
 ### Special ranges and their acceptance checks
@@ -120,9 +120,15 @@ The Cart Run hoist raises its suspended cargo using the same green start signal 
 
 `force_reference.c` compares 120 steps of off-centre force, torque, impulses, damping, gravity scaling and unloaded coasting. Check position, linear and angular velocity within 0.0001. Native's default velocity cap remains open; Xui's fast-motion levels use higher speeds. Body IDs use a free list independently of dense solver order. The stale-handle test keeps a survivor live through 2,048 reuses and checks world isolation.
 
-1. Port native convex hull construction, degeneracy handling and validation.
-2. Extend exact world-level shape queries and ray casts, with filters and current transforms.
-3. Continue world storage and solver staging, including measured SIMD contact batches. Keep the 75-point target tied to tested features in the existing budget.
+Workshop builds a crate from unordered points. The hull fixture verifies exact vertex order for 128 native clouds, including welded and collinear input. The world ray fixture covers 189 capsule, polygon and one-sided segment queries. Needle Gate uses world filters for its aiming ray and stone cast. Query results see teleports before the next step. Updated proxies are queued once per changed pose.
+
+Sleeping Quarry opts into four-lane normal and friction kernels. The scalar solver handles tails and the sequential overflow color. Over 240 steps both one- and two-point batches match the scalar poses and velocities within 1e-5. A Linux x64 Release measurement used 256 resting boxes, eight solver iterations, 300 warm-up and 600 measured steps per run. Scalar measured 0.342–0.345 ms/step and four lanes measured 0.265–0.298 ms/step, each with zero measured thread allocations. This measures a dense independent scene; mobile, eight-lane, worker scheduling and mixed-scene performance remain open.
+
+The hoist trolley now runs on a prescribed kinematic track. Compare the platform and passenger against 150 native steps of ascent, reversal and descent in `kinematic_reference.c` (0.003 m, 0.025 m/s). Regression tests cover waking a sleeping rider and a bullet hitting a moving platform without stopping its drive. Runtime body-type changes remain open.
+
+1. Complete runtime joint removal and body movement/hit event delivery.
+2. Extend solver staging and world/body modes, including kinematic platforms and configuration.
+3. Validate wider contact kernels and task scheduling against replayable scalar scenes.
 
 ## Larger work packages
 

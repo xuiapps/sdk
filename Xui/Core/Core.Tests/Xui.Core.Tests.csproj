@@ -23,6 +23,9 @@
     <EmbeddedResource Include="Physics/Native/filter_reference.txt" LogicalName="Box2D.FilterReference" />
     <EmbeddedResource Include="Physics/Native/sensor_reference.txt" LogicalName="Box2D.SensorReference" />
     <EmbeddedResource Include="Physics/Native/chain_reference.txt" LogicalName="Box2D.ChainReference" />
+    <EmbeddedResource Include="Physics/Native/kinematic_reference.txt" LogicalName="Box2D.KinematicReference" />
+    <EmbeddedResource Include="Physics/Native/hull_reference.txt" LogicalName="Box2D.HullReference" />
+    <EmbeddedResource Include="Physics/Native/shape_ray_reference.txt" LogicalName="Box2D.ShapeRayReference" />
     <EmbeddedResource Include="Physics/Native/force_reference.txt" LogicalName="Box2D.ForceReference" />
     <EmbeddedResource Include="Physics/Native/winch_reference.txt" LogicalName="Box2D.WinchReference" />
     <EmbeddedResource Include="Physics/Native/revolute_reference.txt" LogicalName="Box2D.RevoluteReference" />

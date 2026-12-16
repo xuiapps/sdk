@@ -36,7 +36,6 @@ public sealed class RangeGame
     private readonly bool[] banked = new bool[6];
     private readonly DynamicTree? guide;
     private int railProxy;
-    private readonly List<Vector2[]> gateFaces = [];
     private readonly (Vector2 Stop, Vector2 FreeEnd)?[] needleSweeps = new (Vector2, Vector2)?[6];
     internal (Vector2 Stop, Vector2 FreeEnd)? GateTrace { get; private set; }
     internal Body? GateSensor { get; }
@@ -169,20 +168,14 @@ public sealed class RangeGame
     {
         const float left = 5.6f, right = 6.4f;
         Stands.Add(World.AddBox(new(6, (bottom + top) / 2), new(right - left, top - bottom), 0));
-        gateFaces.Add([new(left, bottom), new(right, bottom), new(right, top), new(left, top)]);
+        Stands[^1].Filter = new(8, ulong.MaxValue);
     }
 
     internal CastResult NeedleGuide(Vector2 translation, float radius)
     {
+        if (radius == 0) return World.CastRay(new(Bow, translation), out _, new QueryFilter(1, 8));
         ReadOnlySpan<Vector2> origin = [Bow];
-        var projectile = new ConvexProxy(origin, radius);
-        CastResult nearest = default;
-        foreach (var panel in gateFaces)
-        {
-            var hit = ConvexQuery.Cast(new(panel), projectile, translation, nearest.Hit ? nearest.Fraction : 1);
-            if (hit.Hit) nearest = hit;
-        }
-        return nearest;
+        return World.CastShape(new(origin, radius), translation, out _, filter: new QueryFilter(1, 8));
     }
 
     private int AddGuideBox(Body body)
@@ -208,6 +201,7 @@ public sealed class RangeGame
 
     private void BuildQuarry()
     {
+        World.EnableWideContacts = true;
         World.EnableSleep = true;
         // Stepped quarry faces leave a low firing lane through the marked pocket.
         foreach (float x in new[] { 6f, 19.5f })
@@ -236,7 +230,7 @@ public sealed class RangeGame
         for (int i = 0; i < 4; i++)
             Crates.Add(World.AddBox(new(13 + i * 1.3f, .45f), new(1.28f, .9f), .6f));
         Crates.Add(World.AddPolygon(new(13, .9f), [new(-.62f, 0), new(.62f, 0), new(-.43f, 1.05f)], .42f));
-        Crates.Add(World.AddPolygon(new(15.6f, .9f), [new(-.7f, 0), new(.7f, 0), new(.46f, .85f), new(-.32f, 1)], .55f));
+        Crates.Add(World.AddHull(new(15.6f, .9f), [new(-.7f, 0), new(.46f, .85f), new(0, .3f), new(.7f, 0), new(-.32f, 1)], .55f));
 
         var beam = World.AddBox(new(16.6f, 9.2f), new(9.2f, .36f), 0);
         Stands.Add(beam);
@@ -315,6 +309,7 @@ public sealed class RangeGame
         if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return;
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if ((Level is RangeLevel.Quarry or RangeLevel.Cart) && Finished) return;
+        Cart?.AdvanceTrolley(Tick);
         World.Step(Tick, Level is RangeLevel.Switchyard or RangeLevel.Cart ? 8 : 1);
         if (GateSensor is { } sensor)
             foreach (var crossing in World.SensorCrossings)

@@ -61,7 +61,12 @@ public sealed partial class World
         CollectionsMarshal.SetCount(sortedContacts, source.Length);
         var destination = CollectionsMarshal.AsSpan(sortedContacts);
         foreach (ref readonly var point in source)
-            destination[offsets[newColors[(point.A, point.B)]]++] = point;
+        {
+            int color = newColors[(point.A, point.B)];
+            ref var stored = ref destination[offsets[color]++];
+            stored = point;
+            stored.Color = color;
+        }
         (contacts, sortedContacts) = (sortedContacts, contacts);
         (oldColors, newColors) = (newColors, oldColors);
     }

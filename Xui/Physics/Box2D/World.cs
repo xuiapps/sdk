@@ -111,6 +111,8 @@ public sealed partial class World
         broadPhase.Add(new(body.Min, body.Max), body.InvMass != 0);
         body.IsSensor = isSensor;
         if (isSensor) sensors.Add(body);
+        body.Owner = this;
+        body.DenseIndex = bodies.Count;
         bodies.Add(body);
         AssignId(body);
         topologyChanged = true;
@@ -123,8 +125,8 @@ public sealed partial class World
     /// until Step publishes the corresponding end events. Returns false for a foreign or removed body.</summary>
     public bool RemoveBody(Body body)
     {
-        int index = bodies.IndexOf(body);
-        if (index < 0) return false;
+        if (body?.Owner != this) return false;
+        int index = body.DenseIndex;
         if (EnableSleep)
         {
             foreach (var pair in lastManifolds)
@@ -137,7 +139,11 @@ public sealed partial class World
             foreach (var joint in sliders) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
             foreach (var joint in wheels) if (joint.A == body || joint.B == body) { joint.A.Wake(); joint.B.Wake(); }
         }
+        if (body.BoundsQueued) changedPoses.Remove(body);
+        body.BoundsQueued = false;
+        body.Owner = null;
         bodies.RemoveAt(index);
+        for (int i = index; i < bodies.Count; i++) bodies[i].DenseIndex = i;
         RetireId(body.Id);
         topologyChanged = true;
         broadPhase.Remove(index);
@@ -282,6 +288,7 @@ public sealed partial class World
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
         crossings.Clear();
+        LastWideBatchCount = 0;
         if (EnableSleep && CanRemainAsleep())
         {
             began.Clear();
@@ -293,12 +300,7 @@ public sealed partial class World
         dynamicSoftness = Softness.Create(frequency, 10, seconds);
         staticSoftness = Softness.Create(2 * frequency, 10, seconds);
         contacts.Clear();
-        for (int i = 0; i < bodies.Count; i++)
-        {
-            var body = bodies[i];
-            body.UpdateBounds();
-            broadPhase.Update(i, new(body.Min, body.Max));
-        }
+        SyncQueryBounds();
         began.Clear();
         ended.Clear();
         stepManifolds.Clear();
@@ -330,7 +332,7 @@ public sealed partial class World
         foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds);
         for (int i = 0; i < iterations; i++)
         {
-            foreach (ref var c in active) c.SolveNormal(inverseStep, relax: false);
+            SolveContactStage(active, relax: false);
             foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
             foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
             foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
@@ -346,24 +348,14 @@ public sealed partial class World
         if (EnableContinuous && sensors.Count != 0) SweepSensors(seconds);
         foreach (var b in bodies)
         {
-            if (!b.IsAwake) continue;
+            if (!b.InMotion) continue;
             Vector2 delta = b.Velocity * seconds;
             float fraction = b.MotionFraction;
             b.Position += fraction * delta;
             b.Angle += fraction * (b.AngularVelocity * seconds);
-            b.FinishLoads(Gravity, seconds);
+            if (!b.IsKinematic) b.FinishLoads(Gravity, seconds);
         }
-        // Native relaxes every normal in a manifold before applying its friction.
-        for (int first = 0; first < active.Length;)
-        {
-            ref var contact = ref active[first];
-            contact.SolveNormal(inverseStep, relax: true);
-            int end = first + 1;
-            if (end < active.Length && active[end].A == contact.A && active[end].B == contact.B)
-                active[end++].SolveNormal(inverseStep, relax: true);
-            for (int j = first; j < end; j++) active[j].SolveFriction();
-            first = end;
-        }
+        SolveContactStage(active, relax: true);
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
         foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
         foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: true);
@@ -390,10 +382,11 @@ public sealed partial class World
         contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness));
     }
 
-    private struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness)
+    private partial struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness)
     {
         internal readonly Body A = a, B = b;
         internal readonly int Feature = feature;
+        internal int Color;
         internal readonly Vector2 Normal = normal, Tangent = Body.Perp(normal);
         internal Vector2 Impulse = impulse;
         private readonly Vector2 ra = point - a.Position, rb = point - b.Position;
