@@ -101,7 +101,7 @@ public sealed class RangeGame
             Cart = new(World);
             Targets = [];
             Stands.Add(World.AddCapsule(new(10, -.45f), new(12, -.45f), .8f, 0));
-            Stands.Add(World.AddCapsule(new(15, -.4f), new(16, -.4f), .65f, 0));
+            Stands.AddRange(World.AddCircleTerrain([new(18, 0), new(17, 0), new(16, .25f), new(15, .25f), new(14, 0), new(13, 0)]));
             return;
         }
         if (level == RangeLevel.Needle)

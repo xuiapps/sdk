@@ -22,7 +22,7 @@ public sealed partial class World
     private readonly BroadPhase broadPhase = new();
     private List<Contact> contacts = [];
     private readonly List<Spring> springs = [];
-    private readonly List<Pivot> pivots = [];
+    private readonly List<RevoluteJoint> pivots = [];
     private readonly List<PrismaticJoint> sliders = [];
     private readonly List<WheelJoint> wheels = [];
     private readonly HashSet<BodyPair> railPairs = [];
@@ -222,12 +222,22 @@ public sealed partial class World
     }
 
     /// <summary>Hinges two bodies together at a shared world-space point.</summary>
-    public void AddPivot(Body a, Body b, Vector2 anchor)
+    public void AddPivot(Body a, Body b, Vector2 anchor) => AddRevolute(a, b, anchor);
+
+    /// <summary>Create a hinge with optional torque-limited drive and angular limits in radians.</summary>
+    public RevoluteJoint AddRevolute(Body a, Body b, Vector2 anchor, float maxMotorTorque = 0,
+        (float Lower, float Upper)? limits = null)
     {
         if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
             throw new ArgumentException("A pivot requires two bodies in this world, including a dynamic body.");
+        if (!float.IsFinite(anchor.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(anchor));
+        if (!(maxMotorTorque >= 0 && float.IsFinite(maxMotorTorque))) throw new ArgumentOutOfRangeException(nameof(maxMotorTorque));
+        if (limits is { } stops && !(stops.Lower >= -MathF.PI && stops.Upper <= MathF.PI && stops.Lower <= stops.Upper))
+            throw new ArgumentOutOfRangeException(nameof(limits));
         a.Wake(); b.Wake();
-        pivots.Add(new Pivot(a, b, anchor));
+        var joint = new RevoluteJoint(a, b, anchor, maxMotorTorque, limits);
+        pivots.Add(joint);
+        return joint;
     }
 
     /// <summary>A damped axial spring between body centres. Stiffness is N/m and damping is N·s/m.</summary>

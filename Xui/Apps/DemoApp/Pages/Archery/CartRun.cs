@@ -7,6 +7,9 @@ internal sealed class CartRun
 {
     internal static readonly float[] Flags = [10, 14, 19];
     internal Body Signal { get; }
+    internal Body Barrier { get; }
+    internal static readonly Vector2 BarrierAnchor = new(10, 1.65f);
+    private readonly RevoluteJoint hinge;
     internal Body Chassis { get; }
     internal readonly Body[] Tires = new Body[2];
     private readonly WheelJoint[] axles = new WheelJoint[2];
@@ -16,6 +19,10 @@ internal sealed class CartRun
     {
         Signal = world.AddCircle(new(5, 3.2f), .7f, 0, isSensor: true);
         Signal.EnableSensorEvents = true;
+        var post = world.AddCircle(BarrierAnchor, .1f, 0);
+        post.Filter = new(1, 0);
+        Barrier = world.AddBox(BarrierAnchor + new Vector2(1.25f, 0), new(2.5f, .12f), .8f);
+        hinge = world.AddRevolute(post, Barrier, BarrierAnchor, 24, (0, 1.45f));
         Chassis = world.AddBox(new(6.7f, 1.25f), new(3.3f, .55f), 3);
         for (int i = 0; i < Tires.Length; i++)
         {
@@ -29,6 +36,7 @@ internal sealed class CartRun
     internal void Start()
     {
         Started = true;
+        hinge.MotorSpeed = 3;
         foreach (var axle in axles) axle.MotorSpeed = -9;
     }
 }

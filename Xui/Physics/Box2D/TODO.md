@@ -15,17 +15,17 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after continuous translating sensors
+## Full-port estimate after circle terrain and driven hinges
 
-**About 57% (56.5 of 100 estimated engineering points).** Relative to the 55.5-point checkpoint, the swept convex overlap query and the timed sensor stream earn half a point each in geometry and events.
+**58 of 100 estimated engineering points.** The one-sided circle manifold, ghost ownership and world integration earn one geometry point. Driven and limited revolute joints earn half a joint point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 11 |
+| Geometry, queries and manifolds | 17 | 12 |
 | World API and storage | 11 | 3 |
 | Broad phase, contacts and events | 12 | 11.5 |
 | Solver, islands and sleep | 19 | 7.5 |
-| Joints | 9 | 6 |
+| Joints | 9 | 6.5 |
 | Sweeps and continuous collision | 9 | 9 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
@@ -108,11 +108,15 @@ Native v3.2.0 samples sensor occupancy after integration. Xui retains that API a
 
 Regenerate `sensor_sweep_reference.txt` using the pinned fixture command and `sensor_sweep_reference.c`. Compare a tilted capsule sweeping across a triangle in six lanes and both directions with 16,385 native distance samples per path. The fraction tolerance is 0.00007 of a tick. Additional checks exercise time ordering across two sensors, a moving trigger, filters, a clipped path, and warmed allocations. Needle Gate uses the exit crossing to light the scanner after a stone clears its opening.
 
+### Cart Run terrain and barrier
+
+`AddCircleTerrain` builds an open static chain from directed segments, using the outermost points as ghosts. Each edge supports circular visitors on its right face. Regenerate `chain_reference.txt` from the matching C fixture. Compare 198 flat, convex and concave ghost configurations against native v3.2.0 for contact presence, normal, point and separation (1e-6). World tests cover the back face at speed and a wheel crossing internal seams. Chain contacts with polygons and capsules remain open.
+
+`AddRevolute` adds a torque-limited drive and two angular stops to the existing point constraint. Cart Run raises a striped barrier when the start signal trips. The component storyboard runs through all three flags. Regenerate `revolute_reference.txt` with the matching C fixture. Compare 320 native steps including drive reversal, free travel and both stops. Tolerances are 0.005 rad in angle, 0.03 rad/s in speed and 0.01 N·m in torque. Angular spring mode remains open.
+
 ### Next checkpoints
 
-1. **One-sided chains.** Roll across internal vertices on joined terrain and compare support normals with native.
-2. **Revolute motors and angular limits.** Drive a loaded drawbridge into both stops and compare holding torque.
-3. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
+1. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
 
 ## Larger work packages
 

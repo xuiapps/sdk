@@ -58,6 +58,8 @@ public sealed partial class World
         {
             var other = bodies[index];
             if (other.InvMass != 0 || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
+            if (other.IsChainSegment && (body.CornerCount != 1 ||
+                Body.Cross(other.Corner(1) - other.Corner(0), body.Position - other.Corner(0)) > 0)) continue;
             var points = scenery[..other.CornerCount];
             for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - body.Position;
             var obstacle = new ConvexProxy(points, other.Radius);
@@ -68,7 +70,9 @@ public sealed partial class World
             }
             var hit = ConvexQuery.Cast(obstacle, projectile, delta, fraction);
             if (hit.Hit && hit.Fraction == 0) hit = ConvexQuery.Cast(obstacle, inner, delta, fraction);
-            if (hit.Hit && hit.Fraction > 0) fraction = hit.Fraction;
+            if (hit.Hit && hit.Fraction > 0 && (!other.IsChainSegment ||
+                other.Terrain.Collide(new(body.Position + hit.Fraction * delta, body.Radius)).Count != 0))
+                fraction = hit.Fraction;
         }
         return fraction;
     }

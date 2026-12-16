@@ -26,6 +26,14 @@ internal static class PolygonContacts
 
     internal static void Generate(Body a, Body b, World world)
     {
+        if (a.IsChainSegment || b.IsChainSegment)
+        {
+            if (!a.IsChainSegment) (a, b) = (b, a);
+            if (b.CornerCount != 1) return;
+            var m = a.Terrain.Collide(new(b.Position, b.Radius));
+            if (m.Count != 0) world.AddContact(a, b, m.Normal, m.First.Point, m.First.Separation, m.First.Id);
+            return;
+        }
         if (a.CornerCount == 1 || b.CornerCount == 1)
         {
             var other = b.CornerCount == 1 ? a : b;

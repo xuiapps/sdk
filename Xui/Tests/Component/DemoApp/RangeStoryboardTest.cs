@@ -111,9 +111,9 @@ public class RangeStoryboardTest
             ("Catch the tip", "The arm hits mid-turn. Both end poses fit."),
             ("Reverse the turn", "Take the lower arc. Signal one clears.")
         ] : cart ? [
-            ("Release the cart", "An arrow through the green signal starts the drive."),
+            ("Release the cart", "Hit the signal to lift the barrier and start the cart."),
             ("Ride the first bump", "Each wheel can rise beneath the cargo bed."),
-            ("Deliver the cargo", "Three flags crossed. The parcel survives.")
+            ("Deliver the cargo", "Across the seams. Three flags and one safe parcel.")
         ] : quarry ? [
             ("Wait for quiet", "Both piles settle. All eighteen blocks sleep."),
             ("Lob a stone", "The stone arcs toward the near pocket."),

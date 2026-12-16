@@ -163,6 +163,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 }
             foreach (var stand in game.Stands)
             {
+                if (stand.IsChainSegment)
+                {
+                    var a = stand.Position + stand.Vertices[0];
+                    var b = stand.Position + stand.Vertices[1];
+                    Stroke(c, X(a.X), Y(a.Y), X(b.X), Y(b.Y), 3, 0x677C71FF);
+                    Disk(c, X(b.X), Y(b.Y), 2, 0xB67A51FF);
+                    continue;
+                }
                 if (stand.Radius > 0)
                 {
                     c.BeginPath();
@@ -464,6 +472,13 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Rect(c, x, Y(3), 16, 11, i < game.Score ? 0x397963FF : 0xC58042FF);
             Text(c, Signals[i], x + 5, Y(3) + 9, 9, 0xFFF5DBFF);
         }
+        var pivot = CartRun.BarrierAnchor;
+        Stroke(c, X(pivot.X), Y(0), X(pivot.X), Y(pivot.Y), 3, 0x73968AFF);
+        Transform(c, cart.Barrier);
+        Rect(c, -25, -2, 50, 4, 0xAA5941FF);
+        for (int stripe = -14; stripe < 25; stripe += 13) Rect(c, stripe, -2, 5, 4, 0xFFF4D8FF);
+        c.Restore();
+        Disk(c, X(pivot.X), Y(pivot.Y), 3, 0x284943FF);
         float sx = X(cart.Signal.Position.X), sy = Y(cart.Signal.Position.Y);
         Stroke(c, sx, sy, sx, Y(0), 2, 0x73968AFF);
         Disk(c, sx, sy, 14, 0x326653FF);

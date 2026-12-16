@@ -1,0 +1,124 @@
+// Point constraint adapted from Box2D v3.2.0 src/revolute_joint.c.
+// SPDX-FileCopyrightText: 2023 Erin Catto
+// SPDX-License-Identifier: MIT
+using System.Numerics;
+
+namespace Xui.Physics.Box2D;
+
+public sealed class RevoluteJoint
+{
+    private readonly Body a, b;
+    private readonly Vector2 localA, localB;
+    private readonly float referenceAngle, maxTorque, axialMass;
+    private readonly (float Lower, float Upper)? limits;
+    private float step, motorImpulse, lowerImpulse, upperImpulse;
+
+    internal RevoluteJoint(Body a, Body b, Vector2 anchor, float maxTorque, (float Lower, float Upper)? limits)
+    {
+        this.a = a;
+        this.b = b;
+        localA = Rotate(anchor - a.Position, -a.Angle);
+        localB = Rotate(anchor - b.Position, -b.Angle);
+        referenceAngle = b.Angle - a.Angle;
+        this.maxTorque = maxTorque;
+        this.limits = limits;
+        float inertia = a.InvInertia + b.InvInertia;
+        axialMass = inertia > 0 ? 1 / inertia : 0;
+    }
+
+    /// <summary>Relative angle from the initial pose in radians, wrapped to ±π.</summary>
+    public float Angle => MathF.IEEERemainder(b.Angle - a.Angle - referenceAngle, MathF.Tau);
+    public float MotorTorque => step > 0 ? motorImpulse / step : 0;
+    public float MotorSpeed
+    {
+        get;
+        set
+        {
+            if (!float.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (value == field) return;
+            field = value;
+            a.Wake();
+            b.Wake();
+        }
+    }
+
+    private Vector2 ra, rb, impulse, bias;
+    private Softness softness;
+    private float xx, xy, yy;
+
+    private static Vector2 Rotate(Vector2 v, float angle)
+    {
+        var (s, c) = MathF.SinCos(angle);
+        return new(c * v.X - s * v.Y, s * v.X + c * v.Y);
+    }
+
+    internal Body A => a;
+    internal Body B => b;
+    internal bool IsActive => a.IsAwake || b.IsAwake;
+
+    internal bool Connects(Body body) => a == body || b == body;
+
+    internal void Prepare(float seconds)
+    {
+        step = seconds;
+        ra = Rotate(localA, a.Angle);
+        rb = Rotate(localB, b.Angle);
+        float mass = a.InvMass + b.InvMass;
+        float k11 = mass + a.InvInertia * ra.Y * ra.Y + b.InvInertia * rb.Y * rb.Y;
+        float k22 = mass + a.InvInertia * ra.X * ra.X + b.InvInertia * rb.X * rb.X;
+        float k12 = -a.InvInertia * ra.X * ra.Y - b.InvInertia * rb.X * rb.Y;
+        float det = k11 * k22 - k12 * k12;
+        xx = k22 / det;
+        yy = k11 / det;
+        xy = -k12 / det;
+        softness = Softness.Create(MathF.Min(60, .25f / seconds), 1, seconds);
+        bias = softness.BiasRate * (a.Position + ra - b.Position - rb);
+        ApplyTorque(motorImpulse + lowerImpulse - upperImpulse);
+        Apply(impulse);
+    }
+
+    internal void Solve(bool relax)
+    {
+        if (maxTorque > 0)
+        {
+            float old = motorImpulse;
+            motorImpulse = Math.Clamp(old + axialMass * (MotorSpeed - b.AngularVelocity + a.AngularVelocity),
+                -step * maxTorque, step * maxTorque);
+            ApplyTorque(motorImpulse - old);
+        }
+        if (limits is { } stops)
+        {
+            float angle = Angle;
+            SolveStop(angle - stops.Lower, 1, ref lowerImpulse, relax);
+            SolveStop(stops.Upper - angle, -1, ref upperImpulse, relax);
+        }
+        Vector2 v = (relax ? Vector2.Zero : bias) + a.SpeedAt(ra) - b.SpeedAt(rb);
+        Vector2 delta = new(xx * v.X + xy * v.Y, xy * v.X + yy * v.Y);
+        if (!relax) delta = softness.MassScale * delta - softness.ImpulseScale * impulse;
+        impulse += delta;
+        Apply(delta);
+    }
+
+    private void SolveStop(float gap, float sign, ref float accumulated, bool relax)
+    {
+        bool correct = gap <= 0 && !relax;
+        float bias = gap > 0 ? gap / step : correct ? softness.BiasRate * gap : 0;
+        float change = -axialMass * (sign * (b.AngularVelocity - a.AngularVelocity) + bias);
+        if (correct) change = softness.MassScale * change - softness.ImpulseScale * accumulated;
+        float old = accumulated;
+        accumulated = MathF.Max(0, old + change);
+        ApplyTorque(sign * (accumulated - old));
+    }
+
+    private void ApplyTorque(float torqueImpulse)
+    {
+        a.AngularVelocity -= a.InvInertia * torqueImpulse;
+        b.AngularVelocity += b.InvInertia * torqueImpulse;
+    }
+
+    private void Apply(Vector2 delta)
+    {
+        a.Apply(-delta, ra);
+        b.Apply(delta, rb);
+    }
+}
