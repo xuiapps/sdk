@@ -37,7 +37,9 @@ with the action taken and the visible detail to check.
 
 For a substantial feature advance, compose captures from the Xui tests into a
 single SVG storyboard and share it with a PNG preview. Number the screens in
-reading order and connect them with arrows. Label the action or state change
+reading order and connect them with arrows. Follow one user goal from its
+starting state through the interaction to its visible outcome. Give independent
+features their own storyboards. Label the action or state change
 between screens so a developer can follow how the feature works and see which
 parts are complete. Place callouts beside the relevant screen detail, keeping
 that detail visible. Match the tone to the app’s audience. For a small visual
