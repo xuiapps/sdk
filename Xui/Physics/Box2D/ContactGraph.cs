@@ -23,19 +23,22 @@ public sealed partial class World
     private void OrderContactsByColor()
     {
         foreach (var body in bodies) body.ContactColorMask = 0;
+        ReserveExistingJoints();
         var source = CollectionsMarshal.AsSpan(contacts);
         newColors.Clear();
         // Keep surviving manifolds in their colors before assigning new pairs.
         // Disappearing pairs implicitly release their bits when masks are rebuilt.
         foreach (ref readonly var point in source)
-            if (oldColors.TryGetValue((point.A, point.B), out int color))
+            if (point.A.FilterChanged || point.B.FilterChanged) oldColors.Remove((point.ShapeA, point.ShapeB));
+            else if (oldColors.TryGetValue((point.ShapeA, point.ShapeB), out int color))
                 ReserveColor(point.A, point.B, color);
 
+        AssignJointColors();
         Span<int> offsets = stackalloc int[ColorCount];
         offsets.Clear();
         foreach (ref readonly var point in source)
         {
-            var pair = (point.A, point.B);
+            var pair = (point.ShapeA, point.ShapeB);
             if (!newColors.TryGetValue(pair, out int color))
             {
                 if (!oldColors.TryGetValue(pair, out color))
@@ -60,7 +63,12 @@ public sealed partial class World
         CollectionsMarshal.SetCount(sortedContacts, source.Length);
         var destination = CollectionsMarshal.AsSpan(sortedContacts);
         foreach (ref readonly var point in source)
-            destination[offsets[newColors[(point.A, point.B)]]++] = point;
+        {
+            int color = newColors[(point.ShapeA, point.ShapeB)];
+            ref var stored = ref destination[offsets[color]++];
+            stored = point;
+            stored.Color = color;
+        }
         (contacts, sortedContacts) = (sortedContacts, contacts);
         (oldColors, newColors) = (newColors, oldColors);
     }

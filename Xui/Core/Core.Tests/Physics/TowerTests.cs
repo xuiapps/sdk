@@ -44,11 +44,12 @@ public class TowerTests
                 var expected = new Vector2(Read(1), Read(2));
                 float expectedAngle = Read(3);
                 float Read(int field) => float.Parse(fields[3 * i + field], CultureInfo.InvariantCulture);
-                if (step <= 240)
-                {
-                    Assert.InRange(Vector2.Distance(block.Position, expected), 0, .001f);
-                    Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .001f);
-                }
+                // Allow for accumulated floating-point drift after the crate leaves the plinth.
+                float positionTolerance = step <= 240 ? .0001f : .005f;
+                float angleTolerance = step <= 240 ? .0002f : .02f;
+                Assert.InRange(Vector2.Distance(block.Position, expected), 0, positionTolerance);
+                float angleDifference = MathF.IEEERemainder(block.Angle - expectedAngle, MathF.Tau);
+                Assert.InRange(MathF.Abs(angleDifference), 0, angleTolerance);
                 if (step == 137 && i == 0) Assert.True(block.Position.X > 12.02f);
                 if (step == 144) Assert.True(block.Angle > .005f && expectedAngle > .005f);
                 Assert.True(float.IsFinite(block.Position.X + block.Position.Y + block.Angle));
@@ -61,7 +62,7 @@ public class TowerTests
                 trace.Write(FormattableString.Invariant($" {count} {actualImpulse:G9}"));
                 Assert.InRange(count, step == 137 ? 1 : 0, 1);
                 if (count > 0) Assert.Equal(int.Parse(fields[10], CultureInfo.InvariantCulture), impulses[0].FeatureId);
-                Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, step == 137 ? .02f : .001f);
+                Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, .001f);
                 count = world.GetContactImpulses(blocks[0], blocks[1], impulses);
                 Assert.Equal(int.Parse(fields[12], CultureInfo.InvariantCulture), count);
                 for (int j = 0; j < count; j++)

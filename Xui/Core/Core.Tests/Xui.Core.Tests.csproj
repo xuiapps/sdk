@@ -19,6 +19,40 @@
     <EmbeddedResource Include="Physics/Native/bounce_reference.txt" LogicalName="Box2D.BounceReference" />
     <EmbeddedResource Include="Physics/Native/tower_reference.txt" LogicalName="Box2D.TowerReference" />
     <EmbeddedResource Include="Physics/Native/box_reference.txt" LogicalName="Box2D.BoxReference" />
+    <EmbeddedResource Include="Physics/Native/tree_reference.txt" LogicalName="Box2D.TreeReference" />
+    <EmbeddedResource Include="Physics/Native/filter_reference.txt" LogicalName="Box2D.FilterReference" />
+    <EmbeddedResource Include="Physics/Native/sensor_reference.txt" LogicalName="Box2D.SensorReference" />
+    <EmbeddedResource Include="Physics/Native/chain_reference.txt" LogicalName="Box2D.ChainReference" />
+    <EmbeddedResource Include="Physics/Native/recycle_reference.txt" LogicalName="Box2D.RecycleReference" />
+    <EmbeddedResource Include="Physics/Native/spring_cap_reference.txt" LogicalName="Box2D.SpringCapReference" />
+    <EmbeddedResource Include="Physics/Native/radial_reference.txt" LogicalName="Box2D.RadialReference" />
+    <EmbeddedResource Include="Physics/Native/conveyor_reference.txt" LogicalName="Box2D.ConveyorReference" />
+    <EmbeddedResource Include="Physics/Native/drive_reference.txt" LogicalName="Box2D.DriveReference" />
+    <EmbeddedResource Include="Physics/Native/substep_reference.txt" LogicalName="Box2D.SubstepReference" />
+    <EmbeddedResource Include="Physics/Native/compound_reference.txt" LogicalName="Box2D.CompoundReference" />
+    <EmbeddedResource Include="Physics/Native/mover_reference.txt" LogicalName="Box2D.MoverReference" />
+    <EmbeddedResource Include="Physics/Native/chain_hull_reference.txt" LogicalName="Box2D.ChainHullReference" />
+    <EmbeddedResource Include="Physics/Native/mass_reference.txt" LogicalName="Box2D.MassReference" />
+    <EmbeddedResource Include="Physics/Native/weld_reference.txt" LogicalName="Box2D.WeldReference" />
+    <EmbeddedResource Include="Physics/Native/hit_reference.txt" LogicalName="Box2D.HitReference" />
+    <EmbeddedResource Include="Physics/Native/kinematic_reference.txt" LogicalName="Box2D.KinematicReference" />
+    <EmbeddedResource Include="Physics/Native/hull_reference.txt" LogicalName="Box2D.HullReference" />
+    <EmbeddedResource Include="Physics/Native/shape_ray_reference.txt" LogicalName="Box2D.ShapeRayReference" />
+    <EmbeddedResource Include="Physics/Native/force_reference.txt" LogicalName="Box2D.ForceReference" />
+    <EmbeddedResource Include="Physics/Native/winch_reference.txt" LogicalName="Box2D.WinchReference" />
+    <EmbeddedResource Include="Physics/Native/revolute_reference.txt" LogicalName="Box2D.RevoluteReference" />
+    <EmbeddedResource Include="Physics/Native/sensor_sweep_reference.txt" LogicalName="Box2D.SensorSweepReference" />
+    <EmbeddedResource Include="Physics/Native/removal_reference.txt" LogicalName="Box2D.RemovalReference" />
+    <EmbeddedResource Include="Physics/Native/ray_tree_reference.txt" LogicalName="Box2D.TreeRayReference" />
+    <EmbeddedResource Include="Physics/Native/convex_reference.txt" LogicalName="Box2D.ConvexReference" />
+    <EmbeddedResource Include="Physics/Native/continuous_reference.txt" LogicalName="Box2D.ContinuousReference" />
+    <EmbeddedResource Include="Physics/Native/prismatic_reference.txt" LogicalName="Box2D.PrismaticReference" />
+    <EmbeddedResource Include="Physics/Native/wheel_reference.txt" LogicalName="Box2D.WheelReference" />
+    <EmbeddedResource Include="Physics/Native/rotating_reference.txt" LogicalName="Box2D.RotatingReference" />
+    <EmbeddedResource Include="Physics/Native/moving_reference.txt" LogicalName="Box2D.MovingReference" />
+    <EmbeddedResource Include="Physics/Native/angular_pair_reference.txt" LogicalName="Box2D.AngularPairReference" />
+    <EmbeddedResource Include="Physics/Native/reentry_reference.txt" LogicalName="Box2D.ReentryReference" />
+    <EmbeddedResource Include="Physics/Native/sleep_reference.txt" LogicalName="Box2D.SleepReference" />
     <EmbeddedResource Include="Physics/Native/drop_reference.txt" LogicalName="Box2D.DropReference" />
     <EmbeddedResource Include="Physics/Native/circle_reference.txt" LogicalName="Box2D.CircleReference" />
     <ProjectReference Include="../../Physics/Box2DLite/Xui.Physics.Box2DLite.csproj" />

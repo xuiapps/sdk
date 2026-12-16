@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Xui.Core.Tests" />
     <Compile Include="../Shared/Body.cs" Link="Body.cs" />
     <EmbeddedResource Include="../../../NOTICES-Box2DLite.md" LogicalName="Box2D-Lite.NOTICE" />
     <EmbeddedResource Include="../Box2DLite/LICENSE" LogicalName="Box2D-Lite.LICENSE" />
