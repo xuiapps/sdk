@@ -32,12 +32,16 @@ public static partial class ConvexQuery
             if (distance.Distance <= target + .25f * slop)
             {
                 if (t > 0) return t;
-                if (skipStartingContact) return limit;
                 // At a previous stop, accept the contact only if the new velocities close the gap.
                 float closing = Vector2.Dot(delta, distance.Normal)
                     + angleB * Body.Cross(distance.PointB - shift, distance.Normal)
                     - angleA * Body.Cross(distance.PointA, distance.Normal);
-                return closing < 0 ? 0 : limit;
+                if (!skipStartingContact && closing < 0) return 0;
+                var initial = new Witness(0, distance.Distance, distance.PointA, distance.PointB - shift);
+                if (!FindDeparture(a, b, initial, offset, delta, angleA, angleB, limit,
+                    target + .75f * slop, .25f * slop, out t)) return t;
+                count = 0;
+                continue;
             }
 
             var n = distance.Normal;
@@ -69,6 +73,80 @@ public static partial class ConvexQuery
             t += advance;
         }
         return t; // Conservative stop if the iteration budget is exhausted.
+    }
+
+    private readonly record struct Witness(float Time, float Gap, Vector2 A, Vector2 B);
+
+    // Search left-to-right: even a complete turn can have identical endpoint poses.
+    private static bool FindDeparture(ConvexProxy a, ConvexProxy b, Witness left, Vector2 offset, Vector2 delta,
+        float angleA, float angleB, float limit, float clearance, float tolerance, out float fraction)
+    {
+        Span<Vector2> pa = stackalloc Vector2[a.Points.Length];
+        Span<Vector2> pb = stackalloc Vector2[b.Points.Length];
+        Span<Witness> pending = stackalloc Witness[32];
+        float speed = delta.Length() + RotationalSpeed(a.Points, angleA) + RotationalSpeed(b.Points, angleB);
+        pending[0] = Measure(a, b, pa, pb, offset, delta, angleA, angleB, limit);
+        int depth = 1, probes = 2;
+        while (depth > 0)
+        {
+            var right = pending[depth - 1];
+            float width = right.Time - left.Time;
+            if (right.Gap > clearance && width * speed <= right.Gap - (clearance - 2 * tolerance))
+            {
+                fraction = right.Time;
+                return true;
+            }
+            // Interpolate the two witnesses inside each convex core. Their separation
+            // bounds the true distance above. Linear centre travel contributes no chord error.
+            float bound = MathF.Max(left.Gap, right.Gap)
+                + ChordError(left.A, right.A, width * angleA)
+                + ChordError(left.B, right.B, width * angleB);
+            if (right.Gap <= clearance && bound <= clearance + tolerance)
+            {
+                depth--;
+                left = right;
+                continue;
+            }
+            float mid = left.Time + .5f * width;
+            if (probes++ >= 256 || depth == pending.Length || mid <= left.Time || mid >= right.Time)
+            {
+                fraction = left.Time; // Unresolved interval: clip conservatively.
+                return false;
+            }
+            pending[depth++] = Measure(a, b, pa, pb, offset, delta, angleA, angleB, mid);
+        }
+        fraction = limit;
+        return false;
+    }
+
+    private static float RotationalSpeed(ReadOnlySpan<Vector2> points, float angle)
+    {
+        float radiusSquared = 0;
+        if (angle != 0)
+            foreach (var point in points) radiusSquared = MathF.Max(radiusSquared, point.LengthSquared());
+        return MathF.Abs(angle) * MathF.Sqrt(radiusSquared);
+    }
+
+    private static float ChordError(Vector2 start, Vector2 end, float angle)
+    {
+        if (angle == 0) return 0;
+        // A twice differentiable curve deviates from its chord by at most max|f''| / 8
+        // on [0,1]. Here f(u) rotates a linearly interpolated local witness.
+        return (angle * angle * MathF.Max(start.Length(), end.Length())
+            + 2 * MathF.Abs(angle) * Vector2.Distance(start, end)) / 8;
+    }
+
+    private static Witness Measure(ConvexProxy a, ConvexProxy b, Span<Vector2> pa, Span<Vector2> pb,
+        Vector2 offset, Vector2 delta, float angleA, float angleB, float time)
+    {
+        Rotate(a.Points, pa, time * angleA);
+        Rotate(b.Points, pb, time * angleB);
+        var shift = offset + time * delta;
+        Span<Vertex> simplex = stackalloc Vertex[3];
+        int count = 0;
+        var d = CoreDistance(new(pa), new(pb), shift, simplex, ref count);
+        return new(time, d.Distance, Vector2.Transform(d.PointA, Matrix3x2.CreateRotation(-time * angleA)),
+            Vector2.Transform(d.PointB - shift, Matrix3x2.CreateRotation(-time * angleB)));
     }
 
     private static void Rotate(ReadOnlySpan<Vector2> source, Span<Vector2> result, float angle)

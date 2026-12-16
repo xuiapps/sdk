@@ -89,7 +89,8 @@ public sealed class RangeGame
             {
                 Vector2 center = new(4 + 8 * i, 5);
                 Targets[i] = World.AddBox(center, new(5, .15f), 1);
-                Stands.Add(World.AddCircle(center + new Vector2(1.65f, i == 1 ? -1.65f : 1.65f), .22f, 0));
+                var stop = i == 2 ? new Vector2(2.1f, .29f) : new Vector2(1.65f, i == 1 ? -1.65f : 1.65f);
+                Stands.Add(World.AddCircle(center + stop, .22f, 0));
             }
             return;
         }
@@ -278,7 +279,8 @@ public sealed class RangeGame
         if (Level != RangeLevel.SignalWorks || Finished) return;
         var arm = Targets[Score];
         arm.Angle = 0;
-        arm.AngularVelocity = (clockwise ? -1 : 1) * MathF.PI / (2 * Tick);
+        float quarterTurns = Score == 2 && !clockwise ? -3 : clockwise ? -1 : 1;
+        arm.AngularVelocity = quarterTurns * MathF.PI / (2 * Tick);
         World.Step(Tick);
         arm.AngularVelocity = 0;
         LastTurnFraction = arm.MotionFraction;

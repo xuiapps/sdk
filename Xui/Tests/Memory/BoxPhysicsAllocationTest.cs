@@ -5,6 +5,28 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void RepeatedDeparturesAndReturnsReuseSweepStorage()
+    {
+        var world = new World { Gravity = default };
+        world.AddCircle(new(1.7f, -.105f), .07f, 0);
+        var beam = world.AddBox(default, new(4, .08f), 1);
+        int hits = 0;
+        long before = 0;
+        for (int i = 0; i < 1100; i++)
+        {
+            if (i == 100) before = GC.GetAllocatedBytesForCurrentThread();
+            beam.Position = default;
+            beam.Angle = 0;
+            beam.Velocity = default;
+            beam.AngularVelocity = MathF.Tau * 60;
+            world.Step(1f / 60);
+            if (beam.MotionFraction is > .4f and < .5f) hits++;
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1100, hits);
+    }
+
+    [Fact]
     public void TwoTurningBodiesReuseSweepStorage()
     {
         var world = new World { Gravity = default };

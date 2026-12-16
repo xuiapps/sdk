@@ -15,18 +15,18 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after angular sweeps between moving bodies
+## Full-port estimate after same-tick re-entry
 
-**About 55% (54.5 of 100 estimated engineering points).** Relative to the 53-point checkpoint, the two-body separating-plane bound, angular candidate discovery, and piecewise integration after an earlier stop earn half a point each in geometry, broad phase, and sweeps.
+**About 56% (55.5 of 100 estimated engineering points).** Relative to the 54.5-point checkpoint, the clearance bound and first-return integration earn half a point each in geometry and sweeps.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 10 |
+| Geometry, queries and manifolds | 17 | 10.5 |
 | World API and storage | 11 | 3 |
 | Broad phase, contacts and events | 12 | 11 |
 | Solver, islands and sleep | 19 | 7.5 |
 | Joints | 9 | 6 |
-| Sweeps and continuous collision | 9 | 8.5 |
+| Sweeps and continuous collision | 9 | 9 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
@@ -90,23 +90,24 @@ Regenerate `wheel_reference.txt` from `wheel_reference.c` using the pinned fixtu
 
 Regenerate `rotating_reference.txt` from `rotating_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` interpolates endpoint rotations and can miss intermediate non-tunneling collisions, so the reference samples 64 contiguous native sweeps over the intended constant-angular-speed motion. Compare the first hit fraction to within 0.003 at 30 and 240 Hz. The 16 paths exercise boxes and capsules turning in either direction, a translating pivot, a near miss and a full revolution.
 
-Xui bounds the broad-phase query by the swept centre plus maximum extent. Its managed narrow phase reuses the native-derived GJK simplex, then advances each vertex conservatively against the current separating plane using its projected speed and a bound on projected acceleration due to rotation. It stops conservatively at the 64-iteration limit. Pairs already within impact tolerance at the start are left to the discrete contact solver; separation and re-entry against that same obstacle in one tick remains open.
+Xui bounds the broad-phase query by the swept centre plus maximum extent. Its managed narrow phase reuses the native-derived GJK simplex, then advances each vertex conservatively against the current separating plane using its projected speed and a bound on projected acceleration due to rotation. It stops conservatively at the 64-iteration limit. Starting contact and subsequent same-tick impact are distinguished as described below.
 
 Regenerate `moving_reference.txt` from `moving_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` supplies 45 reference fractions for circles, capsules and boxes on five trajectories. Run at 30 and 240 Hz in both registration orders and compare both poses (8 mm) and shared fractions (0.001). Additional tests cover sensors and filters, waking a target, subsequent impulse transfer and a target stopped earlier by static scenery.
 
-Set `Body.IsBullet` on one dynamic solid to enable moving-pair sweeps. The broad phase queries the bullet trajectory expanded by possible target travel, then checks the two individual swept bounds. The managed solver clips both bodies to their first shared impact and recomputes later candidates. Native comparison covers first-impact timing; this managed scheduling and the following discrete contact step are separate from native bullet scheduling. Starting overlaps and sensors use the existing discrete path for dynamic pairs. Static sweeps remain independent.
+Set `Body.IsBullet` on one dynamic solid to enable moving-pair sweeps. The broad phase queries the bullet trajectory expanded by possible target travel, then checks the two individual swept bounds. The managed solver clips both bodies to their first shared impact and recomputes later candidates. Native comparison covers first-impact timing; this managed scheduling and the following discrete contact step are separate from native bullet scheduling. Sensors use the existing discrete path for dynamic pairs. Static sweeps remain independent.
 
 Regenerate `angular_pair_reference.txt` from `angular_pair_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` runs on 128 contiguous angular intervals. The 30 paths exercise quarter turns, full turns, both directions, a courier with independent spin and misses on both sides. Test 30 and 240 Hz, both registration orders and both bullet roles. Compare hit classification and first-impact fraction (tolerance 0.003). Also check a capsule swinging beyond both endpoint bounds and a target arrested by a static wall before the second body arrives.
 
-For two rotating shapes the managed sweep bounds the closing speed and acceleration of each vertex pair along the current separating normal. Candidate bounds include rotational travel for both bodies. The 64-iteration limit conservatively clips unfinished sweeps. Angular motion is measured about each body's centre of mass. Contacts already present at the start of the step still go through the discrete solver.
+For two rotating shapes the managed sweep bounds the closing speed and acceleration of each vertex pair along the current separating normal. Candidate bounds include rotational travel for both bodies. The 64-iteration limit conservatively clips unfinished sweeps. Angular motion is measured about each body's centre of mass. The discrete solver handles the starting contact. The angular sweep then checks for departure and a later impact with the same shape.
+
+The clearance search bounds core distance using interpolated local witnesses inside both convex shapes. It processes time intervals in order, ignores excursions within a 1.25 mm uncertainty band around the clearance threshold, and clips at the last proven time if it exhausts 256 probes. The reference `reentry_reference.c` uses pinned native GJK distance at 16,385 poses per path. Compare first returns to within 0.003 of a tick for 16 box/capsule paths, including clean departures and two complete turns. Run at 30 and 240 Hz with fixed and co-translating stops. In Signal Works station three, a long clockwise turn hits the starting pin with the opposite tip. The quarter turn finishes clear.
 
 ### Next checkpoints
 
-1. **Separation and re-entry.** Start against a stop, swing away and hit that stop again within one tick. Test both a clean departure and the second impact.
-2. **Continuous sensors.** Verify entry and exit during one fast transit, including ordering and filters.
-3. **One-sided chains.** Roll across internal vertices on joined terrain and compare support normals with native.
-4. **Revolute motors and angular limits.** Drive a loaded drawbridge into both stops and compare holding torque.
-5. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
+1. **Continuous sensors.** Verify entry and exit during one fast transit, including ordering and filters.
+2. **One-sided chains.** Roll across internal vertices on joined terrain and compare support normals with native.
+3. **Revolute motors and angular limits.** Drive a loaded drawbridge into both stops and compare holding torque.
+4. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
 
 ## Larger work packages
 
@@ -115,7 +116,7 @@ For two rotating shapes the managed sweep bounds the closing speed and accelerat
 - [ ] **Pair management.** Port dynamic_tree.c, broad_phase.c and persistent contacts, filters, sensors and events. Check query results and begin/end transitions as bodies move and shapes disappear.
 - [ ] **World solver.** Complete constraint graph, islands, solver sets, sleep/wake, force and impulse APIs, and solver stage ordering. Compare stacks and island split/merge scenes with native runs.
 - [ ] **Joint families.** Complete revolute and distance joints including limits and motors, then prismatic, wheel, weld, motor, mover and pogo joints. Use upstream joint scenes to measure constraint errors over time.
-- [ ] **Fast motion.** Extend the verified static translational sweeps with same-step re-entry. Compare rotating thin shapes and bullet pairs at multiple timesteps.
+- [ ] **Fast motion.** Broaden coverage for compound motion and continuous sensor crossings. Compare rotating thin shapes and bullet pairs at multiple timesteps.
 - [ ] **Throughput and platform verification.** Benchmark scalar first, then port four/eight-lane contact kernels and task scheduling. Measure simulation time and allocation separately on desktop x64/arm64, mobile AOT and WASM. Compare one-worker and many-worker outcomes.
 - [ ] **Remaining public surface.** Inventory the pinned headers against implemented APIs. Track mover helpers, debug drawing, recording, replay and snapshots individually. Validate save/restore and replay with native fixtures where formats are shared.
 

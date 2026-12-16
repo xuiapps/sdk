@@ -41,6 +41,47 @@ public class RotatingSweepTests
         Assert.Equal(16, rows);
     }
 
+    [Fact]
+    public void RotatingAboutAnEmbeddedPegRemainsOneContinuousContact()
+    {
+        ReadOnlySpan<Vector2> peg = [Vector2.Zero];
+        ReadOnlySpan<Vector2> arm = [new(-2, 0), new(2, 0)];
+        float time = ConvexQuery.RotatingFraction(new(peg, .07f), new(arm, .06f),
+            default, 4 * MathF.Tau, 1);
+        Assert.Equal(1, time);
+    }
+
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(240, false)]
+    [InlineData(30, true)]
+    [InlineData(240, true)]
+    public void FirstReturnToStartingStopMatchesNativeDistance(int hz, bool movingStop)
+    {
+        using var reader = new StreamReader(GetType().Assembly.GetManifestResourceStream("Box2D.ReentryReference")!);
+        int rows = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            var fields = line.Split(' ');
+            bool capsule = fields[0] == "1";
+            int direction = int.Parse(fields[1]), quarters = int.Parse(fields[2]);
+            float expected = float.Parse(fields[3], CultureInfo.InvariantCulture);
+            var world = new World { Gravity = default };
+            var peg = world.AddCircle(new(1.7f, -direction * (capsule ? .125f : .105f)), .07f, movingStop ? 1 : 0);
+            var beam = capsule ? world.AddCapsule(new(-2, 0), new(2, 0), .06f, 1)
+                : world.AddBox(default, new(4, .08f), 1);
+            beam.IsBullet = movingStop;
+            if (movingStop) beam.Velocity = peg.Velocity = new(.25f * hz, 0);
+            beam.AngularVelocity = direction * quarters * MathF.PI / 2 * hz;
+            world.Step(1f / hz);
+            Assert.Equal(expected == 1, beam.MotionFraction == 1);
+            Assert.True(Math.Abs(expected - beam.MotionFraction) < .003f, $"{line}: managed {beam.MotionFraction}");
+            if (movingStop) Assert.Equal(beam.MotionFraction, peg.MotionFraction);
+            rows++;
+        }
+        Assert.Equal(16, rows);
+    }
+
     [Theory]
     [InlineData(60)]
     [InlineData(240)]

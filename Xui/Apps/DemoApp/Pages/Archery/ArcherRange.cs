@@ -409,6 +409,8 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         Text(c, "SIGNAL WORKS", 16, 25, 16, 0x24433EFF);
         Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
         string hint = game.Cleared ? "Line clear! Tap for the next range."
+            : game.Score == 2 ? (game.LastTurnFraction < 1 ? "Left the stop, then hit it again. Try the shorter turn."
+                : "The last arm starts against its stop. Choose its travel.")
             : game.LastTurnFraction < 1 ? "The red stop caught the arm. Turn the other way."
             : "Set each signal upright without striking its red stop.";
         Text(c, hint, 16, 48, 14, 0x515C4AFF);
@@ -438,9 +440,9 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         if (!game.Cleared)
         {
             Rect(c, 12, 256, 145, 36, 0x41665EFF);
-            Text(c, "Counterclockwise", 25, 279, 14, 0xF5E9CEFF);
+            Text(c, game.Score == 2 ? "Long turn" : "Counterclockwise", 25, 279, 14, 0xF5E9CEFF);
             Rect(c, 162, 256, 145, 36, 0x41665EFF);
-            Text(c, "Clockwise", 196, 279, 14, 0xF5E9CEFF);
+            Text(c, game.Score == 2 ? "Quarter turn" : "Clockwise", 196, 279, 14, 0xF5E9CEFF);
         }
         Rect(c, 334, 257, 134, 34, 0x41665EFF);
         Text(c, "Parcel Relay  →", 345, 279, 14, 0xF5E9CEFF);
