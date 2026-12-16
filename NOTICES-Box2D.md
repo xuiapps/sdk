@@ -8,7 +8,7 @@ Xui.Physics.Box2D contains managed C# translations and adaptations of Box2D v3.2
 | World.cs | [src/contact_solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/contact_solver.c), [src/solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.c) |
 | Softness.cs | [src/solver.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.h) |
 | Circle.cs and RoundBody.cs | [src/geometry.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/geometry.c), [include/box2d/math_functions.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/math_functions.h) |
-| Contacts.cs and PolygonContacts.cs | [src/manifold.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/manifold.c), [include/box2d/collision.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/collision.h) |
+| Contacts.cs and PolygonContacts.cs | [src/contact.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/contact.c), [src/manifold.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/manifold.c), [include/box2d/collision.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/include/box2d/collision.h) |
 | Pivot.cs | [src/revolute_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/revolute_joint.c) |
 | Spring.cs | [src/distance_joint.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/distance_joint.c) |
 

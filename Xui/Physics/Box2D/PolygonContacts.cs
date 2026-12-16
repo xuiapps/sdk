@@ -1,5 +1,6 @@
 // Polygon face selection and clipping adapted from Box2D v3.2.0 src/manifold.c.
 // SPDX-FileCopyrightText: 2023 Erin Catto
+// SPDX-FileCopyrightText: 2026 Erin Catto (contact.c)
 // SPDX-License-Identifier: MIT
 using System.Numerics;
 using static System.Numerics.Vector2;
@@ -32,6 +33,8 @@ internal static class PolygonContacts
             CircleContact(other, ball, world);
             return;
         }
+        // Native registers polygon/capsule with the polygon as shape A.
+        if (a.CornerCount == 2 && b.CornerCount > 2) (a, b) = (b, a);
         float radius = a.Radius + b.Radius;
         float sa = BestFace(a, b, out int faceA);
         if (sa > radius + World.SpeculativeDistance) return;

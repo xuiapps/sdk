@@ -7,16 +7,20 @@ namespace Xui.Core.Tests.Physics;
 
 public class TowerTests
 {
-    [Fact]
-    public void LowStrikeTransfersMotionUpTheTower()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LowStrikeTransfersMotionUpTheTower(bool plinthFirst)
     {
         const float tick = 1f / 240;
         var world = new World();
         world.AddBox(new(12, -.5f), new(30, 1), 0);
-        world.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0);
+        void AddPlinth() => world.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0);
+        if (plinthFirst) AddPlinth();
         Body[] blocks = new Body[3];
         for (int i = 0; i < blocks.Length; i++)
             blocks[i] = world.AddBox(new(12, 1.1f + 1.2f * i), new(1.2f), .55f);
+        if (!plinthFirst) AddPlinth();
         for (int i = 0; i < 120; i++) world.Step(tick);
         var stone = world.AddCircle(new(2, 2.4f), .32f, 1.6f);
         stone.Restitution = .45f;
@@ -24,7 +28,7 @@ public class TowerTests
 
         using var stream = typeof(TowerTests).Assembly.GetManifestResourceStream("Box2D.TowerReference")!;
         using var reader = new StreamReader(stream);
-        using var trace = File.CreateText(Path.Combine(AppContext.BaseDirectory, "TowerComparison.txt"));
+        using var trace = File.CreateText(Path.Combine(AppContext.BaseDirectory, plinthFirst ? "TowerComparison.txt" : "TowerComparison.PlinthLast.txt"));
         Span<ContactImpulse> impulses = stackalloc ContactImpulse[2];
         int step = 0;
         while (reader.ReadLine() is { } line)
@@ -40,18 +44,12 @@ public class TowerTests
                 var expected = new Vector2(Read(1), Read(2));
                 float expectedAngle = Read(3);
                 float Read(int field) => float.Parse(fields[3 * i + field], CultureInfo.InvariantCulture);
-                if (step <= 136)
+                if (step <= 240)
                 {
                     Assert.InRange(Vector2.Distance(block.Position, expected), 0, .001f);
                     Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .001f);
                 }
-                else if (step <= 138)
-                {
-                    Assert.InRange(Vector2.Distance(block.Position, expected), 0, .01f);
-                    Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .015f);
-                }
                 if (step == 137 && i == 0) Assert.True(block.Position.X > 12.02f);
-                if (step == 240 && i == 0) Assert.InRange(Vector2.Distance(block.Position, expected), 0, .05f);
                 if (step == 144) Assert.True(block.Angle > .005f && expectedAngle > .005f);
                 Assert.True(float.IsFinite(block.Position.X + block.Position.Y + block.Angle));
             }
@@ -71,7 +69,7 @@ public class TowerTests
                     Assert.Equal(int.Parse(fields[13 + 2 * j], CultureInfo.InvariantCulture), impulses[j].FeatureId);
                     float nativeSupport = float.Parse(fields[14 + 2 * j], CultureInfo.InvariantCulture);
                     float difference = impulses[j].NormalImpulse - nativeSupport;
-                    if (step == 137) Assert.InRange(MathF.Abs(difference), 0, .005f);
+                    Assert.InRange(MathF.Abs(difference), 0, .001f);
                     trace.Write(FormattableString.Invariant($" {impulses[j].FeatureId} {impulses[j].NormalImpulse:G9} {difference:G9}"));
                 }
             }
