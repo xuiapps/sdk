@@ -19,7 +19,7 @@ The game uses the scalar contact and joint equations adapted from native Box2D v
 
 Set the category, mask and signed group through `Body.Filter`. After each step, read `World.BeginContacts` and `World.EndContacts` for newly created and ended manifold pairs, including speculative contacts. Consume these spans before the next step.
 
-In Switchyard, shoot through the numbered signals in order to remove their gates. Create a sensor with the shape factory’s `isSensor: true` overload and set `EnableSensorEvents` on both participants. After stepping, read `SensorBeginEvents`, `SensorEndEvents` and `SensorOverlaps` before advancing again. Each record identifies its sensor and visitor. Sensors sample the final pose and apply no collision impulse. A visitor can cross entirely between samples.
+In Switchyard, shoot through the numbered signals in order to raise their gates. Each signal starts a force-limited prismatic motor. The last gate traps a crate against an overhead beam, leaving just enough clearance. Create a sensor with the shape factory’s `isSensor: true` overload and set `EnableSensorEvents` on both participants. After stepping, read `SensorBeginEvents`, `SensorEndEvents` and `SensorOverlaps` before advancing again. Each record identifies its sensor and visitor. Sensors sample the final pose and apply no collision impulse. A visitor can cross entirely between samples.
 
 Call `World.RemoveBody(body)` to retire a body, its tree proxy, and its attached pivots and springs. It returns false for a foreign or already removed body. Live contact queries update immediately. Read destruction end events after the next step. Their body references still identify the removed participants.
 

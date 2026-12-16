@@ -23,6 +23,8 @@ public sealed partial class World
     private List<Contact> contacts = [];
     private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
+    private readonly List<PrismaticJoint> sliders = [];
+    private readonly HashSet<BodyPair> railPairs = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
     private HashSet<BodyPair> lastManifolds = [], stepManifolds = [];
     private readonly List<BodyPair> began = [], ended = [];
@@ -130,6 +132,7 @@ public sealed partial class World
             }
             foreach (var joint in springs) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
             foreach (var joint in pivots) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
+            foreach (var joint in sliders) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
         }
         bodies.RemoveAt(index);
         topologyChanged = true;
@@ -139,6 +142,14 @@ public sealed partial class World
             if (springs[i].Connects(body)) springs.RemoveAt(i);
         for (int i = pivots.Count - 1; i >= 0; i--)
             if (pivots[i].Connects(body)) pivots.RemoveAt(i);
+        for (int i = sliders.Count - 1; i >= 0; i--)
+        {
+            var rail = sliders[i];
+            if (!rail.Connects(body)) continue;
+            railPairs.Remove(new(rail.A, rail.B));
+            railPairs.Remove(new(rail.B, rail.A));
+            sliders.RemoveAt(i);
+        }
 
         // These are last step's solved constraints. Keep survivor impulses and colors warm.
         var span = CollectionsMarshal.AsSpan(contacts);
@@ -155,6 +166,26 @@ public sealed partial class World
         current.Clear();
         newColors.Clear();
         return true;
+    }
+
+    /// <summary>Creates a motorized slider at a world-space anchor along a world-space axis.</summary>
+    public PrismaticJoint AddPrismatic(Body a, Body b, Vector2 anchor, Vector2 axis,
+        float lowerLimit, float upperLimit, float maxMotorForce)
+    {
+        if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
+            throw new ArgumentException("A rail requires two world bodies including a dynamic body.");
+        if (!float.IsFinite(axis.LengthSquared()) || axis.LengthSquared() <= 0)
+            throw new ArgumentOutOfRangeException(nameof(axis));
+        if (!float.IsFinite(anchor.X) || !float.IsFinite(anchor.Y)) throw new ArgumentOutOfRangeException(nameof(anchor));
+        if (!float.IsFinite(lowerLimit) || !float.IsFinite(upperLimit) || lowerLimit > upperLimit)
+            throw new ArgumentException("Rail limits must be finite and ordered.");
+        if (!float.IsFinite(maxMotorForce) || maxMotorForce < 0) throw new ArgumentOutOfRangeException(nameof(maxMotorForce));
+        var slider = new PrismaticJoint(a, b, anchor, Normalize(axis), lowerLimit, upperLimit, maxMotorForce);
+        sliders.Add(slider);
+        railPairs.Add(new(a, b));
+        railPairs.Add(new(b, a));
+        a.Wake(); b.Wake();
+        return slider;
     }
 
     /// <summary>Hinges two bodies together at a shared world-space point.</summary>
@@ -205,7 +236,7 @@ public sealed partial class World
         foreach (var (a, b) in broadPhase.FindPairs())
         {
             var pair = new BodyPair(bodies[a], bodies[b]);
-            if (pair.A.IsSensor || pair.B.IsSensor || !pair.A.Filter.Allows(pair.B.Filter)) continue;
+            if (pair.A.IsSensor || pair.B.IsSensor || !pair.A.Filter.Allows(pair.B.Filter) || railPairs.Contains(pair)) continue;
             int before = contacts.Count;
             PolygonContacts.Generate(pair.A, pair.B, this);
             if (contacts.Count == before) continue;
@@ -226,10 +257,12 @@ public sealed partial class World
         var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds);
+        foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds);
         for (int i = 0; i < iterations; i++)
         {
             foreach (ref var c in active) c.SolveNormal(inverseStep, relax: false);
             foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
+            foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
             foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         }
         foreach (var b in bodies)
@@ -254,6 +287,7 @@ public sealed partial class World
             first = end;
         }
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
+        foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
         foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;

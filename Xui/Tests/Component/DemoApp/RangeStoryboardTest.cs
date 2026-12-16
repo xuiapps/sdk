@@ -84,14 +84,14 @@ public class RangeStoryboardTest
             ("Score off the rail", "One banked shot. One target down.")
         ] : [
             ("Line up the signals", "Three solid gates block the route."),
-            ("Cross signal one", "The first gate is gone. The arrow flies on."),
-            ("Clear the yard", "Three gates gone. Five arrows to spare.")
+            ("Cross signal one", "Signal one starts the lift. The arrow flies on."),
+            ("Clear the yard", "A crate jams lift three. The arrow slips under.")
         ];
         for (int i = 0; i < panels.Length; i++)
         {
             if (i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
             if (needle && i == 2) game.Shoot(new(16, .4f));
-            int steps = i switch { 1 => bank ? 165 : 100, 2 => quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
+            int steps = i switch { 1 => bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
             if (quarry)
             {

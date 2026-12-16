@@ -122,6 +122,13 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Hills(c, 192, 22, 0x89B4A3FF);
             Rect(c, 0, 242, 480, 58, 0x284943FF);
 
+            if (game.Level == RangeLevel.Switchyard)
+                for (int i = 0; i < game.GateMotors.Count; i++)
+                {
+                    float x = X(game.Stands[i].Position.X) + 5;
+                    Stroke(c, x, Y(10.2f), x, Y(0), 2, 0x73968AFF);
+                    Stroke(c, x - 8, Y(10.2f), x + 3, Y(10.2f), 3, 0x284943FF);
+                }
             foreach (var stand in game.Stands)
             {
                 if (stand.Radius > 0)

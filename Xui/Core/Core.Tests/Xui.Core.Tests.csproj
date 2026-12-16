@@ -26,6 +26,7 @@
     <EmbeddedResource Include="Physics/Native/ray_tree_reference.txt" LogicalName="Box2D.TreeRayReference" />
     <EmbeddedResource Include="Physics/Native/convex_reference.txt" LogicalName="Box2D.ConvexReference" />
     <EmbeddedResource Include="Physics/Native/continuous_reference.txt" LogicalName="Box2D.ContinuousReference" />
+    <EmbeddedResource Include="Physics/Native/prismatic_reference.txt" LogicalName="Box2D.PrismaticReference" />
     <EmbeddedResource Include="Physics/Native/sleep_reference.txt" LogicalName="Box2D.SleepReference" />
     <EmbeddedResource Include="Physics/Native/drop_reference.txt" LogicalName="Box2D.DropReference" />
     <EmbeddedResource Include="Physics/Native/circle_reference.txt" LogicalName="Box2D.CircleReference" />

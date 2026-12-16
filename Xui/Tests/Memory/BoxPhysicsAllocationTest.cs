@@ -5,6 +5,24 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void ReversingRailMotorReusesSolverStorage()
+    {
+        var world = new World { Gravity = default };
+        var support = world.AddBox(default, new(1), 0);
+        var gate = world.AddBox(default, new(1), 1);
+        var motor = world.AddPrismatic(support, gate, default, new(0, 1), 0, 2, 20);
+        void Step(int tick)
+        {
+            motor.MotorSpeed = tick % 240 < 120 ? 3 : -3;
+            world.Step(1f / 60);
+        }
+        for (int i = 0; i < 480; i++) Step(i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1200; i++) Step(i);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void SettledIslandsSkipTheSolverWithoutAllocating()
     {
         var world = new World();

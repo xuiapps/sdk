@@ -15,9 +15,9 @@ The new assembly uses single-precision metres and value types. All seven Archer 
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after connected sleeping islands
+## Full-port estimate after motorized sliders
 
-**About 42% (42 of 100 estimated engineering points).** Relative to the 38-point static sweep checkpoint, dynamic contact/joint connectivity, island-wide quiet time and local wake propagation earn 3.5 solver points. Native sleep timing, allocation checks and the Quarry comparison earn half a verification point. Native persistent solver sets and incremental island splitting remain open.
+**About 46% (45.5 of 100 estimated engineering points).** The slider motor, limits, coupled rail constraint and world integration add 3 joint points to the 42-point checkpoint. The native motor trace and obstruction and allocation checks add half a verification point. The axial spring and runtime limit editing remain open.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
@@ -25,11 +25,11 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | World API and storage | 11 | 3 |
 | Broad phase, contacts and events | 12 | 10 |
 | Solver, islands and sleep | 19 | 7 |
-| Joints | 9 | 1 |
+| Joints | 9 | 4 |
 | Sweeps and continuous collision | 9 | 4 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 6.5 |
+| Native comparison, performance and platform verification | 8 | 7 |
 
 ### Special ranges and their acceptance checks
 
@@ -38,7 +38,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. The HUD counts sleeping slate in each pocket. A high shot wakes the near nine while the far nine remain asleep. |
 | Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. High-speed stones cross the gate’s thickness within one tick. Moving targets remain future work. |
-| Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal removes the gate ahead. | The gates are destroyed static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
+| Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal raises the gate ahead. | Two sliders reach their upper stops. A crate jams the third against the overhead beam. |
 | Bank Shot (playable) | Rebound off the overhead rail to strike each target. Direct shots earn no points. | Two tree queries predict a face hit and its reflection. Zero-gravity stones bounce in the rigid-body world. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
 | Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
@@ -79,9 +79,11 @@ Regenerate `continuous_reference.txt` from `continuous_reference.c` using the pi
 
 Regenerate `sleep_reference.txt` from `sleep_reference.c` using the pinned fixture command. Compare each body's awake flag over 70 steps with two touching pairs sharing a static floor. Both pairs sleep on tick 30 at 60 Hz. A velocity edit wakes only the first pair on tick 61. The component storyboard tests local wake-up in Quarry. The memory suite writes `IslandStepTime.txt` for two 2,000-step runs with the same settled geometry and sleep disabled/enabled. One Linux Debug run measured 407.872 ms for 18 awake blocks and 0.861 ms for zero awake blocks, with zero allocated bytes in the sleeping loop. Timings are machine dependent.
 
-Managed islands are rebuilt from current manifolds, pivots and springs at each active step. Static anchors do not connect dynamic islands. Fully sleeping sensor-free worlds check for edits and skip collision and solver work. Mixed worlds continue to collect contacts and sensor events while solving only awake constraints. Sleep is opt-in in the managed API. Native solver-set storage, incremental island maintenance and worker scheduling remain open.
+Managed islands are rebuilt from current manifolds, pivots, sliders and springs at each active step. Static anchors do not connect dynamic islands. Fully sleeping sensor-free worlds check for edits and skip collision and solver work. Mixed worlds continue to collect contacts and sensor events while solving only awake constraints. Sleep is opt-in in the managed API. Native solver-set storage, incremental island maintenance and worker scheduling remain open.
 
-Next checkpoint target (roughly 46%) is the prismatic joint. Replace Switchyard's disappearing gates with motorized sliding gates, compare travel, limits and motor force against native, and test a physical obstruction.
+Regenerate `prismatic_reference.txt` from `prismatic_reference.c` with the pinned fixture command. Compare 160 ticks of slider translation, speed and force at 60 Hz with a 12 N motor that reverses between two stops. Tolerances are 0.1 mm, 0.001 m/s and 0.002 N. An offset diagonal rail also exercises angular locking and wake-up. Switchyard uses eight scalar iterations per tick for the crate pinched between the gate and beam.
+
+Next checkpoint target is wheel suspension. Compare compression, rebound and angular motor response with native and give the range a cart that rolls over uneven track.
 
 ## Larger work packages
 

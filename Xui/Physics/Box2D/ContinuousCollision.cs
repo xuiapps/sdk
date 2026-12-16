@@ -46,7 +46,7 @@ public sealed partial class World
         foreach (int index in broadPhase.QueryBodies(swept))
         {
             var other = bodies[index];
-            if (other.InvMass != 0 || other.IsSensor || !body.Filter.Allows(other.Filter)) continue;
+            if (other.InvMass != 0 || other.IsSensor || !body.Filter.Allows(other.Filter) || railPairs.Contains(new(body, other))) continue;
             var points = scenery[..other.CornerCount];
             for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - body.Position;
             var obstacle = new ConvexProxy(points, other.Radius);

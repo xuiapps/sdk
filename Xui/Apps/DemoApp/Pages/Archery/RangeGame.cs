@@ -26,6 +26,8 @@ public sealed class RangeGame
         }
     }
     public bool QuarryDisturbed { get; private set; }
+    internal readonly List<PrismaticJoint> GateMotors = [];
+    public float GateTravel(int gate) => GateMotors[gate].Translation;
     internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
     private const float BankRadius = .16f;
     private readonly bool[] banked = new bool[6];
@@ -102,8 +104,12 @@ public sealed class RangeGame
                 float x = 7 + 5 * i;
                 Targets[i] = World.AddCircle(new(x, i == 2 ? 2.6f : 3.5f), .68f, 0, isSensor: true);
                 Targets[i].EnableSensorEvents = true;
-                Stands.Add(World.AddBox(new(x + 2, 2.5f), new(.32f, 5), 0));
+                var gate = World.AddBox(new(x + 2, 2.5f), new(.32f, 5), 1);
+                Stands.Add(gate);
+                GateMotors.Add(World.AddPrismatic(floor, gate, gate.Position, Vector2.UnitY, 0, 5.2f, 1800));
             }
+            Crates.Add(World.AddBox(new(19, 5.4f), new(.9f, .8f), .5f));
+            Stands.Add(World.AddBox(new(19, 10.1f), new(1.6f, .4f), 0));
             return;
         }
         if (UsesStones)
@@ -243,7 +249,7 @@ public sealed class RangeGame
     {
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if (Level == RangeLevel.Quarry && Finished) return;
-        World.Step(Tick);
+        World.Step(Tick, Level == RangeLevel.Switchyard ? 8 : 1);
         elapsed += Tick;
         for (int i = 0; i < Shots; i++)
             if (Arrows[i] is { } spent && (spent.Position.X > 26 || spent.Position.X < -2 || spent.Position.Y < -2))
@@ -259,8 +265,7 @@ public sealed class RangeGame
                 if (i != Score) continue;
                 Hits[i] = true;
                 Score++;
-                World.RemoveBody(Stands[0]);
-                Stands.RemoveAt(0);
+                GateMotors[i].MotorSpeed = 48;
             }
             return;
         }

@@ -112,6 +112,9 @@ public class ArcherRangeTest
         CaptureImpact(game, "5 arrows", "1 / 3");
         for (int i = 100; i < 400; i++) game.Step();
         Assert.True(game.Cleared);
+        Assert.InRange(game.GateTravel(0), 5.19f, 5.22f);
+        Assert.InRange(game.GateTravel(1), 5.19f, 5.22f);
+        Assert.InRange(game.GateTravel(2), 4f, 4.4f);
         CaptureImpact(game, "5 arrows", "3 / 3", "Cleared");
     }
 
@@ -172,7 +175,7 @@ public class ArcherRangeTest
         {
             var gates = svg.Descendants().Where(e => e.Name.LocalName == "rect" &&
                 string.Equals((string?)e.Attribute("fill"), "#855840", StringComparison.OrdinalIgnoreCase));
-            Assert.Equal(3 - game.Score, gates.Count());
+            Assert.Equal(4, gates.Count());
         }
         svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{game.Level}.{state}.svg"));
     }
