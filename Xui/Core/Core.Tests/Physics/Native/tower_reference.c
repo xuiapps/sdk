@@ -49,6 +49,17 @@ int main(void)
                 b2Pos pos = b2Body_GetPosition(blocks[i]);
                 printf(" %.9g %.9g %.9g", pos.x, pos.y, b2Rot_GetAngle(b2Body_GetRotation(blocks[i])));
             }
+            if (step >= 137 && step <= 139)
+            {
+                b2ContactData data[4];
+                int count = b2Body_GetContactData(stone, data, 4);
+                for (int j = 0; j < count; j++)
+                {
+                    b2Manifold manifold = data[j].manifold;
+                    for (int k = 0; k < manifold.pointCount; k++)
+                        printf(" %u %.9g", (unsigned)manifold.points[k].id, manifold.points[k].normalImpulse);
+                }
+            }
             puts("");
         }
         b2World_Step(world, 1.f / 240, 1);

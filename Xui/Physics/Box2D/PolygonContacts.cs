@@ -103,7 +103,7 @@ internal static class PolygonContacts
             if (separation > ball.Radius + World.SpeculativeDistance) return;
             Vector2 start = other.Corner(feature), end = other.Corner((feature + 1) % other.CornerCount);
             Vector2 edge = end - start;
-            if (separation > 0 && (Dot(ball.Position - start, edge) < 0 || Dot(ball.Position - end, edge) > 0))
+            if (separation > 1.1920929e-7f && (Dot(ball.Position - start, edge) < 0 || Dot(ball.Position - end, edge) > 0))
             {
                 Vector2 corner = Dot(ball.Position - start, edge) < 0 ? start : end;
                 manifold = Contacts.Collide(new Circle(corner, 0), circle, Transform.Identity);
@@ -112,12 +112,12 @@ internal static class PolygonContacts
             {
                 Vector2 normal = other.Normal(feature);
                 Vector2 point = ball.Position - .5f * (ball.Radius + separation) * normal;
-                world.AddContact(other, ball, normal, point, separation - ball.Radius, feature);
+                world.AddContact(other, ball, normal, point, separation - ball.Radius, 0);
                 return;
             }
         }
         if (manifold.Count > 0)
-            world.AddContact(other, ball, manifold.Normal, manifold.First.Point, manifold.First.Separation, feature);
+            world.AddContact(other, ball, manifold.Normal, manifold.First.Point, manifold.First.Separation, manifold.First.Id);
     }
 
     // When the projected face intervals miss, only the rounded ends can touch.

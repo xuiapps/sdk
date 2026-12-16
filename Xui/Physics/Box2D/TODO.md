@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. Both Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All three Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -15,16 +15,16 @@ The new assembly uses single-precision metres and value types. Both Archer Range
 
 The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Native graph scheduling, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after Siege Tower
+## Full-port estimate after the restitution pass
 
-**About 12% of the engineering work to port and verify the pinned modern Box2D release.** This is the first estimate. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+**About 12.5% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The additional half point covers the scalar restitution pass and impulse verification. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 5 |
 | World API and storage | 11 | 1 |
 | Broad phase, contacts and events | 12 | 0 |
-| Solver, islands and sleep | 19 | 3 |
+| Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
 | Scheduling and SIMD | 9 | 0 |
@@ -46,7 +46,9 @@ The playable subset rebuilds constraints each game tick, uses Xui’s incrementa
 
 Build `tower_reference.c` with the compiler flags below and write its stdout to `tower_reference.txt`. Both worlds settle for 120 ticks before launch and advance at 240 Hz. The native fixture disables sleep, continuous collision and contact recycling. The managed test writes native and managed poses side by side to `TowerComparison.txt` in the test output directory.
 
-Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpoints through tick 136 all three centres agree within 1 mm. Through tick 138 the differences stay below 1 cm. By tick 144 all three blocks rotate in the same direction in both engines. The bottom block's position differs by 7.7 cm at tick 144 and 1.12 m at tick 240. Later it leaves the finite floor. Full stack trajectory parity remains open. Next compare the mixed circle/box and box/box manifold IDs and impulses around ticks 137–139 before changing solver behavior.
+Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpoints through tick 136 all three centres agree within 1 mm. Through tick 138 the differences stay below 1 cm. By tick 144 all three blocks rotate in the same direction in both engines. In the initial game release the bottom block's position differed by 7.7 cm at tick 144 and 1.12 m at tick 240. Later it leaves the finite floor. Full stack trajectory parity remains open. Next compare the mixed circle/box and box/box manifold IDs and impulses around ticks 137–139 before changing solver behavior.
+
+The updated scalar restitution pass includes warm-start compression and revisits the supporting contacts when a restitutive pair is present. The native stone impulse at tick 137 is 10.089 N·s and the managed impulse is 9.891 N·s. Both use contact ID zero and apply zero stone impulse on ticks 138 and 139. On tick 139 native retains a zero-impulse stone contact while Xui drops it. With these changes the bottom block differs by 0.90 cm at tick 144 and 17.8 cm at tick 240. Next compare the two-point box/box constraint ordering and the broad-phase contact lifetime.
 
 ## Larger work packages
 

@@ -25,6 +25,7 @@ public class TowerTests
         using var stream = typeof(TowerTests).Assembly.GetManifestResourceStream("Box2D.TowerReference")!;
         using var reader = new StreamReader(stream);
         using var trace = File.CreateText(Path.Combine(AppContext.BaseDirectory, "TowerComparison.txt"));
+        Span<ContactImpulse> impulses = stackalloc ContactImpulse[2];
         int step = 0;
         while (reader.ReadLine() is { } line)
         {
@@ -50,8 +51,19 @@ public class TowerTests
                     Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .015f);
                 }
                 if (step == 137 && i == 0) Assert.True(block.Position.X > 12.02f);
+                if (step == 240 && i == 0) Assert.InRange(Vector2.Distance(block.Position, expected), 0, .20f);
                 if (step == 144) Assert.True(block.Angle > .005f && expectedAngle > .005f);
                 Assert.True(float.IsFinite(block.Position.X + block.Position.Y + block.Angle));
+            }
+            if (step is >= 137 and <= 139)
+            {
+                int count = world.GetContactImpulses(stone, blocks[0], impulses);
+                float actualImpulse = count == 0 ? 0 : impulses[0].NormalImpulse;
+                float nativeImpulse = float.Parse(fields[11], CultureInfo.InvariantCulture);
+                trace.Write(FormattableString.Invariant($" {count} {actualImpulse:G9}"));
+                Assert.InRange(count, step == 137 ? 1 : 0, 1);
+                if (count > 0) Assert.Equal(int.Parse(fields[10], CultureInfo.InvariantCulture), impulses[0].FeatureId);
+                Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, step == 137 ? .25f : .001f);
             }
             trace.WriteLine();
         }

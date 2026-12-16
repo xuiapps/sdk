@@ -7,6 +7,9 @@ using static System.Numerics.Vector2;
 
 namespace Xui.Physics.Box2D;
 
+/// <summary>Feature ID in manifold order and solved normal impulse in N·s.</summary>
+public readonly record struct ContactImpulse(int FeatureId, float NormalImpulse);
+
 /// <summary>A single-threaded scalar rigid-body world. Advance it at a fixed timestep.</summary>
 public sealed class World
 {
@@ -28,6 +31,20 @@ public sealed class World
         foreach (ref readonly var c in CollectionsMarshal.AsSpan(contacts))
             if (((c.A == a && c.B == b) || (c.B == a && c.A == b)) && c.IsTouching) return true;
         return false;
+    }
+
+    /// <summary>Copies the most recent step’s contact impulses for a pair. Returns the number written.
+    /// Two slots suffice for any currently supported shape pair. Either body may be passed first.</summary>
+    public int GetContactImpulses(Body a, Body b, Span<ContactImpulse> destination)
+    {
+        int count = 0;
+        foreach (ref readonly var contact in CollectionsMarshal.AsSpan(contacts))
+        {
+            if (count == destination.Length) break;
+            if ((contact.A == a && contact.B == b) || (contact.A == b && contact.B == a))
+                destination[count++] = new(contact.Feature, contact.Impulse.X);
+        }
+        return count;
     }
 
     /// <summary>Creates a box with the given full dimensions. Zero mass creates static scenery.</summary>
@@ -138,8 +155,11 @@ public sealed class World
         foreach (ref var c in active) c.Solve(inverseStep, relax: true);
         foreach (var pivot in pivots) pivot.Solve(relax: true);
         foreach (var spring in springs) spring.Solve();
-        for (int pass = 0; pass < 2; pass++)
-            foreach (ref var c in active) c.ApplyRestitution();
+        bool hasRestitution = false;
+        foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;
+        if (hasRestitution)
+            for (int pass = 0; pass < 2; pass++)
+                foreach (ref var c in active) c.ApplyRestitution(inverseStep);
         current.Clear();
         foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
@@ -162,9 +182,9 @@ public sealed class World
         internal bool IsTouching => separation <= 0 || Impulse.X > 0;
         private readonly Vector2 initialDelta = b.Position - a.Position;
         private readonly float angleA = a.Angle, angleB = b.Angle;
-        private readonly float restitution = MathF.Max(a.Restitution, b.Restitution);
+        internal readonly float Restitution = MathF.Max(a.Restitution, b.Restitution);
         private readonly float approachSpeed = Dot(b.SpeedAt(point - b.Position) - a.SpeedAt(point - a.Position), normal);
-        private float compression, recovered;
+        private float compression = impulse.X, recovered;
         private readonly float friction = MathF.Sqrt(a.Friction * b.Friction);
         private readonly float normalMass = Mass(a, b, point, normal);
         private readonly float tangentMass = Mass(a, b, point, Body.Perp(normal));
@@ -181,14 +201,18 @@ public sealed class World
             B.Apply(delta, rb);
         }
 
-        internal void ApplyRestitution()
+        internal void ApplyRestitution(float invStep)
         {
-            if (restitution == 0 || approachSpeed >= -1 || compression <= 0) return;
+            bool armed = Restitution > 0 && approachSpeed < -1 && compression > 0;
+            float bias = armed ? Restitution * approachSpeed : MathF.Max(0, CurrentSeparation() * invStep);
             float speed = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
-            float change = MathF.Max(-Impulse.X, -normalMass * (speed + restitution * approachSpeed));
+            float change = MathF.Max(-Impulse.X, -normalMass * (speed + bias));
             float approach = Math.Clamp(-normalMass * speed, 0, MathF.Max(0, change));
-            float allowance = restitution * (compression + approach) - recovered;
-            change = MathF.Min(change, approach + MathF.Max(0, allowance));
+            if (armed)
+            {
+                float allowance = Restitution * (compression + approach) - recovered;
+                change = MathF.Min(change, approach + MathF.Max(0, allowance));
+            }
             Impulse.X += change;
             compression += approach;
             recovered += change - approach;
@@ -201,15 +225,16 @@ public sealed class World
             return (cos - 1) * arm + sin * Body.Perp(arm);
         }
 
+        private float CurrentSeparation()
+        {
+            Vector2 delta = B.Position - A.Position - initialDelta;
+            delta += RotateDelta(rb, B.Angle - angleB) - RotateDelta(ra, A.Angle - angleA);
+            return separation + Dot(delta, Normal);
+        }
+
         internal void Solve(float invStep, bool relax)
         {
-            float s = separation;
-            if (relax)
-            {
-                Vector2 delta = B.Position - A.Position - initialDelta;
-                delta += RotateDelta(rb, B.Angle - angleB) - RotateDelta(ra, A.Angle - angleA);
-                s += Dot(delta, Normal);
-            }
+            float s = relax ? CurrentSeparation() : separation;
             float vn = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
             float bias = s > 0 ? s * invStep : (relax ? 0 : MathF.Max(softness.MassScale * softness.BiasRate * s, -3));
             bool soft = !relax && s <= 0;
