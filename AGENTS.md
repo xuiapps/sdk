@@ -35,6 +35,14 @@ needs discussion, and when a fix changes the visible result. Include a PNG
 preview when it makes an SVG easier to inspect inline. Caption each capture
 with the action taken and the visible detail to check.
 
+For a substantial feature advance, compose captures from the Xui tests into a
+single SVG storyboard and share it with a PNG preview. Number the screens in
+reading order and connect them with arrows. Label the action or state change
+between screens so a developer can follow how the feature works and see which
+parts are complete. Place callouts beside the relevant screen detail, keeping
+that detail visible. Match the tone to the app’s audience. For a small visual
+change, a single captioned capture is enough.
+
 ## Architecture
 
 ### Abstract, Actual, and Middleware
