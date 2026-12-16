@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank }
 
 public sealed class RangeGame
 {
@@ -13,7 +13,11 @@ public sealed class RangeGame
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
     private readonly List<Vector2> protectedOrigins = [];
     public bool QuarryDisturbed { get; private set; }
-    internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry;
+    internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank;
+    private const float BankRadius = .16f;
+    private readonly bool[] banked = new bool[6];
+    private readonly DynamicTree? guide;
+    private int railProxy;
     internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
     internal Body? SpringTop { get; private set; }
@@ -46,7 +50,25 @@ public sealed class RangeGame
     public RangeGame(RangeLevel level = RangeLevel.Orchard)
     {
         Level = level;
-        World.AddBox(new(12, -.5f), new(30, 1), 0);
+        var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.Bank)
+        {
+            World.Gravity = Vector2.Zero;
+            guide = new DynamicTree();
+            AddGuideBox(floor);
+            var rail = World.AddBox(new(12, 7.25f), new(22, .5f), 0);
+            rail.Friction = 0;
+            rail.Restitution = 1;
+            railProxy = AddGuideBox(rail);
+            Stands.Add(rail);
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                Targets[i] = World.AddBox(new(10.9f + 4.45f * i, 2.4f), new(1.2f), 0);
+                AddGuideBox(Targets[i]);
+            }
+            guide.Rebuild();
+            return;
+        }
         if (level == RangeLevel.Switchyard)
         {
             for (int i = 0; i < Targets.Length; i++)
@@ -73,6 +95,27 @@ public sealed class RangeGame
             Stands.Add(World.AddBox(new(x, height / 2), new(.54f, height), 0));
             Targets[i] = World.AddBox(new(x, height + .6f), new(1.2f), .38f);
         }
+    }
+
+    private int AddGuideBox(Body body)
+    {
+        var extent = body.HalfSize + new Vector2(BankRadius);
+        return guide!.CreateProxy(new(body.Position - extent, body.Position + extent));
+    }
+
+    // Centre-line guide for the flat faces. Rounded corner impacts can differ by one stone radius.
+    internal bool BankGuide(Vector2 aim, out Vector2 first, out Vector2 reflected)
+    {
+        var direction = Vector2.Normalize(aim);
+        var hit = guide!.CastRay(new(Bow, 28 * direction), out int id, out _);
+        first = hit.Hit ? hit.Point : Bow + 28 * direction;
+        reflected = first;
+        if (id != railProxy || hit.Normal == default) return false;
+        direction = Vector2.Reflect(direction, hit.Normal);
+        var start = first + .001f * direction;
+        var next = guide.CastRay(new(start, 24 * direction), out _, out _);
+        reflected = next.Hit ? next.Point : start + 24 * direction;
+        return true;
     }
 
     private void BuildQuarry()
@@ -136,9 +179,10 @@ public sealed class RangeGame
     {
         if (Finished || Shots == Arrows.Length) return;
         var arrow = UsesStones
-            ? World.AddCircle(Bow, .32f, 1.6f)
+            ? World.AddCircle(Bow, Level == RangeLevel.Bank ? BankRadius : .32f, 1.6f)
             : World.AddBox(Bow, new(.95f, .09f), .22f);
         if (UsesStones) arrow.Restitution = .45f;
+        if (Level == RangeLevel.Bank) { arrow.Restitution = 1; arrow.Friction = 0; }
         arrow.EnableSensorEvents = Level == RangeLevel.Switchyard;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
         arrow.Velocity = velocity;
@@ -168,6 +212,25 @@ public sealed class RangeGame
                 Score++;
                 World.RemoveBody(Stands[0]);
                 Stands.RemoveAt(0);
+            }
+            return;
+        }
+        if (Level == RangeLevel.Bank)
+        {
+            for (int i = 0; i < Shots; i++)
+            {
+                if (Arrows[i] is not { } stone) continue;
+                banked[i] |= World.Touching(stone, Stands[0]);
+                if (!banked[i]) continue;
+                for (int j = 0; j < Targets.Length; j++)
+                {
+                    if (Hits[j] || !World.Touching(stone, Targets[j])) continue;
+                    Hits[j] = true;
+                    Score++;
+                    World.RemoveBody(stone);
+                    Arrows[i] = null;
+                    break;
+                }
             }
             return;
         }

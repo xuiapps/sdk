@@ -18,7 +18,12 @@ public sealed class ArcherRange : Example, IDesktopFullPage
     private static readonly string[] Scores = ["0 / 3", "1 / 3", "2 / 3", "3 / 3"];
     private static readonly string[] Quiver = ["6 arrows", "5 arrows", "4 arrows", "3 arrows", "2 arrows", "1 arrow", "Empty quiver"];
     public ArcherRange() : this(new RangeGame()) { }
-    public ArcherRange(RangeGame game) { this.game = game; Title = "Archer Range"; }
+    public ArcherRange(RangeGame game)
+    {
+        this.game = game;
+        if (game.Level == RangeLevel.Bank) aim = new(8, 8);
+        Title = "Archer Range";
+    }
 
     private static readonly string[] Stones = ["6 stones", "5 stones", "4 stones", "3 stones", "2 stones", "1 stone", "Empty pouch"];
     private RangeLevel OtherLevel => game.Level switch
@@ -27,6 +32,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         RangeLevel.Workshop => RangeLevel.Siege,
         RangeLevel.Siege => RangeLevel.Quarry,
         RangeLevel.Quarry => RangeLevel.Switchyard,
+        RangeLevel.Switchyard => RangeLevel.Bank,
         _ => RangeLevel.Orchard
     };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
@@ -75,6 +81,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             {
                 bool advance = changeRange || game.Cleared;
                 game = new(advance ? OtherLevel : game.Level);
+                if (game.Level == RangeLevel.Bank) aim = new(8, 8);
                 if (game.InMotion) RequestAnimationFrame();
                 remainder = 0;
                 InvalidateRender();
@@ -176,7 +183,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             c.BeginPath(); c.MoveTo((-4,-18)); c.LineTo((pointer >= 0 ? -12 : -4,0)); c.LineTo((-4,18));
             c.SetStroke(new Color(0x263F3AFF)); c.LineWidth = 1; c.Stroke();
             c.Restore();
-            if (pointer >= 0)
+            if (game.Level == RangeLevel.Bank && (pointer >= 0 || game.Shots == 0))
+            {
+                bool bank = game.BankGuide(aim, out var first, out var end);
+                Stroke(c, X(RangeGame.Bow.X), Y(RangeGame.Bow.Y), X(first.X), Y(first.Y), 1.5f, 0x99693AFF);
+                if (bank) Stroke(c, X(first.X), Y(first.Y), X(end.X), Y(end.Y), 1.5f, 0x367568FF);
+                Disk(c, X(first.X), Y(first.Y), 3, 0xBF582EFF);
+            }
+            else if (pointer >= 0)
                 for (int i = 1; i <= 24; i++)
                 {
                     float t = i * .065f;
@@ -191,7 +205,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 if (game.UsesStones)
                 {
                     Disk(c, 0, 0, X(arrow.Radius), 0x455754FF);
-                    Disk(c, -2, -2, 1.6f, 0xC2D3BAFF);
+                    Disk(c, -X(arrow.Radius) / 3, -X(arrow.Radius) / 3, X(arrow.Radius) / 4, 0xC2D3BAFF);
                     c.Restore();
                     continue;
                 }
@@ -201,17 +215,18 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
-            Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", _ => "SWITCHYARD" }, 16, 22, 14, 0x24433EFF);
+            Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", _ => "BANK SHOT" }, 16, 22, 14, 0x24433EFF);
             Text(c, (game.UsesStones ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.QuarryDisturbed ? "Slate fell! Tap to try again."
                 : game.Finished ? (game.Cleared ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
+                : game.Level == RangeLevel.Bank ? "Bounce off the rail to hit each target."
                 : game.Level == RangeLevel.Switchyard ? "Fly through signals 1, 2, 3 to clear gates."
                 : game.Level == RangeLevel.Quarry ? "Clear the targets. Keep the slate still."
                 : game.Shots == 6 ? "Last shot in flight…" : game.UsesStones ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
             Rect(c, 334, 257, 134, 34, 0x41665EFF);
-            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
+            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
     }

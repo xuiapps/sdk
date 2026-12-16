@@ -115,6 +115,23 @@ public class ArcherRangeTest
         CaptureImpact(game, "5 arrows", "3 / 3", "Cleared");
     }
 
+    [Fact]
+    public void BankShotRequiresARailBounceToScore()
+    {
+        var game = new RangeGame(RangeLevel.Bank);
+        game.Shoot(new(12, 0));
+        for (int i = 0; i < 1000; i++) game.Step();
+        Assert.Equal(0, game.Score);
+        for (int i = 0; i < 3; i++)
+        {
+            game.Shoot(new(8 + 4 * i, 8));
+            for (int tick = 0; tick < 480; tick++) game.Step();
+            Assert.Equal(i + 1, game.Score);
+        }
+        Assert.True(game.Cleared);
+        CaptureImpact(game, "2 stones", "3 / 3");
+    }
+
     private static void CaptureImpact(RangeGame game, string ammunition, string score, string state = "Impact")
     {
         var page = new ArcherRange(game);

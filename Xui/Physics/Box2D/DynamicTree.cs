@@ -21,7 +21,7 @@ public readonly record struct Aabb(Vector2 Lower, Vector2 Upper)
 }
 
 /// <summary>Single-threaded spatial index. Proxy IDs remain stable until destruction and may then be reused.</summary>
-public sealed class DynamicTree
+public sealed partial class DynamicTree
 {
     private struct Node
     {
@@ -196,14 +196,7 @@ public sealed class DynamicTree
                 if (count < results.Length) results[count] = index;
                 count++;
             }
-            // Advance to the next subtree using parent links; no traversal stack.
-            int parent = n.Parent;
-            while (parent >= 0 && index == nodes[parent].Right)
-            {
-                index = parent;
-                parent = nodes[index].Parent;
-            }
-            index = parent < 0 ? -1 : nodes[parent].Right;
+            index = Next(index);
         }
         return count;
     }

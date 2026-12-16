@@ -7,25 +7,27 @@ using Xui.Runtime.Software.Actual;
 
 namespace Xui.Tests.DemoApp;
 
-public class SwitchyardStoryboardTest
+public class RangeStoryboardTest
 {
-    [Fact]
-    public void RenderOneShotToSvgAndPng()
+    [Theory]
+    [InlineData(RangeLevel.Switchyard)]
+    [InlineData(RangeLevel.Bank)]
+    public void RenderOneShotToSvgAndPng(RangeLevel level)
     {
         const int width = 1600, height = 620;
         using var svg = new MemoryStream();
         using (var canvas = new SvgDrawingContext((width, height), svg, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
-            Draw(canvas);
+            Draw(canvas, level);
 
         using var bitmap = new SoftwareContext(width, height) { Fonts = new(Xui.Core.Fonts.Inter.URIs) };
-        Draw(bitmap);
+        Draw(bitmap, level);
         using var png = new MemoryStream();
         bitmap.SavePng(png);
         png.Position = 0;
         var pixels = PngDecoder.LoadRGBA(png, out int w, out int h);
         Assert.Equal((width, height), (w, h));
         // At this height the gate interiors are clear of the signals and the arrow.
-        for (int panel = 0; panel < 3; panel++)
+        for (int panel = 0; level == RangeLevel.Switchyard && panel < 3; panel++)
             for (int gate = 0; gate < 3; gate++)
             {
                 int x = 33 + 528 * panel + 180 + 100 * gate;
@@ -33,12 +35,12 @@ public class SwitchyardStoryboardTest
                 bool solidGate = pixels[index] == 0x85 && pixels[index + 1] == 0x58 && pixels[index + 2] == 0x40;
                 Assert.Equal(panel == 0 || (panel == 1 && gate > 0), solidGate);
             }
-        string path = Path.Combine(AppContext.BaseDirectory, "ArcherRange.Switchyard.Storyboard");
+        string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}.Storyboard");
         File.WriteAllBytes(path + ".svg", svg.ToArray());
         File.WriteAllBytes(path + ".png", png.ToArray());
     }
 
-    private static void Draw(IContext ctx)
+    private static void Draw(IContext ctx, RangeLevel level)
     {
         void Text(int x, int y, string value, int size, uint color = 0x193E38FF, bool bold = false)
         {
@@ -52,20 +54,26 @@ public class SwitchyardStoryboardTest
         ctx.FillRect((0, 0, 1600, 620));
         ctx.SetFill(new Color(0x193E38FF));
         ctx.FillRect((0, 0, 1600, 125));
-        Text(35, 35, "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        bool bank = level == RangeLevel.Bank;
+        Text(35, 35, bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
-        var game = new RangeGame(RangeLevel.Switchyard);
-        (string Title, string Caption)[] panels = [
+        var game = new RangeGame(level);
+        (string Title, string Caption)[] panels = bank ? [
+            ("Read the rebound", "The guide reflects off the underside of the rail."),
+            ("Catch the bounce", "The stone turns back toward the first target."),
+            ("Score off the rail", "One banked shot. One target down.")
+        ] : [
             ("Line up the signals", "Three solid gates block the route."),
             ("Cross signal one", "The first gate is gone. The arrow flies on."),
             ("Clear the yard", "Three gates gone. Five arrows to spare.")
         ];
         for (int i = 0; i < panels.Length; i++)
         {
-            if (i == 1) game.Shoot(new(16, 4.8f));
-            int steps = i switch { 1 => 100, 2 => 300, _ => 0 };
+            if (i == 1) game.Shoot(bank ? new(8, 8) : new(16, 4.8f));
+            int steps = i switch { 1 => bank ? 165 : 100, 2 => 300, _ => 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
+            if (bank) Assert.Equal(i == 2 ? 1 : 0, game.Score);
             int x = 33 + 528 * i;
             Text(x, 181, $"0{i + 1}", 22, 0xAC4628FF, true);
             Text(x + 48, 181, panels[i].Title, 27, bold: true);

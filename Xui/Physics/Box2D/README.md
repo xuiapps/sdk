@@ -11,7 +11,7 @@ var hit = target.CastRay(new Ray(Vector2.Zero, new Vector2(10, 0)));
 // hit.Fraction == 0.4f, hit.Point == (4, 0), hit.Normal == (-1, 0)
 ```
 
-Open **Archer Range** in DemoApp. Use the bottom-right button to cycle through Orchard, Workshop, Siege Tower, Sleeping Quarry and Switchyard. In Siege Tower, aim low at the bottom crate and release to send a stone through the stack. In Sleeping Quarry, displace the three marked blocks while keeping the slate in both side pockets still for four seconds after launch.
+Open **Archer Range** in DemoApp. Use the bottom-right button to cycle through Orchard, Workshop, Siege Tower, Sleeping Quarry, Switchyard and Bank Shot. In Siege Tower, aim low at the bottom crate and release to send a stone through the stack. In Sleeping Quarry, displace the three marked blocks while keeping the slate in both side pockets still for four seconds after launch.
 
 AddBox and AddPolygon create static scenery (zero mass) or dynamic rigid bodies. AddCircle takes a centre, radius and mass. AddCapsule takes two world-space cap centres, a radius and mass. Set Body.Restitution to control rebound; the larger coefficient in a pair applies to impacts approaching faster than 1 m/s. AddPivot connects two anchors, and AddSpring suspends one body from another. World.Step defaults to one push iteration per fixed step, as in the pinned native solver. Pass an explicit iteration count for additional solves. Enable World.EnableRestitutionPropagation to include supporting contacts in restitution. Advance World.Step at a fixed timestep, then use World.Touching to check contacts that overlap or carry a normal impulse.
 
@@ -22,3 +22,7 @@ Set the category, mask and signed group through `Body.Filter`. After each step, 
 In Switchyard, shoot through the numbered signals in order to remove their gates. Create a sensor with the shape factory’s `isSensor: true` overload and set `EnableSensorEvents` on both participants. After stepping, read `SensorBeginEvents`, `SensorEndEvents` and `SensorOverlaps` before advancing again. Each record identifies its sensor and visitor. Sensors sample the final pose and apply no collision impulse. A visitor can cross entirely between samples.
 
 Call `World.RemoveBody(body)` to retire a body, its tree proxy, and its attached pivots and springs. It returns false for a foreign or already removed body. Live contact queries update immediately. Read destruction end events after the next step. Their body references still identify the removed participants.
+
+In Bank Shot, aim up at the ceiling rail and follow the reflected line to a target. Only a stone that touches the rail can score. The flat-face guide casts against fixed boxes expanded by the stone radius. The simulation determines the bounce and score. Corner grazes can differ from the guide.
+
+`DynamicTree.CastRay` returns the nearest box entry and its proxy ID, with an optional category mask and a shape callback for precise intersections. A miss returns ID -1. The visit count measures traversal work. `Rebuild()` repartitions every live proxy and preserves its ID.

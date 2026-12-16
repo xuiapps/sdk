@@ -61,6 +61,26 @@ public class BoxPhysicsAllocationTest
     }
 
     [Fact]
+    public void RayQueriesAndFullRebuildsReuseStorage()
+    {
+        DynamicTree tree = new();
+        for (int i = 0; i < 128; i++) tree.CreateProxy(new(new(i, 0), new(i + .5f, 1)));
+        var ray = new Ray(new(-2, .5f), new(140, 0));
+        tree.Rebuild();
+        tree.CastRay(ray, out _, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int hits = 0;
+        for (int i = 0; i < 128; i++)
+        {
+            tree.Rebuild();
+            if (tree.CastRay(ray, out _, out _).Hit) hits++;
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(128, hits);
+    }
+
+    [Fact]
     public void SettledStackReusesAllStepStorage()
     {
         var world = new World();
