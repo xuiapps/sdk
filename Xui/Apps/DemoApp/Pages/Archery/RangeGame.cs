@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks }
 
 public sealed class RangeGame
 {
@@ -52,6 +52,7 @@ public sealed class RangeGame
     {
         get
         {
+            if (Level == RangeLevel.SignalWorks) return false;
             if (Cart is { Started: true }) return !Finished;
             if (Level == RangeLevel.Quarry && Finished) return false;
             if (Level == RangeLevel.Orchard) return Shots > 0 && elapsed < 4;
@@ -73,6 +74,17 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.SignalWorks)
+        {
+            World.Gravity = default;
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                Vector2 center = new(4 + 8 * i, 5);
+                Targets[i] = World.AddBox(center, new(5, .15f), 1);
+                Stands.Add(World.AddCircle(center + new Vector2(1.65f, i == 1 ? -1.65f : 1.65f), .22f, 0));
+            }
+            return;
+        }
         if (level == RangeLevel.Cart)
         {
             Cart = new(World);
@@ -239,9 +251,23 @@ public sealed class RangeGame
         return previous;
     }
 
+    public float LastTurnFraction { get; private set; } = 1;
+
+    public void TurnSignal(bool clockwise)
+    {
+        if (Level != RangeLevel.SignalWorks || Finished) return;
+        var arm = Targets[Score];
+        arm.Angle = 0;
+        arm.AngularVelocity = (clockwise ? -1 : 1) * MathF.PI / (2 * Tick);
+        World.Step(Tick);
+        arm.AngularVelocity = 0;
+        LastTurnFraction = arm.MotionFraction;
+        if (LastTurnFraction == 1) Hits[Score++] = true;
+    }
+
     public void Shoot(Vector2 velocity)
     {
-        if (Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        if (Level == RangeLevel.SignalWorks || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
         ClippedGate = false;
         GateTrace = null;
         var arrow = UsesStones
@@ -258,6 +284,7 @@ public sealed class RangeGame
 
     public void Step()
     {
+        if (Level == RangeLevel.SignalWorks) return;
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if ((Level is RangeLevel.Quarry or RangeLevel.Cart) && Finished) return;
         World.Step(Tick, Level is RangeLevel.Switchyard or RangeLevel.Cart ? 8 : 1);

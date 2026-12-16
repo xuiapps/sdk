@@ -2,7 +2,7 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. All eight Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. All nine Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
@@ -15,9 +15,9 @@ The new assembly uses single-precision metres and value types. All eight Archer 
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after driven wheel suspension
+## Full-port estimate after rotational sweeps against static scenery
 
-**About 48 of 100 estimated engineering points.** The previous checkpoint earned 45.5 points. The wheel spring, lateral guide, torque-limited drive, travel stops and island integration add 2 joint points. The native traces, cart course and allocation test add half a verification point. Runtime spring and stop editing, joint events, and whole-cart trajectory comparisons remain open.
+**About 51% (50.5 of 100 estimated engineering points).** The previous checkpoint earned 48 points. Rotating convex shape integration and conservative bounds add 2.5 sweep points. Moving targets, repeated impacts against the same obstacle and cross-platform performance measurements remain open.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
@@ -26,7 +26,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Broad phase, contacts and events | 12 | 10 |
 | Solver, islands and sleep | 19 | 7 |
 | Joints | 9 | 6 |
-| Sweeps and continuous collision | 9 | 4 |
+| Sweeps and continuous collision | 9 | 6.5 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
@@ -37,6 +37,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | --- | --- | --- |
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. The HUD counts sleeping slate in each pocket. A high shot wakes the near nine while the far nine remain asleep. |
+| Signal Works (playable) | Turn each signal through its clear quadrant. | The red stop intersects the swept arm between two clear end poses. A blocked attempt can be retried in the opposite direction. |
 | Cart Run (playable) | Shoot the start signal and send the delivery cart over two bumps and through all three flags. | Each tire spins under a torque-limited motor and moves independently along a sprung axle. A missed signal leaves the cart parked. |
 | Needle Gate (playable) | Aim through a fixed opening at three targets. A red stone marks a predicted graze even when the centre line fits. | Test an actual clipped shot followed by three clean hits. High-speed stones cross the gate’s thickness within one tick. Moving targets remain future work. |
 | Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal raises the gate ahead. | Two sliders reach their upper stops. A crate jams the third against the overhead beam. |
@@ -76,7 +77,7 @@ Regenerate `ray_tree_reference.txt` from `ray_tree_reference.c` with the pinned 
 
 Regenerate `convex_reference.txt` from `convex_reference.c` using the pinned fixture command. Compare 297 rounded point, segment and triangle configurations against a rounded box. Assert both distance witnesses and shape-cast hit, fraction, point and normal. Casts retain the simplex between advances and accept a translation, maximum fraction and encroachment flag. Shapes keep a fixed orientation throughout a cast. Needle Gate uses these queries for the preview and sweeps fast stones during the simulation step.
 
-Regenerate `continuous_reference.txt` from `continuous_reference.c` using the pinned fixture command. It compares first-step positions of a 600 m/s circle and box against a 5 cm wall at 30, 60, 120 and 240 Hz. Centre hits, edge hits and near misses each run with CCD enabled and disabled. Position tolerance is 1.5 mm. Xui uses a translational convex cast in place of native rotational TOI. Spinning circles remain eligible. Turning polygons and capsules, continuous sensor events and sweeps against moving bodies remain open. World contacts and restitution use the next step's usual solver.
+Regenerate `continuous_reference.txt` from `continuous_reference.c` using the pinned fixture command. It compares first-step positions of a 600 m/s circle and box against a 5 cm wall at 30, 60, 120 and 240 Hz. Centre hits, edge hits and near misses each run with CCD enabled and disabled. Position tolerance is 1.5 mm. Circles and straight-moving solids use a translational convex cast. Turning polygons and capsules use the rotational sweep below. Continuous sensor events and sweeps against moving bodies remain open. World contacts and restitution use the next step's usual solver.
 
 Regenerate `sleep_reference.txt` from `sleep_reference.c` using the pinned fixture command. Compare each body's awake flag over 70 steps with two touching pairs sharing a static floor. Both pairs sleep on tick 30 at 60 Hz. A velocity edit wakes only the first pair on tick 61. The component storyboard tests local wake-up in Quarry. The memory suite writes `IslandStepTime.txt` for two 2,000-step runs with the same settled geometry and sleep disabled/enabled. One Linux Debug run measured 407.872 ms for 18 awake blocks and 0.861 ms for zero awake blocks, with zero allocated bytes in the sleeping loop. Timings are machine dependent.
 
@@ -86,7 +87,11 @@ Regenerate `prismatic_reference.txt` from `prismatic_reference.c` with the pinne
 
 Regenerate `wheel_reference.txt` from `wheel_reference.c` using the pinned fixture command. Compare two 160-tick traces at 60 Hz with a 2 Hz suspension, 0.25 damping ratio and 0.8 N·m drive. Reverse the drive and kick the suspension in the opposite direction on tick 81. Repeat with ±8 cm travel stops. Compare every tick within 0.1 mm travel, 0.001 m/s axial speed, 0.001 rad/s rotational speed and 0.001 N·m motor torque. The cart uses two offset mounts on a moving chassis, 3 Hz springs and ±35 cm stops. The allocation suite exercises 1,200 warmed steps of repeated kicks and reversals.
 
-Next checkpoint target is rotational time of impact against static scenery. Exercise a turning thin shape whose tip would pass through an obstacle in one step and compare impact fractions with the pinned native implementation.
+Regenerate `rotating_reference.txt` from `rotating_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` interpolates endpoint rotations and can miss intermediate non-tunneling collisions, so the reference samples 64 contiguous native sweeps over the intended constant-angular-speed motion. Compare the first hit fraction to within 0.003 at 30 and 240 Hz. The 16 paths exercise boxes and capsules turning in either direction, a translating pivot, a near miss and a full revolution.
+
+Xui bounds the broad-phase query by the swept centre plus maximum extent. Its managed narrow phase reuses the native-derived GJK simplex, then advances each vertex conservatively against the current separating plane using its projected speed and a bound on projected acceleration due to rotation. It stops conservatively at the 64-iteration limit. Pairs already within impact tolerance at the start are left to the discrete contact solver; separation and re-entry against that same obstacle in one tick remains open.
+
+Next checkpoint target is relative translation against moving solids. Compare head-on crossings, overtakes and misses, including reversed registration order.
 
 ## Larger work packages
 
@@ -95,7 +100,7 @@ Next checkpoint target is rotational time of impact against static scenery. Exer
 - [ ] **Pair management.** Port dynamic_tree.c, broad_phase.c and persistent contacts, filters, sensors and events. Check query results and begin/end transitions as bodies move and shapes disappear.
 - [ ] **World solver.** Complete constraint graph, islands, solver sets, sleep/wake, force and impulse APIs, and solver stage ordering. Compare stacks and island split/merge scenes with native runs.
 - [ ] **Joint families.** Complete revolute and distance joints including limits and motors, then prismatic, wheel, weld, motor, mover and pogo joints. Use upstream joint scenes to measure constraint errors over time.
-- [ ] **Fast motion.** Extend the verified static translational sweeps with rotational TOI and moving targets. Compare rotating thin shapes and bullet pairs at multiple timesteps.
+- [ ] **Fast motion.** Extend the verified static translational sweeps with moving targets and same-step re-entry. Compare rotating thin shapes and bullet pairs at multiple timesteps.
 - [ ] **Throughput and platform verification.** Benchmark scalar first, then port four/eight-lane contact kernels and task scheduling. Measure simulation time and allocation separately on desktop x64/arm64, mobile AOT and WASM. Compare one-worker and many-worker outcomes.
 - [ ] **Remaining public surface.** Inventory the pinned headers against implemented APIs. Track mover helpers, debug drawing, recording, replay and snapshots individually. Validate save/restore and replay with native fixtures where formats are shared.
 

@@ -6,7 +6,7 @@ Xui.Physics.Box2D contains managed C# translations and adaptations of Box2D v3.2
 | --- | --- |
 | Sleep.cs | [src/solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.c), [src/island.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/island.c) |
 | ContinuousCollision.cs | [src/solver.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/solver.c) |
-| ConvexQuery.cs | [src/distance.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/distance.c) |
+| ConvexQuery.cs, RotatingSweep.cs (GJK and impact tolerance) | [src/distance.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/distance.c) |
 | Sensors.cs | [src/sensor.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/sensor.c) |
 | BroadPhase.cs | [src/broad_phase.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/broad_phase.c) |
 | CollisionFilter.cs | [src/shape.h](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/shape.h), [src/types.c](https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/types.c) |

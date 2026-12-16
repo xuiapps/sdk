@@ -37,7 +37,7 @@ public readonly ref struct ConvexProxy
 
 public readonly record struct ConvexDistance(float Distance, Vector2 PointA, Vector2 PointB, Vector2 Normal);
 
-public static class ConvexQuery
+public static partial class ConvexQuery
 {
     private struct Vertex(int i, int j, Vector2 a, Vector2 b)
     {

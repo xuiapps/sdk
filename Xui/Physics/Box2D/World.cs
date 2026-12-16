@@ -304,7 +304,7 @@ public sealed partial class World
         {
             if (!b.IsAwake) continue;
             Vector2 delta = b.Velocity * seconds;
-            float fraction = StaticSweep(b, delta);
+            float fraction = StaticSweep(b, delta, b.AngularVelocity * seconds);
             b.MotionFraction = fraction;
             b.Position += fraction * delta;
             b.Angle += fraction * (b.AngularVelocity * seconds);

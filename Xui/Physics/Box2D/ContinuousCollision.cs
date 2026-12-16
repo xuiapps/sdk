@@ -27,15 +27,26 @@ public sealed partial class Body
 
 public sealed partial class World
 {
-    /// <summary>Sweep fast translating solids against static scenery. Spinning circles are supported.</summary>
+    /// <summary>Sweep fast translating and rotating solids against static scenery.</summary>
     public bool EnableContinuous { get; set; } = true;
 
-    private float StaticSweep(Body body, Vector2 delta)
+    private float StaticSweep(Body body, Vector2 delta, float angle)
     {
-        if (!EnableContinuous || body.IsSensor || (body.AngularVelocity != 0 && body.CornerCount > 1) ||
-            delta.LengthSquared() <= .25f * body.MinimumExtent * body.MinimumExtent) return 1;
+        if (!EnableContinuous || body.IsSensor) return 1;
+        bool rotating = angle != 0 && body.CornerCount > 1;
+        if (rotating)
+        {
+            if (delta.Length() + MathF.Abs(angle) * body.MaximumExtent <= .5f * body.MinimumExtent) return 1;
+        }
+        else if (delta.LengthSquared() <= .25f * body.MinimumExtent * body.MinimumExtent) return 1;
 
         var swept = new Aabb(Vector2.Min(body.Min, body.Min + delta), Vector2.Max(body.Max, body.Max + delta));
+        if (rotating)
+        {
+            var end = body.Position + delta;
+            var extent = new Vector2(body.MaximumExtent);
+            swept = new(Vector2.Min(body.Position, end) - extent, Vector2.Max(body.Position, end) + extent);
+        }
         Span<Vector2> moving = stackalloc Vector2[body.CornerCount];
         for (int i = 0; i < moving.Length; i++) moving[i] = body.Corner(i) - body.Position;
         var projectile = new ConvexProxy(moving, body.Radius);
@@ -50,6 +61,11 @@ public sealed partial class World
             var points = scenery[..other.CornerCount];
             for (int i = 0; i < points.Length; i++) points[i] = other.Corner(i) - body.Position;
             var obstacle = new ConvexProxy(points, other.Radius);
+            if (rotating)
+            {
+                fraction = ConvexQuery.RotatingFraction(obstacle, projectile, delta, angle, fraction);
+                continue;
+            }
             var hit = ConvexQuery.Cast(obstacle, projectile, delta, fraction);
             if (hit.Hit && hit.Fraction == 0) hit = ConvexQuery.Cast(obstacle, inner, delta, fraction);
             if (hit.Hit && hit.Fraction > 0) fraction = hit.Fraction;

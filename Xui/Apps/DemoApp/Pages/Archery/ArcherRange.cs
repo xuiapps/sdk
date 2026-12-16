@@ -36,6 +36,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         RangeLevel.Switchyard => RangeLevel.Bank,
         RangeLevel.Bank => RangeLevel.Needle,
         RangeLevel.Needle => RangeLevel.Cart,
+        RangeLevel.Cart => RangeLevel.SignalWorks,
         _ => RangeLevel.Orchard
     };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
@@ -91,6 +92,15 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 InvalidateRender();
                 return;
             }
+            if (game.Level == RangeLevel.SignalWorks)
+            {
+                if (y is >= 256 and <= 292 && x is >= 12 and <= 307 && (x <= 157 || x >= 162))
+                {
+                    game.TurnSignal(clockwise: x >= 162);
+                    InvalidateRender();
+                }
+                return;
+            }
             if (game.Shots == 6 || game.Cart is { Started: true }) return;
             pointer = e.PointerId;
             CapturePointer(pointer, PointerGestures.Drag);
@@ -118,6 +128,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             c.Translate((Left, Top)); c.Scale((Scale, Scale));
             c.BeginPath(); c.Rect((0, 0, 480, 300)); c.Clip();
             Rect(c, 0, 0, 480, 300, 0xF5E9CEFF);
+            if (game.Level == RangeLevel.SignalWorks)
+            {
+                DrawSignalWorks(c);
+                return;
+            }
             Disk(c, 371, 82, 22, 0xF4B46EFF);
             Hills(c, 167, 35, 0xC2D3BAFF);
             Hills(c, 192, 22, 0x89B4A3FF);
@@ -273,9 +288,51 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 : game.Shots == 6 ? "Last shot in flight…" : game.UsesStones ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
             Rect(c, 334, 257, 134, 34, 0x41665EFF);
-            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", RangeLevel.Needle => "Needle Gate  →", RangeLevel.Cart => "Cart Run  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
+            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", RangeLevel.Needle => "Needle Gate  →", RangeLevel.Cart => "Cart Run  →", RangeLevel.SignalWorks => "Signal Works  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
+    }
+
+    private void DrawSignalWorks(IContext c)
+    {
+        Text(c, "SIGNAL WORKS", 16, 25, 16, 0x24433EFF);
+        Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
+        string hint = game.Cleared ? "Line clear! Tap for the next range."
+            : game.LastTurnFraction < 1 ? "The red stop caught the arm. Turn the other way."
+            : "Set each signal upright without striking its red stop.";
+        Text(c, hint, 16, 48, 14, 0x515C4AFF);
+        for (int i = 0; i < game.Targets.Length; i++)
+        {
+            var arm = game.Targets[i];
+            float x = X(arm.Position.X), y = Y(arm.Position.Y);
+            uint ink = game.Hits[i] ? 0x397963FF : i == game.Score ? 0xB45E37FF : 0x869187FF;
+            Disk(c, x, y, 62, 0xD4DCC7FF);
+            Disk(c, x, y, 56, 0xF5E9CEFF);
+            // The ticks follow the tip's path. Both possible final poses clear the stop.
+            for (int j = -6; j <= 6; j++)
+            {
+                float angle = j * MathF.PI / 12;
+                Disk(c, x + 49 * MathF.Cos(angle), y - 49 * MathF.Sin(angle), 1.6f, 0x819F8FFF);
+            }
+            Transform(c, arm);
+            Rect(c, -50, -2, 100, 4, ink);
+            Rect(c, 33, -2, 7, 4, 0xFFF4D8FF);
+            Disk(c, 0, 0, 6, 0x284943FF);
+            c.Restore();
+            var stop = game.Stands[i];
+            Disk(c, X(stop.Position.X), Y(stop.Position.Y), X(stop.Radius), 0xAD422CFF);
+            Text(c, Signals[i], x - 4, y + 80, 16, ink);
+        }
+        Rect(c, 0, 242, 480, 58, 0x284943FF);
+        if (!game.Cleared)
+        {
+            Rect(c, 12, 256, 145, 36, 0x41665EFF);
+            Text(c, "Counterclockwise", 25, 279, 14, 0xF5E9CEFF);
+            Rect(c, 162, 256, 145, 36, 0x41665EFF);
+            Text(c, "Clockwise", 196, 279, 14, 0xF5E9CEFF);
+        }
+        Rect(c, 334, 257, 134, 34, 0x41665EFF);
+        Text(c, "Orchard  →", 345, 279, 14, 0xF5E9CEFF);
     }
 
     private void DrawCart(IContext c, CartRun cart)
