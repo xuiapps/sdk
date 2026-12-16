@@ -15,6 +15,39 @@ The new assembly uses single-precision metres and value types. Both Archer Range
 
 The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Native graph scheduling, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
 
+## Full-port estimate after Siege Tower
+
+**About 12% of the engineering work to port and verify the pinned modern Box2D release.** This is the first estimate. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+
+| Work package | Budget out of 100 | Earned |
+| --- | ---: | ---: |
+| Geometry, queries and manifolds | 17 | 5 |
+| World API and storage | 11 | 1 |
+| Broad phase, contacts and events | 12 | 0 |
+| Solver, islands and sleep | 19 | 3 |
+| Joints | 9 | 1 |
+| Sweeps and continuous collision | 9 | 0 |
+| Scheduling and SIMD | 9 | 0 |
+| Remaining public API, tools and replay | 6 | 0 |
+| Native comparison, performance and platform verification | 8 | 2 |
+
+### Special ranges and their acceptance checks
+
+| Range | Player objective | Physics check |
+| --- | --- | --- |
+| Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
+| Sleeping Quarry (planned) | Pick one pocket of a large quarry and collapse it without disturbing its neighbours. | Compare dynamic-tree query and ray results with brute force, then verify only connected sleeping islands wake. |
+| Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. |
+| Switchyard (planned) | Trigger a sensor to open a sliding gate, then drive a wheeled cart onto a platform. | Check filtered contacts, one begin/end event per crossing, motor travel limits and suspension. |
+| Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
+| Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
+
+### Siege Tower native comparison
+
+Build `tower_reference.c` with the compiler flags below and write its stdout to `tower_reference.txt`. Both worlds settle for 120 ticks before launch and advance at 240 Hz. The native fixture disables sleep, continuous collision and contact recycling. The managed test writes native and managed poses side by side to `TowerComparison.txt` in the test output directory.
+
+Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpoints through tick 136 all three centres agree within 1 mm. Through tick 138 the differences stay below 1 cm. By tick 144 all three blocks rotate in the same direction in both engines. The bottom block's position differs by 7.7 cm at tick 144 and 1.12 m at tick 240. Later it leaves the finite floor. Full stack trajectory parity remains open. Next compare the mixed circle/box and box/box manifold IDs and impulses around ticks 137–139 before changing solver behavior.
+
 ## Larger work packages
 
 - [ ] **World and storage.** Complete generational IDs, pools, world configuration, multiple shapes per body and create/destroy operations. Exercise stale handles and repeated slot reuse.

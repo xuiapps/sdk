@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop }
+public enum RangeLevel { Orchard, Workshop, Siege }
 
 public sealed class RangeGame
 {
@@ -11,6 +11,7 @@ public sealed class RangeGame
     internal static readonly Vector2 Bow = new(2, 2.4f);
     internal readonly World World = new();
     internal readonly List<Body> Stands = [], Crates = [], Links = [];
+    internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
     internal Body? SpringTop { get; private set; }
     public RangeLevel Level { get; }
@@ -41,6 +42,13 @@ public sealed class RangeGame
     {
         Level = level;
         World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (Level == RangeLevel.Siege)
+        {
+            Stands.Add(World.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0));
+            for (int i = 0; i < Targets.Length; i++)
+                Targets[i] = World.AddBox(new(TowerX, 1.1f + 1.2f * i), new(1.2f), .55f);
+            return;
+        }
         if (Level == RangeLevel.Workshop) { BuildWorkshop(); return; }
         for (int i = 0; i < 3; i++)
         {
@@ -93,7 +101,10 @@ public sealed class RangeGame
     public void Shoot(Vector2 velocity)
     {
         if (Finished || Shots == Arrows.Length) return;
-        var arrow = World.AddBox(Bow, new(.95f, .09f), .22f);
+        var arrow = Level == RangeLevel.Siege
+            ? World.AddCircle(Bow, .32f, 1.6f)
+            : World.AddBox(Bow, new(.95f, .09f), .22f);
+        if (Level == RangeLevel.Siege) arrow.Restitution = .45f;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
         arrow.Velocity = velocity;
         Arrows[Shots++] = arrow;
@@ -105,6 +116,19 @@ public sealed class RangeGame
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         World.Step(Tick);
         elapsed += Tick;
+        if (Level == RangeLevel.Siege)
+        {
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                var block = Targets[i];
+                if (Shots > 0 && !Hits[i] && (MathF.Abs(block.Position.X - TowerX) >= 1.2f || MathF.Abs(block.Angle) >= .65f))
+                {
+                    Hits[i] = true;
+                    Score++;
+                }
+            }
+            return;
+        }
         for (int i = 0; i < Shots; i++)
             for (int j = 0; j < Targets.Length; j++)
                 if (!Hits[j] && World.Touching(Arrows[i]!, Targets[j]))

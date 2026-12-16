@@ -67,6 +67,26 @@ public class ArcherRangeTest
         game.Shoot(level == RangeLevel.Orchard ? new(8, 4.5f) : new(12, 7.52f));
         for (int i = 0; i < 245; i++) game.Step();
         Assert.Equal(1, game.Score);
+        CaptureImpact(game, "5 arrows", "1 / 3");
+    }
+
+    [Fact]
+    public void SiegeTransmitsImpactAndCanBeCleared()
+    {
+        var game = new RangeGame(RangeLevel.Siege);
+        for (int i = 0; i < 120; i++) game.Step();
+        Assert.Equal(0, game.Score);
+        game.Shoot(new(16, .2f));
+        for (int i = 0; i < 192; i++) game.Step();
+        Assert.Equal(1, game.Score);
+        CaptureImpact(game, "5 stones", "1 / 3");
+        for (int i = 192; i < 1200; i++) game.Step();
+        Assert.Equal(3, game.Score);
+        Assert.True(game.Finished);
+    }
+
+    private static void CaptureImpact(RangeGame game, string ammunition, string score)
+    {
         var page = new ArcherRange(game);
         var size = new Size(720, 450);
         using var buffer = new MemoryStream();
@@ -81,8 +101,8 @@ public class ArcherRangeTest
         buffer.Position = 0;
         var svg = XDocument.Load(buffer);
         var labels = svg.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value);
-        Assert.Contains("5 arrows", labels);
-        Assert.Contains("1 / 3", labels);
-        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}.Impact.svg"));
+        Assert.Contains(ammunition, labels);
+        Assert.Contains(score, labels);
+        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{game.Level}.Impact.svg"));
     }
 }

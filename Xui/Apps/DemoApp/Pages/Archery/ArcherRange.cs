@@ -19,7 +19,13 @@ public sealed class ArcherRange : Example, IDesktopFullPage
     public ArcherRange() : this(new RangeGame()) { }
     public ArcherRange(RangeGame game) { this.game = game; Title = "Archer Range"; }
 
-    private RangeLevel OtherLevel => game.Level == RangeLevel.Orchard ? RangeLevel.Workshop : RangeLevel.Orchard;
+    private static readonly string[] Stones = ["6 stones", "5 stones", "4 stones", "3 stones", "2 stones", "1 stone", "Empty pouch"];
+    private RangeLevel OtherLevel => game.Level switch
+    {
+        RangeLevel.Orchard => RangeLevel.Workshop,
+        RangeLevel.Workshop => RangeLevel.Siege,
+        _ => RangeLevel.Orchard
+    };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
     private float Left => (float)Frame.X + ((float)Frame.Width - Scale * 480) / 2;
     private float Top => (float)Frame.Y + ((float)Frame.Height - Scale * 300) / 2;
@@ -104,14 +110,29 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Rect(c, 0, 242, 480, 58, 0x284943FF);
 
             foreach (var stand in game.Stands)
+            {
+                if (stand.Radius > 0)
+                {
+                    c.BeginPath();
+                    c.RoundRect((X(stand.Position.X - stand.HalfSize.X), Y(stand.Position.Y + stand.HalfSize.Y),
+                        X(2 * stand.HalfSize.X), X(2 * stand.HalfSize.Y)), X(stand.Radius));
+                    c.SetFill(new Color(0x677C71FF)); c.Fill();
+                    continue;
+                }
                 Rect(c, X(stand.Position.X - stand.HalfSize.X), Y(stand.Position.Y + stand.HalfSize.Y),
                     X(2 * stand.HalfSize.X), X(2 * stand.HalfSize.Y), 0x855840FF);
+            }
             DrawWorkshop(c);
             for (int i = 0; i < game.Targets.Length; i++)
             {
                 Transform(c, game.Targets[i]);
                 Rect(c, -12, -12, 24, 24, 0x76513AFF);
-                Disk(c, 0, 0, 11, game.Hits[i] ? 0x62917DFF : 0xC6543AFF);
+                if (game.Level == RangeLevel.Siege)
+                {
+                    Rect(c, -11, -11, 22, 22, game.Hits[i] ? 0x62917DFF : 0xBD8655FF);
+                    Stroke(c, -9, 9, 9, -9, 2, 0x845C41FF);
+                }
+                Disk(c, 0, 0, game.Level == RangeLevel.Siege ? 8 : 11, game.Hits[i] ? 0x62917DFF : 0xC6543AFF);
                 Disk(c, 0, 0, 7, 0xF9EBCCFF); Disk(c, 0, 0, 3, 0xD9933BFF);
                 c.Restore();
             }
@@ -145,20 +166,27 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             {
                 if (arrow == null) break;
                 Transform(c, arrow);
+                if (game.Level == RangeLevel.Siege)
+                {
+                    Disk(c, 0, 0, X(arrow.Radius), 0x455754FF);
+                    Disk(c, -2, -2, 1.6f, 0xC2D3BAFF);
+                    c.Restore();
+                    continue;
+                }
                 Rect(c, -10, -1, 19, 2, 0x563D32FF);
                 Rect(c, -10, -2, 4, 4, 0xE28C41FF);
                 c.BeginPath(); c.MoveTo((10,0)); c.LineTo((5,-3)); c.LineTo((5,3)); c.ClosePath();
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
-            Text(c, game.Level == RangeLevel.Orchard ? "ORCHARD RANGE" : "THE WORKSHOP", 16, 22, 14, 0x24433EFF);
-            Text(c, Quiver[game.Shots], 16, 41, 12, 0x515C4AFF);
+            Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", _ => "SIEGE TOWER" }, 16, 22, 14, 0x24433EFF);
+            Text(c, (game.Level == RangeLevel.Siege ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.Finished ? (game.Score == 3 ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
-                : game.Shots == 6 ? "Last arrow in flight…" : "Hold to aim  ·  Release to shoot";
+                : game.Shots == 6 ? "Last shot in flight…" : game.Level == RangeLevel.Siege ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
             Rect(c, 334, 257, 134, 34, 0x41665EFF);
-            Text(c, OtherLevel == RangeLevel.Workshop ? "Workshop  →" : "Orchard  →", 345, 274, 14, 0xF5E9CEFF);
+            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
     }
