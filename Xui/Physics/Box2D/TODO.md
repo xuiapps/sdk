@@ -15,15 +15,15 @@ The new assembly uses single-precision metres and value types. All three Archer 
 
 The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Joint graph scheduling, SIMD batching, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after mixed-shape contact ordering
+## Full-port estimate after standalone AABB queries
 
-**About 14% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. Scalar contact scheduling and the native solve defaults brought the estimate to 13.75 points. Polygon/capsule dispatch and validation of both creation orders bring the estimate to 14 points. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+**About 15% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. Scalar contact scheduling and the native solve defaults brought the estimate to 13.75 points. Polygon/capsule dispatch and validation of both creation orders brought the estimate to 14 points. Standalone tree mutation and query parity earn one point in broad phase. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 5.5 |
 | World API and storage | 11 | 1 |
-| Broad phase, contacts and events | 12 | 0 |
+| Broad phase, contacts and events | 12 | 1 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
@@ -50,11 +50,19 @@ Both bottom blocks first move more than 2 cm on tick 137. At the sampled checkpo
 
 The updated scalar restitution pass includes warm-start compression and revisits the supporting contacts when a restitutive pair is present. The native stone impulse at tick 137 is 10.089 N·s and the managed impulse is 9.889 N·s. Both use contact ID zero and apply zero stone impulse on ticks 138 and 139. On tick 139 native retains a zero-impulse stone contact while Xui drops it. With these changes the bottom block differs by 0.87 cm at tick 144 and 17.5 cm at tick 240. Relaxation solves both normals before either friction impulse in each two-point manifold. The bottom/middle crate pair agrees on point IDs 513 and 768 on all three impact ticks. On tick 137 the first point still carries 0.899 N·s in Xui versus 0.340 N·s in native. Next compare graph ordering, iteration count and the broad-phase contact lifetime.
 
-The scalar contact scheduler now retains colors across steps, assigns dynamic pairs from the low end and static pairs from the high end, and solves overflow first. The default step uses native’s single push iteration. Restitution propagation is opt-in. Ordering mixed polygon/capsule contacts the same way as the pinned native registry resolves the second-tick discrepancy. With the plinth created either before or after the crates, both support impulses stay within 0.001 N·s of native on ticks 137–139. At tick 138 the first point measures 0.0802164 N·s versus native’s 0.0802115 N·s. The bottom-crate position error is 0.0092 mm at one second and 3.13 mm at five seconds in the recorded Linux run. Next, start the dynamic-tree broad phase with native AABB query comparisons for Sleeping Quarry. Joints still use a separate scalar loop.
+The scalar contact scheduler now retains colors across steps, assigns dynamic pairs from the low end and static pairs from the high end, and solves overflow first. The default step uses native’s single push iteration. Restitution propagation is opt-in. Ordering mixed polygon/capsule contacts the same way as the pinned native registry resolves the second-tick discrepancy. With the plinth created either before or after the crates, both support impulses stay within 0.001 N·s of native on ticks 137–139. At tick 138 the first point measures 0.0802164 N·s versus native’s 0.0802115 N·s. The bottom-crate position error is 0.0092 mm at one second and 3.13 mm at five seconds in the recorded Linux run. Joints still use a separate scalar loop.
 
 For a playable overflow stress case, add a breakable quarry platform supported by 24 pegs. Shooting the pegs changes the active contact set. Verify that surviving supports retain their colors and continue carrying the platform.
 
 Regenerate `box_reference.txt` with `box_reference.c` using the same flags as the other native cases. Six native calls cover all four speculative box corners, a diagonal miss outside the distance threshold, and an offset face with two contact IDs.
+
+## Dynamic AABB tree checkpoint
+
+DynamicTree supports proxy creation, removal, movement, insertion rotations, perimeter-based sibling selection and inclusive overlap queries with 64-bit category filtering. C# uses pooled node indices for proxy IDs, explicit child links, cached subtree masks and stackless traversal. The stable comparison key across engines is the application label. Raw IDs may be reused and traversal order is unspecified.
+
+Run DynamicTreeTests or the physics filter. Regenerate `tree_reference.txt` from `tree_reference.c` using the pinned fixture command below. Its 182 operations include 69 queries, verified against native and a linear scan. The test emits `Box2D.QuarryQuery.svg`. The allocation test moves and queries a proxy 1,000 times after warm-up.
+
+World.Step still uses its sweep. Next, maintain proxies as bodies move and compare tree candidate pairs against the sweep and brute force, including speculative-distance padding. Run the existing tower impulse checks before switching the solver over. Tree rebuild, ray and shape casts, and the playable Sleeping Quarry remain open.
 
 ## Larger work packages
 
