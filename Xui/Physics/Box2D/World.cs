@@ -15,7 +15,7 @@ public readonly record struct ContactImpulse(int FeatureId, float NormalImpulse)
 public sealed partial class World
 {
     private readonly List<Body> bodies = [];
-    private readonly List<int> sweep = [];
+    private readonly BroadPhase broadPhase = new();
     private List<Contact> contacts = [];
     private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
@@ -76,7 +76,8 @@ public sealed partial class World
 
     private Body Register(Body body)
     {
-        sweep.Add(bodies.Count);
+        body.UpdateBounds();
+        broadPhase.Add(new(body.Min, body.Max), body.InvMass != 0);
         bodies.Add(body);
         return body;
     }
@@ -109,33 +110,14 @@ public sealed partial class World
         dynamicSoftness = Softness.Create(frequency, 10, seconds);
         staticSoftness = Softness.Create(2 * frequency, 10, seconds);
         contacts.Clear();
-        foreach (var b in bodies) b.UpdateBounds();
-
-
-        // Insertion sort reuses last step's ordering; moving boxes usually cross few neighbours.
-        var order = CollectionsMarshal.AsSpan(sweep);
-        for (int i = 1; i < order.Length; i++)
+        for (int i = 0; i < bodies.Count; i++)
         {
-            int id = order[i], j = i;
-            while (j > 0 && bodies[order[j - 1]].Min.X > bodies[id].Min.X)
-            {
-                order[j] = order[j - 1];
-                j--;
-            }
-            order[j] = id;
+            var body = bodies[i];
+            body.UpdateBounds();
+            broadPhase.Update(i, new(body.Min, body.Max));
         }
-        for (int i = 0; i < order.Length; i++)
-        {
-            var a = bodies[order[i]];
-            for (int j = i + 1; j < order.Length; j++)
-            {
-                var b = bodies[order[j]];
-                if (b.Min.X > a.Max.X + SpeculativeDistance) break;
-                if (a.InvMass + b.InvMass == 0 || b.Min.Y > a.Max.Y + SpeculativeDistance || a.Min.Y > b.Max.Y + SpeculativeDistance) continue;
-                if (order[i] < order[j]) PolygonContacts.Generate(a, b, this);
-                else PolygonContacts.Generate(b, a, this);
-            }
-        }
+        foreach (var (a, b) in broadPhase.FindPairs())
+            PolygonContacts.Generate(bodies[a], bodies[b], this);
 
         OrderContactsByColor();
         foreach (var b in bodies)

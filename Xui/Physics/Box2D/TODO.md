@@ -13,17 +13,17 @@ The new assembly uses single-precision metres and value types. All three Archer 
 | Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. General hull construction is outstanding. |
 | [x] | **4. Playable Archer Range.** Orchard and Workshop now use the modern scalar polygon world, point-to-point revolute constraint, and centred distance spring. | Existing aiming, scoring, level progression and replay work through the normal DemoApp entry. Keep the tests for all three Workshop hits and steady-state allocations. |
 
-The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Joint graph scheduling, SIMD batching, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
+The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after standalone AABB queries
+## Full-port estimate after tree-based world pair discovery
 
-**About 15% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. Scalar contact scheduling and the native solve defaults brought the estimate to 13.75 points. Polygon/capsule dispatch and validation of both creation orders brought the estimate to 14 points. Standalone tree mutation and query parity earn one point in broad phase. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
+**About 16% of the engineering work to port and verify the pinned modern Box2D release.** The first Siege Tower milestone was about 12%. The restitution and impulse milestone brought the estimate to 12.5%. Speculative corner coverage brings the ledger to 12.75 points, rounded to about 13%. Scalar contact scheduling and the native solve defaults brought the estimate to 13.75 points. Polygon/capsule dispatch and validation of both creation orders brought the estimate to 14 points. Standalone tree mutation and query parity earned one point in broad phase. World integration and moving-pair parity earn a second. The weights below are a planning judgment. Update the earned points and give the total after each completed milestone. A playable scene provides evidence only for the features it exercises.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 5.5 |
 | World API and storage | 11 | 1 |
-| Broad phase, contacts and events | 12 | 1 |
+| Broad phase, contacts and events | 12 | 2 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
@@ -62,7 +62,9 @@ DynamicTree supports proxy creation, removal, movement, insertion rotations, per
 
 Run DynamicTreeTests or the physics filter. Regenerate `tree_reference.txt` from `tree_reference.c` using the pinned fixture command below. Its 182 operations include 69 queries, verified against native and a linear scan. The test emits `Box2D.QuarryQuery.svg`. The allocation test moves and queries a proxy 1,000 times after warm-up.
 
-World.Step still uses its sweep. Next, maintain proxies as bodies move and compare tree candidate pairs against the sweep and brute force, including speculative-distance padding. Run the existing tower impulse checks before switching the solver over. Tree rebuild, ray and shape casts, and the playable Sleeping Quarry remain open.
+World.Step maintains proxies for every body, updates them even when application code teleports static scenery and queries dynamic bodies each step. The managed adapter retains a 5 cm margin to amortize reinsertion and rechecks the exact 2 cm speculative gap before admitting a pair. It sorts candidate IDs before building contacts. BroadPhaseTests compares the world adapter with an independent sweep and a full scan for 96 bodies over 80 frames. It also checks the exact speculative boundary and the next representable float outside it. Both Siege Tower creation orders still pass the native impulse and pose limits.
+
+Next, build the playable Sleeping Quarry pocket-collapse level using the tree-backed World. Measure dense and sparse scenes separately. Moved-only pair updates, persistent contact creation/destruction, native tree rebuilds, ray and shape casts, and island sleeping remain open.
 
 ## Larger work packages
 
