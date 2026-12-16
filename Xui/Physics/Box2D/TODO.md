@@ -15,21 +15,21 @@ The new assembly uses single-precision metres and value types. All five Archer R
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after discrete sensor queries and events
+## Full-port estimate after body removal
 
-**About 23% (23 of 100 estimated engineering points).** The previous checkpoint earned 19.5 points. Discrete convex overlap queries add one geometry point. Deterministic sensor membership, visitor filtering and begin/end transitions add two event points. Native comparisons, allocation checks and a browser playthrough add half a verification point.
+**About 27% (26.5 of 100 estimated engineering points).** Body and joint teardown earns two world/storage points. Removing tree proxies and preserving surviving pairs while reporting end events earns one broad-phase point. Comparison against native destruction and recreation earns half a verification point.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 6.5 |
-| World API and storage | 11 | 1 |
-| Broad phase, contacts and events | 12 | 7 |
+| World API and storage | 11 | 3 |
+| Broad phase, contacts and events | 12 | 8 |
 | Solver, islands and sleep | 19 | 3.5 |
 | Joints | 9 | 1 |
 | Sweeps and continuous collision | 9 | 0 |
 | Scheduling and SIMD | 9 | 1 |
 | Remaining public API, tools and replay | 6 | 0 |
-| Native comparison, performance and platform verification | 8 | 3 |
+| Native comparison, performance and platform verification | 8 | 3.5 |
 
 ### Special ranges and their acceptance checks
 
@@ -38,7 +38,7 @@ The playable subset rebuilds constraints each game tick, queries persistent dyna
 | Siege Tower (playable) | Knock three stacked crates out of place with stones. A hit low on the tower can clear it in one shot. | Measure the first impact, rotation of indirectly struck blocks and subsequent trajectory against native. |
 | Sleeping Quarry (playable) | Displace three marked blocks without disturbing the two slate pockets. | Tests exercise clean and disturbed pockets. All blocks remain active. Island sleeping and wake propagation are future work. |
 | Needle Gate (planned) | Fire through a narrow opening at a thin moving target. | Compare bullet hits and misses with native at several timesteps, including glancing trajectories. Add a slow square projectile that slips past a corner with 1 cm clearance to exercise speculative contacts before the fast round. |
-| Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal raises the gate ahead. | The gates are repositioned static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
+| Switchyard (playable) | Fly an arrow through three numbered signals in order. Each signal removes the gate ahead. | The gates are destroyed static bodies. Extend with a motorized cart once wheel and prismatic joints land. |
 | Echo Range (planned) | Rewind a shot and repeat a chain reaction. | Restore world state and compare the replay to the original at every tick. |
 | Avalanche (planned) | Break a retaining wall to release hundreds of blocks. | Measure steady-state allocations and frame cost, then compare scalar, SIMD and worker-count outcomes. |
 
@@ -66,9 +66,11 @@ World.Step maintains proxies for every body, updates them even when application 
 
 The world keeps overlapping fat-bound pairs and tests their tight bounds every step. Changing a filter invalidates contact state on the next step. Regenerate `filter_reference.txt` from `filter_reference.c` with the fixture command below. ContactLifecycleTests compares begin/end transitions across eight native scenarios, including refiltering a pair that stays eligible.
 
-Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. The managed geometry check uses convex separating axes with radii and native overlap tolerance. Native uses GJK and supports larger world coordinates. Swept sensor hits, custom callbacks and destruction events remain open.
+Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. The managed geometry check uses convex separating axes with radii and native overlap tolerance. Native uses GJK and supports larger world coordinates. Swept sensor hits and custom callbacks remain open.
 
-Next checkpoint target (roughly 27%): remove bodies and their proxies, clean up joints and contact caches, and compare the resulting end events and repeated reuse against native. Tree rebuilds, ray and shape casts and island sleeping remain open.
+Regenerate `removal_reference.txt` from `removal_reference.c` using the pinned fixture command. Compare all four contact/sensor event counts across 12 steps, including removal of both ends of a sensor pair before the next step. Managed body references keep their identity after removal. The world compacts registration indices and remaps surviving candidates in linear time in body and candidate counts. Native generational IDs, pools and independently removable shapes remain open.
+
+Next checkpoint target (roughly 31%) is tree ray casts and rebuilds. Compare hit fractions with native and measure the number of visited nodes in a playable bank-shot range.
 
 ## Larger work packages
 

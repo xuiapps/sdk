@@ -1,3 +1,4 @@
+// Body teardown adapted from Box2D v3.2.0 src/body.c.
 // Scalar contact equations adapted from Box2D v3.2.0 src/contact_solver.c.
 // SPDX-FileCopyrightText: 2023 Erin Catto
 // SPDX-FileCopyrightText: 2026 Erin Catto (contact_solver.c)
@@ -101,6 +102,39 @@ public sealed partial class World
         return body;
     }
 
+    public int BodyCount => bodies.Count;
+
+    /// <summary>Removes a registered body and its joints. Prior-step events remain readable
+    /// until Step publishes the corresponding end events. Returns false for a foreign or removed body.</summary>
+    public bool RemoveBody(Body body)
+    {
+        int index = bodies.IndexOf(body);
+        if (index < 0) return false;
+        bodies.RemoveAt(index);
+        broadPhase.Remove(index);
+        if (body.IsSensor) sensors.Remove(body);
+        for (int i = springs.Count - 1; i >= 0; i--)
+            if (springs[i].Connects(body)) springs.RemoveAt(i);
+        for (int i = pivots.Count - 1; i >= 0; i--)
+            if (pivots[i].Connects(body)) pivots.RemoveAt(i);
+
+        // These are last step's solved constraints. Keep survivor impulses and colors warm.
+        var span = CollectionsMarshal.AsSpan(contacts);
+        int kept = 0;
+        for (int i = 0; i < span.Length; i++)
+        {
+            var c = span[i];
+            if (c.A != body && c.B != body) { span[kept++] = c; continue; }
+            previous.Remove((c.A, c.B, c.Feature));
+            oldColors.Remove((c.A, c.B));
+        }
+        contacts.RemoveRange(kept, contacts.Count - kept);
+        sortedContacts.Clear();
+        current.Clear();
+        newColors.Clear();
+        return true;
+    }
+
     /// <summary>Hinges two bodies together at a shared world-space point.</summary>
     public void AddPivot(Body a, Body b, Vector2 anchor)
     {
@@ -194,7 +228,7 @@ public sealed partial class World
         current.Clear();
         foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
-        if (sensors.Count > 0) UpdateSensors();
+        if (sensors.Count > 0 || lastOverlaps.Count > 0 || exits.Count > 0) UpdateSensors();
     }
 
     internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)

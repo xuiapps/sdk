@@ -105,15 +105,17 @@ public class ArcherRangeTest
     public void SwitchyardOpensThreeGatesInOneFlight()
     {
         var game = new RangeGame(RangeLevel.Switchyard);
+        CaptureImpact(game, "6 arrows", "0 / 3", "Before");
         game.Shoot(new(16, 4.8f));
         for (int i = 0; i < 100; i++) game.Step();
         Assert.Equal(1, game.Score);
         CaptureImpact(game, "5 arrows", "1 / 3");
         for (int i = 100; i < 400; i++) game.Step();
         Assert.True(game.Cleared);
+        CaptureImpact(game, "5 arrows", "3 / 3", "Cleared");
     }
 
-    private static void CaptureImpact(RangeGame game, string ammunition, string score)
+    private static void CaptureImpact(RangeGame game, string ammunition, string score, string state = "Impact")
     {
         var page = new ArcherRange(game);
         var size = new Size(720, 450);
@@ -131,6 +133,12 @@ public class ArcherRangeTest
         var labels = svg.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value);
         Assert.Contains(ammunition, labels);
         Assert.Contains(score, labels);
-        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{game.Level}.Impact.svg"));
+        if (game.Level == RangeLevel.Switchyard)
+        {
+            var gates = svg.Descendants().Where(e => e.Name.LocalName == "rect" &&
+                string.Equals((string?)e.Attribute("fill"), "#855840", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(3 - game.Score, gates.Count());
+        }
+        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{game.Level}.{state}.svg"));
     }
 }

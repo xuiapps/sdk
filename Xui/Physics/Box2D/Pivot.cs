@@ -19,6 +19,8 @@ internal sealed class Pivot(Body a, Body b, Vector2 anchor)
         return new(c * v.X - s * v.Y, s * v.X + c * v.Y);
     }
 
+    internal bool Connects(Body body) => a == body || b == body;
+
     internal void Prepare(float seconds)
     {
         ra = Rotate(localA, a.Angle);

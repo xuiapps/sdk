@@ -186,7 +186,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 }
             foreach (var arrow in game.Arrows)
             {
-                if (arrow == null) break;
+                if (arrow == null) continue;
                 Transform(c, arrow);
                 if (game.UsesStones)
                 {
@@ -206,7 +206,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.QuarryDisturbed ? "Slate fell! Tap to try again."
                 : game.Finished ? (game.Cleared ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
-                : game.Level == RangeLevel.Switchyard ? "Fly through signals 1, 2, 3 to lift gates."
+                : game.Level == RangeLevel.Switchyard ? "Fly through signals 1, 2, 3 to clear gates."
                 : game.Level == RangeLevel.Quarry ? "Clear the targets. Keep the slate still."
                 : game.Shots == 6 ? "Last shot in flight…" : game.UsesStones ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);

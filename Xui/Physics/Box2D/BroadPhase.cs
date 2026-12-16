@@ -43,6 +43,33 @@ internal sealed class BroadPhase
         if (hits.Length < proxies.Count) Array.Resize(ref hits, proxies.Capacity);
     }
 
+    // Compact dense indices while preserving registration order and surviving fat pairs.
+    internal void Remove(int id)
+    {
+        int leaf = proxies[id].TreeId;
+        tree.DestroyProxy(leaf);
+        proxyToBody[leaf] = -1;
+        proxies.RemoveAt(id);
+        for (int i = id; i < proxies.Count; i++) proxyToBody[proxies[i].TreeId] = i;
+
+        moved.Clear();
+        for (int i = 0; i < proxies.Count; i++)
+            if (proxies[i].Buffered) moved.Add(i);
+
+        known.Clear();
+        int kept = 0;
+        for (int i = 0; i < potential.Count; i++)
+        {
+            var (a, b) = potential[i];
+            if (a == id || b == id) continue;
+            var pair = (a > id ? a - 1 : a, b > id ? b - 1 : b);
+            potential[kept++] = pair;
+            known.Add(pair);
+        }
+        potential.RemoveRange(kept, potential.Count - kept);
+        pairs.Clear();
+    }
+
     internal void Update(int id, Aabb bounds)
     {
         ref var proxy = ref CollectionsMarshal.AsSpan(proxies)[id];

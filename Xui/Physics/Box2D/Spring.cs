@@ -11,6 +11,8 @@ internal sealed class Spring(Body a, Body b, float restLength, float stiffness, 
     private float impulse;
     private Softness softness;
 
+    internal bool Connects(Body body) => a == body || b == body;
+
     internal void Prepare(float step)
     {
         float omega = MathF.Sqrt(stiffness / axialMass);

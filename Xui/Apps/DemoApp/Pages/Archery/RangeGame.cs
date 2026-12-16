@@ -152,6 +152,12 @@ public sealed class RangeGame
         if (Level == RangeLevel.Quarry && Finished) return;
         World.Step(Tick);
         elapsed += Tick;
+        for (int i = 0; i < Shots; i++)
+            if (Arrows[i] is { } spent && (spent.Position.X > 26 || spent.Position.X < -2 || spent.Position.Y < -2))
+            {
+                World.RemoveBody(spent);
+                Arrows[i] = null;
+            }
         if (Level == RangeLevel.Switchyard)
         {
             foreach (var entry in World.SensorBeginEvents)
@@ -160,7 +166,8 @@ public sealed class RangeGame
                 if (i != Score) continue;
                 Hits[i] = true;
                 Score++;
-                Stands[i].Position += new Vector2(0, 5.2f);
+                World.RemoveBody(Stands[0]);
+                Stands.RemoveAt(0);
             }
             return;
         }
@@ -186,7 +193,7 @@ public sealed class RangeGame
         }
         for (int i = 0; i < Shots; i++)
             for (int j = 0; j < Targets.Length; j++)
-                if (!Hits[j] && World.Touching(Arrows[i]!, Targets[j]))
+                if (!Hits[j] && Arrows[i] is { } arrow && World.Touching(arrow, Targets[j]))
                 {
                     Hits[j] = true;
                     Score++;

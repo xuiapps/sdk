@@ -43,6 +43,24 @@ public class BoxPhysicsAllocationTest
     }
 
     [Fact]
+    public void ClearingActiveBodiesReusesTeardownStorage()
+    {
+        var world = new World();
+        world.AddBox(new(32, -.5f), new(66, 1), 0);
+        var bodies = new Body[64];
+        for (int i = 0; i < bodies.Length; i++)
+            bodies[i] = world.AddCircle(new(i, .5f), .5f, 1);
+        world.Step(1f / 240);
+        world.RemoveBody(bodies[0]);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 1; i < bodies.Length; i++) world.RemoveBody(bodies[i]);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(1, world.BodyCount);
+        Assert.Equal(0, world.ContactCount);
+    }
+
+    [Fact]
     public void SettledStackReusesAllStepStorage()
     {
         var world = new World();
