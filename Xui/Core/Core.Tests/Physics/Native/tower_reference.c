@@ -59,6 +59,17 @@ int main(void)
                     for (int k = 0; k < manifold.pointCount; k++)
                         printf(" %u %.9g", (unsigned)manifold.points[k].id, manifold.points[k].normalImpulse);
                 }
+                count = b2Body_GetContactData(blocks[0], data, 4);
+                for (int j = 0; j < count; j++)
+                {
+                    b2BodyId a = b2Shape_GetBody(data[j].shapeIdA);
+                    b2BodyId b = b2Shape_GetBody(data[j].shapeIdB);
+                    if (!B2_ID_EQUALS(a, blocks[1]) && !B2_ID_EQUALS(b, blocks[1])) continue;
+                    b2Manifold manifold = data[j].manifold;
+                    printf(" %d", manifold.pointCount);
+                    for (int k = 0; k < manifold.pointCount; k++)
+                        printf(" %u %.9g", (unsigned)manifold.points[k].id, manifold.points[k].normalImpulse);
+                }
             }
             puts("");
         }

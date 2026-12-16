@@ -64,6 +64,15 @@ public class TowerTests
                 Assert.InRange(count, step == 137 ? 1 : 0, 1);
                 if (count > 0) Assert.Equal(int.Parse(fields[10], CultureInfo.InvariantCulture), impulses[0].FeatureId);
                 Assert.InRange(MathF.Abs(actualImpulse - nativeImpulse), 0, step == 137 ? .25f : .001f);
+                count = world.GetContactImpulses(blocks[0], blocks[1], impulses);
+                Assert.Equal(int.Parse(fields[12], CultureInfo.InvariantCulture), count);
+                for (int j = 0; j < count; j++)
+                {
+                    Assert.Equal(int.Parse(fields[13 + 2 * j], CultureInfo.InvariantCulture), impulses[j].FeatureId);
+                    float nativeSupport = float.Parse(fields[14 + 2 * j], CultureInfo.InvariantCulture);
+                    float difference = impulses[j].NormalImpulse - nativeSupport;
+                    trace.Write(FormattableString.Invariant($" {impulses[j].FeatureId} {impulses[j].NormalImpulse:G9} {difference:G9}"));
+                }
             }
             trace.WriteLine();
         }

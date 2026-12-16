@@ -142,7 +142,7 @@ public sealed class World
         foreach (var pivot in pivots) pivot.Prepare(seconds);
         for (int i = 0; i < iterations; i++)
         {
-            foreach (ref var c in active) c.Solve(inverseStep, relax: false);
+            foreach (ref var c in active) c.SolveNormal(inverseStep, relax: false);
             foreach (var pivot in pivots) pivot.Solve(relax: false);
             foreach (var spring in springs) spring.Solve();
         }
@@ -152,7 +152,17 @@ public sealed class World
             b.Position += b.Velocity * seconds;
             b.Angle += b.AngularVelocity * seconds;
         }
-        foreach (ref var c in active) c.Solve(inverseStep, relax: true);
+        // Native relaxes every normal in a manifold before applying its friction.
+        for (int first = 0; first < active.Length;)
+        {
+            ref var contact = ref active[first];
+            contact.SolveNormal(inverseStep, relax: true);
+            int end = first + 1;
+            if (end < active.Length && active[end].A == contact.A && active[end].B == contact.B)
+                active[end++].SolveNormal(inverseStep, relax: true);
+            for (int j = first; j < end; j++) active[j].SolveFriction();
+            first = end;
+        }
         foreach (var pivot in pivots) pivot.Solve(relax: true);
         foreach (var spring in springs) spring.Solve();
         bool hasRestitution = false;
@@ -232,7 +242,7 @@ public sealed class World
             return separation + Dot(delta, Normal);
         }
 
-        internal void Solve(float invStep, bool relax)
+        internal void SolveNormal(float invStep, bool relax)
         {
             float s = relax ? CurrentSeparation() : separation;
             float vn = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
@@ -244,10 +254,13 @@ public sealed class World
             compression += next - Impulse.X;
             Apply((next - Impulse.X) * Normal);
             Impulse.X = next;
-            if (!relax) return;
+        }
+
+        internal void SolveFriction()
+        {
             float vt = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Tangent);
-            float limit = friction * next;
-            next = Math.Clamp(Impulse.Y - vt * tangentMass, -limit, limit);
+            float limit = friction * Impulse.X;
+            float next = Math.Clamp(Impulse.Y - vt * tangentMass, -limit, limit);
             Apply((next - Impulse.Y) * Tangent);
             Impulse.Y = next;
         }
