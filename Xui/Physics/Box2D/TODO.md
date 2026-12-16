@@ -15,15 +15,15 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after same-tick re-entry
+## Full-port estimate after continuous translating sensors
 
-**About 56% (55.5 of 100 estimated engineering points).** Relative to the 54.5-point checkpoint, the clearance bound and first-return integration earn half a point each in geometry and sweeps.
+**About 57% (56.5 of 100 estimated engineering points).** Relative to the 55.5-point checkpoint, the swept convex overlap query and the timed sensor stream earn half a point each in geometry and events.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 10.5 |
+| Geometry, queries and manifolds | 17 | 11 |
 | World API and storage | 11 | 3 |
-| Broad phase, contacts and events | 12 | 11 |
+| Broad phase, contacts and events | 12 | 11.5 |
 | Solver, islands and sleep | 19 | 7.5 |
 | Joints | 9 | 6 |
 | Sweeps and continuous collision | 9 | 9 |
@@ -70,7 +70,7 @@ World.Step maintains proxies for every body, updates them even when application 
 
 The world keeps overlapping fat-bound pairs and tests their tight bounds every step. Changing a filter invalidates contact state on the next step. Regenerate `filter_reference.txt` from `filter_reference.c` with the fixture command below. ContactLifecycleTests compares begin/end transitions across eight native scenarios, including refiltering a pair that stays eligible.
 
-Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. Managed sensors use GJK distance, radii and the native overlap tolerance. Both proxy cores are supplied in a common frame. Large-world transforms remain open. Swept sensor hits and custom callbacks remain open.
+Regenerate `sensor_reference.txt` from `sensor_reference.c` using the pinned fixture command. The first 24 records cover a moving circle, boundary contact and refiltering. The next 546 sample a capsule against a triangle at three angles. SensorTests also covers static sensors visiting each other. Managed sensors use GJK distance, radii and the native overlap tolerance. Both proxy cores are supplied in a common frame. Large-world transforms remain open. Rotating sensor sweeps and custom callbacks remain open.
 
 Regenerate `removal_reference.txt` from `removal_reference.c` using the pinned fixture command. Compare all four contact/sensor event counts across 12 steps, including removal of both ends of a sensor pair before the next step. Managed body references keep their identity after removal. The world compacts registration indices and remaps surviving candidates in linear time in body and candidate counts. Native generational IDs, pools and independently removable shapes remain open.
 
@@ -94,7 +94,7 @@ Xui bounds the broad-phase query by the swept centre plus maximum extent. Its ma
 
 Regenerate `moving_reference.txt` from `moving_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` supplies 45 reference fractions for circles, capsules and boxes on five trajectories. Run at 30 and 240 Hz in both registration orders and compare both poses (8 mm) and shared fractions (0.001). Additional tests cover sensors and filters, waking a target, subsequent impulse transfer and a target stopped earlier by static scenery.
 
-Set `Body.IsBullet` on one dynamic solid to enable moving-pair sweeps. The broad phase queries the bullet trajectory expanded by possible target travel, then checks the two individual swept bounds. The managed solver clips both bodies to their first shared impact and recomputes later candidates. Native comparison covers first-impact timing; this managed scheduling and the following discrete contact step are separate from native bullet scheduling. Sensors use the existing discrete path for dynamic pairs. Static sweeps remain independent.
+Set `Body.IsBullet` on one dynamic solid to enable moving-pair sweeps. The broad phase queries the bullet trajectory expanded by possible target travel, then checks the two individual swept bounds. The managed solver clips both bodies to their first shared impact and recomputes later candidates. Native comparison covers first-impact timing; this managed scheduling and the following discrete contact step are separate from native bullet scheduling. Sensors publish final overlaps and can opt into timed linear crossings. Static sweeps remain independent.
 
 Regenerate `angular_pair_reference.txt` from `angular_pair_reference.c` using the pinned fixture command. Native `b2ComputeTimeOfImpact` runs on 128 contiguous angular intervals. The 30 paths exercise quarter turns, full turns, both directions, a courier with independent spin and misses on both sides. Test 30 and 240 Hz, both registration orders and both bullet roles. Compare hit classification and first-impact fraction (tolerance 0.003). Also check a capsule swinging beyond both endpoint bounds and a target arrested by a static wall before the second body arrives.
 
@@ -102,12 +102,17 @@ For two rotating shapes the managed sweep bounds the closing speed and accelerat
 
 The clearance search bounds core distance using interpolated local witnesses inside both convex shapes. It processes time intervals in order, ignores excursions within a 1.25 mm uncertainty band around the clearance threshold, and clips at the last proven time if it exhausts 256 probes. The reference `reentry_reference.c` uses pinned native GJK distance at 16,385 poses per path. Compare first returns to within 0.003 of a tick for 16 box/capsule paths, including clean departures and two complete turns. Run at 30 and 240 Hz with fixed and co-translating stops. In Signal Works station three, a long clockwise turn hits the starting pin with the opposite tip. The quarter turn finishes clear.
 
+### Continuous sensor crossings
+
+Native v3.2.0 samples sensor occupancy after integration. Xui retains that API and adds an opt-in stream of timed transitions for fixed-orientation linear travel. The broad phase queries both bodies’ possible travel, then GJK tests the convex hull of each straight relative trajectory. Bisection in each direction locates its boundaries. Split at the earlier solid impact when two bodies stop at different fractions. Circles may spin freely; rotating polygon and capsule pairs currently use final-pose occupancy only.
+
+Regenerate `sensor_sweep_reference.txt` using the pinned fixture command and `sensor_sweep_reference.c`. Compare a tilted capsule sweeping across a triangle in six lanes and both directions with 16,385 native distance samples per path. The fraction tolerance is 0.00007 of a tick. Additional checks exercise time ordering across two sensors, a moving trigger, filters, a clipped path, and warmed allocations. Needle Gate uses the exit crossing to light the scanner after a stone clears its opening.
+
 ### Next checkpoints
 
-1. **Continuous sensors.** Verify entry and exit during one fast transit, including ordering and filters.
-2. **One-sided chains.** Roll across internal vertices on joined terrain and compare support normals with native.
-3. **Revolute motors and angular limits.** Drive a loaded drawbridge into both stops and compare holding torque.
-4. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
+1. **One-sided chains.** Roll across internal vertices on joined terrain and compare support normals with native.
+2. **Revolute motors and angular limits.** Drive a loaded drawbridge into both stops and compare holding torque.
+3. **Distance-joint limits and winches.** Reel a load in and pay it out. Compare tension, slack and endpoint separation.
 
 ## Larger work packages
 

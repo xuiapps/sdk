@@ -85,15 +85,24 @@ public static partial class ConvexQuery
         return default;
     }
 
+    internal static bool SweptOverlap(ConvexProxy a, ConvexProxy b, Vector2 offset, Vector2 sweep)
+    {
+        Span<Vertex> simplex = stackalloc Vertex[3];
+        int count = 0;
+        var core = CoreDistance(a, b, offset, simplex, ref count, sweep);
+        return core.Distance - a.Radius - b.Radius < 10f / 8388608f;
+    }
+
     private static ConvexDistance CoreDistance(ConvexProxy a, ConvexProxy b, Vector2 offset,
-        Span<Vertex> simplex, ref int count)
+        Span<Vertex> simplex, ref int count, Vector2 sweep = default)
     {
         if (a.Points.IsEmpty || b.Points.IsEmpty) throw new ArgumentException("Both proxies need support points.");
         if (count == 0) { simplex[0] = new(0, 0, a.Points[0], b.Points[0] + offset); count = 1; }
         else for (int i = 0; i < count; i++)
         {
             int ia = simplex[i].I, ib = simplex[i].J;
-            simplex[i] = new(ia, ib, a.Points[ia], b.Points[ib] + offset);
+            var pointB = ib < b.Points.Length ? b.Points[ib] + offset : b.Points[ib - b.Points.Length] + offset + sweep;
+            simplex[i] = new(ia, ib, a.Points[ia], pointB);
         }
 
         Span<(int, int)> saved = stackalloc (int, int)[3];
@@ -105,8 +114,15 @@ public static partial class ConvexQuery
             direction = Reduce(simplex, ref count);
             if (count == 3 || direction.LengthSquared() < 1.17549435e-35f) break;
             int ia = a.Support(direction), ib = b.Support(-direction);
+            var pointB = b.Points[ib] + offset;
+            // The swept core is the convex hull of B at the ends of its translation.
+            if (sweep != default && Dot(direction, sweep) < 0)
+            {
+                ib += b.Points.Length;
+                pointB += sweep;
+            }
             if (saved[..previous].Contains((ia, ib))) break;
-            simplex[count++] = new(ia, ib, a.Points[ia], b.Points[ib] + offset);
+            simplex[count++] = new(ia, ib, a.Points[ia], pointB);
             if (iteration == 19) direction = Reduce(simplex, ref count);
         }
 

@@ -39,6 +39,8 @@ public sealed class RangeGame
     private readonly List<Vector2[]> gateFaces = [];
     private readonly (Vector2 Stop, Vector2 FreeEnd)?[] needleSweeps = new (Vector2, Vector2)?[6];
     internal (Vector2 Stop, Vector2 FreeEnd)? GateTrace { get; private set; }
+    internal Body? GateSensor { get; }
+    public bool PassedScanner { get; private set; }
     public bool ClippedGate { get; private set; }
     internal const float TowerX = 12;
     internal readonly Body[] Targets = new Body[3];
@@ -107,6 +109,8 @@ public sealed class RangeGame
             World.Gravity = Vector2.Zero;
             AddGatePanel(0, 1.65f);
             AddGatePanel(3.4f, 9.5f);
+            GateSensor = World.AddBox(new(9.4f, 3), new(.08f, 6), 0, isSensor: true);
+            GateSensor.EnableSensorEvents = GateSensor.EnableSensorSweeps = true;
             for (int i = 0; i < Targets.Length; i++)
                 Targets[i] = World.AddBox(new(18, 1 + 1.8f * i), new(1.2f), 0);
             return;
@@ -290,6 +294,7 @@ public sealed class RangeGame
     public void Shoot(Vector2 velocity)
     {
         if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        PassedScanner = false;
         ClippedGate = false;
         GateTrace = null;
         var arrow = UsesStones
@@ -297,7 +302,7 @@ public sealed class RangeGame
             : World.AddBox(Bow, new(.95f, .09f), .22f);
         if (UsesStones) arrow.Restitution = .45f;
         if (Level == RangeLevel.Bank) { arrow.Restitution = 1; arrow.Friction = 0; }
-        arrow.EnableSensorEvents = Level is RangeLevel.Switchyard or RangeLevel.Cart;
+        arrow.EnableSensorEvents = Level is RangeLevel.Switchyard or RangeLevel.Cart or RangeLevel.Needle;
         arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
         arrow.Velocity = Level == RangeLevel.Needle ? 96 * velocity : velocity;
         Arrows[Shots++] = arrow;
@@ -310,6 +315,9 @@ public sealed class RangeGame
         // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
         if ((Level is RangeLevel.Quarry or RangeLevel.Cart) && Finished) return;
         World.Step(Tick, Level is RangeLevel.Switchyard or RangeLevel.Cart ? 8 : 1);
+        if (GateSensor is { } sensor)
+            foreach (var crossing in World.SensorCrossings)
+                if (crossing.Sensor == sensor && !crossing.Entering) PassedScanner = true;
         elapsed += Tick;
         for (int i = 0; i < Shots; i++)
             if (Arrows[i] is { } spent && (spent.Position.X > 26 || spent.Position.X < -2 || spent.Position.Y < -2))

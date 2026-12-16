@@ -5,6 +5,26 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void PassingThroughSensorReusesCrossingStorage()
+    {
+        var world = new World { Gravity = default };
+        var sensor = world.AddBox(default, new(.1f, 2), 0, true);
+        var ball = world.AddCircle(new(-2, 0), .1f, 1);
+        sensor.EnableSensorSweeps = sensor.EnableSensorEvents = ball.EnableSensorEvents = true;
+        long before = 0;
+        int transitions = 0;
+        for (int i = 0; i < 1100; i++)
+        {
+            if (i == 100) before = GC.GetAllocatedBytesForCurrentThread();
+            ball.Velocity = new(i % 2 == 0 ? 4 : -4, 0);
+            world.Step(1);
+            transitions += world.SensorCrossings.Length;
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(2200, transitions);
+    }
+
+    [Fact]
     public void RepeatedDeparturesAndReturnsReuseSweepStorage()
     {
         var world = new World { Gravity = default };

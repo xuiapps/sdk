@@ -259,6 +259,13 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                     if (p.Y <= 0) break;
                     Disk(c, X(p.X), Y(p.Y), 1.5f, 0x586F5DFF);
                 }
+            if (game.GateSensor is { } scanner)
+            {
+                float x = X(scanner.Position.X);
+                uint ink = game.PassedScanner ? 0x218761FF : 0x85988AFF;
+                for (int j = 0; j < 12; j++) Stroke(c, x, Y(.5f * j), x, Y(.5f * j + .25f), 1.5f, ink);
+                Text(c, game.PassedScanner ? "PASS" : "SCAN", x - 14, Y(6.15f), 11, ink);
+            }
             if (game.ClippedGate && game.GateTrace is { } trace)
             {
                 // Ghost the rest of the attempted step and mark the physical stop.

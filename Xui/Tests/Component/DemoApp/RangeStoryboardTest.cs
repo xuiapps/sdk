@@ -44,6 +44,11 @@ public class RangeStoryboardTest
             }
         if (level == RangeLevel.Needle)
         {
+            for (int panel = 0; panel < 3; panel++)
+            {
+                int scanner = 4 * (400 * width + 221 + 528 * panel);
+                Assert.Equal(panel == 2, pixels[scanner + 1] - pixels[scanner] > 60);
+            }
             // In the impact panel, the stone stops at the lip and its unused travel extends beyond it.
             int stop = 4 * (383 * width + 669), beyond = 4 * (381 * width + 706);
             Assert.Equal(new byte[] { 189, 80, 58 }, pixels[stop..(stop + 3)]);
@@ -116,7 +121,7 @@ public class RangeStoryboardTest
         ] : needle ? [
             ("Aim past the lip", "One tick would carry the stone past the gate."),
             ("Stop at impact", "The dots show the rest of the attempted step."),
-            ("Flatten the angle", "Same speed. This shot clears the gate and scores.")
+            ("Flatten the angle", "The scanner logs the crossing. The stone scores.")
         ] : bank ? [
             ("Read the rebound", "The guide reflects off the underside of the rail."),
             ("Catch the bounce", "The stone turns back toward the first target."),
@@ -145,7 +150,11 @@ public class RangeStoryboardTest
                 if (i == 0) Assert.Equal(9, game.SleepingSlate.Left);
                 if (i == 2) { Assert.True(game.QuarryDisturbed); Assert.True(game.SleepingSlate.Left < 9); }
             }
-            if (needle) Assert.Equal(i == 1, game.ClippedGate);
+            if (needle)
+            {
+                Assert.Equal(i == 1, game.ClippedGate);
+                Assert.Equal(i == 2, game.PassedScanner);
+            }
             if (needle || bank) Assert.Equal(i == 2 ? 1 : 0, game.Score);
             int x = 33 + 528 * i;
             Text(x, 181, $"0{i + 1}", 22, 0xAC4628FF, true);

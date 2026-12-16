@@ -246,6 +246,7 @@ public sealed partial class World
     {
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
+        crossings.Clear();
         if (EnableSleep && CanRemainAsleep())
         {
             began.Clear();
@@ -307,6 +308,7 @@ public sealed partial class World
             b.MotionFraction = b.IsAwake ? StaticSweep(b, b.Velocity * seconds, b.AngularVelocity * seconds) : 1;
         }
         if (EnableContinuous && hasBullet) ClipMovingPairs(seconds);
+        if (EnableContinuous && sensors.Count != 0) SweepSensors(seconds);
         foreach (var b in bodies)
         {
             if (!b.IsAwake) continue;

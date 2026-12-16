@@ -8,14 +8,21 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class Body
 {
+    /// <summary>Report timed crossings during linear travel when this body is a sensor.</summary>
+    public bool EnableSensorSweeps { get; set; }
     public bool IsSensor { get; internal set; }
     public bool EnableSensorEvents { get; set; }
 }
 
 public readonly record struct SensorOverlap(Body Sensor, Body Visitor);
 
+public readonly record struct SensorCrossing(Body Sensor, Body Visitor, float Fraction, bool Entering);
+
 public sealed partial class World
 {
+    private readonly List<SensorCrossing> crossings = [];
+    /// <summary>Transitions during translation in the last step, ordered by fraction of the full step.</summary>
+    public ReadOnlySpan<SensorCrossing> SensorCrossings => CollectionsMarshal.AsSpan(crossings);
     private readonly List<Body> sensors = [];
     private List<SensorOverlap> lastOverlaps = [], overlaps = [];
     private HashSet<SensorOverlap> lastMembership = [], membership = [];
@@ -57,6 +64,83 @@ public sealed partial class World
             if (!membership.Contains(pair)) exits.Add(pair);
         (membership, lastMembership) = (lastMembership, membership);
         (overlaps, lastOverlaps) = (lastOverlaps, overlaps);
+    }
+
+    private void SweepSensors(float dt)
+    {
+        if (!sensors.Exists(static s => s.EnableSensorEvents && s.EnableSensorSweeps)) return;
+        Vector2 reach = default;
+        foreach (var b in bodies)
+            if (b.EnableSensorEvents) reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt) * b.MotionFraction));
+        foreach (var sensor in sensors)
+        {
+            if (!sensor.EnableSensorSweeps || !sensor.EnableSensorEvents || Turn(sensor, dt) != 0) continue;
+            var bounds = TravelBounds(sensor, dt);
+            foreach (int i in broadPhase.QueryBodies(new(bounds.Lower - reach, bounds.Upper + reach)))
+            {
+                var visitor = bodies[i];
+                if (visitor == sensor || !visitor.EnableSensorEvents || Turn(visitor, dt) != 0 ||
+                    (sensor.Filter.MaskBits & visitor.Filter.CategoryBits) == 0 ||
+                    !sensor.Filter.Allows(visitor.Filter) || !bounds.Overlaps(TravelBounds(visitor, dt))) continue;
+                SweepSensorPair(sensor, visitor, dt);
+            }
+        }
+        crossings.Sort(static (a, b) =>
+        {
+            int order = a.Fraction.CompareTo(b.Fraction);
+            return order != 0 ? order : b.Entering.CompareTo(a.Entering);
+        });
+    }
+
+    private void SweepSensorPair(Body sensor, Body visitor, float dt)
+    {
+        var ds = Travel(sensor, dt);
+        var dv = Travel(visitor, dt);
+        if (ds == default && dv == default) return;
+        Span<Vector2> pointsA = stackalloc Vector2[sensor.CornerCount];
+        Span<Vector2> pointsB = stackalloc Vector2[visitor.CornerCount];
+        for (int i = 0; i < pointsA.Length; i++) pointsA[i] = sensor.Corner(i) - sensor.Position;
+        for (int i = 0; i < pointsB.Length; i++) pointsB[i] = visitor.Corner(i) - sensor.Position;
+        var a = new ConvexProxy(pointsA, sensor.Radius);
+        var b = new ConvexProxy(pointsB, visitor.Radius);
+        float first = MathF.Min(sensor.MotionFraction, visitor.MotionFraction);
+        var middle = first * (dv - ds);
+        RecordInterval(sensor, visitor, a, b, default, middle, 0, first);
+        float last = MathF.Max(sensor.MotionFraction, visitor.MotionFraction);
+        var end = visitor.MotionFraction * dv - sensor.MotionFraction * ds;
+        RecordInterval(sensor, visitor, a, b, middle, end - middle, first, last);
+    }
+
+    private void RecordInterval(Body sensor, Body visitor, ConvexProxy a, ConvexProxy b,
+        Vector2 start, Vector2 displacement, float from, float to)
+    {
+        if (displacement == default || !ConvexQuery.SweptOverlap(a, b, start, displacement)) return;
+        float earliestExit = from;
+        if (!ConvexQuery.SweptOverlap(a, b, start, default))
+        {
+            float entry = Boundary(a, b, start, displacement);
+            earliestExit = from + (to - from) * entry;
+            crossings.Add(new(sensor, visitor, earliestExit, true));
+        }
+        var end = start + displacement;
+        if (!ConvexQuery.SweptOverlap(a, b, end, default))
+        {
+            float reverse = Boundary(a, b, end, -displacement);
+            crossings.Add(new(sensor, visitor, MathF.Max(earliestExit, to - (to - from) * reverse), false));
+        }
+    }
+
+    private static float Boundary(ConvexProxy a, ConvexProxy b, Vector2 start, Vector2 displacement)
+    {
+        // Prefix overlap is monotone even if a narrow sensor lies between both endpoints.
+        float lo = 0, hi = 1;
+        for (int i = 0; i < 22; i++)
+        {
+            float mid = (lo + hi) / 2;
+            if (ConvexQuery.SweptOverlap(a, b, start, mid * displacement)) hi = mid;
+            else lo = mid;
+        }
+        return hi;
     }
 
     private static bool OverlapsShape(Body a, Body b)
