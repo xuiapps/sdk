@@ -43,6 +43,8 @@ public sealed class PrismaticJoint
         }
     }
 
+    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     internal bool IsActive => A.IsAwake || B.IsAwake;
     internal bool Connects(Body body) => A == body || B == body;
 

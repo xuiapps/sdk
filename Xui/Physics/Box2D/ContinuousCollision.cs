@@ -21,7 +21,7 @@ public sealed partial class Body
         if (CornerCount <= 2) { MinimumExtent = Radius; return; }
         MinimumExtent = float.MaxValue;
         for (int i = 0; i < CornerCount; i++)
-            MinimumExtent = MathF.Min(MinimumExtent, MathF.Abs(Vector2.Dot(Corner(i) - Position, Normal(i))));
+            MinimumExtent = MathF.Min(MinimumExtent, Radius + MathF.Abs(Vector2.Dot(Corner(i) - Position, Normal(i))));
     }
 }
 

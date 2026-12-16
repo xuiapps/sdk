@@ -7,20 +7,23 @@ namespace Xui.Core.Tests.Physics;
 public class WideContactTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void IndependentManifoldsMatchScalarOverTime(bool boxes)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void IndependentManifoldsMatchScalarOverTime(bool boxes, bool eight)
     {
         var scalar = new World();
-        var wide = new World { EnableWideContacts = true };
+        var wide = new World { EnableWideContacts = true, EnableEightLaneContacts = eight };
         var first = Scene(scalar, boxes);
         var second = Scene(wide, boxes);
-        int batches = 0;
+        int batches = 0, wideBatches = 0;
         for (int tick = 0; tick < 240; tick++)
         {
             scalar.Step(1f / 120, 4);
             wide.Step(1f / 120, 4);
             batches += wide.LastWideBatchCount;
+            wideBatches += wide.LastEightLaneBatchCount;
             for (int i = 0; i < first.Length; i++)
             {
                 Assert.InRange(Vector2.Distance(first[i].Position, second[i].Position), 0, 1e-5f);
@@ -29,6 +32,7 @@ public class WideContactTests
                 Assert.InRange(MathF.Abs(first[i].AngularVelocity - second[i].AngularVelocity), 0, 1e-5f);
             }
         }
+        Assert.Equal(eight && System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated, wideBatches > 0);
         if (Vector.IsHardwareAccelerated) Assert.True(batches > 0);
     }
 

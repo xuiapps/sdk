@@ -16,6 +16,7 @@ public class RangeStoryboardTest
     [InlineData(RangeLevel.SignalWorks)]
     [InlineData(RangeLevel.SignalWorks, true)]
     [InlineData(RangeLevel.Cart)]
+    [InlineData(RangeLevel.Cart, true)]
     [InlineData(RangeLevel.Bank)]
     [InlineData(RangeLevel.Needle)]
     [InlineData(RangeLevel.Quarry)]
@@ -54,7 +55,7 @@ public class RangeStoryboardTest
             Assert.Equal(new byte[] { 189, 80, 58 }, pixels[stop..(stop + 3)]);
             Assert.Equal(new byte[] { 121, 89, 78 }, pixels[beyond..(beyond + 3)]);
         }
-        string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}{(finalStation ? level == RangeLevel.ParcelRelay ? ".SwingDock" : ".ReturnStop" : "")}.Storyboard");
+        string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}{(finalStation ? level == RangeLevel.Cart ? ".CargoHoist" : level == RangeLevel.ParcelRelay ? ".SwingDock" : ".ReturnStop" : "")}.Storyboard");
         File.WriteAllBytes(path + ".svg", svg.ToArray());
         File.WriteAllBytes(path + ".png", png.ToArray());
     }
@@ -78,11 +79,12 @@ public class RangeStoryboardTest
         bool swingDock = relay && finalStation;
         bool returnStop = signal && finalStation;
         bool cart = level == RangeLevel.Cart;
+        bool hoist = cart && finalStation;
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
         Text(35, 35, relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(33, 94, hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
         if (returnStop) { game.TurnSignal(true); game.TurnSignal(false); Assert.Equal(2, game.Score); }
@@ -94,7 +96,11 @@ public class RangeStoryboardTest
             game.PrepareParcelDock();
             Assert.Equal(2, game.Score);
         }
-        (string Title, string Caption)[] panels = returnStop ? [
+        (string Title, string Caption)[] panels = hoist ? [
+            ("Load up", "The cable hangs low. A welded latch holds the lid."),
+            ("Reel it in", "Purple marks the anchors as the winch lifts."),
+            ("Carry it across", "The trolley carries the load to the last flag.")
+        ] : returnStop ? [
             ("Start at the stop", "Signal three rests against the red pin."),
             ("Swing too far", "The far tip swings back into the same pin."),
             ("Take the short turn", "A quarter turn clears the pin and opens the line.")
@@ -143,6 +149,12 @@ public class RangeStoryboardTest
             if (needle && i == 2) game.Shoot(new(16, .4f));
             int steps = i switch { 1 => cart ? 340 : bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => cart ? 1800 : quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
+            if (hoist)
+            {
+                if (i > 0) game.TogglePhysics();
+                if (i == 1) Assert.True(game.CableLength < 2);
+                if (i == 2) Assert.True(game.TrolleyX > 17.5f);
+            }
             if (cart && i == 2) Assert.True(game.Cleared, $"Cart reached {game.Score} flags.");
             if (quarry)
             {
@@ -169,7 +181,7 @@ public class RangeStoryboardTest
             LayoutMeasurements measurements = default;
             var page = new ArcherRange(game);
             page.Update(in frame, in update, ref measurements);
-            if (cart && i == 1 && game.CartPosition is { } position)
+            if (cart && !hoist && i == 1 && game.CartPosition is { } position)
             {
                 float axleX = 20 * position.X, axleY = 242 - 20 * position.Y;
                 ctx.SetStroke(new Color(0x35675AFF));

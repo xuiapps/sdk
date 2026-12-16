@@ -133,6 +133,13 @@ internal static class ShapeRay
         if (b.CornerCount == 1) return new Circle(b.Position, b.Radius).CastRay(ray);
         if (b.IsChainSegment) return Segment(b.Corner(0), b.Corner(1), ray);
         if (b.CornerCount == 2) return Capsule(b.Corner(0), b.Corner(1), b.Radius, ray);
+        if (b.Radius > 0)
+        {
+            Span<Vector2> vertices = stackalloc Vector2[b.CornerCount];
+            for (int i = 0; i < vertices.Length; i++) vertices[i] = b.Corner(i);
+            ReadOnlySpan<Vector2> origin = [ray.Origin];
+            return ConvexQuery.Cast(new(vertices, b.Radius), new(origin), ray.Translation, ray.MaxFraction);
+        }
         float lo = 0, hi = ray.MaxFraction;
         Vector2 normal = default;
         for (int i = 0; i < b.CornerCount; i++)

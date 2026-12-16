@@ -15,6 +15,8 @@ public sealed partial class World
         a.Wake(); b.Wake();
         topologyChanged = true;
         if (!suppressedCollision) return true;
+        foreach (var joint in welds)
+            if ((joint.A == a && joint.B == b) || (joint.A == b && joint.B == a)) return true;
         foreach (var slider in sliders)
             if (slider.Connects(a) && slider.Connects(b)) return true;
         foreach (var wheel in wheels)

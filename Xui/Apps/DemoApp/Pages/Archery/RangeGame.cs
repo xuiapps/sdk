@@ -30,6 +30,10 @@ public sealed class RangeGame
     public float GateTravel(int gate) => GateMotors[gate].Translation;
     internal ParcelRelay? Relay { get; }
     internal CartRun? Cart { get; }
+    public bool ShowPhysics { get; private set; }
+    public void TogglePhysics() => ShowPhysics = !ShowPhysics;
+    public float? CableLength => Cart?.Hoist.Length;
+    public float? TrolleyX => Cart?.Trolley.Position.X;
     public Vector2? CartPosition => Cart?.Chassis.Position;
     internal bool UsesStones => Level is RangeLevel.Siege or RangeLevel.Quarry or RangeLevel.Bank or RangeLevel.Needle;
     private const float BankRadius = .16f;

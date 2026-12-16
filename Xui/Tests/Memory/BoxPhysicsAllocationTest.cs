@@ -4,6 +4,41 @@ namespace Xui.Tests.Memory;
 
 public class BoxPhysicsAllocationTest
 {
+    private sealed class Counter : IPhysicsDebugDraw
+    {
+        public int Shapes, Contacts, BoundsCount;
+        public void Shape(BodyId id, BodyType type, bool sensor, ReadOnlySpan<System.Numerics.Vector2> vertices, float radius) => Shapes++;
+        public void Contact(System.Numerics.Vector2 p, System.Numerics.Vector2 n, float impulse) => Contacts++;
+        public void Joint(System.Numerics.Vector2 a, System.Numerics.Vector2 b) { }
+        public void Bounds(BodyId id, Aabb bounds) => BoundsCount++;
+    }
+
+    [Fact]
+    public void WideStepAndGeometryTraversalReuseSteppingThreadStorage()
+    {
+        using var workers = new ContactWorkers(2);
+        var world = new World { Workers = workers, EnableWideContacts = true, EnableEightLaneContacts = true };
+        var draw = new Counter();
+        world.AddBox(new(0,-.5f),new(900,1),0);
+        for (int i = 0; i < 256; i++) world.AddBox(new(2*i-256,.5f),new(1),1);
+        for (int i = 0; i < 150; i++)
+        {
+            world.Step(1f/120);
+            world.Draw(draw);
+        }
+        draw.Shapes = draw.Contacts = draw.BoundsCount = 0;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 60; i++)
+        {
+            world.Step(1f/120);
+            world.Draw(draw);
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(257*60, draw.Shapes);
+        Assert.Equal(draw.Shapes, draw.BoundsCount);
+        Assert.True(draw.Contacts >= 256*60);
+    }
+
     [Fact]
     public void PassingThroughSensorReusesCrossingStorage()
     {

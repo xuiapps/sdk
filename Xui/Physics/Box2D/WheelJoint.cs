@@ -10,6 +10,8 @@ public sealed class WheelJoint
 {
     internal Body A { get; }
     internal Body B { get; }
+    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     internal bool IsActive => A.IsAwake || B.IsAwake;
     private readonly Vector2 localA, localB, localAxis;
     private readonly float hertz, damping, maxTorque;

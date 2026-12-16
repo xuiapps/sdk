@@ -10,25 +10,25 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 | --- | --- | --- |
 | [x] | **1. Circle queries and contacts.** Circle point test, mass and ray cast from geometry.c. Circle–circle and capsule–circle local manifolds from manifold.c, plus their normalization and transform helpers. | Cast a finite ray or inspect the normal, point and signed separation for a shape pair. Compare touches, initial overlaps, degenerate rays, speculative contacts, misses and rotated offsets against the pinned C build. |
 | [x] | **2. Drop, bounce and rest.** World stepping accepts circle and capsule bodies, rounded contacts and restitution. | Compare the ball’s height and vertical velocity on every step of a three-second drop onto a capsule. Check mixed polygon/round contacts and resting stability. |
-| Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. General hull construction is outstanding. |
+| Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. Unordered inputs now use the native hull construction algorithm. |
 | [x] | **4. Playable Archer Range.** Orchard and Workshop now use the modern scalar polygon world, point-to-point revolute constraint, and centred distance spring. | Existing aiming, scoring, level progression and replay work through the normal DemoApp entry. Keep the tests for all three Workshop hits and steady-state allocations. |
 
-The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
+The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and solves contacts in graph colors with optional SIMD and worker threads. Joint graph scheduling, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after event delivery, solver settings and contact workers
+## Full-port estimate after the cargo hoist
 
-**71.5 of 100 estimated engineering points.** Since 67, joint lifetime and solver configuration earn one world point. Hit and movement events earn half a point each in event handling and the public API. Configurable solver stages and joint warm starts earn half a solver point. Reusable contact workers and graph-color barriers earn two scheduling points.
+**75 of 100 estimated engineering points.** The previous checkpoint earned 71.5. Eight-lane contact kernels earn one scheduling point. Density-based rounded geometry earns one geometry point. Hard and compliant weld constraints earn half a joint point. Shape, bounds, joint and contact debug drawing earns one public API point. The estimate tracks implementation effort against the pinned revision.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
-| Geometry, queries and manifolds | 17 | 13.5 |
+| Geometry, queries and manifolds | 17 | 14.5 |
 | World API and storage | 11 | 6.5 |
 | Broad phase, contacts and events | 12 | 12 |
 | Solver, islands and sleep | 19 | 9.5 |
-| Joints | 9 | 7 |
+| Joints | 9 | 7.5 |
 | Sweeps and continuous collision | 9 | 9 |
-| Scheduling and SIMD | 9 | 5 |
-| Remaining public API, tools and replay | 6 | 1.5 |
+| Scheduling and SIMD | 9 | 6 |
+| Remaining public API, tools and replay | 6 | 2.5 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
 
 ### Special ranges and their acceptance checks
@@ -114,15 +114,15 @@ Regenerate `sensor_sweep_reference.txt` using the pinned fixture command and `se
 
 `AddRevolute` adds a torque-limited drive and two angular stops to the existing point constraint. Cart Run raises a striped barrier when the start signal trips. The component storyboard runs through all three flags. Regenerate `revolute_reference.txt` with the matching C fixture. Compare 320 native steps including drive reversal, free travel and both stops. Tolerances are 0.005 rad in angle, 0.03 rad/s in speed and 0.01 N·m in torque. Angular spring mode remains open.
 
-### Next checkpoints
+### Port checkpoints
 
 The Cart Run hoist raises its suspended cargo using the same green start signal as the barrier. The distance joint supports offset anchors, rigid and spring modes, force-limited motors and length stops. Compare 300 winch steps with `winch_reference.c` at 60 Hz within 0.1 mm, 0.001 m/s and 0.002 N. Spring-force limits and editing settings on an existing joint remain open.
 
-`force_reference.c` compares 120 steps of off-centre force, torque, impulses, damping, gravity scaling and unloaded coasting. Check position, linear and angular velocity within 0.0001. Native's default velocity cap remains open; Xui's fast-motion levels use higher speeds. Body IDs use a free list independently of dense solver order. The stale-handle test keeps a survivor live through 2,048 reuses and checks world isolation.
+`force_reference.c` compares 120 steps of off-centre force, torque, impulses, damping, gravity scaling and unloaded coasting. Check position, linear and angular velocity within 0.0001. Set MaxLinearSpeed to apply a cap. The default allows the fast-motion levels to run at higher speeds. Body IDs use a free list independently of dense solver order. The stale-handle test keeps a survivor live through 2,048 reuses and checks world isolation.
 
 Workshop builds a crate from unordered points. The hull fixture verifies exact vertex order for 128 native clouds, including welded and collinear input. The world ray fixture covers 189 capsule, polygon and one-sided segment queries. Needle Gate uses world filters for its aiming ray and stone cast. Query results see teleports before the next step. Updated proxies are queued once per changed pose.
 
-Sleeping Quarry opts into four-lane normal and friction kernels. The scalar solver handles tails and the sequential overflow color. Over 240 steps both one- and two-point batches match the scalar poses and velocities within 1e-5. A Linux x64 Release measurement used 256 resting boxes, eight solver iterations, 300 warm-up and 600 measured steps per run. Scalar measured 0.342–0.345 ms/step and four lanes measured 0.265–0.298 ms/step, each with zero measured thread allocations. This measures a dense independent scene; mobile, eight-lane, worker scheduling and mixed-scene performance remain open.
+Sleeping Quarry opts into four-lane normal and friction kernels. The scalar solver handles tails and the sequential overflow color. Over 240 steps both one- and two-point batches match the scalar poses and velocities within 1e-5. A Linux x64 Release measurement used 256 resting boxes, eight solver iterations, 300 warm-up and 600 measured steps per run. Scalar measured 0.342–0.345 ms/step and four lanes measured 0.265–0.298 ms/step, each with zero measured thread allocations. This measures a dense independent scene; mobile and mixed-scene performance remain open.
 
 The hoist trolley now runs on a prescribed kinematic track. Compare the platform and passenger against 150 native steps of ascent, reversal and descent in `kinematic_reference.c` (0.003 m, 0.025 m/s). Regression tests cover waking a sleeping rider and a bullet hitting a moving platform without stopping its drive. Runtime body-type changes remain open.
 
@@ -130,9 +130,15 @@ Hit events choose the point with the greatest incoming speed above threshold and
 
 An optional `ContactWorkers` pool splits sufficiently large non-overflow colors on complete manifold boundaries. Compare all 513 bodies for 60 steps with 1, 2 and 3 workers. Separate Release measurements with 1,024 resting boxes, 8 iterations and 600 warmed steps on this Linux runner measured 0.78 ms/step with one worker, 1.32 with two and 1.42 with three. All measured zero stepping-thread allocations. The default stays single-threaded. Benchmark on representative target hardware before enabling workers.
 
-1. Extend SIMD to eight lanes with a four-lane fallback.
-2. Extend solver staging and world/body modes, including kinematic platforms and configuration.
-3. Validate wider contact kernels and task scheduling against replayable scalar scenes.
+The hoist uses a rounded cargo body with a welded latch. Compare 12 mass, centroid and inertia records from `mass_reference.c` and 240 steps of rigid, soft and mixed weld responses from `weld_reference.c`. Each weld step compares position, angle, velocities, force and torque. The Cart Run debug overlay draws actual core outlines, anchors and contact normals in world coordinates. Its three-panel component test asserts that the cable shortens and the trolley carries the load across the yard. A memory test steps and draws a 257-body scene with a worker pool and checks for zero stepping-thread allocations after warm-up.
+
+Eight-lane kernels use hardware-accelerated Vector256 when enabled. Four-lane kernels and the scalar path handle unsupported hardware, mixed manifold widths and tails. The scalar parity test exercises both one- and two-point manifolds. In two warmed Linux x64 runs per width (256 resting boxes, eight solver iterations, 600 measured steps), four lanes took 0.243–0.353 ms/step and eight lanes took 0.275–0.318 ms/step. Each run allocated zero bytes on the stepping thread. The timing ranges overlap, so eight lanes remain opt-in.
+
+### Next checkpoints
+
+1. Introduce independent shape handles and compound bodies. Check mass changes, sensor events and stale handles when just one fixture is removed.
+2. Port the remaining chain manifolds for capsules and polygons. Exercise a loaded sled crossing convex and concave terrain seams.
+3. Bring joints into graph scheduling and compare replayed mixed joint/contact scenes across worker counts. Profile representative desktop and mobile targets.
 
 ## Larger work packages
 

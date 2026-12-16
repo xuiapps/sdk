@@ -10,6 +10,7 @@ internal sealed class CartRun
     internal Body Trolley { get; }
     internal DistanceJoint Hoist { get; }
     internal Body Cargo { get; }
+    internal Body Latch { get; }
     internal Body Barrier { get; }
     internal static readonly Vector2 BarrierAnchor = new(10, 1.65f);
     private readonly RevoluteJoint hinge;
@@ -27,7 +28,10 @@ internal sealed class CartRun
         Barrier = world.AddBox(BarrierAnchor + new Vector2(1.25f, 0), new(2.5f, .12f), .8f);
         hinge = world.AddRevolute(post, Barrier, BarrierAnchor, 24, (0, 1.45f));
         Trolley = world.AddKinematicCircle(new(17, 5), .1f);
-        Cargo = world.AddBox(new(17, 1.15f), new(.9f), 1);
+        Cargo = world.AddRoundedHull(new(17, 1.15f),
+            [new(-.34f,-.34f), new(.34f,-.34f), new(.34f,.34f), new(-.34f,.34f)], .11f, 1);
+        Latch = world.AddBox(Cargo.Position + new Vector2(.46f, 0), new(.16f, .32f), .08f);
+        world.AddWeld(Cargo, Latch, Cargo.Position + new Vector2(.42f, 0));
         Hoist = world.AddDistance(Trolley, Cargo, Trolley.Position, Cargo.Position + new Vector2(0, .45f),
             3.4f, limits: (1, 3.4f), maxMotorForce: 22);
         Chassis = world.AddBox(new(6.7f, 1.25f), new(3.3f, .55f), 3);
@@ -42,7 +46,11 @@ internal sealed class CartRun
 
     internal void AdvanceTrolley(float step)
     {
-        if (!Started || Hoist.Length > 1.05f) return;
+        if (!Started || Hoist.Length > 1.05f)
+        {
+            Trolley.Velocity = default;
+            return;
+        }
         var target = Trolley.Position;
         target.X = MathF.Min(19, target.X + step);
         Trolley.SetTargetTransform(target, 0, step);

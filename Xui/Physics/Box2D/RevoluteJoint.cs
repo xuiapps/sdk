@@ -54,6 +54,8 @@ public sealed class RevoluteJoint
 
     internal Body A => a;
     internal Body B => b;
+    public Vector2 AnchorA => A.Position + Rotate(localA, A.Angle);
+    public Vector2 AnchorB => B.Position + Rotate(localB, B.Angle);
     internal bool IsActive => a.IsAwake || b.IsAwake;
 
     internal bool Connects(Body body) => a == body || b == body;

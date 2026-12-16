@@ -99,6 +99,7 @@ public sealed partial class World
         foreach (var pair in began) { pair.A.Wake(); pair.B.Wake(); }
         foreach (var pair in ended) { pair.A.Wake(); pair.B.Wake(); }
         foreach (var pair in lastManifolds) Join(pair.A, pair.B);
+        foreach (var joint in welds) Join(joint.A, joint.B);
         foreach (var joint in springs) Join(joint.A, joint.B);
         foreach (var joint in pivots) Join(joint.A, joint.B);
         foreach (var joint in sliders) Join(joint.A, joint.B);

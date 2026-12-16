@@ -15,7 +15,7 @@ public readonly record struct ContactImpulse(int FeatureId, float NormalImpulse)
 /// <summary>A pair of bodies in registration order.</summary>
 public readonly record struct BodyPair(Body A, Body B);
 
-/// <summary>A single-threaded scalar rigid-body world. Advance it at a fixed timestep.</summary>
+/// <summary>A rigid-body world with optional SIMD and parallel contact solving. Advance it at a fixed timestep.</summary>
 public sealed partial class World
 {
     private readonly List<Body> bodies = [];
@@ -142,6 +142,8 @@ public sealed partial class World
         if (body.BoundsQueued) changedPoses.Remove(body);
         body.BoundsQueued = false;
         body.Owner = null;
+        for (int i = welds.Count - 1; i >= 0; i--)
+            if (welds[i].A == body || welds[i].B == body) RemoveJoint(welds[i]);
         bodies.RemoveAt(index);
         for (int i = index; i < bodies.Count; i++) bodies[i].DenseIndex = i;
         RetireId(body.Id);
@@ -291,6 +293,7 @@ public sealed partial class World
         moves.Clear();
         hits.Clear();
         LastWideBatchCount = 0;
+        eightBatches = 0;
         LastParallelStageCount = 0;
         if (EnableSleep && CanRemainAsleep())
         {
@@ -332,10 +335,12 @@ public sealed partial class World
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds, EnableWarmStarting);
         foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds, EnableWarmStarting);
+        foreach (var weld in welds) if (weld.IsActive) weld.Prepare(seconds, EnableWarmStarting);
         foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds, EnableWarmStarting);
         for (int i = 0; i < iterations; i++)
         {
             SolveContactStage(active, relax: false);
+            foreach (var weld in welds) if (weld.IsActive) weld.Solve(relax: false);
             foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
             foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
             foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
@@ -361,6 +366,7 @@ public sealed partial class World
             if (!b.IsKinematic) b.FinishLoads(Gravity, seconds);
         }
         SolveContactStage(active, relax: true);
+        foreach (var weld in welds) if (weld.IsActive) weld.Solve(relax: true);
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
         foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
         foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: true);

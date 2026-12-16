@@ -10,6 +10,7 @@ namespace Xui.Apps.DemoApp.Pages.Archery;
 
 public sealed class ArcherRange : Example, IDesktopFullPage
 {
+    private readonly PhysicsOverlay overlay = new();
     private RangeGame game;
     private Vector2 aim = new(11, 4);
     private int pointer = -1;
@@ -81,6 +82,12 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         float y = ((float)e.State.Position.Y - Top) / Scale;
         if (e.Type == PointerEventType.Down && pointer < 0 && x is >= 0 and <= 480 && y is >= 0 and <= 300)
         {
+            if (game.Cart != null && x is >= 180 and <= 290 && y is >= 10 and <= 34)
+            {
+                game.TogglePhysics();
+                InvalidateRender();
+                return;
+            }
             bool changeRange = x >= 332 && y >= 248;
             if (changeRange || game.Finished)
             {
@@ -301,6 +308,12 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
+            if (game.Cart != null)
+            {
+                if (game.ShowPhysics) overlay.Render(c, game.World);
+                Rect(c, 180, 10, 110, 24, 0x284943FF);
+                Text(c, game.ShowPhysics ? "Hide physics" : "Show physics", 193, 26, 13, 0xFFF5DBFF);
+            }
             Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", RangeLevel.Bank => "BANK SHOT", RangeLevel.Cart => "CART RUN", _ => "NEEDLE GATE" }, 16, 22, 14, 0x24433EFF);
             Text(c, (game.UsesStones ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
             if (game.Level == RangeLevel.Quarry)
@@ -463,6 +476,59 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         Text(c, "Parcel Relay  →", 345, 279, 14, 0xF5E9CEFF);
     }
 
+    private sealed class PhysicsOverlay : IPhysicsDebugDraw
+    {
+        private IContext canvas = null!;
+        public void Render(IContext context, World world)
+        {
+            canvas = context;
+            canvas.Save();
+            try
+            {
+                canvas.BeginPath();
+                canvas.Rect((0, 48, 480, 194));
+                canvas.Clip();
+                world.Draw(this, DebugLayers.Shapes | DebugLayers.Contacts | DebugLayers.Joints);
+            }
+            finally
+            {
+                canvas.Restore();
+                canvas = null!;
+            }
+        }
+
+        public void Shape(BodyId id, BodyType type, bool sensor, ReadOnlySpan<Vector2> vertices, float radius)
+        {
+            uint color = sensor ? 0xA044AEFF : 0x146B85FF;
+            var first = vertices[0];
+            canvas.BeginPath();
+            if (vertices.Length == 1)
+                canvas.Arc((X(first.X), Y(first.Y)), X(radius), 0, MathF.Tau);
+            else
+            {
+                canvas.MoveTo((X(first.X), Y(first.Y)));
+                foreach (var vertex in vertices[1..]) canvas.LineTo((X(vertex.X), Y(vertex.Y)));
+                if (vertices.Length > 2) canvas.ClosePath();
+            }
+            canvas.SetStroke(new Color(color));
+            canvas.LineWidth = 1.4f;
+            canvas.Stroke();
+        }
+
+        public void Bounds(BodyId id, Aabb bounds) { }
+        public void Joint(Vector2 a, Vector2 b)
+        {
+            Stroke(canvas, X(a.X), Y(a.Y), X(b.X), Y(b.Y), 2, 0xA044AEFF);
+            Disk(canvas, X(b.X), Y(b.Y), 2.5f, 0xA044AEFF);
+        }
+
+        public void Contact(Vector2 point, Vector2 normal, float normalImpulse)
+        {
+            var end = point + .42f * normal;
+            Stroke(canvas, X(point.X), Y(point.Y), X(end.X), Y(end.Y), 2, 0xFFCA40FF);
+        }
+    }
+
     private void DrawCart(IContext c, CartRun cart)
     {
         for (int i = 0; i < CartRun.Flags.Length; i++)
@@ -478,8 +544,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         Stroke(c, X(top.X), Y(top.Y), X(hook.X), Y(hook.Y), 2, 0x41665EFF);
         Disk(c, X(top.X), Y(top.Y), 5, 0x41665EFF);
         Transform(c, cart.Cargo);
-        Rect(c, -9, -9, 18, 18, 0x98633DFF);
+        c.BeginPath();
+        c.RoundRect((-9, -9, 18, 18), 2.2f);
+        c.SetFill(new Color(0x98633DFF));
+        c.Fill();
         Rect(c, -2, -9, 4, 18, 0xE2B672FF);
+        c.Restore();
+        Transform(c, cart.Latch);
+        Rect(c, -1.6f, -3.2f, 3.2f, 6.4f, 0x355B54FF);
         c.Restore();
         var pivot = CartRun.BarrierAnchor;
         Stroke(c, X(pivot.X), Y(0), X(pivot.X), Y(pivot.Y), 3, 0x73968AFF);

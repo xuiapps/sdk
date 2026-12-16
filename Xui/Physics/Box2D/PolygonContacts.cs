@@ -112,19 +112,19 @@ internal static class PolygonContacts
                 float distance = Dot(ball.Position - other.Corner(i), other.Normal(i));
                 if (distance > separation) { separation = distance; feature = i; }
             }
-            if (separation > ball.Radius + World.SpeculativeDistance) return;
+            if (separation > other.Radius + ball.Radius + World.SpeculativeDistance) return;
             Vector2 start = other.Corner(feature), end = other.Corner((feature + 1) % other.CornerCount);
             Vector2 edge = end - start;
             if (separation > 1.1920929e-7f && (Dot(ball.Position - start, edge) < 0 || Dot(ball.Position - end, edge) > 0))
             {
                 Vector2 corner = Dot(ball.Position - start, edge) < 0 ? start : end;
-                manifold = Contacts.Collide(new Circle(corner, 0), circle, Transform.Identity);
+                manifold = Contacts.Collide(new Circle(corner, other.Radius), circle, Transform.Identity);
             }
             else
             {
                 Vector2 normal = other.Normal(feature);
-                Vector2 point = ball.Position - .5f * (ball.Radius + separation) * normal;
-                world.AddContact(other, ball, normal, point, separation - ball.Radius, 0);
+                Vector2 point = ball.Position - .5f * (ball.Radius + separation - other.Radius) * normal;
+                world.AddContact(other, ball, normal, point, separation - ball.Radius - other.Radius, 0);
                 return;
             }
         }
