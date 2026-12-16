@@ -30,6 +30,7 @@
     <EmbeddedResource Include="Physics/Native/wheel_reference.txt" LogicalName="Box2D.WheelReference" />
     <EmbeddedResource Include="Physics/Native/rotating_reference.txt" LogicalName="Box2D.RotatingReference" />
     <EmbeddedResource Include="Physics/Native/moving_reference.txt" LogicalName="Box2D.MovingReference" />
+    <EmbeddedResource Include="Physics/Native/angular_pair_reference.txt" LogicalName="Box2D.AngularPairReference" />
     <EmbeddedResource Include="Physics/Native/sleep_reference.txt" LogicalName="Box2D.SleepReference" />
     <EmbeddedResource Include="Physics/Native/drop_reference.txt" LogicalName="Box2D.DropReference" />
     <EmbeddedResource Include="Physics/Native/circle_reference.txt" LogicalName="Box2D.CircleReference" />

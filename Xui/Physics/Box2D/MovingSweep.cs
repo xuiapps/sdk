@@ -8,7 +8,7 @@ namespace Xui.Physics.Box2D;
 
 public sealed partial class Body
 {
-    /// <summary>Also sweep linear motion against non-bullet dynamic solids.</summary>
+    /// <summary>Also sweep motion against non-bullet dynamic solids.</summary>
     public bool IsBullet { get; set; }
 }
 
@@ -23,24 +23,29 @@ public sealed partial class World
 
     private readonly List<SweepPair> sweepPairs = [];
 
-    private static bool Translates(Body b) => b.CornerCount == 1 || b.AngularVelocity == 0;
+    private static float Turn(Body b, float dt) => b.IsAwake && b.CornerCount > 1 ? b.AngularVelocity * dt : 0;
+    private static float AngularReach(Body b, float dt) => MathF.Min(2, MathF.Abs(Turn(b, dt))) * b.MaximumExtent;
     private static Vector2 Travel(Body b, float dt) => b.IsAwake ? b.Velocity * dt : default;
 
-    private static Aabb TravelBounds(Body body, Vector2 delta) =>
-        new(Vector2.Min(body.Min, body.Min + delta), Vector2.Max(body.Max, body.Max + delta));
+    private static Aabb TravelBounds(Body body, float dt)
+    {
+        var delta = Travel(body, dt);
+        var padding = new Vector2(AngularReach(body, dt));
+        return new(Vector2.Min(body.Min, body.Min + delta) - padding, Vector2.Max(body.Max, body.Max + delta) + padding);
+    }
 
     private void ClipMovingPairs(float dt)
     {
         // Query start-pose proxies with room for targets to enter the bullet's path.
         Vector2 reach = default;
         foreach (var b in bodies)
-            if (b.InvMass != 0 && !b.IsBullet && !b.IsSensor && Translates(b))
-                reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt)));
+            if (b.InvMass != 0 && !b.IsBullet && !b.IsSensor)
+                reach = Vector2.Max(reach, Vector2.Abs(Travel(b, dt)) + new Vector2(AngularReach(b, dt)));
         sweepPairs.Clear();
         foreach (var bullet in bodies)
         {
-            if (!bullet.IsBullet || bullet.IsSensor || bullet.InvMass == 0 || !Translates(bullet)) continue;
-            var path = TravelBounds(bullet, Travel(bullet, dt));
+            if (!bullet.IsBullet || bullet.IsSensor || bullet.InvMass == 0) continue;
+            var path = TravelBounds(bullet, dt);
             // Include the speculative skin used by the narrow phase.
             var padding = new Vector2(SpeculativeDistance);
             var corridor = new Aabb(path.Lower - padding, path.Upper + padding);
@@ -48,9 +53,9 @@ public sealed partial class World
             foreach (int i in broadPhase.QueryBodies(box))
             {
                 var target = bodies[i];
-                if (target.InvMass == 0 || target.IsBullet || target.IsSensor || !Translates(target) ||
+                if (target.InvMass == 0 || target.IsBullet || target.IsSensor ||
                     !bullet.Filter.Allows(target.Filter) || railPairs.Contains(new(bullet, target))) continue;
-                if (corridor.Overlaps(TravelBounds(target, Travel(target, dt)))) sweepPairs.Add(new(bullet, target));
+                if (corridor.Overlaps(TravelBounds(target, dt))) sweepPairs.Add(new(bullet, target));
             }
         }
 
@@ -85,6 +90,15 @@ public sealed partial class World
         var b = Travel(bullet, dt);
         float first = MathF.Min(target.MotionFraction, bullet.MotionFraction);
         float end = MathF.Max(target.MotionFraction, bullet.MotionFraction);
+        float angleA = Turn(target, dt), angleB = Turn(bullet, dt);
+        if (angleA != 0 || angleB != 0)
+        {
+            float hit = AngularInterval(target, bullet, a, b, angleA, angleB, 0, first);
+            if (hit < first) return hit;
+            if (end <= first) return 1;
+            hit = AngularInterval(target, bullet, a, b, angleA, angleB, first, end);
+            return hit < end ? hit : 1;
+        }
         Span<Vector2> fixedPoints = stackalloc Vector2[target.CornerCount];
         Span<Vector2> movingPoints = stackalloc Vector2[bullet.CornerCount];
         for (int i = 0; i < fixedPoints.Length; i++) fixedPoints[i] = target.Corner(i) - target.Position;
@@ -107,5 +121,26 @@ public sealed partial class World
         if (later.Fraction == 0 && Vector2.Dot(ConvexQuery.Distance(obstacle, moving).Normal, relative) >= 0)
             return 1;
         return first + later.Fraction;
+    }
+
+    private static float AngularInterval(Body a, Body b, Vector2 travelA, Vector2 travelB,
+        float angleA, float angleB, float start, float end)
+    {
+        if (start >= end) return end;
+        Span<Vector2> pointsA = stackalloc Vector2[a.CornerCount];
+        Span<Vector2> pointsB = stackalloc Vector2[b.CornerCount];
+        var rotationA = Matrix3x2.CreateRotation(angleA * start);
+        var rotationB = Matrix3x2.CreateRotation(angleB * start);
+        for (int i = 0; i < pointsA.Length; i++)
+            pointsA[i] = Vector2.Transform(a.Corner(i) - a.Position, rotationA);
+        for (int i = 0; i < pointsB.Length; i++)
+            pointsB[i] = Vector2.Transform(b.Corner(i) - b.Position, rotationB);
+        var offset = b.Position - a.Position + start * (travelB - travelA);
+        if (a.MotionFraction <= start) { travelA = default; angleA = 0; }
+        if (b.MotionFraction <= start) { travelB = default; angleB = 0; }
+        float duration = end - start;
+        float time = ConvexQuery.AngularFraction(new(pointsA, a.Radius), new(pointsB, b.Radius),
+            offset, travelB - travelA, angleA, angleB, duration, start == 0);
+        return time < duration ? start + time : end;
     }
 }

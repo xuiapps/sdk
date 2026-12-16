@@ -12,20 +12,21 @@ public class RangeStoryboardTest
     [Theory]
     [InlineData(RangeLevel.Switchyard)]
     [InlineData(RangeLevel.ParcelRelay)]
+    [InlineData(RangeLevel.ParcelRelay, true)]
     [InlineData(RangeLevel.SignalWorks)]
     [InlineData(RangeLevel.Cart)]
     [InlineData(RangeLevel.Bank)]
     [InlineData(RangeLevel.Needle)]
     [InlineData(RangeLevel.Quarry)]
-    public void RenderRangeToSvgAndPng(RangeLevel level)
+    public void RenderRangeToSvgAndPng(RangeLevel level, bool swingDock = false)
     {
         const int width = 1600, height = 620;
         using var svg = new MemoryStream();
         using (var canvas = new SvgDrawingContext((width, height), svg, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
-            Draw(canvas, level);
+            Draw(canvas, level, swingDock);
 
         using var bitmap = new SoftwareContext(width, height) { Fonts = new(Xui.Core.Fonts.Inter.URIs) };
-        Draw(bitmap, level);
+        Draw(bitmap, level, swingDock);
         using var png = new MemoryStream();
         bitmap.SavePng(png);
         png.Position = 0;
@@ -47,12 +48,12 @@ public class RangeStoryboardTest
             Assert.Equal(new byte[] { 189, 80, 58 }, pixels[stop..(stop + 3)]);
             Assert.Equal(new byte[] { 121, 89, 78 }, pixels[beyond..(beyond + 3)]);
         }
-        string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}.Storyboard");
+        string path = Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{level}{(swingDock ? ".SwingDock" : "")}.Storyboard");
         File.WriteAllBytes(path + ".svg", svg.ToArray());
         File.WriteAllBytes(path + ".png", png.ToArray());
     }
 
-    private static void Draw(IContext ctx, RangeLevel level)
+    private static void Draw(IContext ctx, RangeLevel level, bool swingDock)
     {
         void Text(int x, int y, string value, int size, uint color = 0x193E38FF, bool bold = false)
         {
@@ -73,10 +74,22 @@ public class RangeStoryboardTest
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
         Text(35, 35, relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(33, 94, swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
-        (string Title, string Caption)[] panels = relay ? [
+        if (swingDock)
+        {
+            game.DispatchParcel(false);
+            game.PrepareParcelDock();
+            game.DispatchParcel(true);
+            game.PrepareParcelDock();
+            Assert.Equal(2, game.Score);
+        }
+        (string Title, string Caption)[] panels = swingDock ? [
+            ("Read the swing", "The parcel starts on the tip of the turning arm."),
+            ("Too late", "The courier clears the arc before the tip arrives."),
+            ("Meet mid-turn", "Swing sooner. The tip meets the courier in flight.")
+        ] : relay ? [
             ("Read the crossing", "The parcel rides east. The courier heads north."),
             ("Wait too long", "The courier is already beyond the belt."),
             ("Dispatch on time", "One parcel delivered. Nobody missed a tick.")
@@ -109,7 +122,7 @@ public class RangeStoryboardTest
         {
             if (relay && i == 1) game.DispatchParcel(true);
             if (relay && i == 2) { game.PrepareParcelDock(); game.DispatchParcel(false); }
-            if (relay) Assert.Equal(i == 2 ? 1 : 0, game.Score);
+            if (relay) Assert.Equal((swingDock ? 2 : 0) + (i == 2 ? 1 : 0), game.Score);
             if (signal && i > 0) game.TurnSignal(clockwise: i == 2);
             if (signal && i == 1) Assert.InRange(game.LastTurnFraction, .3f, .5f);
             if (signal) Assert.Equal(i == 2 ? 1 : 0, game.Score);

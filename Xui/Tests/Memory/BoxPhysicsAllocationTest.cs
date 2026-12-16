@@ -5,6 +5,33 @@ namespace Xui.Tests.Memory;
 public class BoxPhysicsAllocationTest
 {
     [Fact]
+    public void TwoTurningBodiesReuseSweepStorage()
+    {
+        var world = new World { Gravity = default };
+        var arm = world.AddBox(default, new(4,.08f), 1);
+        var courier = world.AddBox(new(1.9f,.7f), new(.24f,.7f), 1);
+        courier.IsBullet = true;
+        void Sweep()
+        {
+            arm.Position = default;
+            arm.Angle = -MathF.PI / 4;
+            arm.AngularVelocity = 30 * MathF.PI;
+            arm.Velocity = new(10.8f, 6);
+            courier.Position = new(1.9f,.7f);
+            courier.Angle = .1f;
+            courier.Velocity = new(0, -84);
+            courier.AngularVelocity = -66;
+            world.Step(1f / 60);
+        }
+        for (int i = 0; i < 80; i++) Sweep();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) Sweep();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.InRange(arm.MotionFraction, .1f, .8f);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
     public void MovingPairSweepsReuseCandidateStorage()
     {
         var world = new World { Gravity = default };
