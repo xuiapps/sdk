@@ -35,6 +35,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         RangeLevel.Quarry => RangeLevel.Switchyard,
         RangeLevel.Switchyard => RangeLevel.Bank,
         RangeLevel.Bank => RangeLevel.Needle,
+        RangeLevel.Needle => RangeLevel.Cart,
         _ => RangeLevel.Orchard
     };
     private float Scale => Math.Min((float)Frame.Width / 480, (float)Frame.Height / 300);
@@ -90,7 +91,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 InvalidateRender();
                 return;
             }
-            if (game.Shots == 6) return;
+            if (game.Shots == 6 || game.Cart is { Started: true }) return;
             pointer = e.PointerId;
             CapturePointer(pointer, PointerGestures.Drag);
         }
@@ -151,6 +152,11 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 }
                 Rect(c, X(stand.Position.X - stand.HalfSize.X), Y(stand.Position.Y + stand.HalfSize.Y),
                     X(2 * stand.HalfSize.X), X(2 * stand.HalfSize.Y), 0x855840FF);
+            }
+            if (game.Cart is { } cart)
+            {
+                Rect(c, 0, 242, 480, 58, 0x284943FF);
+                DrawCart(c, cart);
             }
             DrawWorkshop(c);
             for (int i = 0; i < game.Targets.Length; i++)
@@ -249,7 +255,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
-            Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", RangeLevel.Bank => "BANK SHOT", _ => "NEEDLE GATE" }, 16, 22, 14, 0x24433EFF);
+            Text(c, game.Level switch { RangeLevel.Orchard => "ORCHARD RANGE", RangeLevel.Workshop => "THE WORKSHOP", RangeLevel.Siege => "SIEGE TOWER", RangeLevel.Quarry => "SLEEPING QUARRY", RangeLevel.Switchyard => "SWITCHYARD", RangeLevel.Bank => "BANK SHOT", RangeLevel.Cart => "CART RUN", _ => "NEEDLE GATE" }, 16, 22, 14, 0x24433EFF);
             Text(c, (game.UsesStones ? Stones : Quiver)[game.Shots], 16, 41, 12, 0x515C4AFF);
             if (game.Level == RangeLevel.Quarry)
             {
@@ -259,6 +265,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.QuarryDisturbed ? "Slate fell! Tap to try again."
                 : game.Finished ? (game.Cleared ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
+                : game.Cart is { } run ? (run.Started ? "Cart rolling · cross all three flags." : "Hit the green signal to start the cart.")
                 : game.Level == RangeLevel.Needle ? (game.ClippedGate ? "Clipped the gate. Try a flatter shot." : "Thread the gap to hit all three targets.")
                 : game.Level == RangeLevel.Bank ? "Bounce off the rail to hit each target."
                 : game.Level == RangeLevel.Switchyard ? "Fly through signals 1, 2, 3 to clear gates."
@@ -266,9 +273,47 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 : game.Shots == 6 ? "Last shot in flight…" : game.UsesStones ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
             Rect(c, 334, 257, 134, 34, 0x41665EFF);
-            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", RangeLevel.Needle => "Needle Gate  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
+            Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", RangeLevel.Needle => "Needle Gate  →", RangeLevel.Cart => "Cart Run  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
+    }
+
+    private void DrawCart(IContext c, CartRun cart)
+    {
+        for (int i = 0; i < CartRun.Flags.Length; i++)
+        {
+            float x = X(CartRun.Flags[i]);
+            Stroke(c, x, Y(0), x, Y(3), 2, 0x57776AFF);
+            Rect(c, x, Y(3), 16, 11, i < game.Score ? 0x397963FF : 0xC58042FF);
+            Text(c, Signals[i], x + 5, Y(3) + 9, 9, 0xFFF5DBFF);
+        }
+        float sx = X(cart.Signal.Position.X), sy = Y(cart.Signal.Position.Y);
+        Stroke(c, sx, sy, sx, Y(0), 2, 0x73968AFF);
+        Disk(c, sx, sy, 14, 0x326653FF);
+        Disk(c, sx, sy, 9, cart.Started ? 0xB4CDA2FF : 0xF5E9CEFF);
+        for (int i = 0; i < cart.Tires.Length; i++)
+        {
+            var tire = cart.Tires[i];
+            var mount = cart.Chassis.Position + Vector2.Transform(new Vector2(i == 0 ? -1.05f : 1.05f, 0),
+                Matrix3x2.CreateRotation(cart.Chassis.Angle));
+            var previous = mount;
+            for (int j = 1; j <= 6; j++)
+            {
+                var point = Vector2.Lerp(mount, tire.Position, j / 6f);
+                if (j < 6) point.X += j % 2 == 0 ? .12f : -.12f;
+                Stroke(c, X(previous.X), Y(previous.Y), X(point.X), Y(point.Y), 2, 0xAC633CFF);
+                previous = point;
+            }
+            Transform(c, tire);
+            Disk(c, 0, 0, X(tire.Radius), 0x284943FF);
+            Disk(c, 0, 0, 6, 0xE2B672FF);
+            Stroke(c, -5, 0, 5, 0, 2, 0x6E5542FF);
+            c.Restore();
+        }
+        Transform(c, cart.Chassis);
+        Rect(c, -33, -6, 66, 12, 0x35675AFF);
+        Rect(c, -22, -14, 30, 8, 0xB47846FF);
+        c.Restore();
     }
 
     private void DrawWorkshop(IContext c)

@@ -24,6 +24,7 @@ public sealed partial class World
     private readonly List<Spring> springs = [];
     private readonly List<Pivot> pivots = [];
     private readonly List<PrismaticJoint> sliders = [];
+    private readonly List<WheelJoint> wheels = [];
     private readonly HashSet<BodyPair> railPairs = [];
     private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
     private HashSet<BodyPair> lastManifolds = [], stepManifolds = [];
@@ -133,6 +134,7 @@ public sealed partial class World
             foreach (var joint in springs) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
             foreach (var joint in pivots) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
             foreach (var joint in sliders) if (joint.Connects(body)) { joint.A.Wake(); joint.B.Wake(); }
+            foreach (var joint in wheels) if (joint.A == body || joint.B == body) { joint.A.Wake(); joint.B.Wake(); }
         }
         bodies.RemoveAt(index);
         topologyChanged = true;
@@ -150,6 +152,14 @@ public sealed partial class World
             railPairs.Remove(new(rail.B, rail.A));
             sliders.RemoveAt(i);
         }
+        for (int i = wheels.Count - 1; i >= 0; i--)
+        {
+            var rail = wheels[i];
+            if (rail.A != body && rail.B != body) continue;
+            railPairs.Remove(new(rail.A, rail.B));
+            railPairs.Remove(new(rail.B, rail.A));
+            wheels.RemoveAt(i);
+        }
 
         // These are last step's solved constraints. Keep survivor impulses and colors warm.
         var span = CollectionsMarshal.AsSpan(contacts);
@@ -166,6 +176,29 @@ public sealed partial class World
         current.Clear();
         newColors.Clear();
         return true;
+    }
+
+    /// <summary>Attaches a wheel at a world-space anchor along a world-space suspension axis.
+    /// Frequency is in Hz and maximum drive torque is in N·m.</summary>
+    public WheelJoint AddWheel(Body chassis, Body wheel, Vector2 anchor, Vector2 axis,
+        float frequency, float dampingRatio, float maxMotorTorque, (float Lower, float Upper)? limits = null)
+    {
+        if (chassis == wheel || !bodies.Contains(chassis) || !bodies.Contains(wheel) || chassis.InvMass + wheel.InvMass == 0)
+            throw new ArgumentException("A wheel joint requires two world bodies including a dynamic body.");
+        if (!float.IsFinite(axis.LengthSquared()) || axis.LengthSquared() <= 0) throw new ArgumentOutOfRangeException(nameof(axis));
+        if (!float.IsFinite(anchor.X) || !float.IsFinite(anchor.Y)) throw new ArgumentOutOfRangeException(nameof(anchor));
+        if (!float.IsFinite(frequency) || frequency <= 0) throw new ArgumentOutOfRangeException(nameof(frequency));
+        if (!float.IsFinite(dampingRatio) || dampingRatio < 0) throw new ArgumentOutOfRangeException(nameof(dampingRatio));
+        if (!float.IsFinite(maxMotorTorque) || maxMotorTorque < 0) throw new ArgumentOutOfRangeException(nameof(maxMotorTorque));
+        if (limits is { } stops && (!float.IsFinite(stops.Lower) || !float.IsFinite(stops.Upper) || stops.Lower > stops.Upper))
+            throw new ArgumentOutOfRangeException(nameof(limits));
+        var joint = new WheelJoint(chassis, wheel, anchor, Normalize(axis), frequency, dampingRatio, maxMotorTorque, limits);
+        wheels.Add(joint);
+        railPairs.Add(new(chassis, wheel));
+        railPairs.Add(new(wheel, chassis));
+        chassis.Wake();
+        wheel.Wake();
+        return joint;
     }
 
     /// <summary>Creates a motorized slider at a world-space anchor along a world-space axis.</summary>
@@ -258,11 +291,13 @@ public sealed partial class World
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds);
         foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds);
+        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds);
         for (int i = 0; i < iterations; i++)
         {
             foreach (ref var c in active) c.SolveNormal(inverseStep, relax: false);
             foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: false);
             foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: false);
+            foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: false);
             foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         }
         foreach (var b in bodies)
@@ -288,6 +323,7 @@ public sealed partial class World
         }
         foreach (var pivot in pivots) if (pivot.IsActive) pivot.Solve(relax: true);
         foreach (var slider in sliders) if (slider.IsActive) slider.Solve(relax: true);
+        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Solve(relax: true);
         foreach (var spring in springs) if (spring.IsActive) spring.Solve();
         bool hasRestitution = false;
         foreach (ref readonly var c in active) hasRestitution |= c.Restitution > 0;

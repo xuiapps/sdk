@@ -102,6 +102,7 @@ public sealed partial class World
         foreach (var joint in springs) Join(joint.A, joint.B);
         foreach (var joint in pivots) Join(joint.A, joint.B);
         foreach (var joint in sliders) Join(joint.A, joint.B);
+        foreach (var joint in wheels) Join(joint.A, joint.B);
         foreach (var b in bodies)
         {
             if (b.InvMass == 0) continue;

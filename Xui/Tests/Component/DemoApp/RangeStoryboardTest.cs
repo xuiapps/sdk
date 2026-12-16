@@ -11,6 +11,7 @@ public class RangeStoryboardTest
 {
     [Theory]
     [InlineData(RangeLevel.Switchyard)]
+    [InlineData(RangeLevel.Cart)]
     [InlineData(RangeLevel.Bank)]
     [InlineData(RangeLevel.Needle)]
     [InlineData(RangeLevel.Quarry)]
@@ -63,14 +64,19 @@ public class RangeStoryboardTest
         ctx.FillRect((0, 0, 1600, 620));
         ctx.SetFill(new Color(0x193E38FF));
         ctx.FillRect((0, 0, 1600, 125));
+        bool cart = level == RangeLevel.Cart;
         bool bank = level == RangeLevel.Bank;
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
-        Text(35, 35, quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(35, 35, cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
+        Text(33, 94, cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
-        (string Title, string Caption)[] panels = quarry ? [
+        (string Title, string Caption)[] panels = cart ? [
+            ("Release the cart", "An arrow through the green signal starts the drive."),
+            ("Ride the first bump", "Each wheel can rise beneath the cargo bed."),
+            ("Deliver the cargo", "Three flags crossed. The parcel survives.")
+        ] : quarry ? [
             ("Wait for quiet", "Both piles settle. All eighteen blocks sleep."),
             ("Lob a stone", "The stone arcs toward the near pocket."),
             ("Wake the neighbors", "The near pile stirs. The far nine sleep on.")
@@ -91,8 +97,9 @@ public class RangeStoryboardTest
         {
             if (i == 1) game.Shoot(quarry ? new(3,10) : needle ? new(16, 3.55f) : bank ? new(8, 8) : new(16, 4.8f));
             if (needle && i == 2) game.Shoot(new(16, .4f));
-            int steps = i switch { 1 => bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
+            int steps = i switch { 1 => cart ? 340 : bank ? 165 : level == RangeLevel.Switchyard ? 120 : 100, 2 => cart ? 1800 : quarry ? 1000 : 300, _ => quarry ? 900 : 0 };
             for (int tick = 0; tick < steps; tick++) game.Step();
+            if (cart && i == 2) Assert.True(game.Cleared, $"Cart reached {game.Score} flags.");
             if (quarry)
             {
                 Assert.Equal(9, game.SleepingSlate.Right);
@@ -112,7 +119,23 @@ public class RangeStoryboardTest
                 new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
                 new ArrangeConstraints(size, default, (0, 0)));
             LayoutMeasurements measurements = default;
-            new ArcherRange(game).Update(in frame, in update, ref measurements);
+            var page = new ArcherRange(game);
+            page.Update(in frame, in update, ref measurements);
+            if (cart && i == 1 && game.CartPosition is { } position)
+            {
+                float axleX = 20 * position.X, axleY = 242 - 20 * position.Y;
+                ctx.SetStroke(new Color(0x35675AFF));
+                ctx.LineWidth = 2;
+                ctx.BeginPath(); ctx.MoveTo((axleX, axleY - 15)); ctx.LineTo((230, 154)); ctx.Stroke();
+                ctx.Save();
+                ctx.BeginPath(); ctx.Rect((183, 54, 211, 100)); ctx.Clip();
+                ctx.Translate((288, 89)); ctx.Scale((2.5f, 2.5f)); ctx.Translate((-axleX, -axleY));
+                page.Update(in frame, in update, ref measurements);
+                ctx.Restore();
+                ctx.SetStroke(new Color(0x35675AFF));
+                ctx.StrokeRect((183, 54, 211, 100));
+                Text(183, 49, "SUSPENSION   ×2.5", 12, 0x35675AFF, true);
+            }
             ctx.Restore();
             ctx.SetStroke(new Color(0x193E38FF));
             ctx.LineWidth = 2;

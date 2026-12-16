@@ -9,6 +9,27 @@ namespace Xui.Tests.DemoApp;
 public class ArcherRangeTest
 {
     [Fact]
+    public void CartWaitsForSignalThenCrossesEveryFlag()
+    {
+        var game = new RangeGame(RangeLevel.Cart);
+        game.Shoot(new(1, -3));
+        for (int i = 0; i < 500; i++) game.Step();
+        Assert.Equal(0, game.Score);
+        Assert.InRange(game.CartPosition!.Value.X, 6.6f, 6.8f);
+        game.Shoot(new(16, 4.8f));
+        int flags = 0;
+        for (int i = 0; i < 2400 && !game.Finished; i++)
+        {
+            game.Step();
+            Assert.InRange(game.Score - flags, 0, 1);
+            flags = game.Score;
+        }
+        Assert.Equal(3, flags);
+        Assert.True(game.Cleared);
+        Assert.Equal(2, game.Shots);
+    }
+
+    [Fact]
     public void DemoUsesTheModernPhysicsAssembly()
     {
         var references = typeof(RangeGame).Assembly.GetReferencedAssemblies();
