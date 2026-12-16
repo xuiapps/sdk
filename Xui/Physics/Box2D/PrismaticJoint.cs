@@ -46,8 +46,9 @@ public sealed class PrismaticJoint
     internal bool IsActive => A.IsAwake || B.IsAwake;
     internal bool Connects(Body body) => A == body || B == body;
 
-    internal void Prepare(float seconds)
+    internal void Prepare(float seconds, bool warmStart)
     {
+        if (!warmStart) { motor = low = high = side = twist = 0; }
         dt = seconds;
         softness = Softness.Create(MathF.Min(60, .25f / dt), 2, dt);
         UpdateGeometry();

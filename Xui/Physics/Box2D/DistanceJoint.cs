@@ -61,8 +61,9 @@ public sealed class DistanceJoint
         axis = PhysicsMath.Normalize(B.Position - A.Position + rb - ra, out length);
     }
 
-    internal void Prepare(float seconds)
+    internal void Prepare(float seconds, bool warmStart)
     {
+        if (!warmStart) { impulse = lower = upper = motor = 0; }
         step = seconds;
         Geometry();
         float ca = Body.Cross(ra, axis), cb = Body.Cross(rb, axis);

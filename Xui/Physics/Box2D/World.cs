@@ -288,7 +288,10 @@ public sealed partial class World
         if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
         crossings.Clear();
+        moves.Clear();
+        hits.Clear();
         LastWideBatchCount = 0;
+        LastParallelStageCount = 0;
         if (EnableSleep && CanRemainAsleep())
         {
             began.Clear();
@@ -296,9 +299,9 @@ public sealed partial class World
             return;
         }
         inverseStep = 1 / seconds;
-        float frequency = MathF.Min(30, .125f * inverseStep);
-        dynamicSoftness = Softness.Create(frequency, 10, seconds);
-        staticSoftness = Softness.Create(2 * frequency, 10, seconds);
+        float frequency = MathF.Min(ContactHertz, .125f * inverseStep);
+        dynamicSoftness = Softness.Create(frequency, ContactDampingRatio, seconds);
+        staticSoftness = Softness.Create(2 * frequency, ContactDampingRatio, seconds);
         contacts.Clear();
         SyncQueryBounds();
         began.Clear();
@@ -323,13 +326,13 @@ public sealed partial class World
         foreach (var body in bodies) body.FilterChanged = false;
         foreach (var b in bodies)
             if (b.IsAwake) b.IntegrateLoads(Gravity, seconds);
-        foreach (var spring in springs) if (spring.IsActive) spring.Prepare(seconds);
+        foreach (var spring in springs) if (spring.IsActive) spring.Prepare(seconds, EnableWarmStarting);
         int awakeCount = EnableSleep ? PartitionSleepingContacts() : contacts.Count;
         var active = CollectionsMarshal.AsSpan(contacts)[..awakeCount];
         foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
-        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds);
-        foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds);
-        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds);
+        foreach (var pivot in pivots) if (pivot.IsActive) pivot.Prepare(seconds, EnableWarmStarting);
+        foreach (var slider in sliders) if (slider.IsActive) slider.Prepare(seconds, EnableWarmStarting);
+        foreach (var wheel in wheels) if (wheel.IsActive) wheel.Prepare(seconds, EnableWarmStarting);
         for (int i = 0; i < iterations; i++)
         {
             SolveContactStage(active, relax: false);
@@ -341,6 +344,7 @@ public sealed partial class World
         bool hasBullet = false;
         foreach (var b in bodies)
         {
+            if (b.InMotion) LimitSpeed(b);
             hasBullet |= b.IsBullet;
             b.MotionFraction = b.IsAwake ? StaticSweep(b, b.Velocity * seconds, b.AngularVelocity * seconds) : 1;
         }
@@ -348,6 +352,7 @@ public sealed partial class World
         if (EnableContinuous && sensors.Count != 0) SweepSensors(seconds);
         foreach (var b in bodies)
         {
+            b.WasAwake = b.IsAwake;
             if (!b.InMotion) continue;
             Vector2 delta = b.Velocity * seconds;
             float fraction = b.MotionFraction;
@@ -365,24 +370,26 @@ public sealed partial class World
         if (hasRestitution)
             for (int pass = 0; pass < 2; pass++)
                 foreach (ref var c in active)
-                    if (EnableRestitutionPropagation || c.Restitution > 0) c.ApplyRestitution(inverseStep);
+                    if (EnableRestitutionPropagation || c.Restitution > 0) c.ApplyRestitution(inverseStep, RestitutionThreshold);
+        PublishHits(active);
         current.Clear();
         foreach (ref var c in CollectionsMarshal.AsSpan(contacts)) current[(c.A, c.B, c.Feature)] = c.Impulse;
         (current, previous) = (previous, current);
         topologyChanged = false;
         if (EnableSleep) FinishIslands(seconds);
+        PublishMoves();
         if (sensors.Count > 0 || lastOverlaps.Count > 0 || exits.Count > 0) UpdateSensors();
     }
 
     internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)
     {
         Vector2 impulse = default;
-        if (!a.FilterChanged && !b.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
+        if (EnableWarmStarting && !a.FilterChanged && !b.FilterChanged) previous.TryGetValue((a, b, feature), out impulse);
         var softness = a.InvMass == 0 || b.InvMass == 0 ? staticSoftness : dynamicSoftness;
-        contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness));
+        contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness, ContactPushSpeed));
     }
 
-    private partial struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness)
+    private partial struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness, float pushSpeed)
     {
         internal readonly Body A = a, B = b;
         internal readonly int Feature = feature;
@@ -412,9 +419,9 @@ public sealed partial class World
             B.Apply(delta, rb);
         }
 
-        internal void ApplyRestitution(float invStep)
+        internal void ApplyRestitution(float invStep, float threshold)
         {
-            bool armed = Restitution > 0 && approachSpeed < -1 && compression > 0;
+            bool armed = Restitution > 0 && approachSpeed < -threshold && compression > 0;
             float bias = armed ? Restitution * approachSpeed : MathF.Max(0, CurrentSeparation() * invStep);
             float speed = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
             float change = MathF.Max(-Impulse.X, -normalMass * (speed + bias));
@@ -447,7 +454,7 @@ public sealed partial class World
         {
             float s = relax ? CurrentSeparation() : separation;
             float vn = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
-            float bias = s > 0 ? s * invStep : (relax ? 0 : MathF.Max(softness.MassScale * softness.BiasRate * s, -3));
+            float bias = s > 0 ? s * invStep : (relax ? 0 : MathF.Max(softness.MassScale * softness.BiasRate * s, -pushSpeed));
             bool soft = !relax && s <= 0;
             float change = -normalMass * ((soft ? softness.MassScale : 1) * vn + bias)
                 - (soft ? softness.ImpulseScale * Impulse.X : 0);

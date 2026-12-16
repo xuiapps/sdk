@@ -134,6 +134,7 @@ public sealed partial class Body
     internal Vector2 SpeedAt(Vector2 radius) => Velocity + AngularVelocity * Perp(radius);
     internal void Apply(Vector2 impulse, Vector2 radius)
     {
+        if (InvMass == 0) return;
         Velocity += InvMass * impulse;
         AngularVelocity += InvInertia * Cross(radius, impulse);
     }

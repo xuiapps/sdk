@@ -58,8 +58,9 @@ public sealed class RevoluteJoint
 
     internal bool Connects(Body body) => a == body || b == body;
 
-    internal void Prepare(float seconds)
+    internal void Prepare(float seconds, bool warmStart)
     {
+        if (!warmStart) { impulse = default; motorImpulse = lowerImpulse = upperImpulse = 0; }
         step = seconds;
         ra = Rotate(localA, a.Angle);
         rb = Rotate(localB, b.Angle);

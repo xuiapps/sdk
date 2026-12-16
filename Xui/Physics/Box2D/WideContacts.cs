@@ -15,8 +15,9 @@ public sealed partial class World
         first + 1 < active.Length && active[first].A == active[first + 1].A &&
         active[first].B == active[first + 1].B ? 2 : 1;
 
-    private void SolveContactStage(Span<Contact> active, bool relax)
+    private int SolveContactRange(Span<Contact> active, bool relax)
     {
+        int batches = 0;
         for (int i = 0; i < active.Length;)
         {
             int points = PointCount(active, i);
@@ -32,7 +33,7 @@ public sealed partial class World
                 if (relax)
                     for (int j = 0; j < points; j++)
                         Contact.Friction4(ref active[i+j], ref active[i+j+points], ref active[i+j+2*points], ref active[i+j+3*points]);
-                LastWideBatchCount++;
+                batches++;
                 i += 4 * points;
                 continue;
             }
@@ -41,6 +42,7 @@ public sealed partial class World
             if (relax) for (int j = i; j < next; j++) active[j].SolveFriction();
             i = next;
         }
+        return batches;
     }
 
     private partial struct Contact
@@ -52,7 +54,7 @@ public sealed partial class World
             float s = relax ? CurrentSeparation() : separation;
             float speed = Vector2.Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
             bool soft = !relax && s <= 0;
-            float bias = s > 0 ? s * invStep : soft ? MathF.Max(softness.MassScale * softness.BiasRate * s, -3) : 0;
+            float bias = s > 0 ? s * invStep : soft ? MathF.Max(softness.MassScale * softness.BiasRate * s, -pushSpeed) : 0;
             return new(speed, bias, soft ? softness.MassScale : 1, soft ? softness.ImpulseScale : 0);
         }
 

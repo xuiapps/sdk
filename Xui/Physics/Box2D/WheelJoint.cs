@@ -68,8 +68,9 @@ public sealed class WheelJoint
         s2 = Body.Cross(rb, perp);
     }
 
-    internal void Prepare(float seconds)
+    internal void Prepare(float seconds, bool warmStart)
     {
+        if (!warmStart) { springImpulse = sideImpulse = motorImpulse = lowerImpulse = upperImpulse = 0; }
         step = seconds;
         Geometry();
         spring = Softness.Create(hertz, damping, step);

@@ -15,20 +15,20 @@ The new assembly uses single-precision metres and value types. All ten Archer Ra
 
 The playable subset rebuilds constraints each game tick, queries persistent dynamic-tree proxies and performs iterative scalar solves. Joint graph scheduling, SIMD batching, partial tree rebuilds, complete joint modes and whole-world parity remain tracked below.
 
-## Full-port estimate after hulls, world queries and four-lane contacts
+## Full-port estimate after event delivery, solver settings and contact workers
 
-**67 of 100 estimated engineering points.** Since 61, hull construction, validation and shape-specific rays earn 1.5 geometry points. The filtered world overlap and cast surface earns one public API point. Batching independent one- and two-point manifolds and vectorizing the normal/friction impulse calculations earn two scheduling/SIMD points. Kinematic factories and target poses earn one world point; moving supports, sleeping riders and moving-pair integration earn half a solver point.
+**71.5 of 100 estimated engineering points.** Since 67, joint lifetime and solver configuration earn one world point. Hit and movement events earn half a point each in event handling and the public API. Configurable solver stages and joint warm starts earn half a solver point. Reusable contact workers and graph-color barriers earn two scheduling points.
 
 | Work package | Budget out of 100 | Earned |
 | --- | ---: | ---: |
 | Geometry, queries and manifolds | 17 | 13.5 |
-| World API and storage | 11 | 5.5 |
-| Broad phase, contacts and events | 12 | 11.5 |
-| Solver, islands and sleep | 19 | 9 |
+| World API and storage | 11 | 6.5 |
+| Broad phase, contacts and events | 12 | 12 |
+| Solver, islands and sleep | 19 | 9.5 |
 | Joints | 9 | 7 |
 | Sweeps and continuous collision | 9 | 9 |
-| Scheduling and SIMD | 9 | 3 |
-| Remaining public API, tools and replay | 6 | 1 |
+| Scheduling and SIMD | 9 | 5 |
+| Remaining public API, tools and replay | 6 | 1.5 |
 | Native comparison, performance and platform verification | 8 | 7.5 |
 
 ### Special ranges and their acceptance checks
@@ -126,7 +126,11 @@ Sleeping Quarry opts into four-lane normal and friction kernels. The scalar solv
 
 The hoist trolley now runs on a prescribed kinematic track. Compare the platform and passenger against 150 native steps of ascent, reversal and descent in `kinematic_reference.c` (0.003 m, 0.025 m/s). Regression tests cover waking a sleeping rider and a bullet hitting a moving platform without stopping its drive. Runtime body-type changes remain open.
 
-1. Complete runtime joint removal and body movement/hit event delivery.
+Hit events choose the point with the greatest incoming speed above threshold and a positive compression impulse. Compare the event counts, approach speeds, points, normals and body event counts with the native hit fixture. Joint removal wakes connected bodies and retains collision suppression until their last suppressing joint disappears. Configure warm starts, contact hertz, damping, push speed, restitution threshold and an optional linear speed cap on the world.
+
+An optional `ContactWorkers` pool splits sufficiently large non-overflow colors on complete manifold boundaries. Compare all 513 bodies for 60 steps with 1, 2 and 3 workers. Separate Release measurements with 1,024 resting boxes, 8 iterations and 600 warmed steps on this Linux runner measured 0.78 ms/step with one worker, 1.32 with two and 1.42 with three. All measured zero stepping-thread allocations. The default stays single-threaded. Benchmark on representative target hardware before enabling workers.
+
+1. Extend SIMD to eight lanes with a four-lane fallback.
 2. Extend solver staging and world/body modes, including kinematic platforms and configuration.
 3. Validate wider contact kernels and task scheduling against replayable scalar scenes.
 

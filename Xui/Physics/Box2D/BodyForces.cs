@@ -50,7 +50,9 @@ public sealed partial class Body
     public void ApplyLinearImpulse(Vector2 value, Vector2 point, bool wake = true)
     {
         CheckVector(value); CheckVector(point);
-        if (AcceptLoad(wake)) Apply(value, point - Position);
+        if (!AcceptLoad(wake)) return;
+        Apply(value, point - Position);
+        Owner?.LimitSpeed(this);
     }
 
     public void ApplyLinearImpulseToCenter(Vector2 value, bool wake = true) => ApplyLinearImpulse(value, Position, wake);

@@ -7,6 +7,7 @@ internal readonly record struct Softness(float BiasRate, float MassScale, float 
 {
     internal static Softness Create(float frequency, float damping, float step)
     {
+        if (frequency == 0) return default;
         float omega = 2 * MathF.PI * frequency;
         float a1 = 2 * damping + step * omega;
         float a2 = step * omega * a1;
