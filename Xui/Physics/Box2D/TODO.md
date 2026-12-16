@@ -2,16 +2,18 @@
 
 Upstream is native Box2D **v3.2.0**, commit **178495ba35695aefe9c321e569d2277f06db3b90**. Source paths below refer to that revision. Port and test against this pin until an explicit upstream update. [Pinned source](https://github.com/erincatto/box2d/tree/178495ba35695aefe9c321e569d2277f06db3b90)
 
-The new assembly uses single-precision metres and value types. Archer Range continues to use the independent Box2DLite assembly. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
+The new assembly uses single-precision metres and value types. Both Archer Range levels use this assembly. The independent Box2DLite assembly remains available to other callers. During early iterations, compare the same inputs against native reference outputs before adopting a new subsystem. Mark a slice complete when the implementation, tests, and upstream references land together.
 
 ## First playable milestones
 
 | State | Iteration and upstream scope | Observable result and acceptance check |
 | --- | --- | --- |
 | [x] | **1. Circle queries and contacts.** Circle point test, mass and ray cast from geometry.c. Circle–circle and capsule–circle local manifolds from manifold.c, plus their normalization and transform helpers. | Cast a finite ray or inspect the normal, point and signed separation for a shape pair. Compare touches, initial overlaps, degenerate rays, speculative contacts, misses and rotated offsets against the pinned C build. |
-| [ ] | **2. A circle lands on a floor.** Minimal world/body/shape storage and stepping from physics_world.c, body.c and shape.c. Port the scalar contact preparation, warm start, integration, solve, relax and restitution stages from solver.c and contact_solver.c for a single dynamic circle and a prescribed static capsule pair. | A fixed-step drop, bounce and rest. Record native body poses, velocities and impulses at named steps. Limit this slice to one pair so broad-phase and island work can be verified independently. |
-| [ ] | **3. Stack and topple crates.** Port hull construction, polygon mass and box shapes, polygon clipping and two-point polygon manifolds from hull.c, geometry.c and manifold.c. Extend scalar stepping to multiple bodies and persistent contact IDs. | Knock over a small stack. Compare native manifold features and trajectories, check resting drift and measure warm-step allocations. An exhaustive pair scan in the test harness can isolate solver errors. |
-| [ ] | **4. An interactive range.** Connect the broad-phase and persistent contact slice below, then port the revolute and distance spring paths needed by a hanging target. | Play a distinct modern-engine scenario in DemoApp. Verify a routed shot, chain motion and replay in browser and desktop builds before considering an Archer Range migration. |
+| Partial | **2. Drop and rest.** World stepping now integrates dynamic polygons and solves scalar soft contacts with warm starting and relaxation. | A falling box is checked against five native position and velocity checkpoints through free fall and rest. Circle/capsule world fixtures, bounce and restitution remain open. |
+| Partial | **3. Stack and topple crates.** The range uses two-point polygon face clipping, stable vertex-pair IDs, speculative face contacts, and shared Xui polygon mass/geometry. | Workshop exercises crates, wedges and hanging bodies. Add parity cases for native manifold IDs, corner-only proximity and rotating stacks. General hull construction is outstanding. |
+| [x] | **4. Playable Archer Range.** Orchard and Workshop now use the modern scalar polygon world, point-to-point revolute constraint, and centred distance spring. | Existing aiming, scoring, level progression and replay work through the normal DemoApp entry. Keep the tests for all three Workshop hits and steady-state allocations. |
+
+The playable subset rebuilds constraints each game tick, uses Xui’s incremental sweep and performs iterative scalar solves. Native graph scheduling, the dynamic tree, complete joint modes and whole-world parity remain tracked below.
 
 ## Larger work packages
 
@@ -37,3 +39,5 @@ dotnet test Xui/Core/Core.Tests --filter FullyQualifiedName~Box2DNativeParityTes
 ```
 
 Compare hit flags, point counts and IDs exactly. The initial float comparisons allow an absolute error of 0.000001. Set scene-specific tolerances when adding multi-step tests and report the first divergent step alongside accumulated drift.
+
+Use the same compile command with `drop_reference.c` to regenerate `drop_reference.txt`. The drop test steps at 240 Hz and checks height within 5 mm and vertical speed within 0.01 m/s.

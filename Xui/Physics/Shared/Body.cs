@@ -1,6 +1,10 @@
 using System.Numerics;
 
+#if BOX2D_LITE
 namespace Xui.Physics.Box2DLite;
+#else
+namespace Xui.Physics.Box2D;
+#endif
 
 /// <summary>A convex rigid body. Lengths are metres, angles radians and mass kilograms.</summary>
 public sealed class Body

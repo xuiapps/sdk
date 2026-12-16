@@ -17,3 +17,5 @@ NOTICES-Box2DLite.md and Xui/Physics/Box2DLite/LICENSE for its notices and permi
 
 Xui.Physics.Box2D ports selected parts of Box2D v3.2.0 by Erin Catto.
 Its MIT license is reproduced in Xui/Physics/Box2D/LICENSE.
+The managed polygon world also reuses Xui body and world support originating
+in its Box2D-Lite port and includes the Box2D-Lite notices listed above.

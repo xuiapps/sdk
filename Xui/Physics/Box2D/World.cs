@@ -1,0 +1,205 @@
+// Scalar contact equations adapted from Box2D v3.2.0 src/contact_solver.c.
+// SPDX-FileCopyrightText: 2023 Erin Catto
+// SPDX-License-Identifier: MIT
+using System.Numerics;
+using System.Runtime.InteropServices;
+using static System.Numerics.Vector2;
+
+namespace Xui.Physics.Box2D;
+
+/// <summary>A single-threaded scalar polygon world. Advance it at a fixed timestep.</summary>
+public sealed class World
+{
+    private readonly List<Body> bodies = [];
+    private readonly List<int> sweep = [];
+    private readonly List<Contact> contacts = [];
+    private readonly List<Spring> springs = [];
+    private readonly List<Pivot> pivots = [];
+    private Dictionary<(Body, Body, int), Vector2> previous = [], current = [];
+    internal const float SpeculativeDistance = .02f;
+    private float inverseStep;
+    private Softness dynamicSoftness, staticSoftness;
+
+    public Vector2 Gravity { get; set; } = new(0, -9.81f);
+    public int ContactCount => contacts.Count;
+    /// <summary>Whether the two bodies shared a contact during the most recent step.</summary>
+    public bool Touching(Body a, Body b)
+    {
+        foreach (ref readonly var c in CollectionsMarshal.AsSpan(contacts))
+            if (((c.A == a && c.B == b) || (c.B == a && c.A == b)) && c.IsTouching) return true;
+        return false;
+    }
+
+    /// <summary>Creates a box with the given full dimensions. Zero mass creates static scenery.</summary>
+    public Body AddBox(Vector2 center, Vector2 size, float mass)
+    {
+        if (!(size.X > 0 && size.Y > 0 && float.IsFinite(size.LengthSquared())))
+            throw new ArgumentOutOfRangeException(nameof(size));
+        if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
+        var body = new Body(center, size, mass);
+        return Register(body);
+    }
+
+    /// <summary>Vertices are counterclockwise offsets from origin; Position is the resulting centre of mass.</summary>
+    public Body AddPolygon(Vector2 origin, ReadOnlySpan<Vector2> vertices, float mass)
+    {
+        if (!(mass >= 0 && float.IsFinite(mass))) throw new ArgumentOutOfRangeException(nameof(mass));
+        return Register(new Body(origin, vertices, mass));
+    }
+
+    private Body Register(Body body)
+    {
+        sweep.Add(bodies.Count);
+        bodies.Add(body);
+        return body;
+    }
+
+    /// <summary>Hinges two bodies together at a shared world-space point.</summary>
+    public void AddPivot(Body a, Body b, Vector2 anchor)
+    {
+        if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
+            throw new ArgumentException("A pivot requires two bodies in this world, including a dynamic body.");
+        pivots.Add(new Pivot(a, b, anchor));
+    }
+
+    /// <summary>A damped axial spring between body centres. Stiffness is N/m and damping is N·s/m.</summary>
+    public void AddSpring(Body a, Body b, float restLength, float stiffness, float damping)
+    {
+        if (a == b || !bodies.Contains(a) || !bodies.Contains(b) || a.InvMass + b.InvMass == 0)
+            throw new ArgumentException("A spring requires two world bodies including a dynamic body.");
+        if (!(restLength > 0 && float.IsFinite(restLength))) throw new ArgumentOutOfRangeException(nameof(restLength));
+        if (!(stiffness > 0 && float.IsFinite(stiffness))) throw new ArgumentOutOfRangeException(nameof(stiffness));
+        if (!(damping >= 0 && float.IsFinite(damping))) throw new ArgumentOutOfRangeException(nameof(damping));
+        springs.Add(new(a, b, restLength, stiffness, damping));
+    }
+
+    public void Step(float seconds, int iterations = 10)
+    {
+        if (!(seconds > 0 && float.IsFinite(1 / seconds))) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (iterations < 1) throw new ArgumentOutOfRangeException(nameof(iterations));
+        inverseStep = 1 / seconds;
+        float frequency = MathF.Min(30, .125f * inverseStep);
+        dynamicSoftness = Softness.Create(frequency, 10, seconds);
+        staticSoftness = Softness.Create(2 * frequency, 10, seconds);
+        contacts.Clear();
+        foreach (var b in bodies)
+        {
+            b.UpdateBounds();
+            if (b.InvMass != 0) b.Velocity += Gravity * seconds;
+        }
+
+        foreach (var spring in springs) spring.Prepare(seconds);
+
+        // Insertion sort reuses last step's ordering; moving boxes usually cross few neighbours.
+        var order = CollectionsMarshal.AsSpan(sweep);
+        for (int i = 1; i < order.Length; i++)
+        {
+            int id = order[i], j = i;
+            while (j > 0 && bodies[order[j - 1]].Min.X > bodies[id].Min.X)
+            {
+                order[j] = order[j - 1];
+                j--;
+            }
+            order[j] = id;
+        }
+        for (int i = 0; i < order.Length; i++)
+        {
+            var a = bodies[order[i]];
+            for (int j = i + 1; j < order.Length; j++)
+            {
+                var b = bodies[order[j]];
+                if (b.Min.X > a.Max.X + SpeculativeDistance) break;
+                if (a.InvMass + b.InvMass == 0 || b.Min.Y > a.Max.Y + SpeculativeDistance || a.Min.Y > b.Max.Y + SpeculativeDistance) continue;
+                if (order[i] < order[j]) PolygonContacts.Generate(a, b, this);
+                else PolygonContacts.Generate(b, a, this);
+            }
+        }
+
+        var active = CollectionsMarshal.AsSpan(contacts);
+        foreach (ref var c in active) c.Apply(c.Normal * c.Impulse.X + c.Tangent * c.Impulse.Y);
+        foreach (var pivot in pivots) pivot.Prepare(seconds);
+        for (int i = 0; i < iterations; i++)
+        {
+            foreach (ref var c in active) c.Solve(inverseStep, relax: false);
+            foreach (var pivot in pivots) pivot.Solve(relax: false);
+            foreach (var spring in springs) spring.Solve();
+        }
+        foreach (var b in bodies)
+        {
+            if (b.InvMass == 0) continue;
+            b.Position += b.Velocity * seconds;
+            b.Angle += b.AngularVelocity * seconds;
+        }
+        foreach (ref var c in active) c.Solve(inverseStep, relax: true);
+        foreach (var pivot in pivots) pivot.Solve(relax: true);
+        foreach (var spring in springs) spring.Solve();
+        current.Clear();
+        foreach (ref var c in active) current[(c.A, c.B, c.Feature)] = c.Impulse;
+        (current, previous) = (previous, current);
+    }
+
+    internal void AddContact(Body a, Body b, Vector2 normal, Vector2 point, float separation, int feature)
+    {
+        previous.TryGetValue((a, b, feature), out var impulse);
+        var softness = a.InvMass == 0 || b.InvMass == 0 ? staticSoftness : dynamicSoftness;
+        contacts.Add(new Contact(a, b, point, normal, separation, feature, impulse, softness));
+    }
+
+    private struct Contact(Body a, Body b, Vector2 point, Vector2 normal, float separation, int feature, Vector2 impulse, Softness softness)
+    {
+        internal readonly Body A = a, B = b;
+        internal readonly int Feature = feature;
+        internal readonly Vector2 Normal = normal, Tangent = Body.Perp(normal);
+        internal Vector2 Impulse = impulse;
+        private readonly Vector2 ra = point - a.Position, rb = point - b.Position;
+        internal bool IsTouching => separation <= 0 || Impulse.X > 0;
+        private readonly Vector2 initialDelta = b.Position - a.Position;
+        private readonly float angleA = a.Angle, angleB = b.Angle;
+        private readonly float friction = MathF.Sqrt(a.Friction * b.Friction);
+        private readonly float normalMass = Mass(a, b, point, normal);
+        private readonly float tangentMass = Mass(a, b, point, Body.Perp(normal));
+
+        private static float Mass(Body a, Body b, Vector2 p, Vector2 axis)
+        {
+            float armA = Body.Cross(p - a.Position, axis), armB = Body.Cross(p - b.Position, axis);
+            return 1 / (a.InvMass + b.InvMass + a.InvInertia * armA * armA + b.InvInertia * armB * armB);
+        }
+
+        internal void Apply(Vector2 delta)
+        {
+            A.Apply(-delta, ra);
+            B.Apply(delta, rb);
+        }
+
+        private static Vector2 RotateDelta(Vector2 arm, float angle)
+        {
+            var (sin, cos) = MathF.SinCos(angle);
+            return (cos - 1) * arm + sin * Body.Perp(arm);
+        }
+
+        internal void Solve(float invStep, bool relax)
+        {
+            float s = separation;
+            if (relax)
+            {
+                Vector2 delta = B.Position - A.Position - initialDelta;
+                delta += RotateDelta(rb, B.Angle - angleB) - RotateDelta(ra, A.Angle - angleA);
+                s += Dot(delta, Normal);
+            }
+            float vn = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Normal);
+            float bias = s > 0 ? s * invStep : (relax ? 0 : MathF.Max(softness.MassScale * softness.BiasRate * s, -3));
+            bool soft = !relax && s <= 0;
+            float change = -normalMass * ((soft ? softness.MassScale : 1) * vn + bias)
+                - (soft ? softness.ImpulseScale * Impulse.X : 0);
+            float next = MathF.Max(0, Impulse.X + change);
+            Apply((next - Impulse.X) * Normal);
+            Impulse.X = next;
+            if (!relax) return;
+            float vt = Dot(B.SpeedAt(rb) - A.SpeedAt(ra), Tangent);
+            float limit = friction * next;
+            next = Math.Clamp(Impulse.Y - vt * tangentMass, -limit, limit);
+            Apply((next - Impulse.Y) * Tangent);
+            Impulse.Y = next;
+        }
+    }
+}

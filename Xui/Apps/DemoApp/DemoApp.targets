@@ -42,7 +42,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../Physics/Box2DLite/Xui.Physics.Box2DLite.csproj" />
+    <ProjectReference Include="../../Physics/Box2D/Xui.Physics.Box2D.csproj" />
     <!-- "bin" in atlas.bin.gz is a culture name on Windows; keep these assets in the main assembly. -->
     <EmbeddedResource Include="Assets/FloorplanGpu/atlas.bin.gz;Assets/FloorplanGpu/quads-l*.bin;Assets/FloorplanGpu/structure-l*.bin;Assets/FloorplanGpu/atlas.json" LogicalName="DemoApp.FloorplanGpu.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Assets/Floorplan/Office.svg" LogicalName="DemoApp.Floorplan.Office.svg" />

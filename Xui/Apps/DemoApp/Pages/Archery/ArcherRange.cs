@@ -4,7 +4,7 @@ using Xui.Apps.DemoApp.Pages.Gestures.Widgets;
 using Xui.Core.Canvas;
 using Xui.Core.UI;
 using Xui.Core.UI.Input;
-using Xui.Physics.Box2DLite;
+using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 

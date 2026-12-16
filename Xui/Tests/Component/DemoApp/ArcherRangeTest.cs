@@ -9,6 +9,14 @@ namespace Xui.Tests.DemoApp;
 public class ArcherRangeTest
 {
     [Fact]
+    public void DemoUsesTheModernPhysicsAssembly()
+    {
+        var references = typeof(RangeGame).Assembly.GetReferencedAssemblies();
+        Assert.Contains(references, reference => reference.Name == "Xui.Physics.Box2D");
+        Assert.DoesNotContain(references, reference => reference.Name == "Xui.Physics.Box2DLite");
+    }
+
+    [Fact]
     public void WorkshopSuspendedTargetsCanBeHit()
     {
         var game = new RangeGame(RangeLevel.Workshop);
