@@ -1,0 +1,140 @@
+using System.Numerics;
+using Xui.Physics.Box2D;
+
+namespace Xui.Apps.DemoApp.Pages.Archery;
+
+public enum RangeLevel { Orchard, Workshop, Siege }
+
+public sealed class RangeGame
+{
+    internal const float Tick = 1f / 240;
+    internal static readonly Vector2 Bow = new(2, 2.4f);
+    internal readonly World World = new();
+    internal readonly List<Body> Stands = [], Crates = [], Links = [];
+    internal const float TowerX = 12;
+    internal readonly Body[] Targets = new Body[3];
+    internal Body? SpringTop { get; private set; }
+    public RangeLevel Level { get; }
+    internal readonly Body?[] Arrows = new Body?[6];
+    internal readonly bool[] Hits = new bool[3];
+    public int Shots { get; private set; }
+    public int Score { get; private set; }
+    private float elapsed;
+    internal bool InMotion
+    {
+        get
+        {
+            if (Level == RangeLevel.Orchard) return Shots > 0 && elapsed < 4;
+            if (elapsed < 4) return true;
+            foreach (var target in Targets) if (Moving(target)) return true;
+            foreach (var link in Links) if (Moving(link)) return true;
+            foreach (var crate in Crates) if (Moving(crate)) return true;
+            foreach (var arrow in Arrows) if (arrow != null && Moving(arrow)) return true;
+            return false;
+        }
+    }
+
+    private static bool Moving(Body body) => body.Position.X is >= -1 and <= 25 && body.Position.Y >= -1 &&
+        (body.Velocity.LengthSquared() > .0004f || MathF.Abs(body.AngularVelocity) > .02f);
+    public bool Finished => Score == 3 || (Shots == Arrows.Length && elapsed >= 4);
+
+    public RangeGame(RangeLevel level = RangeLevel.Orchard)
+    {
+        Level = level;
+        World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (Level == RangeLevel.Siege)
+        {
+            Stands.Add(World.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0));
+            for (int i = 0; i < Targets.Length; i++)
+                Targets[i] = World.AddBox(new(TowerX, 1.1f + 1.2f * i), new(1.2f), .55f);
+            return;
+        }
+        if (Level == RangeLevel.Workshop) { BuildWorkshop(); return; }
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 10 + 4.5f * i, height = 1.4f + 1.6f * i;
+            Stands.Add(World.AddBox(new(x, height / 2), new(.54f, height), 0));
+            Targets[i] = World.AddBox(new(x, height + .6f), new(1.2f), .38f);
+        }
+    }
+
+    private void BuildWorkshop()
+    {
+        // Two courses of crates and a lintel hold the first target.
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < 3; col++)
+                Crates.Add(World.AddBox(new(8.7f + col * .9f, .4f + row * .8f), new(.89f, .8f), .55f));
+        Crates.Add(World.AddBox(new(9.6f, 1.77f), new(3.2f, .34f), .65f));
+        Targets[0] = World.AddBox(new(9.6f, 2.54f), new(1.2f), .38f);
+
+        for (int i = 0; i < 4; i++)
+            Crates.Add(World.AddBox(new(13 + i * 1.3f, .45f), new(1.28f, .9f), .6f));
+        Crates.Add(World.AddPolygon(new(13, .9f), [new(-.62f, 0), new(.62f, 0), new(-.43f, 1.05f)], .42f));
+        Crates.Add(World.AddPolygon(new(15.6f, .9f), [new(-.7f, 0), new(.7f, 0), new(.46f, .85f), new(-.32f, 1)], .55f));
+
+        var beam = World.AddBox(new(16.6f, 9.2f), new(9.2f, .36f), 0);
+        Stands.Add(beam);
+        var end = Chain(beam, 14, 5);
+        Targets[1] = World.AddBox(end.Position - new Vector2(0, .94f), new(1.2f), .38f);
+        World.AddPivot(end, Targets[1], end.Position - new Vector2(0, .34f));
+
+        SpringTop = Chain(beam, 19.2f, 2);
+        Targets[2] = World.AddBox(SpringTop.Position - new Vector2(0, 5.35f), new(1.2f), .38f);
+        World.AddSpring(SpringTop, Targets[2], 5.25f, 32, 1.5f);
+    }
+
+    private Body Chain(Body beam, float x, int length)
+    {
+        Body previous = beam;
+        Vector2 anchor = new(x, beam.Position.Y - beam.HalfSize.Y);
+        for (int i = 0; i < length; i++)
+        {
+            var link = World.AddBox(anchor - new Vector2(0, .34f), new(.14f, .60f), .14f);
+            World.AddPivot(previous, link, anchor);
+            Links.Add(link);
+            previous = link;
+            anchor.Y -= .68f;
+        }
+        return previous;
+    }
+
+    public void Shoot(Vector2 velocity)
+    {
+        if (Finished || Shots == Arrows.Length) return;
+        var arrow = Level == RangeLevel.Siege
+            ? World.AddCircle(Bow, .32f, 1.6f)
+            : World.AddBox(Bow, new(.95f, .09f), .22f);
+        if (Level == RangeLevel.Siege) arrow.Restitution = .45f;
+        arrow.Angle = MathF.Atan2(velocity.Y, velocity.X);
+        arrow.Velocity = velocity;
+        Arrows[Shots++] = arrow;
+        elapsed = 0;
+    }
+
+    public void Step()
+    {
+        // Four substeps per 60 Hz frame keep arrows from crossing a target between tests.
+        World.Step(Tick);
+        elapsed += Tick;
+        if (Level == RangeLevel.Siege)
+        {
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                var block = Targets[i];
+                if (Shots > 0 && !Hits[i] && (MathF.Abs(block.Position.X - TowerX) >= 1.2f || MathF.Abs(block.Angle) >= .65f))
+                {
+                    Hits[i] = true;
+                    Score++;
+                }
+            }
+            return;
+        }
+        for (int i = 0; i < Shots; i++)
+            for (int j = 0; j < Targets.Length; j++)
+                if (!Hits[j] && World.Touching(Arrows[i]!, Targets[j]))
+                {
+                    Hits[j] = true;
+                    Score++;
+                }
+    }
+}

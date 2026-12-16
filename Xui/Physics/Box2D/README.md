@@ -1,0 +1,18 @@
+# Xui.Physics.Box2D
+
+Managed C# port in progress of Erin Catto’s native Box2D v3.2.0. The first slice provides circle containment, mass, finite ray casts, and local contact manifolds for a circle against another circle or a capsule. A positive manifold separation represents a speculative contact. This slice uses the upstream default of one length unit per metre.
+
+```csharp
+using System.Numerics;
+using Xui.Physics.Box2D;
+
+var target = new Circle(new Vector2(5, 0), 1);
+var hit = target.CastRay(new Ray(Vector2.Zero, new Vector2(10, 0)));
+// hit.Fraction == 0.4f, hit.Point == (4, 0), hit.Normal == (-1, 0)
+```
+
+Open **Archer Range** in DemoApp. Use the bottom-right button to cycle through Orchard, Workshop and Siege Tower. In Siege Tower, aim low at the bottom crate and release to send a stone through the stack. All three ranges use the managed rigid-body world.
+
+AddBox and AddPolygon create static scenery (zero mass) or dynamic rigid bodies. AddCircle takes a centre, radius and mass. AddCapsule takes two world-space cap centres, a radius and mass. Set Body.Restitution to control rebound; the larger coefficient in a pair applies to impacts approaching faster than 1 m/s. AddPivot connects two anchors, and AddSpring suspends one body from another. Advance World.Step at a fixed timestep, then use World.Touching to check contacts that overlap or carry a normal impulse.
+
+The game uses the scalar contact and joint equations adapted from native Box2D v3.2.0. Xui supplies the sweep broad phase and managed storage. The new assembly shares the polygon body representation with Box2DLite at compile time. Its runtime dependencies exclude both Box2DLite and the native library. See the [port checklist and native fixture instructions](TODO.md), [native MIT license](LICENSE), and [Box2D-Lite source notices](../../../NOTICES-Box2DLite.md).

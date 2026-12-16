@@ -1,0 +1,108 @@
+using System.Xml.Linq;
+using Xui.Apps.DemoApp.Pages.Archery;
+using Xui.Core.Math2D;
+using Xui.Core.UI;
+using Xui.Runtime.Software.Actual;
+
+namespace Xui.Tests.DemoApp;
+
+public class ArcherRangeTest
+{
+    [Fact]
+    public void DemoUsesTheModernPhysicsAssembly()
+    {
+        var references = typeof(RangeGame).Assembly.GetReferencedAssemblies();
+        Assert.Contains(references, reference => reference.Name == "Xui.Physics.Box2D");
+        Assert.DoesNotContain(references, reference => reference.Name == "Xui.Physics.Box2DLite");
+    }
+
+    [Fact]
+    public void WorkshopSuspendedTargetsCanBeHit()
+    {
+        var game = new RangeGame(RangeLevel.Workshop);
+        foreach (var shot in new System.Numerics.Vector2[] { new(7.6f, 5.05f), new(12, 7.52f), new(20.24f, 4.4f) })
+        {
+            game.Shoot(shot);
+            for (int i = 0; i < 540; i++) game.Step();
+            Assert.Equal(game.Shots, game.Score);
+        }
+        Assert.True(game.Finished);
+    }
+
+    [Fact]
+    public void SixMissesEndRound()
+    {
+        var game = new RangeGame();
+        for (int shot = 0; shot < 6; shot++)
+        {
+            game.Shoot(new(1, -2));
+            for (int i = 0; i < 1000; i++) game.Step();
+        }
+        Assert.Equal(0, game.Score);
+        Assert.True(game.Finished);
+        game.Shoot(new(12, 4));
+        Assert.Equal(6, game.Shots);
+    }
+
+    [Fact]
+    public void ArrowsCanStrikeAllThreeTargets()
+    {
+        var game = new RangeGame();
+        // One-second ballistic arcs to the three different elevations.
+        for (int target = 0; target < 3; target++)
+        {
+            game.Shoot(new(8 + 4.5f * target, 4.5f + 1.6f * target));
+            for (int i = 0; i < 600; i++) game.Step();
+            Assert.Equal(target + 1, game.Score);
+        }
+        Assert.True(game.Finished);
+    }
+
+    [Theory]
+    [InlineData(RangeLevel.Orchard)]
+    [InlineData(RangeLevel.Workshop)]
+    public void ImpactLeavesOneMarkedTargetAndFiveArrows(RangeLevel level)
+    {
+        var game = new RangeGame(level);
+        game.Shoot(level == RangeLevel.Orchard ? new(8, 4.5f) : new(12, 7.52f));
+        for (int i = 0; i < 245; i++) game.Step();
+        Assert.Equal(1, game.Score);
+        CaptureImpact(game, "5 arrows", "1 / 3");
+    }
+
+    [Fact]
+    public void SiegeTransmitsImpactAndCanBeCleared()
+    {
+        var game = new RangeGame(RangeLevel.Siege);
+        for (int i = 0; i < 120; i++) game.Step();
+        Assert.Equal(0, game.Score);
+        game.Shoot(new(16, .2f));
+        for (int i = 0; i < 192; i++) game.Step();
+        Assert.Equal(1, game.Score);
+        CaptureImpact(game, "5 stones", "1 / 3");
+        for (int i = 192; i < 1200; i++) game.Step();
+        Assert.Equal(3, game.Score);
+        Assert.True(game.Finished);
+    }
+
+    private static void CaptureImpact(RangeGame game, string ammunition, string score)
+    {
+        var page = new ArcherRange(game);
+        var size = new Size(720, 450);
+        using var buffer = new MemoryStream();
+        using (var ctx = new SvgDrawingContext(size, buffer, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
+        {
+            var frame = new LayoutFrameContext(default, default, ctx, ctx, default);
+            var update = new LayoutUpdate(LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
+                new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact), new ArrangeConstraints(size, default, (0, 0)));
+            LayoutMeasurements measurements = default;
+            page.Update(in frame, in update, ref measurements);
+        }
+        buffer.Position = 0;
+        var svg = XDocument.Load(buffer);
+        var labels = svg.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value);
+        Assert.Contains(ammunition, labels);
+        Assert.Contains(score, labels);
+        svg.Save(Path.Combine(AppContext.BaseDirectory, $"ArcherRange.{game.Level}.Impact.svg"));
+    }
+}

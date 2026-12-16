@@ -1,0 +1,138 @@
+// Polygon face selection and clipping adapted from Box2D v3.2.0 src/manifold.c.
+// SPDX-FileCopyrightText: 2023 Erin Catto
+// SPDX-License-Identifier: MIT
+using System.Numerics;
+using static System.Numerics.Vector2;
+
+namespace Xui.Physics.Box2D;
+
+internal static class PolygonContacts
+{
+    private static float BestFace(Body reference, Body incident, out int face)
+    {
+        float best = float.NegativeInfinity;
+        face = 0;
+        for (int i = 0; i < reference.CornerCount; i++)
+        {
+            Vector2 origin = reference.Corner(i), normal = reference.Normal(i);
+            float separation = float.PositiveInfinity;
+            for (int j = 0; j < incident.CornerCount; j++)
+                separation = MathF.Min(separation, Dot(normal, incident.Corner(j) - origin));
+            if (separation > best) { best = separation; face = i; }
+        }
+        return best;
+    }
+
+    internal static void Generate(Body a, Body b, World world)
+    {
+        if (a.CornerCount == 1 || b.CornerCount == 1)
+        {
+            var other = b.CornerCount == 1 ? a : b;
+            var ball = b.CornerCount == 1 ? b : a;
+            CircleContact(other, ball, world);
+            return;
+        }
+        float radius = a.Radius + b.Radius;
+        float sa = BestFace(a, b, out int faceA);
+        if (sa > radius + World.SpeculativeDistance) return;
+        float sb = BestFace(b, a, out int faceB);
+        if (sb > radius + World.SpeculativeDistance) return;
+        bool flip = sb > sa;
+        var reference = flip ? b : a;
+        var incident = flip ? a : b;
+        int face = flip ? faceB : faceA;
+        int faceEnd = (face + 1) % reference.CornerCount;
+        Vector2 normal = reference.Normal(face);
+        float minDot = float.PositiveInfinity;
+        int edge = 0;
+        for (int i = 0; i < incident.CornerCount; i++)
+        {
+            float dot = Dot(normal, incident.Normal(i));
+            if (dot < minDot) { minDot = dot; edge = i; }
+        }
+        int edgeEnd = (edge + 1) % incident.CornerCount;
+        Vector2 origin = reference.Corner(face), tangent = Body.Perp(normal);
+        Vector2 high = incident.Corner(edge), low = incident.Corner(edgeEnd);
+        float width = Dot(reference.Corner(faceEnd) - origin, tangent);
+        float upper = Dot(high - origin, tangent), lower = Dot(low - origin, tangent);
+        if (upper < 0 || lower > width)
+        {
+            if (radius > 0) ClosestCorners(a, b, world);
+            return;
+        }
+        float span = upper - lower;
+        Vector2 clippedLow = lower < 0 && span > 1.1920929e-7f ? Lerp(low, high, -lower / span) : low;
+        Vector2 clippedHigh = upper > width && span > 1.1920929e-7f ? Lerp(low, high, (width - lower) / span) : high;
+        if (flip)
+        {
+            Add(clippedHigh, edge, faceEnd);
+            Add(clippedLow, edgeEnd, face);
+        }
+        else
+        {
+            Add(clippedLow, face, edgeEnd);
+            Add(clippedHigh, faceEnd, edge);
+        }
+
+        void Add(Vector2 p, int vertexA, int vertexB)
+        {
+            float separation = Dot(p - origin, normal);
+            if (separation - radius <= World.SpeculativeDistance)
+                world.AddContact(a, b, flip ? -normal : normal, p + .5f * (reference.Radius - incident.Radius - separation) * normal,
+                    separation - radius, (vertexA << 8) | vertexB);
+        }
+    }
+
+    private static void CircleContact(Body other, Body ball, World world)
+    {
+        var circle = new Circle(ball.Position, ball.Radius);
+        LocalManifold manifold;
+        int feature = 0;
+        if (other.CornerCount == 1)
+            manifold = Contacts.Collide(new Circle(other.Position, other.Radius), circle, Transform.Identity);
+        else if (other.CornerCount == 2)
+            manifold = Contacts.Collide(new Capsule(other.Corner(0), other.Corner(1), other.Radius), circle, Transform.Identity);
+        else
+        {
+            float separation = float.NegativeInfinity;
+            for (int i = 0; i < other.CornerCount; i++)
+            {
+                float distance = Dot(ball.Position - other.Corner(i), other.Normal(i));
+                if (distance > separation) { separation = distance; feature = i; }
+            }
+            if (separation > ball.Radius + World.SpeculativeDistance) return;
+            Vector2 start = other.Corner(feature), end = other.Corner((feature + 1) % other.CornerCount);
+            Vector2 edge = end - start;
+            if (separation > 0 && (Dot(ball.Position - start, edge) < 0 || Dot(ball.Position - end, edge) > 0))
+            {
+                Vector2 corner = Dot(ball.Position - start, edge) < 0 ? start : end;
+                manifold = Contacts.Collide(new Circle(corner, 0), circle, Transform.Identity);
+            }
+            else
+            {
+                Vector2 normal = other.Normal(feature);
+                Vector2 point = ball.Position - .5f * (ball.Radius + separation) * normal;
+                world.AddContact(other, ball, normal, point, separation - ball.Radius, feature);
+                return;
+            }
+        }
+        if (manifold.Count > 0)
+            world.AddContact(other, ball, manifold.Normal, manifold.First.Point, manifold.First.Separation, feature);
+    }
+
+    // When the projected face intervals miss, only the rounded ends can touch.
+    private static void ClosestCorners(Body a, Body b, World world)
+    {
+        float minimum = float.PositiveInfinity;
+        int ia = 0, ib = 0;
+        for (int i = 0; i < a.CornerCount; i++)
+            for (int j = 0; j < b.CornerCount; j++)
+            {
+                float squared = DistanceSquared(a.Corner(i), b.Corner(j));
+                if (squared < minimum) { minimum = squared; ia = i; ib = j; }
+            }
+        var hit = Contacts.Collide(new Circle(a.Corner(ia), a.Radius), new Circle(b.Corner(ib), b.Radius), Transform.Identity);
+        if (hit.Count > 0)
+            world.AddContact(a, b, hit.Normal, hit.First.Point, hit.First.Separation, (ia << 8) | ib);
+    }
+}

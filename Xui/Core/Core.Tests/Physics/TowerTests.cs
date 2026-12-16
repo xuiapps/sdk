@@ -1,0 +1,60 @@
+using System.Globalization;
+using System.Numerics;
+using Xui.Physics.Box2D;
+using Xunit;
+
+namespace Xui.Core.Tests.Physics;
+
+public class TowerTests
+{
+    [Fact]
+    public void LowStrikeTransfersMotionUpTheTower()
+    {
+        const float tick = 1f / 240;
+        var world = new World();
+        world.AddBox(new(12, -.5f), new(30, 1), 0);
+        world.AddCapsule(new(9, .25f), new(15, .25f), .25f, 0);
+        Body[] blocks = new Body[3];
+        for (int i = 0; i < blocks.Length; i++)
+            blocks[i] = world.AddBox(new(12, 1.1f + 1.2f * i), new(1.2f), .55f);
+        for (int i = 0; i < 120; i++) world.Step(tick);
+        var stone = world.AddCircle(new(2, 2.4f), .32f, 1.6f);
+        stone.Restitution = .45f;
+        stone.Velocity = new(16, .2f);
+
+        using var stream = typeof(TowerTests).Assembly.GetManifestResourceStream("Box2D.TowerReference")!;
+        using var reader = new StreamReader(stream);
+        using var trace = File.CreateText(Path.Combine(AppContext.BaseDirectory, "TowerComparison.txt"));
+        int step = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            var fields = line.Split(' ');
+            int checkpoint = int.Parse(fields[0], CultureInfo.InvariantCulture);
+            while (step < checkpoint) { world.Step(tick); step++; }
+            trace.Write(line);
+            for (int i = 0; i < blocks.Length; i++)
+            {
+                var block = blocks[i];
+                trace.Write(FormattableString.Invariant($" {block.Position.X:G9} {block.Position.Y:G9} {block.Angle:G9}"));
+                var expected = new Vector2(Read(1), Read(2));
+                float expectedAngle = Read(3);
+                float Read(int field) => float.Parse(fields[3 * i + field], CultureInfo.InvariantCulture);
+                if (step <= 136)
+                {
+                    Assert.InRange(Vector2.Distance(block.Position, expected), 0, .001f);
+                    Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .001f);
+                }
+                else if (step <= 138)
+                {
+                    Assert.InRange(Vector2.Distance(block.Position, expected), 0, .01f);
+                    Assert.InRange(MathF.Abs(block.Angle - expectedAngle), 0, .015f);
+                }
+                if (step == 137 && i == 0) Assert.True(block.Position.X > 12.02f);
+                if (step == 144) Assert.True(block.Angle > .005f && expectedAngle > .005f);
+                Assert.True(float.IsFinite(block.Position.X + block.Position.Y + block.Angle));
+            }
+            trace.WriteLine();
+        }
+        Assert.Equal(1200, step);
+    }
+}
