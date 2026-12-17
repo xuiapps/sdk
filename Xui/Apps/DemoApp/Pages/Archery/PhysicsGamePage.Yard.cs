@@ -82,7 +82,7 @@ public abstract partial class PhysicsGamePage
         for (int rib=-8; rib<=8; rib+=4)
             Stroke(c,-10,rib,10,rib,2,0x344D43FF);
         c.Restore();
-        Text(c,direction < 0 ? "REV" : "FWD",x-12,297,10,0xDAE6D6FF);
+        Text(c,direction < 0 ? "REV" : "FWD",x-12,292,10,0xDAE6D6FF);
     }
 
     private int pedalId = -1, leverId = -1;
