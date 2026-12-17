@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <XuiRoot>../../../..</XuiRoot>
+    <Demo>$(XuiRoot)/Apps/DemoApp</Demo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(XuiRoot)/Core/Core/Xui.Core.csproj" />
+    <Compile Include="$(Demo)/Pages/Archery/*.cs;$(Demo)/Examples/Example.cs;$(Demo)/Examples/IMobileExamplePresentation.cs;$(Demo)/Desktop/IDesktopFullPage.cs" />
+    <Compile Include="$(Demo)/Pages/Gestures/Widgets/InputDrawing.cs;$(Demo)/Pages/Layout/LayoutPreviewStyle.cs" />
+    <Compile Include="$(XuiRoot)/Physics/Box2D/*.cs;$(XuiRoot)/Physics/Shared/Body.cs" />
+    <EmbeddedResource Include="$(XuiRoot)/../NOTICES-Box2D*.md;$(XuiRoot)/Physics/Box2D/LICENSE;$(XuiRoot)/Physics/Box2DLite/LICENSE" LogicalName="%(RelativeDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

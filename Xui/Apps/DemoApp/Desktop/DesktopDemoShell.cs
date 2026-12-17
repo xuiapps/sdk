@@ -502,6 +502,3 @@ internal interface IDesktopExamplePresentation
 {
     void UseDesktopPresentation();
 }
-
-/// <summary>A desktop page that owns its introduction and uses the whole demo panel.</summary>
-internal interface IDesktopFullPage { }
