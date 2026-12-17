@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay, FreightDock }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay, FreightDock, LoadingRamp }
 
 public sealed class RangeGame
 {
@@ -28,6 +28,7 @@ public sealed class RangeGame
     public bool QuarryDisturbed { get; private set; }
     internal readonly List<PrismaticJoint> GateMotors = [];
     public float GateTravel(int gate) => GateMotors[gate].Translation;
+    public ForkliftYard? Yard { get; }
     internal FreightDock? Dock { get; }
     public void DispatchFreight() => Dock?.Dispatch();
     public bool FreightMoving => Dock?.Running == true;
@@ -62,6 +63,7 @@ public sealed class RangeGame
     {
         get
         {
+            if (Yard != null) return Yard.InMotion;
             if (Dock != null) return Dock.Running;
             if (Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay) return false;
             if (Cart is { Started: true }) return !Finished;
@@ -85,6 +87,12 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
+        if (level == RangeLevel.LoadingRamp)
+        {
+            Targets = [];
+            Yard = new(World);
+            return;
+        }
         if (level == RangeLevel.FreightDock)
         {
             Targets = [];
@@ -322,7 +330,7 @@ public sealed class RangeGame
 
     public void Shoot(Vector2 velocity)
     {
-        if (Dock != null || Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
+        if (Yard != null || Dock != null || Level is RangeLevel.SignalWorks or RangeLevel.ParcelRelay || Finished || Cart is { Started: true } || Shots == Arrows.Length) return;
         if (Level == RangeLevel.Siege)
         {
             var saved = World.Fork(out var map);
@@ -347,6 +355,7 @@ public sealed class RangeGame
 
     public void Step()
     {
+        if (Yard != null) { Yard.Step(); return; }
         if (Dock != null)
         {
             Dock.Tick(Tick);
