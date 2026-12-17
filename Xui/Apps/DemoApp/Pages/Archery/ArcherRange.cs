@@ -13,6 +13,8 @@ public sealed class ArcherRange : Example, IDesktopFullPage, IMobileExamplePrese
 {
     private readonly PhysicsOverlay overlay = new();
     private RangeGame game;
+    private const float TouchAimLift = 84;
+    private Vector2 touchTarget;
     private Vector2 aim = new(11, 4);
     private int pointer = -1;
     private int firstTouch = -1, secondTouch = -1;
@@ -187,12 +189,14 @@ public sealed class ArcherRange : Example, IDesktopFullPage, IMobileExamplePrese
         ((game.Cart != null || game.CanRewind) && p.X is >= 180 and <= 290 && p.Y is >= 10 and <= 34) ||
         game.Dock != null || game.Relay != null || game.Level == RangeLevel.SignalWorks;
 
-    private void AimAt(Vector2 position)
+    private Vector2 ToPhysicsPoint(Vector2 position)
     {
         var world = (position - pan) / zoom;
-        aim = Vector2.Clamp(new Vector2(world.X / 20, (242 - world.Y) / 20) - RangeGame.Bow,
-            new(1, -3), new(21, 12));
+        return new Vector2(world.X / 20, (242 - world.Y) / 20);
     }
+
+    private void AimAt(Vector2 position) =>
+        aim = Vector2.Clamp(ToPhysicsPoint(position) - RangeGame.Bow, new(1, -3), new(21, 12));
 
     private void HandleTouch(ref PointerEventRef e, Vector2 position)
     {
@@ -243,7 +247,13 @@ public sealed class ArcherRange : Example, IDesktopFullPage, IMobileExamplePrese
         else if (id == firstTouch)
         {
             firstPosition = position;
-            if (touchAiming) AimAt(position - new Vector2(0,42 / Scale));
+            if (touchAiming)
+            {
+                touchTarget = ToPhysicsPoint(position - new Vector2(0, TouchAimLift / Scale));
+                // Choose the velocity that crosses the reticle after one second of free flight.
+                const float flightTime = 1;
+                aim = (touchTarget - RangeGame.Bow) / flightTime - .5f * game.World.Gravity * flightTime;
+            }
         }
 
         if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
@@ -468,8 +478,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage, IMobileExamplePrese
 
             if (touchAiming)
             {
-                Vector2 target = RangeGame.Bow + aim;
-                float x = X(target.X), y = Y(target.Y), unit = 1 / (Scale * zoom);
+                float x = X(touchTarget.X), y = Y(touchTarget.Y), unit = 1 / (Scale * zoom);
                 Disk(c,x,y,8*unit,0x284943FF);
                 Disk(c,x,y,6*unit,0xFFF5DBFF);
                 Stroke(c,x-4*unit,y,x+4*unit,y,unit,0x284943FF);

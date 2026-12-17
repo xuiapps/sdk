@@ -38,7 +38,9 @@ public class ArcherTouchTest
         Touch(PointerEventType.Up,1,340,120);
         Assert.Equal(0,game.Shots);
 
-        Touch(PointerEventType.Down,1,340,130);
+        // The third orchard target is at (700,156) after the pinch and pan.
+        Touch(PointerEventType.Down,1,680,246);
+        Touch(PointerEventType.Move,1,700,240);
         page.Update(in frame,in update,ref measures);
         using var png = new MemoryStream();
         bitmap.SavePng(png);
@@ -48,8 +50,8 @@ public class ArcherTouchTest
         byte[] Pixel(int x,int y) => pixels[(4*(width*y+x))..(4*(width*y+x)+3)];
         Assert.Equal(new byte[]{245,233,206},Pixel(2,5));
         Assert.Equal(new byte[]{40,73,67},Pixel(2,290));
-        Assert.Equal(new byte[]{255,245,219},Pixel(343,91));
-        Touch(PointerEventType.Up,1,340,130);
+        Assert.Equal(new byte[]{255,245,219},Pixel(703,159));
+        Touch(PointerEventType.Up,1,700,240);
         Assert.Equal(1,game.Shots);
         for (int i=0;i<245;i++) game.Step();
         Assert.Equal(1,game.Score);
