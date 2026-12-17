@@ -7,14 +7,13 @@ const player = new XuiPlayer(new URL('/runtime/', location.href).href, document.
 });
 
 try {
-    const response = await fetch('./Forklift.dll');
-    if (!response.ok) throw new Error('The Forklift scene could not be loaded.');
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 16384)
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
-    await player.runAssembly({ entryType: 'Xui.Apps.DemoApp.Pages.Archery.ForkliftPro', mode: 'desktop' }, btoa(binary));
+    const build = new URLSearchParams(location.search).get('build');
+    if (!build || !/^[0-9a-f]{64}$/.test(build)) throw new Error('Select a published build with xui_play.');
+    const response = await fetch('/builds/' + build);
+    if (!response.ok) throw new Error('Build unavailable.');
+    const scene = await response.json();
+    await player.runAssembly({ entryType: scene.entry_type, mode: scene.mode }, scene.assembly);
 } catch (error) {
     status.hidden = false;
-    status.textContent = 'Could not start Forklift Pro. ' + error.message;
+    status.textContent = 'Could not start Xui Player. ' + error.message;
 }

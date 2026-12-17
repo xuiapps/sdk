@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 
+from publish import publish
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from PIL import Image
@@ -12,12 +13,24 @@ from playwright.async_api import async_playwright
 
 
 async def test(origin):
+    dll = Path(__file__).parent / "Forklift/bin/Release/net10.0/Forklift.dll"
+    token = os.environ["XUI_PUBLISH_TOKEN"]
+    prefix = "Xui.Apps.DemoApp.Pages.Archery."
+    archer = publish(origin, token, dll, prefix + "ArcherRange", "desktop")
+    forklift = publish(origin, token, dll, prefix + "ForkliftPro", "desktop")
+    assert archer != forklift
+    assert forklift == publish(origin, token, dll, prefix + "ForkliftPro", "desktop")
     async with streamable_http_client(origin + "/mcp") as (reader, writer, _):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             tool, = (await session.list_tools()).tools
-            assert tool.name == "play_forklift"
-            result = await session.call_tool(tool.name, {})
+            assert tool.name == "xui_play"
+            missing = await session.call_tool(tool.name, {"build_id": "0" * 64})
+            assert missing.isError
+            result = await session.call_tool(tool.name, {"build_id": forklift})
+            other = await session.call_tool(tool.name, {"build_id": archer})
+            assert other.structuredContent == {"build_id": archer}
+            assert result.structuredContent == {"build_id": forklift}
             assert not result.isError
             widget, = (await session.read_resource(tool.meta["ui"]["resourceUri"])).contents
             assert widget.meta["ui"]["csp"]["frameDomains"] == [origin]
@@ -28,7 +41,9 @@ async def test(origin):
         # Establish a secure loopback context before inserting the MCP resource.
         await page.route(origin + "/smoke-widget", lambda route: route.fulfill(content_type="text/html", body=widget.text))
         await page.goto(origin + "/smoke-widget")
-        scene = page.frame_locator('iframe[title="Forklift Pro"]')
+        await page.evaluate("""output => window.postMessage({jsonrpc:'2.0',
+            method:'ui/notifications/tool-result',params:{structuredContent:output}}, '*')""", result.structuredContent)
+        scene = page.frame_locator('iframe[title="Xui Player"]')
         canvas = scene.frame_locator('iframe[title="Xui app preview"]').locator("canvas")
         await scene.locator("#status[hidden], #status:text-matches('Could not start')").wait_for(state="attached", timeout=120000)
         assert await scene.locator("#status").is_hidden(), await scene.locator("#status").text_content()
@@ -57,6 +72,12 @@ async def test(origin):
         distance = chassis_x(after) - chassis_x(before)
         assert distance > 12, f"FWD moved the chassis only {distance:.1f} pixels"
         print(f"MCP resource rendered; FWD moved forklift {distance:.1f} pixels.")
+        await page.evaluate("""output => window.dispatchEvent(new CustomEvent('openai:set_globals',
+            {detail:{globals:{toolOutput:output}}}))""", other.structuredContent)
+        await page.wait_for_function("id => document.querySelector('iframe').src.endsWith(id)", arg=archer)
+        await scene.locator("#status[hidden]").wait_for(state="attached", timeout=120000)
+        assert before != await canvas.screenshot()
+        print("Archer Range rendered from its own build ID.")
         await browser.close()
 
 

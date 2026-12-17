@@ -1,47 +1,59 @@
 # Xui Player for ChatGPT
 
-The read-only `play_forklift` MCP tool returns a ChatGPT component containing the
-real Forklift Pro scene. The scene DLL is built from the DemoApp and managed
-Box2D sources. Xui Player loads it in the .NET WebAssembly interpreter and
-renders it through the Xui browser backend. This launch path skips source
-compilation in the browser.
+Codex can publish a scene assembly after each build and call the same read-only
+tool, `xui_play(build_id)`, to display it. Each ID identifies the exact DLL,
+entry type and device mode. Repeating an upload returns the same ID. Changing
+any of those inputs creates a separate preview.
 
-## Build and run
+## Start the Player
 
-From the repository root, with the .NET 10 SDK, Node.js and Python 3.11+:
+Build the WebAssembly runtime once from the repository root with .NET 10 and Node.js:
 
 ```sh
-dotnet build Xui/Utils/Player/ChatGPT/Forklift/Forklift.csproj -c Release
 node Xui/Utils/Player/VSCode/build.mjs --skip-examples
 cd Xui/Utils/Player/ChatGPT
 python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-python -m uvicorn app:app --host 127.0.0.1 --port 8000
+export XUI_PUBLIC_ORIGIN=http://127.0.0.1:8000
+export XUI_PUBLISH_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python -m uvicorn app:app --port 8000
 ```
 
-Open `http://127.0.0.1:8000/scene/` for the standalone scene. A client using
-Streamable HTTP can initialize at `http://127.0.0.1:8000/mcp`, call
-`play_forklift`, and read its declared UI resource. The app serves the scene,
-assembly and static runtime on the same origin. Set `XUI_PLAYER_DIR` to use a
-different published Player directory. Build the runtime and scene at the same
-revision.
+For ChatGPT, host this service at a dedicated HTTPS origin, set
+`XUI_PUBLIC_ORIGIN` to it and preserve the Host header. Register its `/mcp`
+URL as a developer-mode app. Reading and playing a published build is public
+to anyone with its ID. Give the publishing token to authorized builders through
+their environment. Publishing is disabled when the token is unset.
+Set `XUI_BUILD_DIR` to a persistent volume to keep past previews across
+restarts. Runtime updates should preserve compatibility with those builds.
 
-## Connect to ChatGPT
+## Publish from a coding session
 
-Host the service behind HTTPS at a dedicated origin accessible to both ChatGPT
-and the user's browser. Set `XUI_PUBLIC_ORIGIN` to that exact origin and
-preserve its Host header at the reverse proxy. The component declares only that
-origin for its nested game frame. The public demo serves a fixed, bundled scene.
+Use a compiled .NET scene DLL targeting the hosted Xui Player's API. The public
+entry type must be a concrete Xui View or Window. Compile scene-specific
+dependencies into the assembly and embed needed resources. The current format
+supports one assembly up to 16 MiB including its Base64 envelope. Build
+constants belong in the scene project and are applied during compilation.
 
-In ChatGPT developer mode, create an app called **Xui Player**, enter
-`https://YOUR-HOST/mcp` as its MCP URL, and choose no authentication for a public
-demo. Add it to a chat and ask it to play Forklift Pro. Check that the ramp
-appears and holding FWD moves the forklift. A local browser smoke test exercises
-the component and runtime; a connected ChatGPT session is required to verify
-ChatGPT's own frame policies and touch behavior.
+From the ChatGPT directory, with the same publishing token and origin:
 
-To exercise the MCP component and verify that the rendered forklift moves, start
-the server and run `python smoke.py` from another terminal after installing
-`playwright`, `pillow`, and Playwright's Chromium. Set `XUI_CAPTURE` to a PNG
-path to save the first rendered frame.
+```sh
+dotnet build Forklift/Forklift.csproj -c Release
+python publish.py Forklift/bin/Release/net10.0/Forklift.dll \
+    --entry-type Xui.Apps.DemoApp.Pages.Archery.ForkliftPro --mode desktop
+```
+
+Pass the printed JSON object directly as the arguments to `xui_play`. Use
+`--mode phone` for the phone emulator. Each widget loads its invocation's build
+from the Player origin. The same build is available standalone at
+`/scene/?build=<build_id>`. No widget registration or runtime publish is
+required for subsequent compatible builds.
+
+## Verify
+
+With the server running, the Forklift sample built, and the token available,
+install Playwright and Pillow, run `playwright install chromium`, then
+`python smoke.py "$XUI_PUBLIC_ORIGIN"`. The test publishes two scene definitions,
+checks tool output and replay IDs, loads the widget in Chromium and measures
+forklift movement after holding its pedal. Set `XUI_CAPTURE` for a PNG.
