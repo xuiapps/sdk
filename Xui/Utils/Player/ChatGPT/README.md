@@ -1,13 +1,37 @@
 # Xui Player for ChatGPT
 
-Codex can publish a scene assembly after each build and call the same read-only
-tool, `xui_play(build_id)`, to display it. Each ID identifies the exact DLL,
-entry type and device mode. Repeating an upload returns the same ID. Changing
-any of those inputs creates a separate preview.
+Codex publishes an immutable build, then calls `xui_play(build_id)` to
+display it. A self-contained browser bundle includes the app, its .NET
+WebAssembly runtime, the Xui version it was built against, and its assets.
+Each widget loads its build by hash.
+
+## Publish a self-contained app
+
+Publish your browser project using its usual SDK and build settings. For example:
+
+```sh
+dotnet publish Xui/Apps/DemoApp/DemoApp.Browser.csproj -c Release -o artifacts/demo-browser
+python Xui/Utils/Player/ChatGPT/publish.py artifacts/demo-browser/wwwroot
+```
+
+Set the publisher origin and token as described below. Pass the printed
+`{"build_id":"…"}` to `xui_play`. The client uploads a ZIP directly over HTTPS.
+Tool arguments contain only the ID. The host serves the original files below
+a per-build path; the app must use base-relative URLs (such as
+`<base href="./">`). For this format the preview host needs Python,
+the ChatGPT app files and a persistent build directory. It does not need
+a .NET SDK or a separately installed Xui Player runtime.
+
+The default upload limit is 20 MiB compressed. Set `XUI_BUNDLE_MAX_BYTES`
+on both publisher and server for larger builds and configure your reverse
+proxy to accept that request size. The server caps each expanded bundle at
+256 MiB and 8,192 entries. ZIP creation skips compression sidecars when
+their original file exists. Serve only trusted builds at this dedicated
+preview origin; all published apps run code on that origin.
 
 ## Start the Player
 
-Build the WebAssembly runtime once from the repository root with .NET 10 and Node.js:
+For DLL previews only, build the shared runtime once with the Node.js command below. For self-contained apps, start with the following `cd` command:
 
 ```sh
 node Xui/Utils/Player/VSCode/build.mjs --skip-examples
@@ -26,9 +50,9 @@ URL as a developer-mode app. Reading and playing a published build is public
 to anyone with its ID. Give the publishing token to authorized builders through
 their environment. Publishing is disabled when the token is unset.
 Set `XUI_BUILD_DIR` to a persistent volume to keep past previews across
-restarts. Runtime updates should preserve compatibility with those builds.
+restarts. When using scene DLLs, keep the shared runtime compatible with previously published DLLs.
 
-## Publish from a coding session
+## Publish a scene DLL using the shared runtime
 
 Use a compiled .NET scene DLL targeting the hosted Xui Player's API. The public
 entry type must be a concrete Xui View or Window. Compile scene-specific
@@ -57,3 +81,6 @@ install Playwright and Pillow, run `playwright install chromium`, then
 `python smoke.py "$XUI_PUBLIC_ORIGIN"`. The test publishes two scene definitions,
 checks tool output and replay IDs, loads the widget in Chromium and measures
 forklift movement after holding its pedal. Set `XUI_CAPTURE` for a PNG.
+
+To verify the self-contained DemoApp through the MCP widget, run
+`python smoke_bundle.py /path/to/published/wwwroot`. It waits for rendered frames and checks that the browser requested the bundled .NET runtime.
