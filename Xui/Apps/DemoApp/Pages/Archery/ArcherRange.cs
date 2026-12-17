@@ -1,5 +1,6 @@
 using System.Numerics;
 using Xui.Apps.DemoApp.Desktop;
+using Xui.Apps.DemoApp.Examples;
 using Xui.Apps.DemoApp.Pages.Gestures.Widgets;
 using Xui.Core.Canvas;
 using Xui.Core.UI;
@@ -8,12 +9,20 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public sealed class ArcherRange : Example, IDesktopFullPage
+public sealed class ArcherRange : Example, IDesktopFullPage, IMobileExamplePresentation
 {
     private readonly PhysicsOverlay overlay = new();
     private RangeGame game;
     private Vector2 aim = new(11, 4);
     private int pointer = -1;
+    private int firstTouch = -1, secondTouch = -1;
+    private Vector2 firstPosition, secondPosition, pressPosition;
+    private bool navigating, touchAiming;
+    private float zoom = 1;
+    private Vector2 pan;
+    private bool mobilePresentation;
+    bool IMobileExamplePresentation.DrawsUnderHeader => mobilePresentation;
+    void IMobileExamplePresentation.UseMobilePresentation() => mobilePresentation = true;
     private double remainder;
     private static readonly string[] Signals = ["1", "2", "3"];
     private static readonly string[] Scores = ["0 / 3", "1 / 3", "2 / 3", "3 / 3"];
@@ -58,7 +67,12 @@ public sealed class ArcherRange : Example, IDesktopFullPage
     {
         int held = pointer;
         pointer = -1;
-        if (held >= 0) ReleasePointer(held);
+        int first = firstTouch, second = secondTouch;
+        firstTouch = secondTouch = -1;
+        navigating = touchAiming = false;
+        if (first >= 0) ReleasePointer(first);
+        if (second >= 0) ReleasePointer(second);
+        if (held >= 0 && held != first && held != second) ReleasePointer(held);
         remainder = 0;
         base.OnDeactivate();
     }
@@ -81,70 +95,22 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         if (phase != EventPhase.Bubble || Scale <= 0) return;
         float x = ((float)e.State.Position.X - Left) / Scale;
         float y = ((float)e.State.Position.Y - Top) / Scale;
-        if (e.Type == PointerEventType.Down && pointer < 0 && x is >= 0 and <= 480 && y is >= 0 and <= 300)
+        var position = new Vector2(x, y);
+        if (e.State.PointerType == PointerType.Touch)
         {
-            if (game.CanRewind && x is >= 180 and <= 290 && y is >= 10 and <= 34)
-            {
-                game.RewindShot();
-                remainder = 0;
-                InvalidateRender();
-                RequestAnimationFrame();
-                return;
-            }
-            if (game.Cart != null && x is >= 180 and <= 290 && y is >= 10 and <= 34)
-            {
-                game.TogglePhysics();
-                InvalidateRender();
-                return;
-            }
-            bool changeRange = x >= 332 && y >= 248;
-            if (changeRange || game.Finished)
-            {
-                bool advance = changeRange || game.Cleared;
-                game = new(advance ? OtherLevel : game.Level);
-                if (game.Level == RangeLevel.Bank) aim = new(8, 8);
-                if (game.Level == RangeLevel.Needle) aim = new(16, 3.55f);
-                if (game.InMotion) RequestAnimationFrame();
-                remainder = 0;
-                InvalidateRender();
-                return;
-            }
-            if (game.Dock != null)
-            {
-                if (y is >= 250 and <= 296 && x is >= 12 and <= 180)
-                {
-                    game.DispatchFreight();
-                    RequestAnimationFrame();
-                    InvalidateRender();
-                }
-                return;
-            }
-            if (game.Relay is { } relay)
-            {
-                if (y is >= 256 and <= 292 && (x is >= 12 and <= 157 || (!relay.Attempted && x is >= 162 and <= 307)))
-                {
-                    if (relay.Attempted) game.PrepareParcelDock();
-                    else game.DispatchParcel(x >= 162);
-                    InvalidateRender();
-                }
-                return;
-            }
-            if (game.Level == RangeLevel.SignalWorks)
-            {
-                if (y is >= 256 and <= 292 && x is >= 12 and <= 307 && (x <= 157 || x >= 162))
-                {
-                    game.TurnSignal(clockwise: x >= 162);
-                    InvalidateRender();
-                }
-                return;
-            }
+            HandleTouch(ref e, position);
+            return;
+        }
+        if (e.Type == PointerEventType.Down && pointer < 0 && firstTouch < 0 && x is >= 0 and <= 480 && y is >= 0 and <= 300)
+        {
+            if (HandleControl(x,y)) return;
             if (game.Shots == 6 || game.Cart is { Started: true }) return;
             pointer = e.PointerId;
             CapturePointer(pointer, PointerGestures.Drag);
         }
         if (pointer != e.PointerId) return;
         if (e.Type is PointerEventType.Down or PointerEventType.Move or PointerEventType.Up)
-            aim = Vector2.Clamp(new Vector2(x / 20, (242 - y) / 20) - RangeGame.Bow, new(1, -3), new(21, 12));
+            AimAt(position);
         if (e.Type is PointerEventType.Cancel or PointerEventType.LostCapture or PointerEventType.Up)
         {
             pointer = -1;
@@ -154,17 +120,188 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         InvalidateRender();
     }
 
+    private bool HandleControl(float x, float y)
+    {
+        if (game.CanRewind && x is >= 180 and <= 290 && y is >= 10 and <= 34)
+        {
+            game.RewindShot();
+            remainder = 0;
+            InvalidateRender();
+            RequestAnimationFrame();
+            return true;
+        }
+        if (game.Cart != null && x is >= 180 and <= 290 && y is >= 10 and <= 34)
+        {
+            game.TogglePhysics();
+            InvalidateRender();
+            return true;
+        }
+        bool changeRange = x >= 332 && y >= 248;
+        if (changeRange || game.Finished)
+        {
+            bool advance = changeRange || game.Cleared;
+            zoom = 1;
+            pan = default;
+            game = new(advance ? OtherLevel : game.Level);
+            if (game.Level == RangeLevel.Bank) aim = new(8, 8);
+            if (game.Level == RangeLevel.Needle) aim = new(16, 3.55f);
+            if (game.InMotion) RequestAnimationFrame();
+            remainder = 0;
+            InvalidateRender();
+            return true;
+        }
+        if (game.Dock != null)
+        {
+            if (y is >= 250 and <= 296 && x is >= 12 and <= 180)
+            {
+                game.DispatchFreight();
+                RequestAnimationFrame();
+                InvalidateRender();
+            }
+            return true;
+        }
+        if (game.Relay is { } relay)
+        {
+            if (y is >= 256 and <= 292 && (x is >= 12 and <= 157 || (!relay.Attempted && x is >= 162 and <= 307)))
+            {
+                if (relay.Attempted) game.PrepareParcelDock();
+                else game.DispatchParcel(x >= 162);
+                InvalidateRender();
+            }
+            return true;
+        }
+        if (game.Level == RangeLevel.SignalWorks)
+        {
+            if (y is >= 256 and <= 292 && x is >= 12 and <= 307 && (x <= 157 || x >= 162))
+            {
+                game.TurnSignal(clockwise: x >= 162);
+                InvalidateRender();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private bool IsControl(Vector2 p) =>
+        game.Finished || (p.Y >= 248 && p.X is >= 332 and <= 480) ||
+        ((game.Cart != null || game.CanRewind) && p.X is >= 180 and <= 290 && p.Y is >= 10 and <= 34) ||
+        game.Dock != null || game.Relay != null || game.Level == RangeLevel.SignalWorks;
+
+    private void AimAt(Vector2 position)
+    {
+        var world = (position - pan) / zoom;
+        aim = Vector2.Clamp(new Vector2(world.X / 20, (242 - world.Y) / 20) - RangeGame.Bow,
+            new(1, -3), new(21, 12));
+    }
+
+    private void HandleTouch(ref PointerEventRef e, Vector2 position)
+    {
+        int id = e.PointerId;
+        if (e.Type == PointerEventType.Down)
+        {
+            if (firstTouch < 0)
+            {
+                if (pointer >= 0) return;
+                firstTouch = id;
+                pressPosition = firstPosition = position;
+                touchAiming = !IsControl(position) && game.Shots < 6 && game.Cart is not { Started: true };
+                if (touchAiming) pointer = id;
+            }
+            else if (secondTouch < 0 && id != firstTouch)
+            {
+                secondTouch = id;
+                secondPosition = position;
+                navigating = true;
+                touchAiming = false;
+                pointer = -1;
+            }
+            else return;
+            CapturePointer(id, PointerGestures.Drag);
+        }
+        if (id != firstTouch && id != secondTouch) return;
+
+        if (e.Type == PointerEventType.Move && navigating)
+        {
+            if (secondTouch >= 0)
+            {
+                Vector2 midpoint = (firstPosition + secondPosition) / 2;
+                float distance = Vector2.Distance(firstPosition, secondPosition);
+                if (id == firstTouch) firstPosition = position;
+                else secondPosition = position;
+                float nextZoom = distance > .01f
+                    ? Math.Clamp(zoom * Vector2.Distance(firstPosition,secondPosition) / distance, 1, 4) : zoom;
+                pan = (firstPosition + secondPosition) / 2 - (midpoint - pan) * (nextZoom / zoom);
+                zoom = nextZoom;
+            }
+            else
+            {
+                pan += position - firstPosition;
+                firstPosition = position;
+            }
+            pan = Vector2.Clamp(pan, new Vector2(480,242) * (1 - zoom), Vector2.Zero);
+        }
+        else if (id == firstTouch)
+        {
+            firstPosition = position;
+            if (touchAiming) AimAt(position - new Vector2(0,42 / Scale));
+        }
+
+        if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
+        {
+            bool shoot = touchAiming && e.Type == PointerEventType.Up;
+            bool tap = !navigating && !touchAiming && e.Type == PointerEventType.Up &&
+                Vector2.Distance(pressPosition,position) * Scale <= 12;
+            if (firstTouch == id)
+            {
+                firstTouch = secondTouch;
+                firstPosition = secondPosition;
+            }
+            secondTouch = -1;
+            pointer = -1;
+            touchAiming = false;
+            navigating = firstTouch >= 0;
+            if (e.Type != PointerEventType.LostCapture) ReleasePointer(id);
+            if (shoot) { game.Shoot(aim); RequestAnimationFrame(); }
+            if (tap && IsControl(pressPosition)) HandleControl(position.X,position.Y);
+        }
+        InvalidateRender();
+    }
+
+    private void BeginWorld(IContext c, float top = 0)
+    {
+        c.Save();
+        c.BeginPath();
+        c.Rect((-(Left - (float)Frame.X)/Scale, top, (float)Frame.Width/Scale, 242 - top));
+        c.Clip();
+        c.Translate((pan.X,pan.Y));
+        c.Scale((zoom,zoom));
+    }
+
     protected override void RenderCore(IContext c)
     {
-        c.SetFill(new Color(0x162E32FF));
-        c.FillRect(Frame);
+        var background = mobilePresentation && this.TryFindParent<RootView>(out var root)
+            ? root.Window.DisplayArea : Frame;
+        c.SetFill(new Color(0xF5E9CEFF));
+        c.FillRect(background);
         if (Scale <= 0) return;
         c.Save();
         try
         {
+            c.BeginPath(); c.Rect(background); c.Clip();
             c.Translate((Left, Top)); c.Scale((Scale, Scale));
-            c.BeginPath(); c.Rect((0, 0, 480, 300)); c.Clip();
-            Rect(c, 0, 0, 480, 300, 0xF5E9CEFF);
+            float width = (float)background.Width / Scale;
+            float backgroundLeft = ((float)background.X - Left) / Scale;
+            c.Save();
+            c.Translate((backgroundLeft,0));
+            c.Scale((width/480,1));
+            if (game.Dock != null) Hills(c,178,22,0xBBD1B9FF);
+            else if (game.Relay == null && game.Level != RangeLevel.SignalWorks)
+            {
+                Hills(c,167,35,0xC2D3BAFF);
+                Hills(c,192,22,0x89B4A3FF);
+            }
+            c.Restore();
+            Rect(c,backgroundLeft,242,width,(float)background.Height/Scale,0x284943FF);
             if (game.Dock is { } dock)
             {
                 DrawFreight(c,dock);
@@ -180,10 +317,8 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 DrawSignalWorks(c);
                 return;
             }
+            BeginWorld(c);
             Disk(c, 371, 82, 22, 0xF4B46EFF);
-            Hills(c, 167, 35, 0xC2D3BAFF);
-            Hills(c, 192, 22, 0x89B4A3FF);
-            Rect(c, 0, 242, 480, 58, 0x284943FF);
 
             if (game.Level == RangeLevel.Switchyard)
                 for (int i = 0; i < game.GateMotors.Count; i++)
@@ -225,7 +360,6 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             }
             if (game.Cart is { } cart)
             {
-                Rect(c, 0, 242, 480, 58, 0x284943FF);
                 DrawCart(c, cart);
             }
             DrawWorkshop(c);
@@ -332,9 +466,19 @@ public sealed class ArcherRange : Example, IDesktopFullPage
                 c.SetFill(new Color(0x284943FF)); c.Fill(); c.Restore();
             }
 
+            if (touchAiming)
+            {
+                Vector2 target = RangeGame.Bow + aim;
+                float x = X(target.X), y = Y(target.Y), unit = 1 / (Scale * zoom);
+                Disk(c,x,y,8*unit,0x284943FF);
+                Disk(c,x,y,6*unit,0xFFF5DBFF);
+                Stroke(c,x-4*unit,y,x+4*unit,y,unit,0x284943FF);
+                Stroke(c,x,y-4*unit,x,y+4*unit,unit,0x284943FF);
+            }
+            if (game.Cart != null && game.ShowPhysics) overlay.Render(c, game.World);
+            c.Restore();
             if (game.Cart != null)
             {
-                if (game.ShowPhysics) overlay.Render(c, game.World);
                 Rect(c, 180, 10, 110, 24, 0x284943FF);
                 Text(c, game.ShowPhysics ? "Hide physics" : "Show physics", 193, 26, 13, 0xFFF5DBFF);
             }
@@ -366,7 +510,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         finally { c.Restore(); }
     }
 
-    private static void DrawFreight(IContext c, FreightDock dock)
+    private void DrawFreight(IContext c, FreightDock dock)
     {
         Text(c,"FREIGHT DOCK",16,25,16,0x24433EFF);
         string hint = dock.Stage switch
@@ -378,8 +522,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         };
         Text(c,hint,16,48,14,0x515C4AFF);
         Text(c,Scores[dock.Stage],427,26,17,0x24433EFF);
-        Hills(c,178,22,0xBBD1B9FF);
-        Rect(c,0,240,480,60,0x284943FF);
+        BeginWorld(c, 52);
         for (int x=80;x<=360;x+=20) Stroke(c,x,236,x,244,2,0xB99158FF);
         Rect(c,323,229,74,8,0xAB6A41FF);
         Text(c,"RECEIVING",325,221,11,0x39584FFF);
@@ -392,6 +535,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
         Transform(c,dock.Parcel);
         Rect(c,-12,-12,24,24,0xAA6A40FF);
         Rect(c,-3,-12,6,24,0xE2B672FF);
+        c.Restore();
         c.Restore();
         if (dock.Stage < 3)
         {
@@ -412,6 +556,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             : relay.SwingDock ? "Time the arm so its tip meets the moving courier."
             : "Send the parcel when the courier will cross its belt.";
         Text(c, hint, 16, 49, 14, 0x515C4AFF);
+        BeginWorld(c, 52);
         float lane = X(relay.Start.X), belt = Y(5);
         Rect(c, lane - 16, 60, 32, 174, 0xBDCDC0FF);
         if (relay.SwingDock)
@@ -482,7 +627,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Rect(c, X(parcel.X)-8, Y(parcel.Y)-6.5f, 16, 13, 0xB06439FF);
             Rect(c, X(parcel.X)-2, Y(parcel.Y)-6.5f, 4, 13, 0xF5CD83FF);
         }
-        Rect(c, 0, 242, 480, 58, 0x284943FF);
+        c.Restore();
         if (!game.Cleared)
         {
             Rect(c, 12, 256, 145, 36, 0x41665EFF);
@@ -507,6 +652,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             : game.LastTurnFraction < 1 ? "The red stop caught the arm. Turn the other way."
             : "Set each signal upright without striking its red stop.";
         Text(c, hint, 16, 48, 14, 0x515C4AFF);
+        BeginWorld(c, 52);
         for (int i = 0; i < game.Targets.Length; i++)
         {
             var arm = game.Targets[i];
@@ -529,7 +675,7 @@ public sealed class ArcherRange : Example, IDesktopFullPage
             Disk(c, X(stop.Position.X), Y(stop.Position.Y), X(stop.Radius), 0xAD422CFF);
             Text(c, Signals[i], x - 4, y + 80, 16, ink);
         }
-        Rect(c, 0, 242, 480, 58, 0x284943FF);
+        c.Restore();
         if (!game.Cleared)
         {
             Rect(c, 12, 256, 145, 36, 0x41665EFF);
