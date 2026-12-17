@@ -26,6 +26,28 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
     bool IMobileExamplePresentation.DrawsUnderHeader => mobilePresentation;
     void IMobileExamplePresentation.UseMobilePresentation() => mobilePresentation = true;
     private double remainder;
+    private byte completedStages;
+    private int Stage => game.Yard?.Shift ?? (int)game.Level;
+
+    private void RecordClear()
+    {
+        if (Stage < 8 && (game.Yard?.Delivered ?? game.Cleared))
+            completedStages |= (byte)(1 << Stage);
+    }
+
+    private void DrawPennants(IContext c, float x, float y, float spacing)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            float left = x + spacing*i;
+            uint color = (completedStages & (1 << i)) != 0 ? 0x397963FFu :
+                i == Stage ? 0xAD5B37FFu : 0xCDBFA2FFu;
+            c.BeginPath(); c.MoveTo((left,y)); c.LineTo((left+8,y)); c.LineTo((left+8,y+12));
+            c.LineTo((left+4,y+9)); c.LineTo((left,y+12)); c.ClosePath();
+            c.SetFill(new Color(color)); c.Fill();
+        }
+    }
+
     private static readonly string[] Signals = ["1", "2", "3"];
     private static readonly string[] Scores = ["0 / 3", "1 / 3", "2 / 3", "3 / 3"];
     private static readonly string[] Quiver = ["6 arrows", "5 arrows", "4 arrows", "3 arrows", "2 arrows", "1 arrow", "Empty quiver"];
@@ -38,7 +60,8 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
     }
 
     private static readonly string[] Stones = ["6 stones", "5 stones", "4 stones", "3 stones", "2 stones", "1 stone", "Empty pouch"];
-    private RangeLevel OtherLevel => game.Level switch
+    private RangeLevel OtherLevel => game.Yard is { } yard
+        ? DeliveryJob.Shifts[(yard.Shift + 1) % DeliveryJob.Shifts.Length].Level : game.Level switch
     {
         RangeLevel.Orchard => RangeLevel.Workshop,
         RangeLevel.Workshop => RangeLevel.Siege,
@@ -48,7 +71,6 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
         RangeLevel.Bank => RangeLevel.Needle,
         RangeLevel.Needle => RangeLevel.Cart,
         RangeLevel.Cart => RangeLevel.Orchard,
-        RangeLevel.LoadingRamp => RangeLevel.SignalWorks,
         RangeLevel.FreightDock => RangeLevel.LoadingRamp,
         RangeLevel.SignalWorks => RangeLevel.ParcelRelay,
         RangeLevel.ParcelRelay => RangeLevel.FreightDock,
@@ -90,6 +112,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             game.Step();
             remainder -= RangeGame.Tick;
         }
+        RecordClear();
         InvalidateRender();
         if (game.InMotion) RequestAnimationFrame();
     }
@@ -135,20 +158,16 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             RequestAnimationFrame();
             return true;
         }
-        if (game.Cart != null && x is >= 180 and <= 290 && y is >= 10 and <= 34)
-        {
-            game.TogglePhysics();
-            InvalidateRender();
-            return true;
-        }
         bool changeRange = game.Yard != null ? x is >= 387 and <= 480 && y is >= 0 and <= 32 : x >= 332 && y >= 248;
         if (changeRange || game.Finished)
         {
+            RecordClear();
             ReleaseCabControls();
             bool advance = changeRange || game.Cleared;
             zoom = 1;
             pan = default;
             game = new(advance ? OtherLevel : game.Level);
+            aim = new(11, 4);
             if (game.Level == RangeLevel.Bank) aim = new(8, 8);
             if (game.Level == RangeLevel.Needle) aim = new(16, 3.55f);
             if (game.InMotion) RequestAnimationFrame();
@@ -161,7 +180,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             if (x is >= 328 and < 387 && y is >= 0 and <= 32)
             {
                 ReleaseCabControls();
-                game = new(RangeLevel.LoadingRamp);
+                game = new(game.Level);
                 remainder = 0;
                 RequestAnimationFrame();
                 InvalidateRender();
@@ -202,7 +221,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
 
     private bool IsControl(Vector2 p) =>
         game.Yard != null || game.Finished || (p.Y >= 248 && p.X is >= 332 and <= 480) ||
-        ((game.Cart != null || game.CanRewind) && p.X is >= 180 and <= 290 && p.Y is >= 10 and <= 34) ||
+        (game.CanRewind && p.X is >= 180 and <= 290 && p.Y is >= 10 and <= 34) ||
         game.Dock != null || game.Relay != null || game.Level == RangeLevel.SignalWorks;
 
     private Vector2 ToPhysicsPoint(Vector2 position)
@@ -347,6 +366,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             BeginWorld(c);
             Disk(c, 371, 82, 22, 0xF4B46EFF);
 
+            DrawRangeLandmarks(c);
             if (game.Level == RangeLevel.Switchyard)
                 for (int i = 0; i < game.GateMotors.Count; i++)
                 {
@@ -403,6 +423,26 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
                     continue;
                 }
                 Rect(c, -12, -12, 24, 24, 0x76513AFF);
+                if (game.Level is RangeLevel.Orchard or RangeLevel.Workshop)
+                {
+                    uint face = game.Hits[i] ? 0x829A78FFu : 0xCD5138FFu;
+                    Rect(c,-10,-10,20,20,0xF5D99EFF);
+                    if (game.Level == RangeLevel.Orchard)
+                    {
+                        Disk(c,-3,1,6,face); Disk(c,3,1,6,face);
+                        Stroke(c,0,-3,2,-8,2,0x53674DFF);
+                        Stroke(c,2,-5,6,-7,2,0x64865DFF);
+                    }
+                    else
+                    {
+                        Rect(c,-6,-6,12,13,face);
+                        Rect(c,-3,-4,6,9,game.Hits[i] ? 0xD6D7ABFFu : 0xFFC557FFu);
+                        Stroke(c,-8,-7,8,-7,2,0x4C5947FF);
+                        Stroke(c,-8,8,8,8,2,0x4C5947FF);
+                    }
+                    c.Restore();
+                    continue;
+                }
                 if (game.UsesStones)
                 {
                     Rect(c, -11, -11, 22, 22, game.Hits[i] ? 0x62917DFF : 0xBD8655FF);
@@ -503,11 +543,6 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             }
             if (game.Cart != null && game.ShowPhysics) overlay.Render(c, game.World);
             c.Restore();
-            if (game.Cart != null)
-            {
-                Rect(c, 180, 10, 110, 24, 0x284943FF);
-                Text(c, game.ShowPhysics ? "Hide physics" : "Show physics", 193, 26, 13, 0xFFF5DBFF);
-            }
             if (game.CanRewind)
             {
                 Rect(c,180,10,110,24,0x284943FF);
@@ -518,22 +553,50 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             if (game.Level == RangeLevel.Quarry)
             {
                 var slate = game.SleepingSlate;
-                Text(c, $"Slate asleep   L {slate.Left}/9   R {slate.Right}/9", 165, 26, 13, 0x31574EFF);
+                Text(c, $"Slate intact   {slate.Left + slate.Right} / 18", 165, 26, 13, 0x31574EFF);
             }
+            DrawPennants(c,305,13,13);
             Text(c, Scores[game.Score], 427, 26, 17, 0x24433EFF);
             string hint = game.QuarryDisturbed ? "Slate fell! Tap to try again."
-                : game.Finished ? (game.Cleared ? "Cleared! Tap for next range." : "Round over. Tap to try again.")
+                : game.Finished ? (game.Cleared ? (game.Level == RangeLevel.Cart ? "Trail complete! Tap to ride again." : "Cleared! Tap for next range.") : "Round over. Tap to try again.")
                 : game.Cart is { } run ? (run.Started ? "Cart rolling · cross all three flags." : "Hit the green signal to start the cart.")
                 : game.Level == RangeLevel.Needle ? (game.ClippedGate ? "Clipped the gate. Try a flatter shot." : "Thread the gap to hit all three targets.")
                 : game.Level == RangeLevel.Bank ? "Bounce off the rail to hit each target."
                 : game.Level == RangeLevel.Switchyard ? "Fly through signals 1, 2, 3 to clear gates."
                 : game.Level == RangeLevel.Quarry ? "Clear the targets. Keep the slate still."
-                : game.Shots == 6 ? "Last shot in flight…" : game.UsesStones ? "Knock all three blocks out of place" : "Hold to aim  ·  Release to shoot";
+                : game.Shots == 6 ? "Last shot in flight…" : game.Level == RangeLevel.Workshop ? "Hit the three lanterns in the workshop."
+                : game.UsesStones ? "Bring down the tower’s three marked blocks." : "Aim for the apples. Release to shoot.";
             Text(c, hint, 16, 274, 14, 0xF5E9CEFF);
             Rect(c, 334, 257, 134, 34, 0x41665EFF);
             Text(c, OtherLevel switch { RangeLevel.Workshop => "Workshop  →", RangeLevel.Siege => "Siege Tower  →", RangeLevel.Quarry => "Quarry  →", RangeLevel.Switchyard => "Switchyard  →", RangeLevel.Bank => "Bank Shot  →", RangeLevel.Needle => "Needle Gate  →", RangeLevel.Cart => "Cart Run  →", RangeLevel.SignalWorks => "Signal Works  →", _ => "Orchard  →" }, 345, 274, 14, 0xF5E9CEFF);
         }
         finally { c.Restore(); }
+    }
+
+    private void DrawRangeLandmarks(IContext c)
+    {
+        if (game.Level is RangeLevel.Siege or RangeLevel.Needle or RangeLevel.Switchyard)
+        {
+            // Ruined towers silhouette the gate courses behind the playable structures.
+            for (int i = 0; i < 3; i++)
+            {
+                int x = 85 + 138*i, top = 143 + (i % 2)*18;
+                Rect(c,x,top,29,242-top,0x9FB6A2FF);
+                for (int k = 0; k < 3; k++) Rect(c,x+11*k,top-5,7,6,0x9FB6A2FF);
+                Rect(c,x+12,top+14,4,9,0x839D8DFF);
+            }
+        }
+        else
+        {
+            // Windbreaks mark the open orchard and the route into the hills.
+            for (int i = 0; i < 12; i++)
+            {
+                int x = 65 + i*36, baseY = 201 + i%3*7, height = 21 + i%4*5;
+                Stroke(c,x,baseY-14,x,baseY,3,0x899F87FF);
+                c.BeginPath(); c.MoveTo((x,baseY-height)); c.LineTo((x+11,baseY-6));
+                c.LineTo((x-11,baseY-6)); c.ClosePath(); c.SetFill(new Color(0x94AB90FF)); c.Fill();
+            }
+        }
     }
 
     private void DrawFreight(IContext c, FreightDock dock)

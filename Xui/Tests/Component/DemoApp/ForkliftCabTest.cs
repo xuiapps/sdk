@@ -9,6 +9,32 @@ namespace Xui.Tests.DemoApp;
 public class ForkliftCabTest
 {
     [Theory]
+    [InlineData(RangeLevel.LoadingRamp, 19, false)]
+    [InlineData(RangeLevel.ColdStore, 16.5f, true)]
+    [InlineData(RangeLevel.ReturnLoad, 5.5f, false)]
+    [InlineData(RangeLevel.PrintWorks, 18f, true)]
+    [InlineData(RangeLevel.Ferry, 5, false)]
+    [InlineData(RangeLevel.Foundry, 20, false)]
+    [InlineData(RangeLevel.Glassworks, 4.8f, true)]
+    [InlineData(RangeLevel.LastTrain, 19f, true)]
+    public void ShiftCanBeDeliveredWithTheCabControls(RangeLevel level, float brakeAt, bool high)
+    {
+        var game = new RangeGame(level);
+        var yard = game.Yard!;
+        int direction = Math.Sign(brakeAt - yard.LoadX);
+        yard.SetLift(1);
+        for (int i = 0; i < 300; i++) game.Step();
+        yard.SetLift(0);
+        yard.Drive(direction);
+        for (int i = 0; i < 4800 && (brakeAt - yard.LoadX)*direction > 0 && !yard.Lost; i++)
+            game.Step();
+        yard.Drive(0);
+        yard.SetLift(high ? 1 : -1);
+        for (int i = 0; i < 1200 && !yard.Delivered; i++) game.Step();
+        Assert.True(yard.Delivered, $"{level} x={yard.LoadX:F2}, lift={yard.ForkHeight:F2}, lost={yard.Lost}");
+    }
+
+    [Theory]
     [InlineData(PointerType.Mouse)]
     [InlineData(PointerType.Touch)]
     public void PedalsBrakeOnReleaseAndLeverHoldsIntermediateHeight(PointerType device)
