@@ -11,6 +11,13 @@ public static class Platform
         {
             config.AddSingleton<Xui.Core.Canvas.IFontSource>(Xui.Core.Fonts.Inter.Source);
             config.AddSingleton<LayoutFrameInstruments>();
+#if IOS
+            config.AddSingleton<Xui.ToolKit.UI.Services.ILocalNotifications, AppleNotifications>();
+            config.AddSingleton<Xui.ToolKit.UI.Services.ICalendarEvents, AppleCalendars>();
+#elif ANDROID
+            config.AddSingleton<Xui.ToolKit.UI.Services.ILocalNotifications>(_ => new AndroidNotifications(MainActivity.Current!));
+            config.AddSingleton<Xui.ToolKit.UI.Services.ICalendarEvents>(_ => new AndroidCalendars(MainActivity.Current!));
+#endif
             config.AddSingleton<Xui.Core.Debug.IInstruments>(services => services.GetRequiredService<LayoutFrameInstruments>());
 #if BROWSER
             config.AddSingleton(new Desktop.DesktopDemoOptions { ShowMobileEmulator = BrowserDemoOptions.ShowMobileEmulator });

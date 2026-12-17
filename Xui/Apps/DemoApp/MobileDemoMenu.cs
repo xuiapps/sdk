@@ -28,6 +28,7 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         AddPerformance();
         var applications = AddPanel("Applications");
         applications.AddExample<Pages.Calculator.CalculatorExample>("Calculator", "Calculator", MobileDemoIcon.Grid);
+        applications.AddExample<Pages.Tasks.TasksExample>("Tasks", "Tasks", MobileDemoIcon.Grid);
         applications.AddExample<Pages.Asteroids.AsteroidRun>("AsteroidRun", "Asteroid Run", MobileDemoIcon.Rocket);
         applications.AddExample<Pages.Archery.ArcherRange>("ArcherRange", "Archer Range", MobileDemoIcon.Target);
     }

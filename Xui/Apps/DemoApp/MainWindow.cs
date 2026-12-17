@@ -64,6 +64,11 @@ public class MainWindow : Window, IWindow.IDesktopStyle, IMacOSWindowStyle
         this.Content = new DemoAppDesignRoot(shell);
     }
 
+    public override object? GetService(Type type) =>
+        type == typeof(Xui.Core.Actual.IDispatcher) ? Runtime.MainDispatcher :
+        type == typeof(Xui.ToolKit.UI.Services.ILocalNotifications) || type == typeof(Xui.ToolKit.UI.Services.ICalendarEvents)
+            ? Context.GetService(type) : base.GetService(type);
+
     public override void WindowHitTest(ref WindowHitTestEventRef e)
     {
         if (documentationDemo) return;
