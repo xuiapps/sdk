@@ -9,6 +9,25 @@ namespace Xui.Tests.DemoApp;
 public class ArcherRangeTest
 {
     [Fact]
+    public void ForkliftCarriesAnUnattachedLoadUpTheRamp()
+    {
+        var game = new RangeGame(RangeLevel.LoadingRamp);
+        var yard = game.Yard!;
+        yard.SetLift(1);
+        for (int i = 0; i < 300; i++) game.Step();
+        yard.SetLift(0);
+        yard.Drive(1);
+        for (int i = 0; i < 3600 && yard.LoadX < 18 && !yard.Lost; i++) game.Step();
+        Assert.InRange(yard.LoadX, 18, 19);
+        CaptureImpact(game, "LIFT", "FWD", "Carry");
+        yard.Drive(0);
+        yard.SetLift(-1);
+        for (int i = 0; i < 960; i++) game.Step();
+        Assert.True(yard.Delivered);
+        CaptureImpact(game, "Delivery accepted. Ready for the next shift!", "Reset", "Delivered");
+    }
+
+    [Fact]
     public void CartWaitsForSignalThenCrossesEveryFlag()
     {
         var game = new RangeGame(RangeLevel.Cart);
@@ -176,7 +195,8 @@ public class ArcherRangeTest
 
     private static void CaptureImpact(RangeGame game, string ammunition, string score, string state = "Impact")
     {
-        var page = new ArcherRange(game);
+        PhysicsGamePage page = game.Level is RangeLevel.LoadingRamp or RangeLevel.ParcelRelay or RangeLevel.FreightDock or RangeLevel.SignalWorks
+                ? new ForkliftPro(game) : new ArcherRange(game);
         var size = new Size(720, 450);
         using var buffer = new MemoryStream();
         using (var ctx = new SvgDrawingContext(size, buffer, Xui.Core.Fonts.Inter.URIs, keepOpen: true))

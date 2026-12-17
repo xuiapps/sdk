@@ -30,6 +30,7 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         applications.AddExample<Pages.Calculator.CalculatorExample>("Calculator", "Calculator", MobileDemoIcon.Grid);
         applications.AddExample<Pages.Asteroids.AsteroidRun>("AsteroidRun", "Asteroid Run", MobileDemoIcon.Rocket);
         applications.AddExample<Pages.Archery.ArcherRange>("ArcherRange", "Archer Range", MobileDemoIcon.Target);
+        applications.AddExample<Pages.Archery.ForkliftPro>("ForkliftPro", "Forklift Pro", MobileDemoIcon.Cube);
     }
 
     private ExampleSettings? settings;

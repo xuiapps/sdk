@@ -48,6 +48,7 @@ internal static class DesktopDemoCatalog
         new("Calculator", "Calculator", "APPLICATIONS", "Simple and scientific calculations with a live result.", MobileDemoIcon.Grid, () => new Pages.Calculator.CalculatorExample()),
         new("AsteroidRun", "Asteroid Run", "APPLICATIONS", "Outfit a courier and fly the asteroid lanes.", MobileDemoIcon.Rocket, () => new Pages.Asteroids.AsteroidRun()),
         new("ArcherRange", "Archer Range", "APPLICATIONS", "Loose arrows at the orchard targets.", MobileDemoIcon.Target, () => new Pages.Archery.ArcherRange()),
+        new("ForkliftPro", "Forklift Pro", "APPLICATIONS", "Carry a loose crate up the ramp and park at receiving.", MobileDemoIcon.Cube, () => new Pages.Archery.ForkliftPro()),
         new("CanvasFundamentals", "Canvas Fundamentals", DocsGroup, "The live view used by the Canvas fundamentals article.", MobileDemoIcon.Drawing, () => new CanvasFundamentalsExample()),
         new("Docs.first-app.first-page", "Build your first page", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsFirstAppFirstPageExample()),
         new("Docs.navigation.pages", "Connect pages with NavigationShell", DocsGroup, "Run the example from the developer guide.", MobileDemoIcon.Basics, () => new DocsNavigationPagesExample()),
