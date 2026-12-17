@@ -11,6 +11,7 @@ public class RangeStoryboardTest
 {
     [Theory]
     [InlineData(RangeLevel.LoadingRamp)]
+    [InlineData(RangeLevel.LastTrain)]
     [InlineData(RangeLevel.Switchyard)]
     [InlineData(RangeLevel.ParcelRelay)]
     [InlineData(RangeLevel.ParcelRelay, true)]
@@ -77,7 +78,8 @@ public class RangeStoryboardTest
         ctx.FillRect((0, 0, 1600, 620));
         ctx.SetFill(new Color(0x193E38FF));
         ctx.FillRect((0, 0, 1600, 125));
-        bool forklift = level == RangeLevel.LoadingRamp;
+        bool mail = level == RangeLevel.LastTrain;
+        bool forklift = mail || level == RangeLevel.LoadingRamp;
         bool relay = level == RangeLevel.ParcelRelay;
         bool signal = level == RangeLevel.SignalWorks;
         bool swingDock = relay && finalStation;
@@ -90,7 +92,7 @@ public class RangeStoryboardTest
         bool needle = level == RangeLevel.Needle;
         bool quarry = level == RangeLevel.Quarry;
         Text(35, 35, forklift ? "XUI   /   FORKLIFT PRO" : dock ? "XUI   /   PHYSICS FIELD NOTES     •     FREIGHT DOCK" : rewind ? "XUI   /   PHYSICS FIELD NOTES     •     SIEGE TOWER" : relay ? "XUI   /   PHYSICS FIELD NOTES     •     PARCEL RELAY" : signal ? "XUI   /   PHYSICS FIELD NOTES     •     SIGNAL WORKS" : cart ? "XUI   /   PHYSICS FIELD NOTES     •     CART RUN" : quarry ? "XUI   /   PHYSICS FIELD NOTES     •     SLEEPING QUARRY" : needle ? "XUI   /   PHYSICS FIELD NOTES     •     NEEDLE GATE" : bank ? "XUI   /   PHYSICS FIELD NOTES     •     BANK SHOT" : "XUI   /   PHYSICS FIELD NOTES     •     SWITCHYARD", 17, 0xB8D5BEFF);
-        Text(33, 94, forklift ? "One crate, two wheels, no straps" : dock ? "Special delivery, springs attached" : rewind ? "One more shot at yesterday" : hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
+        Text(33, 94, mail ? "The mail waits for one last forklift" : forklift ? "One crate, two wheels, no straps" : dock ? "Special delivery, springs attached" : rewind ? "One more shot at yesterday" : hoist ? "A lift across the yard" : returnStop ? "One stop, two encounters" : swingDock ? "A handoff on the turn" : relay ? "Catch the courier at the crossing" : signal ? "A quarter turn with a catch" : cart ? "Two sprung wheels, one rough delivery" : quarry ? "Let sleeping slate lie" : needle ? "Too fast for a single frame" : bank ? "Take the long way around" : "One arrow opens the Switchyard", 48, 0xFFF5DBFF, true);
 
         var game = new RangeGame(level);
         if (returnStop) { game.TurnSignal(true); game.TurnSignal(false); Assert.Equal(2, game.Score); }
@@ -102,7 +104,11 @@ public class RangeStoryboardTest
             game.PrepareParcelDock();
             Assert.Equal(2, game.Score);
         }
-        (string Title, string Caption)[] panels = forklift ? [
+        (string Title, string Caption)[] panels = mail ? [
+            ("Collect the mail", "Lift the mail chest before leaving dispatch."),
+            ("Seal the manifest", "Cross the scanner with the forks raised."),
+            ("Catch the last train", "Brake on the stripe. Keep the mail at rack height.")
+        ] : forklift ? [
             ("Lift at dispatch", "Raise the forks before the ramp."),
             ("Climb under load", "Tyres pull uphill. Friction holds the crate."),
             ("Park at receiving", "Stop inside the stripe and lower the forks.")
@@ -163,15 +169,16 @@ public class RangeStoryboardTest
                 if (i == 1) { yard.SetLift(0); yard.Drive(1); }
                 if (i == 2)
                 {
-                    for (int tick = 0; tick < 2400 && yard.LoadX < 18; tick++) game.Step();
+                    for (int tick = 0; tick < 2400 && yard.LoadX < (mail ? 19 : 18); tick++) game.Step();
                     yard.Drive(0);
-                    yard.SetLift(-1);
+                    yard.SetLift(mail ? 1 : -1);
                 }
                 for (int tick = 0; tick < 1800; tick++)
                 {
                     game.Step();
                     if (i == 1 && yard.TruckX > 11 || i == 0 && tick >= 300) break;
                 }
+                if (mail) Assert.Equal(i > 0, yard.Scanned);
                 Assert.False(yard.Lost);
                 Assert.Equal(i == 2, yard.Delivered);
             }
@@ -232,7 +239,7 @@ public class RangeStoryboardTest
                 new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
                 new ArrangeConstraints(size, default, (0, 0)));
             LayoutMeasurements measurements = default;
-            PhysicsGamePage page = game.Level is RangeLevel.LoadingRamp or RangeLevel.ParcelRelay or RangeLevel.FreightDock or RangeLevel.SignalWorks
+            PhysicsGamePage page = game.Yard != null || game.Level is RangeLevel.ParcelRelay or RangeLevel.FreightDock or RangeLevel.SignalWorks
                 ? new ForkliftPro(game) : new ArcherRange(game);
             page.Update(in frame, in update, ref measurements);
             if (cart && !hoist && i == 1 && game.CartPosition is { } position)

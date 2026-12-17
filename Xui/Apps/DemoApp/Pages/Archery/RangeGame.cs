@@ -3,7 +3,7 @@ using Xui.Physics.Box2D;
 
 namespace Xui.Apps.DemoApp.Pages.Archery;
 
-public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay, FreightDock, LoadingRamp }
+public enum RangeLevel { Orchard, Workshop, Siege, Quarry, Switchyard, Bank, Needle, Cart, SignalWorks, ParcelRelay, FreightDock, LoadingRamp, ColdStore, ReturnLoad, PrintWorks, Ferry, Foundry, Glassworks, LastTrain }
 
 public sealed class RangeGame
 {
@@ -87,10 +87,11 @@ public sealed class RangeGame
     {
         Level = level;
         var floor = World.AddBox(new(12, -.5f), new(30, 1), 0);
-        if (level == RangeLevel.LoadingRamp)
+        int shift = Array.FindIndex(DeliveryJob.Shifts, job => job.Level == level);
+        if (shift >= 0)
         {
             Targets = [];
-            Yard = new(World);
+            Yard = new(World, shift);
             return;
         }
         if (level == RangeLevel.FreightDock)
