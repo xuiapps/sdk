@@ -21,6 +21,11 @@
         .diagnostics > * { display: block; margin-bottom: 10px; }
         #status { font-variant-numeric: tabular-nums; line-height: 1.6; }
         #app-surface { position: relative; flex: 1; display: flex; min-height: 0; border: 1px solid #dedce5; border-radius: 12px; overflow: hidden; background: white; box-shadow: 0 8px 32px #2925350a; }
+        #app-surface, #xui-canvas {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
         #xui-canvas { display: block; width: 100%; flex: 1; min-height: 0; outline: none; touch-action: none; }
         #loading { position: absolute; inset: 42% 5% auto; white-space: pre-wrap; text-align: center; line-height: 1.6; }
         html[data-embedded] body { padding: 0; background: transparent; }

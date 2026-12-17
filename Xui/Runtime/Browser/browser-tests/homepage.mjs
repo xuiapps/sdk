@@ -56,6 +56,10 @@ async function demoReady() {
     const frame = page.frames().find(frame => frame.url().includes('/wasm/'));
     assert.ok(frame, 'The live demo iframe exists');
     await frame.waitForFunction(() => galleryFrames > 0);
+    for (const surface of [page.locator('#demo-stage'), page.locator('#demo-mount iframe'), frame.locator('#xui-canvas')]) {
+        assert.equal(await surface.evaluate(el => getComputedStyle(el).userSelect), 'none',
+            'Holding a demo control must not select the gallery surface');
+    }
     return frame;
 }
 async function clickText(frame, text) {

@@ -330,6 +330,13 @@ h1,h2,h3 {
     color:var(--accent);
 }
 
+/* The iframe is a selectable element in the hosting page on mobile Safari. */
+.demo-stage, .demo-stage iframe, .demo-stage img {
+    -webkit-user-select:none;
+    user-select:none;
+    -webkit-touch-callout:none;
+}
+
 .demo-stage {
     position:relative;
     height:660px;
