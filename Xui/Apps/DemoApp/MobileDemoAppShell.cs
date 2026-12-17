@@ -28,6 +28,45 @@ public sealed class MobileDemoAppShell : View, IFullScreenView
         this.AddProtectedChild(navigation);
     }
 
+    private CancellationTokenSource? activationReader;
+
+    protected override void OnActivate()
+    {
+        base.OnActivate();
+        if (GetService(typeof(Xui.ToolKit.UI.Services.ILocalNotifications)) is not Xui.ToolKit.UI.Services.ILocalNotifications service ||
+            GetService(typeof(Xui.Core.Actual.IDispatcher)) is not Xui.Core.Actual.IDispatcher dispatcher) return;
+        activationReader = new CancellationTokenSource();
+        _ = WatchReminders(service, dispatcher, activationReader.Token);
+    }
+
+    private async Task WatchReminders(Xui.ToolKit.UI.Services.ILocalNotifications service,
+        Xui.Core.Actual.IDispatcher dispatcher, CancellationToken token)
+    {
+        try
+        {
+            await foreach (var route in service.ReadActivationsAsync(token))
+            {
+                if (!Guid.TryParse(route, out var id)) continue;
+                dispatcher.Post(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    var page = new Pages.Tasks.TasksExample();
+                    page.OpenTask(id);
+                    navigation.PushExamplePage(page);
+                });
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    protected override void OnDeactivate()
+    {
+        activationReader?.Cancel();
+        activationReader?.Dispose();
+        activationReader = null;
+        base.OnDeactivate();
+    }
+
     public override int Count => 1;
 
     public bool DrawsOpaqueFullScreen => navigation.DrawsOpaqueFullScreen;
