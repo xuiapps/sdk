@@ -15,7 +15,8 @@ public sealed class ForkliftYard
     private float parked;
     private float idle;
     internal bool InMotion => !Delivered && !Lost && idle < .8f;
-    public bool Raised { get; private set; }
+    public float LiftInput => lift.MotorSpeed;
+    public float ForkHeight => lift.Translation;
     public bool Delivered => parked >= .5f;
     public float TruckX => Truck.Position.X;
     public float LoadX => Load.Position.X;
@@ -49,11 +50,10 @@ public sealed class ForkliftYard
         foreach (var axle in axles) axle.MotorSpeed = -5 * Direction;
     }
 
-    public void ToggleLift()
+    public void SetLift(float input)
     {
         idle = 0;
-        Raised = !Raised;
-        lift.MotorSpeed = Raised ? 1 : -1;
+        lift.MotorSpeed = Math.Clamp(input, -1, 1);
     }
 
     internal void Step()
@@ -63,8 +63,8 @@ public sealed class ForkliftYard
         var relative = Vector2.Transform(Load.Position - Fork.Position, Matrix3x2.CreateRotation(-Fork.Angle));
         bool supported = MathF.Abs(relative.X) < 1 && relative.Y is > .48f and < .72f;
         Lost = relative.Y < -.45f || MathF.Abs(relative.X) > 2 || TruckX is < 1 or > 21;
-        bool atBay = LoadX is >= 17 and <= 21 && Direction == 0 && !Raised && lift.Translation < .1f;
-        bool atLiftLimit = Raised ? lift.Translation > 1.1f : lift.Translation < .05f;
+        bool atBay = LoadX is >= 17 and <= 21 && Direction == 0 && lift.MotorSpeed <= 0 && lift.Translation < .1f;
+        bool atLiftLimit = LiftInput == 0 || (LiftInput > 0 ? lift.Translation > 1.1f : lift.Translation < .05f);
         bool still = Direction == 0 && atLiftLimit && Truck.Velocity.LengthSquared() < .001f &&
             Load.Velocity.LengthSquared() < .001f && MathF.Abs(Load.AngularVelocity) < .02f;
         idle = still ? idle + RangeGame.Tick : 0;

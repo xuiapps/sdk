@@ -68,6 +68,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
 
     protected override void OnDeactivate()
     {
+        ReleaseCabControls();
         int held = pointer;
         pointer = -1;
         int first = firstTouch, second = secondTouch;
@@ -98,6 +99,7 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
         if (phase != EventPhase.Bubble || Scale <= 0) return;
         float x = ((float)e.State.Position.X - Left) / Scale;
         float y = ((float)e.State.Position.Y - Top) / Scale;
+        if (game.Yard is { } yard && HandleCabPointer(ref e, yard, x, y)) return;
         var position = new Vector2(x, y);
         if (e.State.PointerType == PointerType.Touch)
         {
@@ -139,9 +141,10 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             InvalidateRender();
             return true;
         }
-        bool changeRange = x >= 332 && y >= 248;
+        bool changeRange = game.Yard != null ? x is >= 387 and <= 480 && y is >= 0 and <= 32 : x >= 332 && y >= 248;
         if (changeRange || game.Finished)
         {
+            ReleaseCabControls();
             bool advance = changeRange || game.Cleared;
             zoom = 1;
             pan = default;
@@ -153,16 +156,13 @@ public abstract partial class PhysicsGamePage : Example, IDesktopFullPage, IMobi
             InvalidateRender();
             return true;
         }
-        if (game.Yard is { } yard)
+        if (game.Yard != null)
         {
-            if (y is >= 252 and <= 293 && x is >= 10 and < 326)
+            if (x is >= 328 and < 387 && y is >= 0 and <= 32)
             {
-                if (x >= 256) { game = new(RangeLevel.LoadingRamp); remainder = 0; }
-                else if (!yard.Lost && !yard.Delivered)
-                {
-                    if (x >= 190) yard.ToggleLift();
-                    else yard.Drive(x < 70 ? -1 : x < 130 ? 0 : 1);
-                }
+                ReleaseCabControls();
+                game = new(RangeLevel.LoadingRamp);
+                remainder = 0;
                 RequestAnimationFrame();
                 InvalidateRender();
             }

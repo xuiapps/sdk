@@ -13,14 +13,15 @@ public class ArcherRangeTest
     {
         var game = new RangeGame(RangeLevel.LoadingRamp);
         var yard = game.Yard!;
-        yard.ToggleLift();
+        yard.SetLift(1);
         for (int i = 0; i < 300; i++) game.Step();
+        yard.SetLift(0);
         yard.Drive(1);
         for (int i = 0; i < 3600 && yard.LoadX < 18 && !yard.Lost; i++) game.Step();
         Assert.InRange(yard.LoadX, 18, 19);
-        CaptureImpact(game, "Lower", "Drive", "Carry");
+        CaptureImpact(game, "LIFT", "FWD", "Carry");
         yard.Drive(0);
-        yard.ToggleLift();
+        yard.SetLift(-1);
         for (int i = 0; i < 960; i++) game.Step();
         Assert.True(yard.Delivered);
         CaptureImpact(game, "Delivery accepted. Ready for the next shift!", "Reset", "Delivered");

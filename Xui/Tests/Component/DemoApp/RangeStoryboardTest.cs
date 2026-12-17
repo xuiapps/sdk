@@ -159,13 +159,13 @@ public class RangeStoryboardTest
         {
             if (game.Yard is { } yard)
             {
-                if (i == 0) yard.ToggleLift();
-                if (i == 1) yard.Drive(1);
+                if (i == 0) yard.SetLift(1);
+                if (i == 1) { yard.SetLift(0); yard.Drive(1); }
                 if (i == 2)
                 {
                     for (int tick = 0; tick < 2400 && yard.LoadX < 18; tick++) game.Step();
                     yard.Drive(0);
-                    yard.ToggleLift();
+                    yard.SetLift(-1);
                 }
                 for (int tick = 0; tick < 1800; tick++)
                 {
