@@ -398,3 +398,21 @@ The browser test uses the repository's existing Playwright test setup. It also
 accepts a generated site directory, and checks desktop/mobile layouts, links,
 Markdown retrieval, and shared navigation with JavaScript disabled. These checks
 run in the Web workflow before publishing.
+
+## Web Harness
+
+Open `/harness/` on the generated site, or serve `Xui/Docs/Assets` with
+`python3 -m http.server --directory Xui/Docs/Assets` and open
+`http://localhost:8000/harness/`. Select **Open folder** to replace the bundled
+BlankApp examples with a local directory. Documents open read-only, with their
+full workspace-relative paths as identities. Folder contents stay in the browser.
+
+The shell in `Assets/harness/app.js` composes trusted JavaScript modules using
+the registry in `plugins.js`. A panel supplies an ID, title, icon and
+`render(element, context)`. A viewer supplies an ID, `accepts(file)` and
+`render(element, file)`, which can be asynchronous. Register specific viewers
+before the source fallback. Each file exposes its path, byte size and a lazy
+text reader. Workspace files are never imported as plugins.
+
+Run `python Xui/Tests/Player/harness.py` with Python Playwright and its Chromium
+browser installed. Set `CHROMIUM` to use a system Chromium executable.
