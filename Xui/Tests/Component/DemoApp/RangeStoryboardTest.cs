@@ -105,7 +105,7 @@ public class RangeStoryboardTest
             Assert.Equal(2, game.Score);
         }
         (string Title, string Caption)[] panels = mail ? [
-            ("Collect the mail", "Lift the mail chest before leaving dispatch."),
+            ("Wait for the tug", "Stop with the mail low until the light turns green."),
             ("Seal the manifest", "Cross the scanner with the forks raised."),
             ("Catch the last train", "Brake on the stripe. Keep the mail at rack height.")
         ] : forklift ? [
@@ -165,7 +165,20 @@ public class RangeStoryboardTest
         {
             if (game.Yard is { } yard)
             {
-                if (i == 0) yard.SetLift(1);
+                if (mail && i == 0)
+                {
+                    yard.Drive(1);
+                    for (int tick = 0; tick < 900 && yard.LoadX < 7; tick++) game.Step();
+                    yard.Drive(0);
+                    for (int tick = 0; tick < 900 && !yard.ClearToPass; tick++) game.Step();
+                    Assert.True(yard.ClearToPass);
+                }
+                else if (i == 0) yard.SetLift(1);
+                if (mail && i == 1)
+                {
+                    yard.SetLift(1);
+                    for (int tick = 0; tick < 300; tick++) game.Step();
+                }
                 if (i == 1) { yard.SetLift(0); yard.Drive(1); }
                 if (i == 2)
                 {
@@ -176,7 +189,7 @@ public class RangeStoryboardTest
                 for (int tick = 0; tick < 1800; tick++)
                 {
                     game.Step();
-                    if (i == 1 && yard.TruckX > 11 || i == 0 && tick >= 300) break;
+                    if (i == 1 && yard.TruckX > (mail ? 13 : 11) || i == 0 && tick >= 300) break;
                 }
                 if (mail) Assert.Equal(i > 0, yard.Scanned);
                 Assert.False(yard.Lost);
