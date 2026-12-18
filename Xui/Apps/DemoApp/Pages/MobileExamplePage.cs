@@ -1,4 +1,5 @@
 using Xui.Apps.DemoApp.Examples;
+using Xui.Core.Actual;
 using Xui.Core.Canvas;
 using Xui.Core.Canvas.Composition.Graphics;
 using Xui.Core.Math2D;
@@ -12,9 +13,10 @@ namespace Xui.Apps.DemoApp.Pages;
 public sealed class MobileExamplePage<T> : ViewCollection, IPage, INavigationAware
     where T : Example, new()
 {
-    private static readonly NFloat HeaderHeight = 48;
+    private NFloat HeaderHeight => header is MobileExampleBackButton ? 0 : 48;
+    private Size HeaderSize(NFloat width) => header is MobileExampleBackButton ? new(44, 44) : new(width, HeaderHeight);
     private readonly T content;
-    private readonly MobileExampleHeader header;
+    private readonly View header;
     private readonly MobileExampleFooter? footer;
     private readonly MobileExampleSectionMenu? sectionMenu;
 
@@ -25,7 +27,9 @@ public sealed class MobileExamplePage<T> : ViewCollection, IPage, INavigationAwa
         this.content = content;
         if (content is IMobileExamplePresentation mobilePresentation)
             mobilePresentation.UseMobilePresentation();
-        header = new MobileExampleHeader(content.Title);
+        header = content is IMobileExamplePresentation { OverlayBackButton: true }
+            ? new MobileExampleBackButton { Compact = true }
+            : new MobileExampleHeader(content.Title);
         Add(content);
         Add(header);
         if (content is IExampleSectionNavigator { ShowsMobileSectionControls: true } sections)
@@ -48,7 +52,7 @@ public sealed class MobileExamplePage<T> : ViewCollection, IPage, INavigationAwa
 
     protected override Size MeasureCore(Size available, IMeasureContext context)
     {
-        header.Measure((available.Width, HeaderHeight), context);
+        header.Measure(HeaderSize(available.Width), context);
         var footerHeight = footer is null ? 0 : footer.Measure((available.Width - 32, 48), context).Height + 16;
         sectionMenu?.Measure(available, context);
         return content.Measure(available - (0, HeaderHeight + footerHeight), context)
@@ -57,9 +61,19 @@ public sealed class MobileExamplePage<T> : ViewCollection, IPage, INavigationAwa
 
     protected override void ArrangeCore(Rect rect, IMeasureContext context)
     {
-        header.Arrange((rect.X, rect.Y, rect.Width, HeaderHeight), context);
+        var contentRect = rect;
+        if (content is IMobileExamplePresentation { OverlayBackButton: true } overlay &&
+            GetService(typeof(ISafeAreaInsets)) is ISafeAreaInsets device)
+        {
+            var insets = device.Insets;
+            // Navigation already positioned the header inside the safe area.
+            // Expand only the game surface so its background reaches every edge.
+            contentRect += insets;
+            overlay.SetControlInsets(insets);
+        }
+        header.Arrange(new Rect(rect.TopLeft, HeaderSize(rect.Width)), context);
         var footerHeight = footer is null ? 0 : 64;
-        content.Arrange((rect.X, rect.Y + HeaderHeight, rect.Width, rect.Height - HeaderHeight - footerHeight), context);
+        content.Arrange((contentRect.X, contentRect.Y + HeaderHeight, contentRect.Width, contentRect.Height - HeaderHeight - footerHeight), context);
         footer?.Arrange((rect.X + 16, rect.Bottom - 56, rect.Width - 32, 48), context);
         sectionMenu?.Arrange(rect, context);
     }

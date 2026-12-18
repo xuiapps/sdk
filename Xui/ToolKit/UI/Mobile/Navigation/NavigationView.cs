@@ -1,3 +1,4 @@
+using Xui.Core.Actual;
 using Xui.Core.Animation;
 using Xui.Core.Canvas;
 using Xui.Core.Canvas.Composition.Graphics;
@@ -13,6 +14,7 @@ namespace Xui.ToolKit.UI.Mobile.Navigation;
 /// </summary>
 public class NavigationView : ViewCollection, INavigation, IFullScreenView
 {
+    private ISafeAreaInsets? safeArea;
     private readonly List<View> stack = [];
     private readonly PageContent backPageContent;
     private readonly PageContent frontPageContent;
@@ -126,11 +128,21 @@ public class NavigationView : ViewCollection, INavigation, IFullScreenView
     protected override void OnActivate()
     {
         base.OnActivate();
+        safeArea = GetService(typeof(ISafeAreaInsets)) as ISafeAreaInsets;
+        if (safeArea is not null) safeArea.Changed += Invalidate;
         if (rootPageAppeared)
             return;
 
         rootPageAppeared = true;
         Notify(currentPage, NavigationPhase.Appeared, NavigationDirection.None, NavigationRole.Incoming, 1, false);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDeactivate()
+    {
+        if (safeArea is not null) safeArea.Changed -= Invalidate;
+        safeArea = null;
+        base.OnDeactivate();
     }
 
     /// <inheritdoc/>

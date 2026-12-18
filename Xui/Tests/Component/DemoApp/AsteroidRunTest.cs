@@ -3,6 +3,7 @@ using Xui.Apps.DemoApp.Pages.Asteroids;
 using Xui.Core.Abstract.Events;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
+using Xui.Core.UI.Input;
 using Xui.Runtime.Software.Actual;
 
 namespace Xui.Tests.DemoApp;
@@ -64,6 +65,36 @@ public class AsteroidRunTest
             }
         }
         Assert.Fail("Expected the mounted Sentinel to intercept an approaching projectile.");
+    }
+
+    [Theory]
+    [InlineData(390, 844, 195, 800)]
+    [InlineData(844, 390, 640, 340)]
+    public void FullFrameLaunchAndSteering(int width, int height, int launchX, int launchY)
+    {
+        var game = new Flight(9);
+        var page = new AsteroidRun(game);
+        var size = new Size(width, height);
+        using var buffer = new MemoryStream();
+        using var ctx = new SvgDrawingContext(size, buffer, Xui.Core.Fonts.Inter.URIs, keepOpen: true);
+        var frame = new LayoutFrameContext(default, default, ctx, ctx, default);
+        var update = new LayoutUpdate(LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
+            new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact), new ArrangeConstraints(size, default, (0, 0)));
+        LayoutMeasurements measurements = default;
+        page.Update(in frame, in update, ref measurements);
+        Assert.Equal((float)width / height, game.Width / game.Height, 4);
+        Tap(launchX, launchY);
+        Assert.Equal(FlightPhase.Flying, game.Phase);
+        Tap(width * .86f, height * .9f);
+        Assert.Equal(.86f, game.TargetX / game.Width, 4);
+        Assert.Equal(.9f, game.TargetY / game.Height, 4);
+
+        void Tap(float x, float y)
+        {
+            var state = new PointerState((x, y), default, 1, 0, default, 0, 0, 0, PointerType.Touch, default, default);
+            var e = new PointerEventRef(PointerEventType.Down, 1, 0, true, state, [], []);
+            page.OnPointerEvent(ref e, EventPhase.Bubble);
+        }
     }
 
     [Theory]

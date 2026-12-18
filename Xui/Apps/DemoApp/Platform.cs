@@ -25,10 +25,17 @@ public static class Platform
                 new Xui.Runtime.Windows.Actual.Win32Platform());
 #elif BROWSER && EMULATOR
             var browser = new Xui.Runtime.Browser.Actual.BrowserPlatform();
-            // Standalone docs keep the host viewport and input, with device services for ToolKit themes.
-            runtime = BrowserDemoOptions.Demo is not null || BrowserDemoOptions.Desktop
-                ? new Xui.Middleware.Emulator.WindowEmulatorPlatform(browser)
-                : new Xui.Middleware.Emulator.EmulatorAppPlatform(browser, compact: BrowserDemoOptions.Embedded);
+            if (BrowserDemoOptions.Installed && BrowserDemoOptions.Demo is null)
+            {
+                config.AddSingleton<Xui.Core.DI.IDeviceInfo>(new InstalledDeviceInfo());
+                runtime = browser;
+            }
+            else
+            {
+                runtime = BrowserDemoOptions.Demo is not null || BrowserDemoOptions.Desktop
+                    ? new Xui.Middleware.Emulator.WindowEmulatorPlatform(browser)
+                    : new Xui.Middleware.Emulator.EmulatorAppPlatform(browser, compact: BrowserDemoOptions.Embedded);
+            }
 #elif IOS
             runtime = new Xui.Runtime.IOS.Actual.IOSPlatform();
 #elif ANDROID

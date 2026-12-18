@@ -82,17 +82,22 @@ public sealed partial class AsteroidRun
         c.Save();
         try
         {
-            c.Translate((Left, Top));
+            c.Translate(Frame.TopLeft);
             c.Scale((Zoom, Zoom));
-            c.BeginPath(); c.Rect((0, 0, 300, 360)); c.Clip();
-            for (int i = 0; i < 80; i++)
+            float width = (float)Frame.Width / Zoom, height = (float)Frame.Height / Zoom;
+            c.BeginPath(); c.Rect((0, 0, width, height)); c.Clip();
+            for (int i = 0; i < width * height / 1350; i++)
             {
-                int x = i * 127 % 299;
-                float y = (i * 73 + (int)(game.Distance * (.3f + i % 3 * .2f))) % 360;
+                float x = (i * 127 + i * i * 17) % width;
+                float y = (i * 73 + (int)(game.Distance * (.3f + i % 3 * .2f))) % height;
                 Box(c, x, y, i % 9 == 0 ? 2 : 1, 1, i % 9 == 0 ? Paper : Rail);
             }
             if (game.Phase == FlightPhase.Flying) DrawFlight(c);
-            else DrawHangar(c);
+            else
+            {
+                c.Translate((insets.Left / Zoom, insets.Top / Zoom));
+                DrawHangar(c);
+            }
         }
         finally { c.Restore(); }
     }
@@ -100,43 +105,52 @@ public sealed partial class AsteroidRun
     private void DrawHangar(IContext c)
     {
         bool lost = game.Phase == FlightPhase.Lost;
-        Label(c, lost ? "FLIGHT RECORDER" : "SHIP OUTFITTER", 20, 19, 9, Mint, true);
-        Label(c, lost ? "Signal lost" : "Asteroid Run", 19, 41, 28, Paper, true);
-        Box(c, 20, 63, 260, 74, Panel);
-        for (int i = 0; i < 8; i++) Box(c, 29 + i * 30, 128, 12, 1, Rail);
-        Ship(c, 69, 98, 4);
-        Label(c, lost ? $"Score  {game.Score}" : $"Bay  {game.Sector + 1:00}", 120, 84, 15, Paper, true);
-        Label(c, lost ? $"Sector  {game.Sector:00}" : $"Salvage  {game.Credits} cr", 120, 104, 11, Gold);
-        Label(c, game.Sector > 0 && !lost ? "Repaired • refueled • rearmed" : "Courier / light chassis", 120, 120, 8, Muted);
+        float titleLeft = mobile ? Math.Max(20, 44 / Zoom) : 20;
+        Label(c, lost ? "FLIGHT RECORDER" : "SHIP OUTFITTER", titleLeft, 19, 9, Mint, true);
+        Label(c, lost ? "Signal lost" : "Asteroid Run", titleLeft - 1, 41, 28, Paper, true);
+        float bayWidth = Wide ? WorldWidth / 2 - 26 : WorldWidth - 40;
+        float bayBottom = Wide ? WorldHeight - 20 : ListTop - 15;
+        float center = (63 + bayBottom) / 2;
+        Box(c, 20, 63, bayWidth, bayBottom - 63, Panel);
+        for (int i = 0; i < 8; i++) Box(c, 29 + i * bayWidth / 8, bayBottom - 9, 12, 1, Rail);
+        Ship(c, 20 + bayWidth * .19f, center, Math.Min(5, (bayBottom - 63) / 18));
+        float stats = 20 + bayWidth * .385f;
+        Label(c, lost ? $"Score  {game.Score}" : $"Bay  {game.Sector + 1:00}", stats, center - 16, 15, Paper, true);
+        Label(c, lost ? $"Sector  {game.Sector:00}" : $"Salvage  {game.Credits} cr", stats, center + 4, 11, Gold);
+        Label(c, game.Sector > 0 && !lost ? "Repaired • refueled • rearmed" : "Courier / light chassis", stats, center + 20, 8, Muted);
+
+        float width = WorldWidth - ListLeft - 20;
         if (!lost)
         {
-            Label(c, "LOADOUT", 20, 145, 8, Mint, true);
+            Label(c, "LOADOUT", ListLeft, ListTop - 7, 8, Mint, true);
             for (int i = 0; i < Names.Length; i++)
             {
                 var mount = (Mount)i;
-                float y = 152 + i * 30;
-                Box(c, 20, y, 260, 28, Panel);
-                Box(c, 20, y, 3, 28, game.Equipped(mount) ? Mint : Rail);
-                Label(c, (i + 1).ToString(), 30, y + 14, 11, Muted);
-                Label(c, Names[i], 47, y + 9, 11, Paper, true);
-                Label(c, Notes[i], 47, y + 21, 8, Muted);
+                float y = ListTop + i * RowHeight;
+                float mid = y + RowHeight / 2 - 1;
+                Box(c, ListLeft, y, width, RowHeight - 2, Panel);
+                Box(c, ListLeft, y, 3, RowHeight - 2, game.Equipped(mount) ? Mint : Rail);
+                Label(c, (i + 1).ToString(), ListLeft + 10, mid, 11, Muted);
+                Label(c, Names[i], ListLeft + 27, mid - 5, 11, Paper, true);
+                Label(c, Notes[i], ListLeft + 27, mid + 7, 8, Muted);
                 string status = game.Equipped(mount) ? "MOUNTED" : game.Owns(mount) ? "EQUIP" : $"{Flight.Price(mount)} CR";
-                Label(c, status, 220, y + 14, 9, game.Equipped(mount) ? Mint : Gold, true);
+                Label(c, status, WorldWidth - 80, mid, 9, game.Equipped(mount) ? Mint : Gold, true);
             }
         }
-        else Label(c, game.Fuel <= 0 ? "Fuel exhausted. Dock at the amber beacon." : "Hull breached in the asteroid lane.", 20, 177, 12, Paper);
-        Box(c, 20, 309, 260, 38, Mint);
-        Label(c, lost ? "Return to hangar" : "Launch courier   →", 32, 328, 15, Night, true);
-        Label(c, "Drag or use arrows to steer  •  Weapons fire automatically", 20, 354, 9, Muted);
+        else Label(c, game.Fuel <= 0 ? "Fuel exhausted. Dock at the amber beacon." : "Hull breached in the asteroid lane.",
+            ListLeft, (ListTop + LaunchTop) / 2, 11, Paper);
+        Box(c, ListLeft, LaunchTop, width, 38, Mint);
+        Label(c, lost ? "Return to hangar" : "Launch courier   →", ListLeft + 12, LaunchTop + 19, 15, Night, true);
+        Label(c, "Drag or use arrows to steer  •  Weapons fire automatically", ListLeft, WorldHeight - 6, 8, Muted);
     }
 
     private void DrawFlight(IContext c)
     {
-        for (int y = 0; y < 360; y += 6)
+        for (int y = 0; y < WorldHeight; y += 6)
         {
             float l = MathF.Round(game.Wall(y, false)), r = MathF.Round(game.Wall(y, true));
             Box(c, 0, y, l, 6, Panel); Box(c, l, y, 2, 6, Rail);
-            Box(c, 300 - r, y, r, 6, Panel); Box(c, 298 - r, y, 2, 6, Rail);
+            Box(c, WorldWidth - r, y, r, 6, Panel); Box(c, WorldWidth - 2 - r, y, 2, 6, Rail);
         }
         if (game.Beacon)
         {
@@ -163,12 +177,16 @@ public sealed partial class AsteroidRun
                     break;
             }
         if (!game.Flash) Ship(c, game.X, game.Y, 2);
-        Box(c, 0, 0, 300, 26, Panel);
-        Label(c, $"HULL {game.Hull}", 9, 13, 10, Paper, true);
-        Label(c, $"FUEL {(int)Math.Max(0, game.Fuel)}", 62, 13, 10, Gold, true);
-        Label(c, $"AMMO {game.Ammo}", 127, 13, 10, Mint, true);
-        Label(c, $"SCORE {game.Score}", 213, 13, 10, Paper, true);
+        float top = (float)insets.Top / Zoom;
+        Box(c, 0, 0, WorldWidth, top + 26, Panel);
+        c.Translate((0, top));
+        float hudLeft = mobile ? (44 + (float)insets.Left) / Zoom : 0;
+        float hudWidth = WorldWidth - hudLeft - (float)insets.Right / Zoom;
+        Label(c, $"HULL {game.Hull}", hudLeft + 6, 13, 10, Paper, true);
+        Label(c, $"FUEL {(int)Math.Max(0, game.Fuel)}", hudLeft + hudWidth * .19f, 13, 10, Gold, true);
+        Label(c, $"AMMO {game.Ammo}", hudLeft + hudWidth * .42f, 13, 10, Mint, true);
+        Label(c, $"SCORE {game.Score}", hudLeft + hudWidth * .72f, 13, 10, Paper, true);
         if (game.Beacon || game.Boost > 0)
-            Label(c, game.Beacon ? "Fly onto the fuel dock" : "Overdrive active", 91, 347, 11, Gold, true);
+            Label(c, game.Beacon ? "Fly onto the fuel dock" : "Overdrive active", WorldWidth / 2 - 59, WorldHeight - 13 - top - (float)insets.Bottom / Zoom, 11, Gold, true);
     }
 }

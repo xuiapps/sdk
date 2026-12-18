@@ -9,9 +9,21 @@
   <Import Project="DemoApp.targets" />
   <Import Project="../../Runtime/Browser/Browser.App.targets" />
   <ItemGroup>
-    <Content Update="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Remove="wwwroot/index.html" />
+    <Content Include="$(IntermediateOutputPath)index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="wwwroot/manifest.webmanifest;wwwroot/icon-*.png;wwwroot/service-worker.js;wwwroot/update-worker.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(IntermediateOutputPath)build.txt" Link="wwwroot/build.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Remove="Assets/**" />
     <Content Include="Assets/**" Link="wwwroot/Assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="StampDemoBuild" BeforeTargets="PrepareForBuild">
+    <!-- The page must know its own build even when it came from an old browser cache. -->
+    <PropertyGroup>
+      <_DemoBuild>$([System.Guid]::NewGuid().ToString('N'))</_DemoBuild>
+      <_DemoHtml>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/wwwroot/index.html').Replace('__XUI_BUILD__', '$(_DemoBuild)'))</_DemoHtml>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)index.html" Lines="$(_DemoHtml)" Overwrite="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)build.txt" Lines="$(_DemoBuild)" Overwrite="true" />
+  </Target>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.BlazorWebAssembly" />
 </Project>
