@@ -5,6 +5,28 @@ namespace Xui.Apps.DemoApp.Pages.Archery;
 
 public abstract partial class PhysicsGamePage
 {
+    private string YardBrief(ForkliftYard yard)
+    {
+        if (yard.Delivered)
+        {
+            if (completedStages == byte.MaxValue) return "Manifest complete. Eight deliveries signed for!";
+            return yard.Shift == 7 ? "Mail delivered. The last train can roll!" : "Delivery accepted. Ready for the next shift!";
+        }
+        if (yard.RanRed) return "Red line crossed. Reset and stop in the yellow zone.";
+        if (yard.Lost) return "Load lost. Reset to try another run.";
+        var job = yard.Job;
+        if (job.StopX == null) return job.Brief;
+        if (!yard.ClearToPass)
+        {
+            if (yard.TugMoving) return "Hold still until the tug clears.";
+            if (!yard.AtStop) return job.Brief;
+            return yard.LowerToPass ? "Release the pedal and lower the forks for clearance." :
+                "Release the pedal here. Wait for green.";
+        }
+        if (job.NeedsScan && !yard.Scanned) return "Lift high through the scanner.";
+        return job.HighShelf ? "Park high in the striped bay." : "Lower the casting in the striped bay.";
+    }
+
     private void DrawYard(IContext c, ForkliftYard yard)
     {
         var job = yard.Job;
@@ -12,9 +34,7 @@ public abstract partial class PhysicsGamePage
         Text(c,"Reset",339,23,12,0x39584FFF);
         Text(c,yard.Shift == 7 ? "First job  →" : "Next job  →",397,23,12,0x39584FFF);
         Text(c,$"SHIFT {yard.Shift+1:00}/08   /   {job.Name.ToUpperInvariant()}",16,25,16,0x24433EFF);
-        Text(c,completedStages == byte.MaxValue && yard.Delivered ? "Manifest complete. Eight deliveries signed for!" :
-            yard.Delivered ? (yard.Shift == 7 ? "Mail delivered. The last train can roll!" : "Delivery accepted. Ready for the next shift!") :
-            yard.Lost ? "Load lost. Reset to try another run." : job.Brief,16,48,13,0x39584FFF);
+        Text(c,YardBrief(yard),16,48,13,0x39584FFF);
         BeginWorld(c,54);
         float centre = X((job.BayLeft + job.BayRight) / 2);
         float ground = Y(job.BayHeight);
@@ -61,8 +81,10 @@ public abstract partial class PhysicsGamePage
             Rect(c,x,201-i%2*13,29,41+i%2*13,0x93ABA0FF);
             for (int rib=4;rib<28;rib+=6) Stroke(c,x+rib,204-i%2*13,x+rib,240,1,0x789688FF);
         }
-        c.BeginPath(); c.MoveTo((X(job.RampStart),Y(0))); c.LineTo((X(job.RampEnd),Y(job.Rise)));
-        c.LineTo((X(23),Y(job.Rise))); c.LineTo((X(23),Y(0))); c.ClosePath();
+        c.BeginPath();
+        c.MoveTo((X(job.Terrain[0].X),Y(0)));
+        foreach (var vertex in job.Terrain) c.LineTo((X(vertex.X),Y(vertex.Y)));
+        c.LineTo((X(job.Terrain[^1].X),Y(0))); c.ClosePath();
         c.SetFill(new Color(0x596C63FF)); c.Fill();
         float left = X(job.BayLeft), right = X(job.BayRight);
         Stroke(c,left,ground-2,right,ground-2,4,0xF5C561FF);
@@ -70,13 +92,14 @@ public abstract partial class PhysicsGamePage
             Stroke(c,mark,ground-1,mark+3,ground-4,2,0x624E39FF);
         if (job.NeedsScan)
         {
-            float gate = X(job.ScannerX), baseY = Y(job.Rise / 2);
+            float gate = X(job.ScannerX), baseY = Y(job.HeightAt(job.ScannerX));
             Stroke(c,gate-14,baseY,gate-14,baseY-69,4,0x405955FF);
             Stroke(c,gate-14,baseY-69,gate+13,baseY-69,4,0x405955FF);
             uint lamp = yard.Scanned ? 0x38795FFF : 0xC07637FF;
             for (int i=0; i<5; i++) Stroke(c,gate,baseY-63+i*8,gate,baseY-60+i*8,2,lamp);
-            Text(c,yard.Scanned ? "SEALED" : "SCAN",gate-15,baseY-77,10,lamp);
+            Text(c,yard.Scanned ? "SEALED" : "SCAN",gate-(job.Level == RangeLevel.LastTrain ? 38 : 15),baseY-77,10,lamp);
         }
+        if (job.StopX is float stop) DrawTraffic(c, yard, stop);
         Transform(c,yard.Truck);
         Rect(c,-26,-8,50,16,0xD39738FF);
         Rect(c,-25,-14,16,10,0xCE8032FF);
@@ -141,6 +164,46 @@ public abstract partial class PhysicsGamePage
         Disk(c,412,knobY-2,2,0xFFDC98FF);
         Text(c,"+",444,259,13,0xDAE6D6FF);
         Text(c,"−",444,291,13,0xDAE6D6FF);
+    }
+
+    private static void DrawTraffic(IContext c, ForkliftYard yard, float stop)
+    {
+        var job = yard.Job;
+        float x = X(stop), y = Y(job.HeightAt(stop));
+        int sign = job.Reverse ? -1 : 1;
+        uint light = yard.ClearToPass ? 0x218257FFu : 0xC24434FFu;
+        if (!yard.ClearToPass)
+            for (int i = 1; i <= 5; i++)
+            {
+                float mark = stop - sign * i * .38f;
+                Stroke(c,X(mark),Y(job.HeightAt(mark))-2,X(mark)+3,Y(job.HeightAt(mark))-5,3,0xF5C561FF);
+            }
+        Stroke(c,x,y,x,y-83,3,0x344D43FF);
+        Stroke(c,x,y,x,y-60,3,light);
+        Rect(c,x-20,y-96,40,18,0x253F3AFF);
+        Text(c,yard.ClearToPass ? "GO" : "STOP",x-(yard.ClearToPass ? 8 : 14),y-83,11,0xFFF3D6FF);
+        Disk(c,x,y-68,9,0x253F3AFF);
+        Disk(c,x,y-68,6,light);
+        if (yard.ClearToPass && !yard.TugMoving) return;
+
+        float tx = yard.TugX;
+        c.Save();
+        c.Translate((X(tx), Y(job.HeightAt(tx))));
+        c.Rotate(-MathF.Atan(job.HeightAt(tx+.5f)-job.HeightAt(tx-.5f)));
+        c.Scale((sign,1));
+        Rect(c,-19,-22,38,16,0xB34E38FF);
+        Rect(c,-17,-37,23,17,0x304C4AFF);
+        Rect(c,-13,-34,16,11,0xB4D9D3FF);
+        Rect(c,-20,-40,28,4,0x2F4542FF);
+        Rect(c,-10,-44,7,4,0xFFB63BFF);
+        Rect(c,14,-20,5,5,0xFFE9A2FF);
+        for (int i=-15; i<10; i+=8) Stroke(c,i,-11,i+4,-17,3,0xFFCF74FF);
+        for (int i=-11; i<=11; i+=22)
+        {
+            Disk(c,i,-6,6,0x263937FF);
+            Disk(c,i,-6,3,0xADC3B9FF);
+        }
+        c.Restore();
     }
 
     private static void Pedal(IContext c, int x, int direction, bool pressed)

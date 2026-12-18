@@ -14,7 +14,17 @@ public sealed class ForkliftYard
     private readonly World world;
     private float parked;
     private float idle;
-    internal bool InMotion => !Delivered && !Lost && idle < .8f;
+    private float tugTravel;
+    public bool RanRed { get; private set; }
+    public bool ClearToPass => Job.StopX == null || tugTravel >= 3;
+    internal float TugX => Job.StopX.GetValueOrDefault() + (Job.Reverse ? -1 : 1) * (1.45f + tugTravel);
+    internal bool TugMoving => tugTravel > 0 && TugX is > -2 and < 26;
+    internal bool InMotion => !Delivered && !Lost && (idle < .8f || TugMoving);
+    // Measure clearance from the leading end, including the projecting forks.
+    private float Clearance => Job.Reverse ? TruckX - 1.25f - Job.StopX.GetValueOrDefault()
+        : Job.StopX.GetValueOrDefault() - Fork.Position.X - .85f;
+    internal bool AtStop => !ClearToPass && Clearance is >= 0 and <= 2;
+    internal bool LowerToPass => Job.Level == RangeLevel.LastTrain && ForkHeight > .1f;
     public float LiftInput => lift.MotorSpeed;
     public float ForkHeight => lift.Translation;
     public bool Delivered => parked >= .5f;
@@ -31,10 +41,15 @@ public sealed class ForkliftYard
     {
         Shift = shift;
         var job = Job;
-        float start = job.Spawn, deck = job.Reverse ? job.Rise : 0;
+        float start = job.Spawn, deck = job.HeightAt(start);
         this.world = world;
-        world.AddHull(default, [new(job.RampStart, 0), new(job.RampEnd, 0), new(job.RampEnd, job.Rise)], 0).Friction = 1;
-        world.AddBox(new((job.RampEnd+23)/2,job.Rise/2), new(23-job.RampEnd,job.Rise), 0).Friction = 1;
+        for (int i = 1; i < job.Terrain.Length; i++)
+        {
+            var a = job.Terrain[i-1];
+            var b = job.Terrain[i];
+            // Extend below the floor so even the first segment has four distinct corners.
+            world.AddHull(default, [new(a.X,-1), new(b.X,-1), b, a], 0).Friction = 1;
+        }
         Truck = world.AddBox(new(start,deck+1.05f), new(2.5f,.65f), 8);
         for (int i = 0; i < Wheels.Length; i++)
         {
@@ -70,9 +85,17 @@ public sealed class ForkliftYard
         var relative = Vector2.Transform(Load.Position - Fork.Position, Matrix3x2.CreateRotation(-Fork.Angle));
         bool supported = MathF.Abs(relative.X) < 1 && relative.Y is > .48f and < .72f;
         Lost = relative.Y < -.45f || MathF.Abs(relative.X) > 2 || TruckX is < 1 or > 21;
+        if (!ClearToPass && Clearance < 0)
+        {
+            RanRed = Lost = true;
+            return;
+        }
+        if (TugMoving || (AtStop && !LowerToPass && Direction == 0 && MathF.Abs(Truck.Velocity.X) < .15f))
+            tugTravel += 3 * RangeGame.Tick;
+
         if (Job.NeedsScan && supported && ForkHeight > .7f && MathF.Abs(LoadX - Job.ScannerX) < .6f)
             Scanned = true;
-        bool atBay = (!Job.NeedsScan || Scanned) && LoadX >= Job.BayLeft && LoadX <= Job.BayRight && Direction == 0 &&
+        bool atBay = ClearToPass && (!Job.NeedsScan || Scanned) && LoadX >= Job.BayLeft && LoadX <= Job.BayRight && Direction == 0 &&
             (Job.HighShelf ? lift.Translation > 1f : lift.Translation < .1f);
         bool atLiftLimit = LiftInput == 0 || (LiftInput > 0 ? lift.Translation > 1.1f : lift.Translation < .05f);
         bool still = Direction == 0 && atLiftLimit && Truck.Velocity.LengthSquared() < .001f &&

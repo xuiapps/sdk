@@ -1,0 +1,849 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1048" height="768" viewBox="0 0 1048 768">
+  <defs>
+    <clipPath id="clip0">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip1">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip2">
+      <path d="M -0 54 H 480 V 242 H -0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip3">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip4">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip5">
+      <path d="M -0 54 H 480 V 242 H -0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip6">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip7">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip8">
+      <path d="M -0 54 H 480 V 242 H -0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip9">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip10">
+      <path d="M 0 0 H 480 V 300 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip11">
+      <path d="M -0 54 H 480 V 242 H -0 Z " clip-rule="nonzero" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="1048" height="768" fill="#203936" />
+  <g transform="translate(24,52)">
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">1   Approach the yellow marks</text>
+    <g clip-path="url(#clip0)">
+      <rect x="0" y="0" width="480" height="300" fill="#F5E9CE" />
+      <g clip-path="url(#clip1)">
+        <g>
+          <g>
+            <g>
+              <g>
+                <path d="M 0 242 L 0 167 C 80 97, 135 202, 230 132 C 315 97, 410 202, 480 132 L 480 242 Z " fill="#C2D3BA" fill-rule="nonzero" />
+                <path d="M 0 242 L 0 192 C 80 148, 135 214, 230 170 C 315 148, 410 214, 480 170 L 480 242 Z " fill="#89B4A3" fill-rule="nonzero" />
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="300" fill="#284943" />
+            <path d="M 236 14 L 244 14 L 244 26 L 240 23 L 236 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 247 14 L 255 14 L 255 26 L 251 23 L 247 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 258 14 L 266 14 L 266 26 L 262 23 L 258 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 269 14 L 277 14 L 277 26 L 273 23 L 269 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 280 14 L 288 14 L 288 26 L 284 23 L 280 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 291 14 L 299 14 L 299 26 L 295 23 L 291 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 302 14 L 310 14 L 310 26 L 306 23 L 302 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 313 14 L 321 14 L 321 26 L 317 23 L 313 26 Z " fill="#AD5B37" fill-rule="nonzero" />
+            <text x="339" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Reset</text>
+            <text x="397" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">First job  →</text>
+            <text x="16" y="25" fill="#24433E" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">SHIFT 08/08   /   LAST TRAIN</text>
+            <text x="16" y="48" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Stop with forks low before red. On green, lift to scan and park high.</text>
+            <g clip-path="url(#clip2)">
+              <g>
+                <g>
+                  <path d="M 284 209 L 480 209 " fill="none" stroke="#405955" stroke-width="3" />
+                  <rect x="290" y="142" width="137" height="55" fill="#934E42" />
+                  <rect x="286" y="138" width="143" height="6" fill="#354A48" />
+                  <rect x="299" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 313 202 A 7 7 0 0 1 299 202 A 7 7 0 0 1 313 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <rect x="322" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 336 202 A 7 7 0 0 1 322 202 A 7 7 0 0 1 336 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <text x="301" y="188" fill="#FAE6B9" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">POST</text>
+                  <rect x="355" y="129" width="90" height="81" fill="#70938A" />
+                  <rect x="362" y="139" width="76" height="71" fill="#304C4A" />
+                  <path d="M 363 196 L 437 196 " fill="none" stroke="#506D65" />
+                  <path d="M 363 188 L 437 188 " fill="none" stroke="#506D65" />
+                  <path d="M 363 180 L 437 180 " fill="none" stroke="#506D65" />
+                  <path d="M 363 172 L 437 172 " fill="none" stroke="#506D65" />
+                  <path d="M 363 164 L 437 164 " fill="none" stroke="#506D65" />
+                  <path d="M 363 156 L 437 156 " fill="none" stroke="#506D65" />
+                  <path d="M 363 148 L 437 148 " fill="none" stroke="#506D65" />
+                  <rect x="355" y="111" width="90" height="18" fill="#284943" />
+                  <text x="362" y="124" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RAIL MAIL</text>
+                  <rect x="24" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 28 204 L 28 240 " fill="none" stroke="#789688" />
+                  <path d="M 34 204 L 34 240 " fill="none" stroke="#789688" />
+                  <path d="M 40 204 L 40 240 " fill="none" stroke="#789688" />
+                  <path d="M 46 204 L 46 240 " fill="none" stroke="#789688" />
+                  <rect x="56" y="188" width="29" height="54" fill="#93ABA0" />
+                  <path d="M 60 191 L 60 240 " fill="none" stroke="#789688" />
+                  <path d="M 66 191 L 66 240 " fill="none" stroke="#789688" />
+                  <path d="M 72 191 L 72 240 " fill="none" stroke="#789688" />
+                  <path d="M 78 191 L 78 240 " fill="none" stroke="#789688" />
+                  <rect x="88" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 92 204 L 92 240 " fill="none" stroke="#789688" />
+                  <path d="M 98 204 L 98 240 " fill="none" stroke="#789688" />
+                  <path d="M 104 204 L 104 240 " fill="none" stroke="#789688" />
+                  <path d="M 110 204 L 110 240 " fill="none" stroke="#789688" />
+                  <path d="M 200 242 L 200 242 L 280 226 L 300 226 L 380 210 L 460 210 L 460 242 Z " fill="#596C63" fill-rule="nonzero" />
+                  <path d="M 380 208 L 420 208 " fill="none" stroke="#F5C561" stroke-width="4" />
+                  <path d="M 382 209 L 385 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 391 209 L 394 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 400 209 L 403 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 409 209 L 412 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 266 226 L 266 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 266 157 L 293 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 280 163 L 280 166 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 171 L 280 174 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 179 L 280 182 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 187 L 280 190 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 195 L 280 198 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <text x="242" y="149" fill="#C07637" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">SCAN</text>
+                  <path d="M 172.4 240 L 175.4 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 164.8 240 L 167.8 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 157.2 240 L 160.2 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 149.6 240 L 152.6 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 142 240 L 145 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 180 242 L 180 159 " fill="none" stroke="#344D43" stroke-width="3" />
+                  <path d="M 180 242 L 180 182 " fill="none" stroke="#C24434" stroke-width="3" />
+                  <rect x="160" y="146" width="40" height="18" fill="#253F3A" />
+                  <text x="166" y="159" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">STOP</text>
+                  <path d="M 189 174 A 9 9 0 0 1 171 174 A 9 9 0 0 1 189 174 " fill="#253F3A" fill-rule="nonzero" />
+                  <path d="M 186 174 A 6 6 0 0 1 174 174 A 6 6 0 0 1 186 174 " fill="#C24434" fill-rule="nonzero" />
+                  <g transform="translate(209,240.2)">
+                    <g transform="matrix(0.98,-0.19,0.19,0.98,0,0)">
+                      <g>
+                        <rect x="-19" y="-22" width="38" height="16" fill="#B34E38" />
+                        <rect x="-17" y="-37" width="23" height="17" fill="#304C4A" />
+                        <rect x="-13" y="-34" width="16" height="11" fill="#B4D9D3" />
+                        <rect x="-20" y="-40" width="28" height="4" fill="#2F4542" />
+                        <rect x="-10" y="-44" width="7" height="4" fill="#FFB63B" />
+                        <rect x="14" y="-20" width="5" height="5" fill="#FFE9A2" />
+                        <path d="M -15 -11 L -11 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -7 -11 L -3 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 1 -11 L 5 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 9 -11 L 13 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -5 -6 A 6 6 0 0 1 -17 -6 A 6 6 0 0 1 -5 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M -8 -6 A 3 3 0 0 1 -14 -6 A 3 3 0 0 1 -8 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                        <path d="M 17 -6 A 6 6 0 0 1 5 -6 A 6 6 0 0 1 17 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M 14 -6 A 3 3 0 0 1 8 -6 A 3 3 0 0 1 14 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="translate(60,221)">
+                    <g>
+                      <rect x="-26" y="-8" width="50" height="16" fill="#D39738" />
+                      <rect x="-25" y="-14" width="16" height="10" fill="#CE8032" />
+                      <path d="M -9 -9 L -9 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <path d="M 13 -8 L 10 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <rect x="-14" y="-36" width="30" height="4" fill="#284943" />
+                      <rect x="22" y="-36" width="4" height="51" fill="#314C49" />
+                    </g>
+                  </g>
+                  <g transform="translate(44,233)">
+                    <g>
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(76,233)">
+                    <g>
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(102,230.4)">
+                    <g>
+                      <rect x="-17" y="-2" width="34" height="4" fill="#435855" />
+                    </g>
+                  </g>
+                  <g transform="translate(102.4,218.4)">
+                    <g>
+                      <rect x="-10" y="-10" width="20" height="20" fill="#9D623C" />
+                      <rect x="-8" y="-8" width="16" height="16" fill="#BA6862" />
+                      <path d="M -8 -6 L 0 1 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                      <path d="M 0 1 L 8 -6 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="58" fill="#243937" />
+            <path d="M 0 244 L 480 244 " fill="none" stroke="#769082" stroke-width="2" />
+            <g transform="translate(52,283)">
+              <g transform="matrix(0.99,-0.13,0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="40" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">REV</text>
+            <g transform="translate(126,283)">
+              <g transform="matrix(0.99,0.13,-0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="114" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">FWD</text>
+            <text x="190" y="270" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">HIGH RACK</text>
+            <text x="190" y="287" fill="#EDAF52" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RECEIVING  →</text>
+            <text x="369" y="275" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">LIFT</text>
+            <path d="M 422 252 L 422 290 " fill="none" stroke="#152824" stroke-width="8" />
+            <path d="M 431 289 A 9 9 0 0 1 413 289 A 9 9 0 0 1 431 289 " fill="#739185" fill-rule="nonzero" />
+            <path d="M 427 289 A 5 5 0 0 1 417 289 A 5 5 0 0 1 427 289 " fill="#263933" fill-rule="nonzero" />
+            <path d="M 422 289 L 414 268 " fill="none" stroke="#B7C7B9" stroke-width="5" />
+            <path d="M 422 269 A 8 8 0 0 1 406 269 A 8 8 0 0 1 422 269 " fill="#192E29" fill-rule="nonzero" />
+            <path d="M 421 268 A 7 7 0 0 1 407 268 A 7 7 0 0 1 421 268 " fill="#EDAF52" fill-rule="nonzero" />
+            <path d="M 414 266 A 2 2 0 0 1 410 266 A 2 2 0 0 1 414 266 " fill="#FFDC98" fill-rule="nonzero" />
+            <text x="444" y="259" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">+</text>
+            <text x="444" y="291" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">−</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <path d="M 201 89 H 304.76 A 8 8 0 0 1 312.76 97 V 111 A 8 8 0 0 1 304.76 119 H 201 A 8 8 0 0 1 193 111 V 97 A 8 8 0 0 1 201 89 Z " fill="#203936" fill-rule="nonzero" />
+    <path d="M 201 119 L 208 191 L 215 119 Z " fill="#203936" fill-rule="nonzero" />
+    <text x="205" y="104" fill="#FFDA87" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="700" xml:space="preserve">Yield to the tug</text>
+  </g>
+  <g transform="translate(544,52)">
+    <path d="M -34 150 L -7 150 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,150)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">2   Brake and lower the mail</text>
+    <g clip-path="url(#clip3)">
+      <rect x="0" y="0" width="480" height="300" fill="#F5E9CE" />
+      <g clip-path="url(#clip4)">
+        <g>
+          <g>
+            <g>
+              <g>
+                <path d="M 0 242 L 0 167 C 80 97, 135 202, 230 132 C 315 97, 410 202, 480 132 L 480 242 Z " fill="#C2D3BA" fill-rule="nonzero" />
+                <path d="M 0 242 L 0 192 C 80 148, 135 214, 230 170 C 315 148, 410 214, 480 170 L 480 242 Z " fill="#89B4A3" fill-rule="nonzero" />
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="300" fill="#284943" />
+            <path d="M 236 14 L 244 14 L 244 26 L 240 23 L 236 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 247 14 L 255 14 L 255 26 L 251 23 L 247 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 258 14 L 266 14 L 266 26 L 262 23 L 258 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 269 14 L 277 14 L 277 26 L 273 23 L 269 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 280 14 L 288 14 L 288 26 L 284 23 L 280 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 291 14 L 299 14 L 299 26 L 295 23 L 291 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 302 14 L 310 14 L 310 26 L 306 23 L 302 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 313 14 L 321 14 L 321 26 L 317 23 L 313 26 Z " fill="#AD5B37" fill-rule="nonzero" />
+            <text x="339" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Reset</text>
+            <text x="397" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">First job  →</text>
+            <text x="16" y="25" fill="#24433E" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">SHIFT 08/08   /   LAST TRAIN</text>
+            <text x="16" y="48" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Release the pedal and lower the forks for clearance.</text>
+            <g clip-path="url(#clip5)">
+              <g>
+                <g>
+                  <path d="M 284 209 L 480 209 " fill="none" stroke="#405955" stroke-width="3" />
+                  <rect x="290" y="142" width="137" height="55" fill="#934E42" />
+                  <rect x="286" y="138" width="143" height="6" fill="#354A48" />
+                  <rect x="299" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 313 202 A 7 7 0 0 1 299 202 A 7 7 0 0 1 313 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <rect x="322" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 336 202 A 7 7 0 0 1 322 202 A 7 7 0 0 1 336 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <text x="301" y="188" fill="#FAE6B9" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">POST</text>
+                  <rect x="355" y="129" width="90" height="81" fill="#70938A" />
+                  <rect x="362" y="139" width="76" height="71" fill="#304C4A" />
+                  <path d="M 363 196 L 437 196 " fill="none" stroke="#506D65" />
+                  <path d="M 363 188 L 437 188 " fill="none" stroke="#506D65" />
+                  <path d="M 363 180 L 437 180 " fill="none" stroke="#506D65" />
+                  <path d="M 363 172 L 437 172 " fill="none" stroke="#506D65" />
+                  <path d="M 363 164 L 437 164 " fill="none" stroke="#506D65" />
+                  <path d="M 363 156 L 437 156 " fill="none" stroke="#506D65" />
+                  <path d="M 363 148 L 437 148 " fill="none" stroke="#506D65" />
+                  <rect x="355" y="111" width="90" height="18" fill="#284943" />
+                  <text x="362" y="124" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RAIL MAIL</text>
+                  <rect x="24" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 28 204 L 28 240 " fill="none" stroke="#789688" />
+                  <path d="M 34 204 L 34 240 " fill="none" stroke="#789688" />
+                  <path d="M 40 204 L 40 240 " fill="none" stroke="#789688" />
+                  <path d="M 46 204 L 46 240 " fill="none" stroke="#789688" />
+                  <rect x="56" y="188" width="29" height="54" fill="#93ABA0" />
+                  <path d="M 60 191 L 60 240 " fill="none" stroke="#789688" />
+                  <path d="M 66 191 L 66 240 " fill="none" stroke="#789688" />
+                  <path d="M 72 191 L 72 240 " fill="none" stroke="#789688" />
+                  <path d="M 78 191 L 78 240 " fill="none" stroke="#789688" />
+                  <rect x="88" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 92 204 L 92 240 " fill="none" stroke="#789688" />
+                  <path d="M 98 204 L 98 240 " fill="none" stroke="#789688" />
+                  <path d="M 104 204 L 104 240 " fill="none" stroke="#789688" />
+                  <path d="M 110 204 L 110 240 " fill="none" stroke="#789688" />
+                  <path d="M 200 242 L 200 242 L 280 226 L 300 226 L 380 210 L 460 210 L 460 242 Z " fill="#596C63" fill-rule="nonzero" />
+                  <path d="M 380 208 L 420 208 " fill="none" stroke="#F5C561" stroke-width="4" />
+                  <path d="M 382 209 L 385 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 391 209 L 394 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 400 209 L 403 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 409 209 L 412 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 266 226 L 266 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 266 157 L 293 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 280 163 L 280 166 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 171 L 280 174 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 179 L 280 182 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 187 L 280 190 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 195 L 280 198 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <text x="242" y="149" fill="#C07637" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">SCAN</text>
+                  <path d="M 172.4 240 L 175.4 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 164.8 240 L 167.8 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 157.2 240 L 160.2 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 149.6 240 L 152.6 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 142 240 L 145 237 " fill="none" stroke="#F5C561" stroke-width="3" />
+                  <path d="M 180 242 L 180 159 " fill="none" stroke="#344D43" stroke-width="3" />
+                  <path d="M 180 242 L 180 182 " fill="none" stroke="#C24434" stroke-width="3" />
+                  <rect x="160" y="146" width="40" height="18" fill="#253F3A" />
+                  <text x="166" y="159" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">STOP</text>
+                  <path d="M 189 174 A 9 9 0 0 1 171 174 A 9 9 0 0 1 189 174 " fill="#253F3A" fill-rule="nonzero" />
+                  <path d="M 186 174 A 6 6 0 0 1 174 174 A 6 6 0 0 1 186 174 " fill="#C24434" fill-rule="nonzero" />
+                  <g transform="translate(209,240.2)">
+                    <g transform="matrix(0.98,-0.19,0.19,0.98,0,0)">
+                      <g>
+                        <rect x="-19" y="-22" width="38" height="16" fill="#B34E38" />
+                        <rect x="-17" y="-37" width="23" height="17" fill="#304C4A" />
+                        <rect x="-13" y="-34" width="16" height="11" fill="#B4D9D3" />
+                        <rect x="-20" y="-40" width="28" height="4" fill="#2F4542" />
+                        <rect x="-10" y="-44" width="7" height="4" fill="#FFB63B" />
+                        <rect x="14" y="-20" width="5" height="5" fill="#FFE9A2" />
+                        <path d="M -15 -11 L -11 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -7 -11 L -3 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 1 -11 L 5 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 9 -11 L 13 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -5 -6 A 6 6 0 0 1 -17 -6 A 6 6 0 0 1 -5 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M -8 -6 A 3 3 0 0 1 -14 -6 A 3 3 0 0 1 -8 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                        <path d="M 17 -6 A 6 6 0 0 1 5 -6 A 6 6 0 0 1 17 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M 14 -6 A 3 3 0 0 1 8 -6 A 3 3 0 0 1 14 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="translate(119.43,222.53)">
+                    <g transform="matrix(1,0.06,-0.06,1,0,0)">
+                      <rect x="-26" y="-8" width="50" height="16" fill="#D39738" />
+                      <rect x="-25" y="-14" width="16" height="10" fill="#CE8032" />
+                      <path d="M -9 -9 L -9 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <path d="M 13 -8 L 10 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <rect x="-14" y="-36" width="30" height="4" fill="#284943" />
+                      <rect x="22" y="-36" width="4" height="51" fill="#314C49" />
+                    </g>
+                  </g>
+                  <g transform="translate(102.78,233)">
+                    <g transform="matrix(-0.53,-0.85,0.85,-0.53,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(134.84,233.02)">
+                    <g transform="matrix(0.97,0.26,-0.26,0.97,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(162.17,211.3)">
+                    <g transform="matrix(1,0.06,-0.06,1,0,0)">
+                      <rect x="-17" y="-2" width="34" height="4" fill="#435855" />
+                    </g>
+                  </g>
+                  <g transform="translate(163.62,200.08)">
+                    <g transform="matrix(1,0.06,-0.06,1,0,0)">
+                      <rect x="-10" y="-10" width="20" height="20" fill="#9D623C" />
+                      <rect x="-8" y="-8" width="16" height="16" fill="#BA6862" />
+                      <path d="M -8 -6 L 0 1 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                      <path d="M 0 1 L 8 -6 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="58" fill="#243937" />
+            <path d="M 0 244 L 480 244 " fill="none" stroke="#769082" stroke-width="2" />
+            <g transform="translate(52,283)">
+              <g transform="matrix(0.99,-0.13,0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="40" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">REV</text>
+            <g transform="translate(126,283)">
+              <g transform="matrix(0.99,0.13,-0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="114" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">FWD</text>
+            <text x="190" y="270" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">HIGH RACK</text>
+            <text x="190" y="287" fill="#EDAF52" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RECEIVING  →</text>
+            <text x="369" y="275" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">LIFT</text>
+            <path d="M 422 252 L 422 290 " fill="none" stroke="#152824" stroke-width="8" />
+            <path d="M 431 289 A 9 9 0 0 1 413 289 A 9 9 0 0 1 431 289 " fill="#739185" fill-rule="nonzero" />
+            <path d="M 427 289 A 5 5 0 0 1 417 289 A 5 5 0 0 1 427 289 " fill="#263933" fill-rule="nonzero" />
+            <path d="M 422 289 L 414 268 " fill="none" stroke="#B7C7B9" stroke-width="5" />
+            <path d="M 422 269 A 8 8 0 0 1 406 269 A 8 8 0 0 1 422 269 " fill="#192E29" fill-rule="nonzero" />
+            <path d="M 421 268 A 7 7 0 0 1 407 268 A 7 7 0 0 1 421 268 " fill="#EDAF52" fill-rule="nonzero" />
+            <path d="M 414 266 A 2 2 0 0 1 410 266 A 2 2 0 0 1 414 266 " fill="#FFDC98" fill-rule="nonzero" />
+            <text x="444" y="259" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">+</text>
+            <text x="444" y="291" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">−</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <path d="M 400 247 H 452 A 8 8 0 0 1 460 255 V 289 A 8 8 0 0 1 452 297 H 400 A 8 8 0 0 1 392 289 V 255 A 8 8 0 0 1 400 247 Z " fill="none" stroke="#DB6234" stroke-width="3" />
+  </g>
+  <g transform="translate(24,444)">
+    <path d="M 760 -87 L 760 -72 L 240 -72 L 240 -57 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(240,-57)">
+      <g transform="matrix(0,1,-1,0,0,0)">
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">3   Wait for green, then lift to scan</text>
+    <g clip-path="url(#clip6)">
+      <rect x="0" y="0" width="480" height="300" fill="#F5E9CE" />
+      <g clip-path="url(#clip7)">
+        <g>
+          <g>
+            <g>
+              <g>
+                <path d="M 0 242 L 0 167 C 80 97, 135 202, 230 132 C 315 97, 410 202, 480 132 L 480 242 Z " fill="#C2D3BA" fill-rule="nonzero" />
+                <path d="M 0 242 L 0 192 C 80 148, 135 214, 230 170 C 315 148, 410 214, 480 170 L 480 242 Z " fill="#89B4A3" fill-rule="nonzero" />
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="300" fill="#284943" />
+            <path d="M 236 14 L 244 14 L 244 26 L 240 23 L 236 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 247 14 L 255 14 L 255 26 L 251 23 L 247 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 258 14 L 266 14 L 266 26 L 262 23 L 258 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 269 14 L 277 14 L 277 26 L 273 23 L 269 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 280 14 L 288 14 L 288 26 L 284 23 L 280 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 291 14 L 299 14 L 299 26 L 295 23 L 291 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 302 14 L 310 14 L 310 26 L 306 23 L 302 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 313 14 L 321 14 L 321 26 L 317 23 L 313 26 Z " fill="#AD5B37" fill-rule="nonzero" />
+            <text x="339" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Reset</text>
+            <text x="397" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">First job  →</text>
+            <text x="16" y="25" fill="#24433E" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">SHIFT 08/08   /   LAST TRAIN</text>
+            <text x="16" y="48" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Lift high through the scanner.</text>
+            <g clip-path="url(#clip8)">
+              <g>
+                <g>
+                  <path d="M 284 209 L 480 209 " fill="none" stroke="#405955" stroke-width="3" />
+                  <rect x="290" y="142" width="137" height="55" fill="#934E42" />
+                  <rect x="286" y="138" width="143" height="6" fill="#354A48" />
+                  <rect x="299" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 313 202 A 7 7 0 0 1 299 202 A 7 7 0 0 1 313 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <rect x="322" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 336 202 A 7 7 0 0 1 322 202 A 7 7 0 0 1 336 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <text x="301" y="188" fill="#FAE6B9" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">POST</text>
+                  <rect x="355" y="129" width="90" height="81" fill="#70938A" />
+                  <rect x="362" y="139" width="76" height="71" fill="#304C4A" />
+                  <path d="M 363 196 L 437 196 " fill="none" stroke="#506D65" />
+                  <path d="M 363 188 L 437 188 " fill="none" stroke="#506D65" />
+                  <path d="M 363 180 L 437 180 " fill="none" stroke="#506D65" />
+                  <path d="M 363 172 L 437 172 " fill="none" stroke="#506D65" />
+                  <path d="M 363 164 L 437 164 " fill="none" stroke="#506D65" />
+                  <path d="M 363 156 L 437 156 " fill="none" stroke="#506D65" />
+                  <path d="M 363 148 L 437 148 " fill="none" stroke="#506D65" />
+                  <rect x="355" y="111" width="90" height="18" fill="#284943" />
+                  <text x="362" y="124" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RAIL MAIL</text>
+                  <rect x="24" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 28 204 L 28 240 " fill="none" stroke="#789688" />
+                  <path d="M 34 204 L 34 240 " fill="none" stroke="#789688" />
+                  <path d="M 40 204 L 40 240 " fill="none" stroke="#789688" />
+                  <path d="M 46 204 L 46 240 " fill="none" stroke="#789688" />
+                  <rect x="56" y="188" width="29" height="54" fill="#93ABA0" />
+                  <path d="M 60 191 L 60 240 " fill="none" stroke="#789688" />
+                  <path d="M 66 191 L 66 240 " fill="none" stroke="#789688" />
+                  <path d="M 72 191 L 72 240 " fill="none" stroke="#789688" />
+                  <path d="M 78 191 L 78 240 " fill="none" stroke="#789688" />
+                  <rect x="88" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 92 204 L 92 240 " fill="none" stroke="#789688" />
+                  <path d="M 98 204 L 98 240 " fill="none" stroke="#789688" />
+                  <path d="M 104 204 L 104 240 " fill="none" stroke="#789688" />
+                  <path d="M 110 204 L 110 240 " fill="none" stroke="#789688" />
+                  <path d="M 200 242 L 200 242 L 280 226 L 300 226 L 380 210 L 460 210 L 460 242 Z " fill="#596C63" fill-rule="nonzero" />
+                  <path d="M 380 208 L 420 208 " fill="none" stroke="#F5C561" stroke-width="4" />
+                  <path d="M 382 209 L 385 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 391 209 L 394 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 400 209 L 403 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 409 209 L 412 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 266 226 L 266 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 266 157 L 293 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 280 163 L 280 166 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 171 L 280 174 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 179 L 280 182 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 187 L 280 190 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <path d="M 280 195 L 280 198 " fill="none" stroke="#C07637" stroke-width="2" />
+                  <text x="242" y="149" fill="#C07637" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">SCAN</text>
+                  <path d="M 180 242 L 180 159 " fill="none" stroke="#344D43" stroke-width="3" />
+                  <path d="M 180 242 L 180 182 " fill="none" stroke="#218257" stroke-width="3" />
+                  <rect x="160" y="146" width="40" height="18" fill="#253F3A" />
+                  <text x="172" y="159" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">GO</text>
+                  <path d="M 189 174 A 9 9 0 0 1 171 174 A 9 9 0 0 1 189 174 " fill="#253F3A" fill-rule="nonzero" />
+                  <path d="M 186 174 A 6 6 0 0 1 174 174 A 6 6 0 0 1 186 174 " fill="#218257" fill-rule="nonzero" />
+                  <g transform="translate(269,228.2)">
+                    <g transform="matrix(0.98,-0.2,0.2,0.98,0,0)">
+                      <g>
+                        <rect x="-19" y="-22" width="38" height="16" fill="#B34E38" />
+                        <rect x="-17" y="-37" width="23" height="17" fill="#304C4A" />
+                        <rect x="-13" y="-34" width="16" height="11" fill="#B4D9D3" />
+                        <rect x="-20" y="-40" width="28" height="4" fill="#2F4542" />
+                        <rect x="-10" y="-44" width="7" height="4" fill="#FFB63B" />
+                        <rect x="14" y="-20" width="5" height="5" fill="#FFE9A2" />
+                        <path d="M -15 -11 L -11 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -7 -11 L -3 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 1 -11 L 5 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M 9 -11 L 13 -17 " fill="none" stroke="#FFCF74" stroke-width="3" />
+                        <path d="M -5 -6 A 6 6 0 0 1 -17 -6 A 6 6 0 0 1 -5 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M -8 -6 A 3 3 0 0 1 -14 -6 A 3 3 0 0 1 -8 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                        <path d="M 17 -6 A 6 6 0 0 1 5 -6 A 6 6 0 0 1 17 -6 " fill="#263937" fill-rule="nonzero" />
+                        <path d="M 14 -6 A 3 3 0 0 1 8 -6 A 3 3 0 0 1 14 -6 " fill="#ADC3B9" fill-rule="nonzero" />
+                      </g>
+                    </g>
+                  </g>
+                  <g transform="translate(119.18,222.49)">
+                    <g transform="matrix(1,0.05,-0.05,1,0,0)">
+                      <rect x="-26" y="-8" width="50" height="16" fill="#D39738" />
+                      <rect x="-25" y="-14" width="16" height="10" fill="#CE8032" />
+                      <path d="M -9 -9 L -9 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <path d="M 13 -8 L 10 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <rect x="-14" y="-36" width="30" height="4" fill="#284943" />
+                      <rect x="22" y="-36" width="4" height="51" fill="#314C49" />
+                    </g>
+                  </g>
+                  <g transform="translate(102.68,233.01)">
+                    <g transform="matrix(-0.54,-0.84,0.84,-0.54,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(134.72,233.01)">
+                    <g transform="matrix(0.97,0.25,-0.25,0.97,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(160.7,233.94)">
+                    <g transform="matrix(1,0.05,-0.05,1,0,0)">
+                      <rect x="-17" y="-2" width="34" height="4" fill="#435855" />
+                    </g>
+                  </g>
+                  <g transform="translate(162.44,222.73)">
+                    <g transform="matrix(1,0.05,-0.05,1,0,0)">
+                      <rect x="-10" y="-10" width="20" height="20" fill="#9D623C" />
+                      <rect x="-8" y="-8" width="16" height="16" fill="#BA6862" />
+                      <path d="M -8 -6 L 0 1 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                      <path d="M 0 1 L 8 -6 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="58" fill="#243937" />
+            <path d="M 0 244 L 480 244 " fill="none" stroke="#769082" stroke-width="2" />
+            <g transform="translate(52,283)">
+              <g transform="matrix(0.99,-0.13,0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="40" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">REV</text>
+            <g transform="translate(126,283)">
+              <g transform="matrix(0.99,0.13,-0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="114" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">FWD</text>
+            <text x="190" y="270" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">HIGH RACK</text>
+            <text x="190" y="287" fill="#EDAF52" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RECEIVING  →</text>
+            <text x="369" y="275" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">LIFT</text>
+            <path d="M 422 252 L 422 290 " fill="none" stroke="#152824" stroke-width="8" />
+            <path d="M 431 289 A 9 9 0 0 1 413 289 A 9 9 0 0 1 431 289 " fill="#739185" fill-rule="nonzero" />
+            <path d="M 427 289 A 5 5 0 0 1 417 289 A 5 5 0 0 1 427 289 " fill="#263933" fill-rule="nonzero" />
+            <path d="M 422 289 L 414 286 " fill="none" stroke="#B7C7B9" stroke-width="5" />
+            <path d="M 422 287 A 8 8 0 0 1 406 287 A 8 8 0 0 1 422 287 " fill="#192E29" fill-rule="nonzero" />
+            <path d="M 421 286 A 7 7 0 0 1 407 286 A 7 7 0 0 1 421 286 " fill="#EDAF52" fill-rule="nonzero" />
+            <path d="M 414 284 A 2 2 0 0 1 410 284 A 2 2 0 0 1 414 284 " fill="#FFDC98" fill-rule="nonzero" />
+            <text x="444" y="259" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">+</text>
+            <text x="444" y="291" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">−</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <path d="M 163 140 H 197 A 8 8 0 0 1 205 148 V 182 A 8 8 0 0 1 197 190 H 163 A 8 8 0 0 1 155 182 V 148 A 8 8 0 0 1 163 140 Z " fill="none" stroke="#DB6234" stroke-width="3" />
+  </g>
+  <g transform="translate(544,444)">
+    <path d="M -34 150 L -7 150 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,150)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">4   Park high at the mail platform</text>
+    <g clip-path="url(#clip9)">
+      <rect x="0" y="0" width="480" height="300" fill="#F5E9CE" />
+      <g clip-path="url(#clip10)">
+        <g>
+          <g>
+            <g>
+              <g>
+                <path d="M 0 242 L 0 167 C 80 97, 135 202, 230 132 C 315 97, 410 202, 480 132 L 480 242 Z " fill="#C2D3BA" fill-rule="nonzero" />
+                <path d="M 0 242 L 0 192 C 80 148, 135 214, 230 170 C 315 148, 410 214, 480 170 L 480 242 Z " fill="#89B4A3" fill-rule="nonzero" />
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="300" fill="#284943" />
+            <path d="M 236 14 L 244 14 L 244 26 L 240 23 L 236 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 247 14 L 255 14 L 255 26 L 251 23 L 247 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 258 14 L 266 14 L 266 26 L 262 23 L 258 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 269 14 L 277 14 L 277 26 L 273 23 L 269 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 280 14 L 288 14 L 288 26 L 284 23 L 280 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 291 14 L 299 14 L 299 26 L 295 23 L 291 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 302 14 L 310 14 L 310 26 L 306 23 L 302 26 Z " fill="#CDBFA2" fill-rule="nonzero" />
+            <path d="M 313 14 L 321 14 L 321 26 L 317 23 L 313 26 Z " fill="#AD5B37" fill-rule="nonzero" />
+            <text x="339" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">Reset</text>
+            <text x="397" y="23" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="600" xml:space="preserve">First job  →</text>
+            <text x="16" y="25" fill="#24433E" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">SHIFT 08/08   /   LAST TRAIN</text>
+            <text x="16" y="48" fill="#39584F" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Mail delivered. The last train can roll!</text>
+            <g clip-path="url(#clip11)">
+              <g>
+                <g>
+                  <path d="M 284 209 L 480 209 " fill="none" stroke="#405955" stroke-width="3" />
+                  <rect x="290" y="142" width="137" height="55" fill="#934E42" />
+                  <rect x="286" y="138" width="143" height="6" fill="#354A48" />
+                  <rect x="299" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 313 202 A 7 7 0 0 1 299 202 A 7 7 0 0 1 313 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <rect x="322" y="151" width="17" height="14" fill="#BDD2C6" />
+                  <path d="M 336 202 A 7 7 0 0 1 322 202 A 7 7 0 0 1 336 202 " fill="#394E4A" fill-rule="nonzero" />
+                  <text x="301" y="188" fill="#FAE6B9" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">POST</text>
+                  <rect x="355" y="129" width="90" height="81" fill="#70938A" />
+                  <rect x="362" y="139" width="76" height="71" fill="#304C4A" />
+                  <path d="M 363 196 L 437 196 " fill="none" stroke="#506D65" />
+                  <path d="M 363 188 L 437 188 " fill="none" stroke="#506D65" />
+                  <path d="M 363 180 L 437 180 " fill="none" stroke="#506D65" />
+                  <path d="M 363 172 L 437 172 " fill="none" stroke="#506D65" />
+                  <path d="M 363 164 L 437 164 " fill="none" stroke="#506D65" />
+                  <path d="M 363 156 L 437 156 " fill="none" stroke="#506D65" />
+                  <path d="M 363 148 L 437 148 " fill="none" stroke="#506D65" />
+                  <rect x="355" y="111" width="90" height="18" fill="#284943" />
+                  <text x="362" y="124" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RAIL MAIL</text>
+                  <rect x="24" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 28 204 L 28 240 " fill="none" stroke="#789688" />
+                  <path d="M 34 204 L 34 240 " fill="none" stroke="#789688" />
+                  <path d="M 40 204 L 40 240 " fill="none" stroke="#789688" />
+                  <path d="M 46 204 L 46 240 " fill="none" stroke="#789688" />
+                  <rect x="56" y="188" width="29" height="54" fill="#93ABA0" />
+                  <path d="M 60 191 L 60 240 " fill="none" stroke="#789688" />
+                  <path d="M 66 191 L 66 240 " fill="none" stroke="#789688" />
+                  <path d="M 72 191 L 72 240 " fill="none" stroke="#789688" />
+                  <path d="M 78 191 L 78 240 " fill="none" stroke="#789688" />
+                  <rect x="88" y="201" width="29" height="41" fill="#93ABA0" />
+                  <path d="M 92 204 L 92 240 " fill="none" stroke="#789688" />
+                  <path d="M 98 204 L 98 240 " fill="none" stroke="#789688" />
+                  <path d="M 104 204 L 104 240 " fill="none" stroke="#789688" />
+                  <path d="M 110 204 L 110 240 " fill="none" stroke="#789688" />
+                  <path d="M 200 242 L 200 242 L 280 226 L 300 226 L 380 210 L 460 210 L 460 242 Z " fill="#596C63" fill-rule="nonzero" />
+                  <path d="M 380 208 L 420 208 " fill="none" stroke="#F5C561" stroke-width="4" />
+                  <path d="M 382 209 L 385 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 391 209 L 394 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 400 209 L 403 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 409 209 L 412 206 " fill="none" stroke="#624E39" stroke-width="2" />
+                  <path d="M 266 226 L 266 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 266 157 L 293 157 " fill="none" stroke="#405955" stroke-width="4" />
+                  <path d="M 280 163 L 280 166 " fill="none" stroke="#38795F" stroke-width="2" />
+                  <path d="M 280 171 L 280 174 " fill="none" stroke="#38795F" stroke-width="2" />
+                  <path d="M 280 179 L 280 182 " fill="none" stroke="#38795F" stroke-width="2" />
+                  <path d="M 280 187 L 280 190 " fill="none" stroke="#38795F" stroke-width="2" />
+                  <path d="M 280 195 L 280 198 " fill="none" stroke="#38795F" stroke-width="2" />
+                  <text x="242" y="149" fill="#38795F" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">SEALED</text>
+                  <path d="M 180 242 L 180 159 " fill="none" stroke="#344D43" stroke-width="3" />
+                  <path d="M 180 242 L 180 182 " fill="none" stroke="#218257" stroke-width="3" />
+                  <rect x="160" y="146" width="40" height="18" fill="#253F3A" />
+                  <text x="172" y="159" fill="#FFF3D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">GO</text>
+                  <path d="M 189 174 A 9 9 0 0 1 171 174 A 9 9 0 0 1 189 174 " fill="#253F3A" fill-rule="nonzero" />
+                  <path d="M 186 174 A 6 6 0 0 1 174 174 A 6 6 0 0 1 186 174 " fill="#218257" fill-rule="nonzero" />
+                  <g transform="translate(355.91,194.88)">
+                    <g transform="matrix(0.98,-0.18,0.18,0.98,0,0)">
+                      <rect x="-26" y="-8" width="50" height="16" fill="#D39738" />
+                      <rect x="-25" y="-14" width="16" height="10" fill="#CE8032" />
+                      <path d="M -9 -9 L -9 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <path d="M 13 -8 L 10 -33 " fill="none" stroke="#284943" stroke-width="3" />
+                      <rect x="-14" y="-36" width="30" height="4" fill="#284943" />
+                      <rect x="22" y="-36" width="4" height="51" fill="#314C49" />
+                    </g>
+                  </g>
+                  <g transform="translate(342.12,208.41)">
+                    <g transform="matrix(0.6,-0.8,0.8,0.6,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(373.5,202.13)">
+                    <g transform="matrix(-0.49,0.87,-0.87,-0.49,0,0)">
+                      <path d="M 9 0 A 9 9 0 0 1 -9 -0 A 9 9 0 0 1 9 0 " fill="#293F3C" fill-rule="nonzero" />
+                      <path d="M 4 0 A 4 4 0 0 1 -4 -0 A 4 4 0 0 1 4 0 " fill="#A4B5A7" fill-rule="nonzero" />
+                      <path d="M -3 0 L 3 0 " fill="none" stroke="#293F3C" stroke-width="1.5" />
+                    </g>
+                  </g>
+                  <g transform="translate(394.74,173.8)">
+                    <g transform="matrix(0.98,-0.18,0.18,0.98,0,0)">
+                      <rect x="-17" y="-2" width="34" height="4" fill="#435855" />
+                    </g>
+                  </g>
+                  <g transform="translate(394.32,162.41)">
+                    <g transform="matrix(0.98,-0.18,0.18,0.98,0,0)">
+                      <rect x="-10" y="-10" width="20" height="20" fill="#9D623C" />
+                      <rect x="-8" y="-8" width="16" height="16" fill="#BA6862" />
+                      <path d="M -8 -6 L 0 1 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                      <path d="M 0 1 L 8 -6 " fill="none" stroke="#FFF0CF" stroke-width="1.5" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <rect x="0" y="242" width="480" height="58" fill="#243937" />
+            <path d="M 0 244 L 480 244 " fill="none" stroke="#769082" stroke-width="2" />
+            <g transform="translate(52,283)">
+              <g transform="matrix(0.99,-0.13,0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="40" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">REV</text>
+            <g transform="translate(126,283)">
+              <g transform="matrix(0.99,0.13,-0.13,0.99,0,0)">
+                <path d="M 7 0 A 7 7 0 0 1 -7 -0 A 7 7 0 0 1 7 0 " fill="#142824" fill-rule="nonzero" />
+                <path d="M 0 0 L 0 -13 " fill="none" stroke="#9EADA0" stroke-width="6" />
+                <g transform="translate(0,-16)">
+                  <g>
+                    <path d="M -10 -11 H 10 A 6 6 0 0 1 16 -5 V 11 A 6 6 0 0 1 10 17 H -10 A 6 6 0 0 1 -16 11 V -5 A 6 6 0 0 1 -10 -11 Z " fill="#132421" fill-rule="nonzero" />
+                    <path d="M -10 -14 H 10 A 6 6 0 0 1 16 -8 V 8 A 6 6 0 0 1 10 14 H -10 A 6 6 0 0 1 -16 8 V -8 A 6 6 0 0 1 -10 -14 Z " fill="#8B9F91" fill-rule="nonzero" />
+                    <path d="M -10 -8 L 10 -8 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 -4 L 10 -4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 0 L 10 0 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 4 L 10 4 " fill="none" stroke="#344D43" stroke-width="2" />
+                    <path d="M -10 8 L 10 8 " fill="none" stroke="#344D43" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <text x="114" y="292" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="10" font-family="Inter" font-weight="600" xml:space="preserve">FWD</text>
+            <text x="190" y="270" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">HIGH RACK</text>
+            <text x="190" y="287" fill="#EDAF52" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">RECEIVING  →</text>
+            <text x="369" y="275" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="600" xml:space="preserve">LIFT</text>
+            <path d="M 422 252 L 422 290 " fill="none" stroke="#152824" stroke-width="8" />
+            <path d="M 431 289 A 9 9 0 0 1 413 289 A 9 9 0 0 1 431 289 " fill="#739185" fill-rule="nonzero" />
+            <path d="M 427 289 A 5 5 0 0 1 417 289 A 5 5 0 0 1 427 289 " fill="#263933" fill-rule="nonzero" />
+            <path d="M 422 289 L 414 250 " fill="none" stroke="#B7C7B9" stroke-width="5" />
+            <path d="M 422 251 A 8 8 0 0 1 406 251 A 8 8 0 0 1 422 251 " fill="#192E29" fill-rule="nonzero" />
+            <path d="M 421 250 A 7 7 0 0 1 407 250 A 7 7 0 0 1 421 250 " fill="#EDAF52" fill-rule="nonzero" />
+            <path d="M 414 248 A 2 2 0 0 1 410 248 A 2 2 0 0 1 414 248 " fill="#FFDC98" fill-rule="nonzero" />
+            <text x="444" y="259" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">+</text>
+            <text x="444" y="291" fill="#DAE6D6" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">−</text>
+          </g>
+        </g>
+      </g>
+    </g>
+    <path d="M 182 80 H 284.33 A 8 8 0 0 1 292.33 88 V 102 A 8 8 0 0 1 284.33 110 H 182 A 8 8 0 0 1 174 102 V 88 A 8 8 0 0 1 182 80 Z " fill="#203936" fill-rule="nonzero" />
+    <path d="M 248 110 L 255 138 L 262 110 Z " fill="#203936" fill-rule="nonzero" />
+    <text x="186" y="95" fill="#FFDA87" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="700" xml:space="preserve">Scan complete</text>
+  </g>
+</svg>
