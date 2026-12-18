@@ -12,6 +12,7 @@ namespace Xui.Apps.DemoApp.Pages;
 public sealed class MobileExampleBackButton : View
 {
     private static readonly Font Font = new(16, "Inter", FontWeight.Medium);
+    internal bool Compact { get; init; }
     private bool hover;
     private bool pressed;
 
@@ -59,19 +60,19 @@ public sealed class MobileExampleBackButton : View
     protected override void RenderCore(IContext context)
     {
         var design = GetService(typeof(IDesignSystem)) as IDesignSystem;
-        var foreground = design?.Colors.Surface.Foreground ?? Colors.Black;
+        var foreground = Compact ? Colors.White : design?.Colors.Surface.Foreground ?? Colors.Black;
         if (hover || pressed)
         {
             context.BeginPath();
             var background = this.Frame.Expand(-4);
             context.RoundRect(background, background.Height / 2);
-            context.SetFill(pressed
+            context.SetFill(Compact ? new Color(0xFFFFFF33) : pressed
                 ? design?.Colors.OutlineVariant ?? Colors.LightGray
                 : design?.Colors.Surface.Container ?? Colors.LightGray);
             context.Fill();
         }
 
-        var chevronCenter = new Point(this.Frame.X + 18, this.Frame.Center.Y);
+        var chevronCenter = Compact ? Frame.Center : new Point(this.Frame.X + 18, this.Frame.Center.Y);
         context.BeginPath();
         context.MoveTo(chevronCenter + (2.5f, -5f));
         context.LineTo(chevronCenter + (-2.5f, 0));
@@ -82,6 +83,7 @@ public sealed class MobileExampleBackButton : View
         context.LineJoin = LineJoin.Round;
         context.Stroke();
 
+        if (Compact) return;
         context.SetFont(Font);
         context.TextAlign = TextAlign.Left;
         context.TextBaseline = TextBaseline.Middle;

@@ -7,7 +7,7 @@ public enum Contact { Rock, Moth, Ray, Bolt, Missile, Shot, Salvage, Overdrive, 
 public sealed class Blip(Contact kind, float x, float y)
 {
     public readonly Contact Kind = kind;
-    public readonly float Origin = x;
+    public float Origin { get; internal set; } = x;
     public float X = x, Y = y, VX, VY, Age, Phase, FireIn;
     public int Health = 1;
 }
@@ -35,9 +35,36 @@ public sealed class Flight
     public float X { get; private set; } = 150;
     public float Y { get; private set; } = 288;
     public float TargetX = 150, TargetY = 288;
+    public float Width { get; private set; } = 300;
+    public float Height { get; private set; } = 360;
+
+    // Keep sprites and collision radii in square arcade pixels. On rotation
+    // preserve each object's relative position, including enemy wave origins.
+    internal void Resize(float width, float height)
+    {
+        if (width == Width && height == Height) return;
+        float sx = width / Width, sy = height / Height;
+        X *= sx;
+        Y *= sy;
+        TargetX *= sx;
+        TargetY *= sy;
+        foreach (var b in objects)
+        {
+            b.X *= sx;
+            b.Origin *= sx;
+            b.Y *= sy;
+        }
+        Width = width;
+        Height = height;
+        Y = Math.Clamp(Y, 40, Height - 20);
+        X = Math.Clamp(X, Wall(Y, false) + 10, Width - Wall(Y, true) - 10);
+        TargetX = Math.Clamp(TargetX, 0, Width);
+        TargetY = Math.Clamp(TargetY, 40, Height - 20);
+    }
+
     public bool Beacon => sectorTime >= 18;
-    public float DockX => Sector % 2 == 1 ? 57 : 243;
-    public float DockY => Math.Min(260, 50 + (sectorTime - 18) * 55);
+    public float DockX => Sector % 2 == 1 ? 57 : Width - 57;
+    public float DockY => Math.Min(260, 50 + (sectorTime - 18) * 55) * Height / 360;
     public bool Flash => immunity > 0 && (int)(immunity * 10) % 2 == 1;
     public bool Owns(Mount mount) => inventory.Contains(mount);
     public static int Price(Mount mount) => mount == Mount.Lance ? 6 : 4;
@@ -63,8 +90,8 @@ public sealed class Flight
         Phase = FlightPhase.Flying;
         Sector++;
         sectorTime = waveIn = fireIn = interceptIn = 0;
-        TargetX = X = 150;
-        TargetY = Y = 288;
+        TargetX = X = Width / 2;
+        TargetY = Y = Height * .8f;
     }
 
     public float Wall(float y, bool right)
@@ -83,8 +110,8 @@ public sealed class Flight
         immunity -= dt;
         X += Math.Clamp(TargetX - X, -185 * dt, 185 * dt);
         Y += Math.Clamp(TargetY - Y, -185 * dt, 185 * dt);
-        Y = Math.Clamp(Y, 40, 340);
-        float left = Wall(Y, false) + 10, right = 290 - Wall(Y, true);
+        Y = Math.Clamp(Y, 40, Height - 20);
+        float left = Wall(Y, false) + 10, right = Width - 10 - Wall(Y, true);
         if (X < left || X > right) { X = Math.Clamp(X, left, right); Hit(); }
         if (Hull <= 0 || Fuel <= 0) { Phase = FlightPhase.Lost; return; }
         if (Beacon && Near(X, Y, DockX, DockY, 20))
@@ -157,7 +184,7 @@ public sealed class Flight
                     break;
             }
         }
-        objects.RemoveAll(b => b.Health <= 0 || b.Y > 372 || b.Y < -65 || b.X < 0 || b.X > 300);
+        objects.RemoveAll(b => b.Health <= 0 || b.Y > Height + 12 || b.Y < -65 || b.X < 0 || b.X > Width);
         if (Hull <= 0) Phase = FlightPhase.Lost;
     }
 
@@ -201,7 +228,7 @@ public sealed class Flight
     private void SpawnWave()
     {
         waveIn = Math.Max(.85f, 1.8f - Sector * .07f);
-        float x = random.Next(58, 242);
+        float x = random.Next(58, (int)Width - 58);
         if (random.Next(3) == 0)
             objects.Add(new(Contact.Rock, x, -12) { VY = random.Next(44, 64), Health = 2 });
         else

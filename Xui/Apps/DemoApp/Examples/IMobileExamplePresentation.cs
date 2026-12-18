@@ -7,4 +7,8 @@ internal interface IMobileExamplePresentation
 
     /// <summary>Allows scrolling content to paint beneath the shell header and system safe areas.</summary>
     bool DrawsUnderHeader => false;
+
+    /// <summary>Show only a floating back chevron over a full-screen example.</summary>
+    bool OverlayBackButton => false;
+    void SetControlInsets(Xui.Core.Math2D.Frame insets) { }
 }

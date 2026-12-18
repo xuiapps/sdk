@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="xui-build" content="__XUI_BUILD__">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Xui">
     <base href="./">
-    <link rel="icon" href="data:,">
+    <link rel="manifest" href="manifest.webmanifest?v=__XUI_BUILD__" crossorigin="use-credentials">
+    <link rel="icon" href="icon-192.png?v=cogs-mesh" sizes="192x192">
+    <link rel="apple-touch-icon" href="icon-180.png?v=cogs-mesh">
     <title>Xui · Interactive Gallery</title>
     <style>
         * { box-sizing: border-box; }
@@ -27,15 +34,110 @@
             -webkit-touch-callout: none;
         }
         #xui-canvas { display: block; width: 100%; flex: 1; min-height: 0; outline: none; touch-action: none; }
-        #loading { position: absolute; inset: 42% 5% auto; white-space: pre-wrap; text-align: center; line-height: 1.6; }
+        #loading { position: absolute; inset: 0; margin: auto; width: min(320px, 84%); height: fit-content;
+            max-height: 85%; overflow: auto; overflow-wrap: anywhere; line-height: 1.5; }
+        #loading[role=alert] { white-space: pre-wrap; text-align: center; }
+        #loading h1 { margin: 0 0 24px; font-size: 22px; letter-spacing: -.5px; }
+        #loading img { vertical-align: middle; border-radius: 10px; margin-right: 10px; }
+        #loading label { display: block; margin: 16px 0; color: #777383; font-weight: 500; }
+        #loading label.active { color: #5720b3; font-weight: 650; }
+        #loading span { float: right; font-variant-numeric: tabular-nums; }
+        #loading progress { display: block; width: 100%; height: 6px; margin-top: 6px; border: 0;
+            border-radius: 6px; overflow: hidden; background: #eeebf4; accent-color: #7925db; }
+        #loading progress::-webkit-progress-bar { background: #eeebf4; }
+        #loading progress::-webkit-progress-value { background: #7925db; }
+        #loading progress:indeterminate { appearance: none; background: linear-gradient(90deg, #eeebf4 30%, #a34aeb 50%, #eeebf4 70%);
+            background-size: 300% 100%; animation: sweep 1.4s linear infinite; }
+        #loading progress:indeterminate::-webkit-progress-bar { background: transparent; }
+        @keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+        @media (prefers-reduced-motion: reduce) { #loading progress:indeterminate { animation: none; } }
+        #activity { color: #666174; font-size: 13px; min-height: 3em; }
         html[data-embedded] body { padding: 0; background: transparent; }
         html[data-embedded] .host-header { display: none; }
         html[data-embedded] #app-surface { border: 0; border-radius: 0; box-shadow: none; }
         @media (max-width: 600px) { body { padding: 0 8px 8px; } .host-header { gap: 10px; } .brand { font-size: 16px; } details { display: none; } }
+        /* Xui lays out controls inside these insets. The canvas stays full size. */
+        html[data-installed] {
+            --control-top: env(safe-area-inset-top, 0px);
+            --control-right: env(safe-area-inset-right, 0px);
+            --control-bottom: env(safe-area-inset-bottom, 0px);
+            --control-left: env(safe-area-inset-left, 0px);
+        }
+        html[data-installed], html[data-installed] body {
+            background: transparent;
+            overflow: clip;
+            overscroll-behavior: none;
+            height: 100%;
+            height: 100dvh;
+            min-height: var(--standalone-height, 0px);
+            padding: 0;
+        }
+        html[data-installed] body { position: fixed; inset: 0; display: block; }
+        html[data-installed] #app-surface {
+            display: block;
+            position: absolute;
+            inset: 0;
+            overflow: visible;
+            background: transparent;
+        }
+        html[data-installed] #xui-canvas {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100%;
+            height: 100dvh;
+            min-height: var(--standalone-height, 0px);
+        }
+        /* An opaque canvas starts black. Reveal it only after Xui paints. */
+        html[data-installed] #xui-canvas:has(+ #loading) { visibility: hidden; }
+        #reload {
+            position: fixed; z-index: 3; top: max(4px, env(safe-area-inset-top));
+            right: calc(8px + env(safe-area-inset-right));
+            padding: 8px 12px; border: 0; border-radius: 20px; background: #7425d7;
+            color: white; font: 600 14px system-ui; touch-action: manipulation;
+        }
     </style>
     <script>
         const launch = new URLSearchParams(location.search);
-        if (launch.get('embed') === '1') document.documentElement.dataset.embedded = '';
+        // Some launchers omit display-mode on startup. The manifest URL covers those
+        // launches while navigator.standalone also supports existing iOS shortcuts.
+        const installed = window === window.top && (navigator.standalone === true ||
+            matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches ||
+            launch.get('app') === '1');
+        window.xuiInstalled = installed;
+        window.xuiTouch = matchMedia('(pointer: coarse)').matches;
+        window.xuiReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.xuiHighContrast = matchMedia('(prefers-contrast: more)').matches;
+        window.xuiDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        if (installed || launch.get('embed') === '1') document.documentElement.dataset.embedded = '';
+        if (installed) {
+            const root = document.documentElement;
+            root.dataset.installed = '';
+            // The canvas owns scrolling. Restoring a document offset can expose
+            // the home-indicator strip when iOS resumes a standalone window.
+            history.scrollRestoration = 'manual';
+            function syncViewport() {
+                if (document.hidden) return;
+                let height = innerHeight;
+                // iOS may report a shorter layout viewport after a restart.
+                // Only use the physical screen for a full-width standalone
+                // window with a small height discrepancy, never a browser tab,
+                // split view, or a window resized for the keyboard.
+                if (navigator.standalone && screen.width === innerWidth &&
+                    screen.height > height && screen.height - height <= 64)
+                    height = screen.height;
+                root.style.setProperty('--standalone-height', height + 'px');
+                const style = getComputedStyle(root);
+                window.xuiControlInsets = {};
+                for (const edge of ['top', 'right', 'bottom', 'left'])
+                    window.xuiControlInsets[edge] = parseFloat(style.getPropertyValue('--control-' + edge)) || 0;
+            }
+            syncViewport();
+            window.addEventListener('pageshow', syncViewport);
+            window.addEventListener('resize', syncViewport);
+            window.visualViewport?.addEventListener('resize', syncViewport);
+            document.addEventListener('visibilitychange', syncViewport);
+        }
     </script>
 </head>
 <body>
@@ -46,30 +148,170 @@
     </header>
     <main id="app-surface">
         <canvas id="xui-canvas" tabindex="0" aria-label="Xui interactive demo"></canvas>
-        <div id="loading" role="status">Starting the interactive gallery…</div>
+        <div id="loading">
+            <h1><img src="icon-180.png" width="36" height="36" alt="">Xui Gallery</h1>
+            <label>Load launcher<span></span><progress></progress></label>
+            <label>Load app files<span></span><progress value="0"></progress></label>
+            <label>Start .NET runtime<span></span><progress value="0"></progress></label>
+            <label>Load fonts<span></span><progress value="0"></progress></label>
+            <label>Draw first frame<span></span><progress value="0"></progress></label>
+            <div id="activity" role="status">Loading Blazor…</div>
+        </div>
     </main>
+    <button id="reload" hidden aria-label="Update available. Reload Xui">(reload)</button>
     <script>
-        const device = launch.get('device') === 'desktop' ? 'desktop' : 'phone';
-        document.querySelector(`[data-device="${device}"]`).setAttribute('aria-current', 'page');
-        document.getElementById('xui-canvas').setAttribute('aria-label', `Xui ${device} emulator`);
+        const reload = document.getElementById('reload');
+        const build = document.querySelector('meta[name="xui-build"]').content;
+        reload.onclick = () => {
+            // A new document URL also refreshes standalone Safari without erasing site data.
+            const url = new URL(location.href);
+            url.searchParams.set('refresh', Date.now());
+            location.replace(url);
+        };
+
+        if (installed) {
+            const updates = new Worker('./update-worker.js?build=' + build);
+            updates.onmessage = () => { reload.hidden = false; };
+            const check = () => { if (!document.hidden && reload.hidden) updates.postMessage('check'); };
+            document.addEventListener('visibilitychange', check);
+            window.addEventListener('pageshow', check);
+            window.addEventListener('online', check);
+        }
     </script>
-    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
+    <script>
+        if (window === window.top && 'serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+                .catch(error => console.warn('Xui service worker unavailable', error));
+        }
+        const device = !installed && launch.get('device') === 'desktop' ? 'desktop' : 'phone';
+        document.querySelector(`[data-device="${device}"]`).setAttribute('aria-current', 'page');
+        document.getElementById('xui-canvas').setAttribute('aria-label', installed ? 'Xui DemoApp' : `Xui ${device} emulator`);
+    </script>
+    <script>
+        // Start reporting before even the first external script can block.
+        const panel = document.getElementById('loading');
+        const rows = [...panel.querySelectorAll('label')];
+        const activity = document.getElementById('activity');
+        let current = -1, stalled;
+        function advance(step, detail, fraction, count) {
+            if (!panel.isConnected || step < current || panel.getAttribute('role') === 'alert') return;
+            while (current < step) {
+                if (current >= 0) {
+                    const done = rows[current];
+                    done.classList.remove('active');
+                    done.querySelector('progress').value = 1;
+                    done.querySelector('span').textContent = '✓';
+                }
+                current++;
+            }
+            const row = rows[current];
+            row.classList.add('active');
+            const bar = row.querySelector('progress');
+            if (fraction == null) bar.removeAttribute('value');
+            else bar.value = fraction;
+            row.querySelector('span').textContent = count ?? '…';
+            activity.textContent = detail;
+            clearTimeout(stalled);
+            stalled = setTimeout(() => {
+                if (!panel.isConnected || !row.isConnected) return;
+                activity.textContent = detail + ' · Still waiting. You can reload.';
+                reload.setAttribute('aria-label', 'Reload Xui');
+                reload.hidden = false;
+            }, 20000);
+        }
+        advance(0, 'Loading Blazor…');
+        window.addEventListener('xui-startup', ({ detail: { phase, completed, total, action } }) => {
+            if (phase === 'fonts') advance(3, action, completed / total, completed + ' / ' + total);
+            else advance(4, action);
+        });
+    </script>
+    <script src="_framework/blazor.webassembly.js?v=__XUI_BUILD__" autostart="false"></script>
     <script type="module">
-        import { showError } from './xui-browser.js';
+        function showError(error) {
+            reload.setAttribute('aria-label', 'Reload Xui');
+            reload.hidden = false;
+            const loading = document.getElementById('loading');
+            if (!loading || loading.getAttribute('role') === 'alert') return;
+            console.error(error);
+            loading.textContent = `Xui could not start · ${build.slice(0, 8)}
+${error?.message || error}
+Tap (reload) to try again.`;
+            loading.setAttribute('role', 'alert');
+            if (launch.get('embed') === '1' && parent !== window)
+                parent.postMessage({ type: 'xui-demo-error' }, location.origin);
+        }
         // Some framework download failures reject the platform promise separately
         // from start(), so report those to the embedding page as well.
         window.addEventListener('unhandledrejection', event => showError(event.reason));
-        // Blazor reports the percentage of startup files loaded through this CSS
-        // property. Forward real download progress to the embedding homepage.
-        function reportProgress() {
-            const percentage = parseFloat(document.documentElement.style.getPropertyValue('--blazor-load-percentage'));
-            if (launch.get('embed') === '1' && parent !== window && Number.isFinite(percentage))
-                parent.postMessage({ type: 'xui-demo-progress', percentage }, location.origin);
+        async function prepareAssets() {
+            if (!document.querySelector('meta[name="xui-asset-pack"]') ||
+                window !== window.top || !('serviceWorker' in navigator)) return;
+            advance(0, 'Checking cached files…');
+            await new Promise((resolve, reject) => {
+                const channel = new MessageChannel();
+                let timer;
+                function finish(error) {
+                    clearTimeout(timer);
+                    channel.port1.close();
+                    if (error) reject(error);
+                    else resolve();
+                }
+                function timeout(ms) {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => finish('Cache unavailable'), ms);
+                }
+                timeout(4000);
+                channel.port1.onmessage = ({ data }) => {
+                    if (data.done || data.error) return finish(data.error);
+                    timeout(20000);
+                    const part = data.completed / data.total;
+                    advance(0, data.action, part, Math.floor(part * 100) + '%');
+                };
+                navigator.serviceWorker.ready.then(registration => {
+                    registration.active.postMessage({ type: 'prepare-assets', build }, [channel.port2]);
+                }).catch(finish);
+            });
         }
-        const progressObserver = new MutationObserver(reportProgress);
-        progressObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-        try { await Blazor.start(); } catch (error) { showError(error); }
-        finally { reportProgress(); progressObserver.disconnect(); }
+        let download = 'Loading WebAssembly…';
+        // .NET's second argument only counts files queued so far. The first
+        // four requests can finish before the next batch has even started.
+        function fileProgress(completed, queued) {
+            const files = this?.config?.resources;
+            const size = group => files?.[group]?.length ?? 0;
+            const total = Math.max(queued, size('assembly') + size('coreAssembly') +
+                size('wasmNative') + (size('icu') ? 1 : 0));
+            const fraction = Math.min(1, completed / total);
+            advance(1, download, fraction, completed + ' / ' + total);
+            if (launch.get('embed') === '1' && parent !== window)
+                parent.postMessage({ type: 'xui-demo-progress', percentage: fraction * 100 }, location.origin);
+        }
+        try {
+            await prepareAssets().catch(error => console.warn('Using individual app files', error));
+            advance(0, 'Loading .NET configuration…');
+            await Blazor.start({
+                // dotnet.js contains the list of fingerprinted files for this build.
+                loadBootResource(type, name, uri) {
+                    if (type === 'dotnetjs') return uri + '?v=' + build;
+                    download = 'Loading ' + name;
+                    if (current === 0) advance(1, download);
+                    return null;
+                },
+                configureRuntime(builder) {
+                    builder.withModuleConfig({
+                        onDownloadResourceProgress: fileProgress,
+                        onRuntimeInitialized: () => advance(2, 'Initializing WebAssembly…'),
+                        onDotnetReady: () => advance(2, 'Starting Xui…')
+                    });
+                    // Let the browser reuse fingerprinted assets without a network
+                    // revalidation. Blazor still verifies their integrity hashes.
+                    builder.withConfig({
+                        disableNoCacheFetch: true,
+                        maxParallelDownloads: 4,
+                        enableDownloadRetry: true
+                    });
+                }
+            });
+        } catch (error) { showError(error); }
     </script>
 </body>
 </html>

@@ -11,7 +11,7 @@ using Xui.GPU.Backends.Glsl;
 
 namespace Xui.Runtime.Browser.Actual;
 
-public partial class BrowserWindow : Xui.Core.Actual.IWindow
+public partial class BrowserWindow : Xui.Core.Actual.IWindow, Xui.Core.Actual.ISafeAreaInsets
 {
     [JSImport("setTitle", "xui-browser")]
     internal static partial void SetTitle(string title);
@@ -31,6 +31,8 @@ public partial class BrowserWindow : Xui.Core.Actual.IWindow
     private string title = "";
     private double lastTimestamp = -1;
     private double lastPixelRatio;
+    public Frame Insets { get; private set; }
+    public event Action? Changed;
     public ITextMeasureContext TextMeasureContext => drawingContext;
 
     public BrowserWindow(Core.Abstract.IWindow windowAbstract, IServiceProvider nextServiceProvider)
@@ -59,6 +61,7 @@ public partial class BrowserWindow : Xui.Core.Actual.IWindow
         gpu?.Dispose();
     }
     public object? GetService(Type serviceType) =>
+        serviceType == typeof(Xui.Core.Actual.ISafeAreaInsets) ? this :
         serviceType == typeof(IContext) || serviceType == typeof(ITextMeasureContext) ? drawingContext :
         serviceType == typeof(IGpuDevice) || serviceType == typeof(IGpuResourceDevice) ? gpu :
         serviceType == typeof(IShaderBackend) ? shaderBackend :
@@ -75,17 +78,24 @@ public partial class BrowserWindow : Xui.Core.Actual.IWindow
 
     // Returns whether a frame was painted, so the host can distinguish rAF cadence from render FPS.
     [JSExport]
-    internal static bool OnAnimationFrame(double width, double height, double timestamp, double pixelRatio)
+    internal static bool OnAnimationFrame(double width, double height, double timestamp, double pixelRatio,
+        double top, double right, double bottom, double left)
     {
         var window = Instance;
         if (window is null || !window.shown) return false;
         var area = new Rect(0, 0, (NFloat)width, (NFloat)height);
-        if (window.Abstract.DisplayArea != area || window.lastPixelRatio != pixelRatio)
+        // The layout and the CSS environment variables both use logical pixels.
+        Frame insets = new((NFloat)top, (NFloat)right, (NFloat)bottom, (NFloat)left);
+        var safe = area - insets;
+        if (window.Abstract.DisplayArea != area || window.Abstract.SafeArea != safe || window.lastPixelRatio != pixelRatio)
         {
             window.Abstract.DisplayArea = area;
-            window.Abstract.SafeArea = area;
+            var changed = window.Abstract.SafeArea != safe;
+            window.Insets = insets;
+            window.Abstract.SafeArea = safe;
             window.Abstract.ScreenCornerRadius = 0;
             window.lastPixelRatio = pixelRatio;
+            if (changed) window.Changed?.Invoke();
             window.Invalidate();
         }
         var previous = window.lastTimestamp < 0 ? timestamp : window.lastTimestamp;

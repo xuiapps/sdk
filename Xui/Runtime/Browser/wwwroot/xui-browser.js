@@ -95,15 +95,30 @@ export function uploadImage(id, width, height, pixels) {
 export async function initialize(mode) {
     canvas = document.getElementById('xui-canvas');
     if (!canvas) throw new Error('The Xui browser host needs a canvas with id="xui-canvas".');
-    context = canvas.getContext('2d');
+    context = canvas.getContext('2d', { alpha: !window.xuiInstalled });
     measureContext = document.createElement('canvas').getContext('2d');
     player = createPlayer(context, images, gpu);
     const fontStyles = [['Regular', 400, 'normal'], ['Medium', 500, 'normal'], ['SemiBold', 600, 'normal'],
         ['Bold', 700, 'normal'], ['Italic', 400, 'italic'], ['BoldItalic', 700, 'italic']];
+    const pending = new Set(fontStyles.map(([file]) => file));
+    function fontProgress() {
+        const total = fontStyles.length;
+        const action = 'Loading Inter ' + [...pending].join(', ');
+        window.dispatchEvent(new CustomEvent('xui-startup', {
+            detail: { phase: 'fonts', completed: total - pending.size, total, action }
+        }));
+    }
+    fontProgress();
     await Promise.all(fontStyles.map(async ([file, weight, style]) => {
         const face = new FontFace('Inter', `url(${new URL(`fonts/Inter-${file}.ttf`, document.baseURI)})`, { weight: String(weight), style });
         document.fonts.add(await face.load());
+        pending.delete(file);
+        if (pending.size) fontProgress();
     }));
+    const drawing = action => window.dispatchEvent(new CustomEvent('xui-startup', {
+        detail: { phase: 'frame', action }
+    }));
+    drawing('Connecting Xui to the canvas…');
     const assembly = await globalThis.getDotnetRuntime(0).getAssemblyExports('Xui.Runtime.Browser');
     exports = assembly.Xui.Runtime.Browser.Actual.BrowserWindow;
     platform = assembly.Xui.Runtime.Browser.Actual.BrowserPlatform;
@@ -171,7 +186,9 @@ export async function initialize(mode) {
             }
             if (continuous?.checked) exports.InvalidateFrame();
             const start = performance.now();
-            const rendered = exports.OnAnimationFrame(width, height, timestamp - pausedDuration, ratio);
+            const inset = window.xuiControlInsets;
+            const rendered = exports.OnAnimationFrame(width, height, timestamp - pausedDuration, ratio,
+                inset?.top ?? 0, inset?.right ?? 0, inset?.bottom ?? 0, inset?.left ?? 0);
             const elapsed = performance.now() - start;
             ticks++;
             if (rendered) { frames++; totalMs += elapsed; maxMs = Math.max(maxMs, elapsed); }
@@ -192,6 +209,7 @@ export async function initialize(mode) {
             requestAnimationFrame(frame);
         } catch (error) { showError(error); }
     }
+    drawing('Rendering the gallery…');
     requestAnimationFrame(frame);
 }
 export function showError(error) {

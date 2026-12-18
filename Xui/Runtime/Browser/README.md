@@ -5,6 +5,35 @@ Blazor WebAssembly SDK. DemoApp includes both the desktop gallery and the mobile
 emulator with its full catalogue. The published demo is at
 https://xuiapps.com/wasm/.
 
+## Live development
+
+From the repository root with .NET 10, run
+
+```sh
+dotnet run dev.cs
+```
+
+Open [the phone app](http://localhost:5000/?device=phone&app=1) or use
+the root URL for the emulator. For a private workspace preview, bind to
+its forwarded port with `dotnet run dev.cs --urls http://0.0.0.0:3000`.
+Use a trusted network or authenticated preview because the server has no
+sign-in of its own.
+
+The server watches DemoApp and SDK sources under Xui and publishes locally
+after edits. It keeps the last successful build in memory during compilation
+and on build errors. Wait for `Xui ready` in the terminal. In the installed
+app or with `?app=1`, tap **(reload)** when the new build is detected.
+The emulator can be refreshed normally. Stop with Ctrl+C.
+
+The dev server packages app binaries, fonts, scripts and demo assets into
+`app-assets.zip`. On HTTPS or localhost the service worker checks
+`app-assets.json` against the page build, unpacks the first download and
+verifies the SHA-256 digest of each file before caching it. Later launches
+request only missing or changed assets. Launch scripts, sign-in navigations
+and build checks stay on the network. The app falls back to normal file
+requests if the pack, storage or raw DEFLATE support is unavailable.
+The startup file count includes locally cached files.
+
 ## Run and publish
 
 ```sh
@@ -26,6 +55,44 @@ The host uses relative URLs and works under `/wasm/` without a server backend.
 Serve `.wasm` as `application/wasm` and JavaScript as `text/javascript`. The
 trailing slash matters when hosting below a directory. `tools/build-web.ps1`
 builds DocFX and the WASM DemoApp and assembles the deployable `_site` directory.
+
+## Install DemoApp
+
+Open the gallery in a browser over HTTPS or localhost. In Safari on iPhone,
+choose Share → Add to Home Screen and enable Open as Web App if offered.
+In Chrome, use Install app. The installed shortcut runs the mobile shell directly
+on the full browser canvas. The manifest requests fullscreen display. The
+launch page uses `viewport-fit=cover` and the iOS `black-translucent` status bar
+style. The theme color is unset. iOS may still overlay a gradient. To compare status bar behavior on iOS, remove the existing Home
+Screen app and install it again from Safari. Xui applies the CSS safe-area
+insets once to navigation and exposes them through `ISafeAreaInsets` for
+controls over full-screen content. The canvas remains edge to edge.
+The startup panel shows
+file and font counts plus the current action until the first frame renders.
+The page detects standalone mode and iOS home screen launches. The manifest
+also passes `?device=phone&app=1` for launchers without standalone detection.
+Each workspace preview origin has its own identity. Ordinary phone previews
+continue to draw the emulator frame.
+
+The PWA uses the development icon in `Resources/AppIcon/appicon-dev.svg`.
+Export it at 180, 192 and 512 pixels to update DemoApp's `wwwroot/icon-*.png`.
+
+The app needs network access and any sign-in required by its host. The service
+worker revalidates the launcher and .NET boot configuration on load. Each
+build embeds its `build.txt` stamp in the launch page so even a cached page
+can recognize a newer deployment. A separate web worker checks it on
+launch, every 30 seconds and on resume. A changed stamp reveals a reload
+button below the status bar. A failed launch also shows the button and the
+startup error, even when the build is current. The Blazor and .NET loaders
+use the build stamp in their URLs to avoid stale startup metadata. A blocked
+browser UI thread must recover before it can display or handle the button.
+
+Tapping the top-right reload button opens a fresh document URL without
+clearing cookies or other site data.
+
+With the browser test dependencies installed, run
+`node browser-tests/install.mjs http://127.0.0.1:5083/` against the running
+gallery using a recent Chromium with the DevTools PWA commands.
 
 ## Homepage and embedding
 
