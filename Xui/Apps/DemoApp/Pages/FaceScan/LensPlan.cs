@@ -2,19 +2,27 @@ using System.Numerics;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-/// <summary>Head-space plane with local millimeters measured toward the nose and upward.</summary>
-public readonly record struct LensPlane(Vector3 Pupil, Vector3 Center, Vector3 Inward, Vector3 Up)
+/// <summary>Both outlines live in the same 2D coordinate system, in millimeters.</summary>
+public readonly record struct LensPlane(Vector3 Origin, Vector3 Across, Vector3 Up, Vector3 Normal)
 {
-    public Vector3 ToHead(Vector2 point) => Center + Inward * point.X + Up * point.Y;
+    public Vector2 Project(Vector3 point) =>
+        new(Vector3.Dot(point - Origin, Across), Vector3.Dot(point - Origin, Up));
+    public Vector3 ToHead(Vector2 point) => Origin + Across * point.X + Up * point.Y;
+}
+
+public readonly record struct LensEye(Vector3 Pupil, Vector2 Center, float InwardSign)
+{
+    public Vector2 ToPlane(Vector2 control) => Center + new Vector2(InwardSign * control.X, control.Y);
 }
 
 /// <summary>Both lenses use one profile, reflected about the midpoint between the eyes.</summary>
 public sealed class LensPlan
 {
-    public const int RayCount = 12;
+    public const int RayCount = 24;
     private const float ClearanceMm = 2;
-    public LensPlane Left { get; }
-    public LensPlane Right { get; }
+    public LensPlane Plane { get; }
+    public LensEye Left { get; }
+    public LensEye Right { get; }
     public Vector2[] Controls { get; } = new Vector2[RayCount];
     public bool HasOutline => Controls[0] != Vector2.Zero;
 
@@ -25,14 +33,14 @@ public sealed class LensPlan
         var (sin, cos) = MathF.SinCos(pitch);
         var gaze = face.Forward * cos - face.Up * sin;
         var up = face.Up * cos + face.Forward * sin;
-        LensPlane Plane(EyeLandmark eye, Vector3 inward)
-        {
-            var pupil = eye.Center + gaze * EyeLandmark.RadiusMm;
-            return new(pupil, pupil + gaze * distanceMm, inward, up);
-        }
-        Left = Plane(face.LeftEye, face.Across);
-        Right = Plane(face.RightEye, -face.Across);
-        float halfIpd = Vector3.Dot(Right.Center - Left.Center, face.Across) / 2;
+        var left = face.LeftEye.Center + gaze * EyeLandmark.RadiusMm;
+        var right = face.RightEye.Center + gaze * EyeLandmark.RadiusMm;
+        // Aligned eye estimates can differ in depth. Set the distance once at
+        // the pupil midpoint, then intersect both parallel gaze lines with it.
+        Plane = new((left + right) / 2 + gaze * distanceMm, face.Across, up, gaze);
+        Left = new(left, Plane.Project(left), 1);
+        Right = new(right, Plane.Project(right), -1);
+        float halfIpd = (Right.Center.X - Left.Center.X) / 2;
         if (!(halfIpd > 0)) return;
         Span<Vector2> directions = stackalloc Vector2[RayCount];
         Span<float> limits = stackalloc float[RayCount];
@@ -50,19 +58,22 @@ public sealed class LensPlan
         foreach (var sample in positions[i])
         {
             var p = face.Origin + Vector3.Transform(sample - face.Origin, alignments[i]);
-            ClipRays(p - Left.Center, Left, gaze, directions, limits);
-            ClipRays(p - Right.Center, Right, gaze, directions, limits);
+            float depth = Vector3.Dot(p - Plane.Origin, gaze);
+            if (Math.Abs(depth) > ClearanceMm) continue;
+            var point = Plane.Project(p);
+            float radiusSquared = ClearanceMm * ClearanceMm - depth * depth;
+            ClipRays(point, Left, radiusSquared, directions, limits);
+            ClipRays(point, Right, radiusSquared, directions, limits);
         }
         for (int i = 0; i < RayCount; i++) Controls[i] = directions[i] * limits[i];
     }
 
-    private static void ClipRays(Vector3 delta, LensPlane plane, Vector3 gaze,
+    private static void ClipRays(Vector2 point, LensEye eye, float radiusSquared,
         ReadOnlySpan<Vector2> directions, Span<float> limits)
     {
-        float depth = Vector3.Dot(delta, gaze);
-        if (Math.Abs(depth) > ClearanceMm) return;
-        var offset = new Vector2(Vector3.Dot(delta, plane.Inward), Vector3.Dot(delta, plane.Up));
-        float outside = delta.LengthSquared() - ClearanceMm * ClearanceMm;
+        var offset = point - eye.Center;
+        offset.X *= eye.InwardSign;
+        float outside = offset.LengthSquared() - radiusSquared;
         if (outside <= 0)
         {
             limits.Clear();

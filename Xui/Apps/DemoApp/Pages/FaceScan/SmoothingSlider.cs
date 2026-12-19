@@ -116,8 +116,8 @@ internal sealed class GazeSlider(Action<int> changed, int downDegrees)
 }
 
 internal sealed class LensDistanceSlider(Action<float> changed, float distanceMm)
-    : ScanSlider(20, (int)((distanceMm - 10) * 2), value => changed(10 + value * .5f))
+    : ScanSlider(40, (int)(distanceMm * 2), value => changed(value * .5f))
 {
-    protected override string Caption => "Pupil to lens";
-    protected override string Readout => $"{10 + Value / 2:F1} mm";
+    protected override string Caption => "Pupil to lens plane";
+    protected override string Readout => $"{Value / 2:F1} mm";
 }

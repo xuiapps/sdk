@@ -97,7 +97,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     {
         if (stage != ScanStage.Lens || shell is null) return;
         status.Text = cloud.ShowLens(settings.GazeDownDegrees, settings.LensDistanceMm)
-            ? "Lens outline · 2 mm ray clearance" : "Lens center intersects scan";
+            ? "Shared lens plane · 2 mm ray clearance"
+            : "Lens center intersects scan";
     }
 
     private void NextButton()

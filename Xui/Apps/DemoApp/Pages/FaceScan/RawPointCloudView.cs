@@ -288,11 +288,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         Ring(lenses?.Right.Pupil ?? geometry.RightEye.Pupil, true);
         ctx.Restore();
 
-        void DrawLens(LensPlan pair, LensPlane plane)
+        void DrawLens(LensPlan pair, LensEye eye)
         {
-            var at = Project(plane.Center, out _);
-            Point OnLens(Vector2 p) => Project(plane.ToHead(p), out _);
-            ctx.BeginPath(); ctx.MoveTo(Project(plane.Pupil, out _)); ctx.LineTo(at);
+            Point OnLens(Vector2 p) => Project(pair.Plane.ToHead(eye.ToPlane(p)), out _);
+            var at = OnLens(Vector2.Zero);
+            ctx.BeginPath(); ctx.MoveTo(Project(eye.Pupil, out _)); ctx.LineTo(at);
             ctx.LineWidth = 2; ctx.SetStroke(new Color(0xFF934DFF)); ctx.Stroke();
             if (!pair.HasOutline) return;
             ctx.BeginPath();
@@ -300,7 +300,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             {
                 ctx.MoveTo(at); ctx.LineTo(OnLens(control));
             }
-            ctx.SetStroke(new Color(0xFFF2B599)); ctx.LineWidth = 1; ctx.Stroke();
+            ctx.SetStroke(new Color(0xFFF2B577)); ctx.LineWidth = .8f; ctx.Stroke();
             ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Controls[0]));
             for (int i = 0; i < LensPlan.RayCount; i++)
             for (int step = 1; step <= 8; step++)
@@ -311,7 +311,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.SetFill(new Color(0xFFF4BBFF));
             foreach (var control in pair.Controls)
             {
-                ctx.BeginPath(); ctx.Arc(OnLens(control), 2.25f, 0, MathF.Tau); ctx.Fill();
+                ctx.BeginPath(); ctx.Arc(OnLens(control), 1.75f, 0, MathF.Tau); ctx.Fill();
             }
             ctx.BeginPath(); ctx.Arc(at, 2, 0, MathF.Tau); ctx.Fill();
         }
