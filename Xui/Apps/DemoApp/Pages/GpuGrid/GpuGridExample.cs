@@ -25,6 +25,8 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
 
         public GridScrollView()
         {
+            // A canvas clip forces retained GPU leaves onto the per-sprite fallback on iOS.
+            UseCompositionGroup = true;
             Direction = ScrollDirection.Both;
             Content = new Sheet();
         }
@@ -70,7 +72,7 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
         private IShaderBackend? backend;
         private IImage? image;
         private bool checkedDevice;
-        private bool reportFirstFrame = OperatingSystem.IsMacOS() &&
+        private bool reportFirstFrame = OperatingSystem.IsIOS() || OperatingSystem.IsMacOS() &&
             Environment.GetCommandLineArgs().Contains("--gpu-spreadsheet");
         public Size ContentSize => new((NFloat)((double)CellCount * GridGeometry.CellWidth),
             (NFloat)(((double)CellCount + 1) * GridGeometry.CellHeight));
@@ -151,11 +153,17 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
                 if (device is not null) backend = GetService(typeof(IShaderBackend)) as IShaderBackend;
                 checkedDevice = true;
             }
-            if (device is not null && backend is not null && ctx.GpuSurface(new GroupOptions { Key = this, Bounds = Frame, HasUpdates = true }))
+            var failure = GpuSurfaceFailure.None;
+            if (device is not null && backend is not null &&
+                ctx.GpuSurface(new GroupOptions { Key = this, Bounds = Frame, HasUpdates = true }, out failure))
             {
-                ReportFrame("GPU");
+                if (reportFirstFrame) ReportFrame($"GPU ({device.BackendName})");
                 return;
             }
+
+            if (reportFirstFrame)
+                ReportFrame(device is null ? "canvas (no GPU device)" :
+                    backend is null ? "canvas (no shader backend)" : $"canvas ({failure})");
 
             if (image is null && GetService(typeof(IImage)) is IImage nextImage)
             {
@@ -172,14 +180,12 @@ public sealed class GpuGridExample : Example, IDesktopFullPage
                 ctx.DrawAtlas(image, geometry.Sprites);
                 ctx.Translate((0, (NFloat)OffsetY));
                 ctx.DrawAtlas(image, geometry.Headers);
-                ReportFrame(device is null ? "canvas (no GPU device)" : "canvas (GPU surface unavailable)");
             }
             finally { ctx.Restore(); }
         }
 
         private void ReportFrame(string backendName)
         {
-            if (!reportFirstFrame) return;
             reportFirstFrame = false;
             Console.Error.WriteLine($"GPU spreadsheet frame: {backendName}");
         }
