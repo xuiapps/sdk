@@ -112,7 +112,7 @@ public sealed class RawDepthExample : Example, INavigationAware
 
     private void Start()
     {
-        if (!FaceCapture.Supported) { status.Text = "Requires a front TrueDepth camera."; return; }
+        if (!RawDepthCapture.Supported) { status.Text = "Requires a front TrueDepth camera."; return; }
         status.Text = "";
         if (GetService(typeof(IImage)) is not IImage image) { status.Text = "Camera preview unavailable."; return; }
         live = new RawPointCloudView(image);

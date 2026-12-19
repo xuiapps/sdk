@@ -74,19 +74,6 @@ public class RawDepthTest
     }
 
     [Fact]
-    public void LivePreviewOverlaysOnlyEyesAndHeadOrigin()
-    {
-        var face = FaceSurfaceTest.SyntheticSurface() with { Mesh = [], Indices = [], Observations = [] };
-        var view = new FaceSurfaceView { CameraImage = FaceSurfaceTest.SyntheticCameraImage(), Surface = face, ShowHeadOrigin = true };
-        var document = new SVGDocument { Content = view, Size = (240, 320), FontUris = Xui.Core.Fonts.Inter.URIs };
-        var svg = document.ToSVG();
-        Assert.Contains("#FFCC55", svg);
-        Assert.DoesNotContain("width=\"2\" height=\"2\"", svg);
-        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, "RawDepthMarkers.png"));
-        document.WritePng(png);
-    }
-
-    [Fact]
     public void DragAndPinchInspectTwoSyntheticHalfClouds()
     {
         var left = new List<Vector3>();

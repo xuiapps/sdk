@@ -20,6 +20,16 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
 
+    internal static bool Supported
+    {
+        get
+        {
+            using var camera = AVCaptureDevice.GetDefaultDevice(AVCaptureDeviceType.BuiltInTrueDepthCamera,
+                AVMediaTypes.Video, AVCaptureDevicePosition.Front);
+            return camera is not null && ARFaceTrackingConfiguration.IsSupported;
+        }
+    }
+
     internal void Start()
     {
         session = new ARSession { Delegate = this };
@@ -40,15 +50,15 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         try
         {
             var face = anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
-            var headPose = face is null ? default : FaceCapture.Numerics(face.Transform);
+            var headPose = face is null ? default : Numerics(face.Transform);
             Matrix4x4 cameraToHead = default;
             Vector3 left = default, right = default, direction = default;
             Angle = null;
             if (face is not null && Matrix4x4.Invert(headPose, out var worldToHead))
             {
-                cameraToHead = FaceCapture.Numerics(camera.Transform) * worldToHead;
-                left = FaceCapture.Eye(face.LeftEyeTransform);
-                right = FaceCapture.Eye(face.RightEyeTransform);
+                cameraToHead = Numerics(camera.Transform) * worldToHead;
+                left = Eye(face.LeftEyeTransform);
+                right = Eye(face.RightEyeTransform);
                 direction = cameraToHead.Translation * 1000 - (left + right) / 2;
                 float lateral = Vector3.Dot(direction, Vector3.Normalize(right - left));
                 if (direction.Z > 0 && float.IsFinite(lateral))
@@ -80,15 +90,43 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
                 ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
             if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
-            var viewToClip = FaceCapture.Numerics(camera.GetViewMatrix(orientation)) *
-                FaceCapture.Numerics(camera.GetProjectionMatrix(orientation, viewport, .01f, 10));
-            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, FaceCapture.Numerics(camera.Transform), viewToClip);
+            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, Numerics(camera.Transform),
+                WorldToClip(camera, orientation, viewport));
             Preview = cloud;
             lastPreview = frame.Timestamp;
             return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
+
+    private static Matrix4x4 WorldToClip(ARCamera camera, UIInterfaceOrientation orientation, CGSize viewport)
+    {
+#if IOS27_0_OR_GREATER
+        if (OperatingSystem.IsIOSVersionAtLeast(27) || OperatingSystem.IsMacCatalystVersionAtLeast(27))
+        {
+            // ARKit measures clockwise degrees from landscape right.
+            System.Runtime.InteropServices.NFloat degrees = orientation switch
+            {
+                UIInterfaceOrientation.LandscapeRight => 0,
+                UIInterfaceOrientation.LandscapeLeft => 180,
+                UIInterfaceOrientation.PortraitUpsideDown => 270,
+                _ => 90,
+            };
+            return Numerics(camera.GetViewMatrix(degrees)) *
+                Numerics(camera.GetProjectionMatrix(degrees, viewport, .01f, 10));
+        }
+#endif
+        return Numerics(camera.GetViewMatrix(orientation)) *
+            Numerics(camera.GetProjectionMatrix(orientation, viewport, .01f, 10));
+    }
+
+    private static Vector3 Eye(NMatrix4 transform) =>
+        new Vector3(transform.M14, transform.M24, transform.M34) * 1000;
+
+    // Numerics transforms row vectors. Apple's SIMD matrices transform column vectors.
+    private static Matrix4x4 Numerics(NMatrix4 m) => new(
+        m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42,
+        m.M13, m.M23, m.M33, m.M43, m.M14, m.M24, m.M34, m.M44);
 
     private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst, double timestamp)
     {

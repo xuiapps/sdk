@@ -102,6 +102,8 @@ public class RawCaptureGuideTest
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");
         Assert.DoesNotContain("looking for a face...", svg.Root!.Value);
+        Assert.Equal(2, paths.Count(p => (string?)p.Attribute("stroke") == "#779EFF"));
+        Assert.Single(paths, p => (string?)p.Attribute("stroke") == "#FFCC55");
         Assert.Equal(2, paths.Count(p => (string?)p.Attribute("fill") == "#32FF48"));
         Assert.Equal(2, paths.Count(p => (string?)p.Attribute("stroke") == "#FFFFFF"));
         Assert.Single(paths, p => (string?)p.Attribute("fill") == "#727B8D");
