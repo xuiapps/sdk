@@ -88,6 +88,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private byte[] pixels = [];
     private bool dirty = true;
     private float PixelsPerMm => (float)Zoom * Math.Min(width / 210f, height / (width > height ? 150f : 210f));
+    private Matrix4x4 ReviewRotation => Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
+        Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
     private float[] depths = [];
     private Vector3[] shellPositions = [], shellScreen = [];
     private readonly Matrix4x4[] transforms = Enumerable.Repeat(Matrix4x4.Identity, captures.Count).ToArray();
@@ -177,8 +179,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             if (background?.Length == colors.Length) background.CopyTo(colors);
             else colors.Fill(0xFF14232D);
             float scale = PixelsPerMm;
-            var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
-                Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
+            var rotation = ReviewRotation;
             for (int i = 0; i < (live is null ? clouds.Length : 1); i++)
             {
                 if (selected >= 0 && selected != i) continue;
@@ -217,7 +218,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             dirty = false;
         }
         ctx.DrawImage(image, Frame);
-        if (stage != ScanStage.Preview && plan is { } geometry) DrawPlan(ctx, geometry);
+        if (plan is { } geometry)
+        {
+            if (stage == ScanStage.Preview) DrawEyes(ctx, geometry);
+            else DrawPlan(ctx, geometry);
+        }
         if (live is { } frame)
         {
             ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
@@ -234,6 +239,32 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
             ctx.Restore();
         }
+    }
+
+    private void DrawEyes(IContext ctx, FaceGeometryPlan geometry)
+    {
+        var rotation = ReviewRotation;
+        ctx.Save();
+        ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
+        void Ring(Vector3 position, bool pupil)
+        {
+            var p = Vector3.Transform(position - center, rotation);
+            if (p.Z >= reviewDistance - 1) return;
+            float scale = PixelsPerMm * reviewDistance / (reviewDistance - p.Z);
+            var at = new Point(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
+            // Screen-space circles stay round in profile. Only the physical
+            // outline scales with zoom and the eye's distance from the viewer.
+            NFloat radius = pupil ? 3 : EyeLandmark.RadiusMm * scale;
+            ctx.BeginPath(); ctx.Arc(at, radius, 0, MathF.Tau);
+            ctx.SetStroke(new Color(0x102337BB)); ctx.LineWidth = 3; ctx.Stroke();
+            ctx.SetStroke(pupil ? new Color(0x779EFFFF) : new Color(0xE2F3FFFF));
+            ctx.LineWidth = 1.5f; ctx.Stroke();
+        }
+        Ring(geometry.LeftEye.Center, false);
+        Ring(geometry.RightEye.Center, false);
+        Ring(geometry.LeftEye.Pupil, true);
+        Ring(geometry.RightEye.Pupil, true);
+        ctx.Restore();
     }
 
     private void Plot(int index, float z, uint color, Span<uint> colors)
@@ -318,8 +349,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     private void DrawPlan(IContext ctx, FaceGeometryPlan geometry)
     {
-        var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
-            Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
+        var rotation = ReviewRotation;
         Vector3 Camera(Vector3 p) => Vector3.Transform(geometry.ToHead(p) - center, rotation);
         Point Project(Vector3 p)
         {

@@ -2,6 +2,13 @@ using System.Numerics;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
+/// <summary>Tracked center and estimated pupil on a 24 mm sphere, in head coordinates.</summary>
+public readonly record struct EyeLandmark(Vector3 Center, Vector3 Forward)
+{
+    public const float RadiusMm = 12;
+    public Vector3 Pupil => Center + RadiusMm * Forward;
+}
+
 /// <summary>Measured sections and ridge in an eye-centered coordinate system, in millimeters.</summary>
 public sealed class FaceGeometryPlan
 {
@@ -11,6 +18,8 @@ public sealed class FaceGeometryPlan
     public Vector3 Up { get; }
     public Vector3 Forward { get; }
     public float EyeSpan { get; }
+    public EyeLandmark LeftEye { get; private set; }
+    public EyeLandmark RightEye { get; private set; }
     public Vector3[][] LeftSection { get; private set; } = [];
     public Vector3[][] RightSection { get; private set; } = [];
     public Vector3[][] EyeLevel { get; private set; } = [];
@@ -44,17 +53,33 @@ public sealed class FaceGeometryPlan
         var forward = Vector3.Cross(Across, Vector3.UnitY);
         if (forward.LengthSquared() < .001f) return;
         Forward = Vector3.Normalize(forward) * (forward.Z < 0 ? -1 : 1);
+        LeftEye = new(left, Forward);
+        RightEye = new(right, Forward);
         var up = Vector3.Cross(Forward, Across);
         Up = up.Y < 0 ? -up : up;
     }
 
     public Vector3 ToHead(Vector3 p) => Origin + Across * p.X + Up * p.Y + Forward * p.Z;
 
+    private void LocateEyes(RawDepthShot[] shots, Matrix4x4[] alignments)
+    {
+        // The cloud corrections rotate around the front capture's eye midpoint.
+        Vector3 left = default, right = default;
+        for (int i = 0; i < shots.Length; i++)
+        {
+            left += Vector3.Transform(shots[i].LeftEye - Origin, alignments[i]);
+            right += Vector3.Transform(shots[i].RightEye - Origin, alignments[i]);
+        }
+        LeftEye = new(Origin + left / shots.Length, Forward);
+        RightEye = new(Origin + right / shots.Length, Forward);
+    }
+
     public static FaceGeometryPlan Build(Vector3 leftEye, Vector3 rightEye, Vector3[][] positions,
         Matrix4x4[] alignments, CancellationToken token = default, RawDepthShot[]? shots = null)
     {
         var plan = new FaceGeometryPlan(leftEye, rightEye);
         if (plan.Up == default) return plan;
+        if (shots is { Length: > 0 }) plan.LocateEyes(shots, alignments);
         var left = new Dictionary<int, List<float>>();
         var right = new Dictionary<int, List<float>>();
         var horizontal = new Dictionary<int, List<float>>();

@@ -17,6 +17,28 @@ public class GeometryPlannerTest
 {
     private static readonly Vector3 Left = new(-32, 0, 0), Right = new(32, 0, 0);
 
+    [Fact]
+    public void EyeCentersUseAllAlignedPosesAndPupilsLookStraightAhead()
+    {
+        var origin = new Vector3(8, 12, -6);
+        var turn = Matrix4x4.CreateRotationY(.2f) * Matrix4x4.CreateTranslation(2, 1, -3);
+        Assert.True(Matrix4x4.Invert(turn, out var inverse));
+        Vector3 Side(Vector3 p) => origin + Vector3.Transform(p, inverse);
+        var shift = new Vector3(4, -5, 2);
+        RawDepthShot[] shots =
+        [
+            new([], [], Side(Left + 3 * Vector3.UnitX), Side(Right), default, new(-35, 0)),
+            new([], [], origin + Left, origin + Right, default, default),
+            new([], [], origin + Left - shift, origin + Right - shift + 3 * Vector3.UnitY, default, new(35, 0)),
+        ];
+        var plan = FaceGeometryPlan.Build(origin + Left, origin + Right, [[], [], []],
+            [turn, Matrix4x4.Identity, Matrix4x4.CreateTranslation(shift)], shots: shots);
+        Assert.True(Vector3.Distance(plan.LeftEye.Center, origin + Left + Vector3.UnitX) < .001f);
+        Assert.True(Vector3.Distance(plan.RightEye.Center, origin + Right + Vector3.UnitY) < .001f);
+        Assert.Equal(plan.LeftEye.Center + 12 * Vector3.UnitZ, plan.LeftEye.Pupil);
+        Assert.Equal(plan.RightEye.Center + 12 * Vector3.UnitZ, plan.RightEye.Pupil);
+    }
+
     private static Vector3[] Face(bool partial = false)
     {
         var points = new List<Vector3>();
@@ -717,6 +739,8 @@ public class GeometryPlannerTest
         page.Open(ScanStage.Preview);
         var preview = doc.ToSVG();
         Assert.Contains("Mask preview", preview);
+        Assert.Equal(2, preview.Split("#779EFF").Length - 1);
+        Assert.Equal(2, preview.Split("#E2F3FF").Length - 1);
         Assert.DoesNotContain("Download shell", preview);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerPreview.png")))
         {
@@ -735,6 +759,26 @@ public class GeometryPlannerTest
         Touch(TouchPhase.Start, b); Touch(TouchPhase.Move, a); Touch(TouchPhase.End, a);
         Assert.Equal(0, (double)cloud.Yaw, 3);
         Assert.NotEqual(preview, doc.ToSVG());
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerEyes.png")))
+        {
+            doc.WritePng(png);
+            png.Position = 0;
+            var rgba = PngDecoder.LoadRGBA(png, out int width, out _);
+            float scale = (float)cloud.Frame.Height / 150;
+            int y = (int)cloud.Frame.Center.Y;
+            foreach (var eye in new[] { Left, Right })
+            {
+                int x = (int)(cloud.Frame.Center.X + eye.X * scale);
+                bool OutlineAt(int column)
+                {
+                    int i = (y * width + column) * 4;
+                    return rgba[i] > 170 && rgba[i + 1] > 200 && rgba[i + 2] > 220;
+                }
+                int radius = (int)MathF.Round(12 * scale);
+                Assert.Contains(Enumerable.Range(x - radius - 1, 3), OutlineAt);
+                Assert.Contains(Enumerable.Range(x + radius - 1, 3), OutlineAt);
+            }
+        }
         Touch(TouchPhase.Start, a); Touch(TouchPhase.Move, b); Touch(TouchPhase.End, b);
         page.Open(ScanStage.Relax);
         doc.ToSVG();
