@@ -106,3 +106,18 @@ internal sealed class ThicknessSlider(Action<int> changed, int initial) : ScanSl
     protected override string Caption => "Thickness";
     protected override string Readout => $"{(Value + 1) / 2:F1} mm";
 }
+
+internal sealed class GazeSlider(Action<int> changed, int downDegrees)
+    : ScanSlider(40, downDegrees + 10, value => changed(value - 10))
+{
+    protected override string Caption => "Gaze";
+    protected override string Readout => Value == 10 ? "Straight ahead" :
+        Value < 10 ? $"{10 - Value:F0}° up" : $"{Value - 10:F0}° down";
+}
+
+internal sealed class LensDistanceSlider(Action<float> changed, float distanceMm)
+    : ScanSlider(20, (int)((distanceMm - 10) * 2), value => changed(10 + value * .5f))
+{
+    protected override string Caption => "Pupil to lens";
+    protected override string Readout => $"{10 + Value / 2:F1} mm";
+}

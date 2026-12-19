@@ -83,13 +83,27 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         else if (stage == ScanStage.Shell)
             actions.Add(new ThicknessSlider(v => { settings.ThicknessStep = v; _ = UpdateAsync(); },
                 settings.ThicknessStep) { Id = "Geometry.Thickness" });
+        else if (stage == ScanStage.Lens)
+        {
+            actions.Add(new GazeSlider(v => { settings.GazeDownDegrees = v; UpdateLens(); },
+                settings.GazeDownDegrees) { Id = "Geometry.Gaze" });
+            actions.Add(new LensDistanceSlider(v => { settings.LensDistanceMm = v; UpdateLens(); },
+                settings.LensDistanceMm) { Id = "Geometry.LensDistance" });
+        }
         _ = UpdateAsync();
+    }
+
+    private void UpdateLens()
+    {
+        if (stage != ScanStage.Lens || shell is null) return;
+        status.Text = cloud.ShowLens(settings.GazeDownDegrees, settings.LensDistanceMm)
+            ? "Lens outline · 2 mm ray clearance" : "Lens center intersects scan";
     }
 
     private void NextButton()
     {
         Ready?.Invoke(stage + 1);
-        if (actions.Count > (stage == ScanStage.Controls ? 0 : 1)) return;
+        if (actions.Count > (stage is ScanStage.Controls or ScanStage.Preview ? 0 : 1)) return;
         Button("Next", "Geometry.Next", () => (Navigate ?? Open)(stage + 1));
     }
 
@@ -139,8 +153,9 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
                     _ => $"Projected surface · {mesh?.Quads.Length} quads",
                 };
                 if (mesh is null || mesh.Quads.Length == 0) { status.Text = "Insufficient measured surface."; return; }
-                if (target < ScanStage.Shell) NextButton();
-                else if (target == ScanStage.Shell && actions.Count == 1)
+                if (target == ScanStage.Lens) UpdateLens();
+                else if (target != ScanStage.Shell) NextButton();
+                else if (actions.Count == 1)
                 {
                     Ready?.Invoke(ScanStage.Preview);
                     Button("Download surface (OBJ)", "Geometry.DownloadSurface", () => { if (smoothed is { } m) Export?.Invoke(false, m); });

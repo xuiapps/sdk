@@ -17,6 +17,60 @@ public class GeometryPlannerTest
 {
     private static readonly Vector3 Left = new(-32, 0, 0), Right = new(32, 0, 0);
 
+    [Theory]
+    [InlineData(-10, 10)]
+    [InlineData(0, 15)]
+    [InlineData(30, 20)]
+    public void LensPlanesFollowPupilsAndSpanMirroredEllipses(float down, float distance)
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var lens = new LensPlan(face, [], [], down, distance);
+        var gaze = Vector3.Transform(Vector3.UnitZ, Matrix4x4.CreateRotationX(down * MathF.PI / 180));
+        Assert.True(lens.HasOutline);
+        Assert.True(Vector3.Distance(Left + 12 * gaze, lens.Left.Pupil) < .001f);
+        Assert.True(Vector3.Distance(lens.Left.Pupil + distance * gaze, lens.Left.Center) < .001f);
+        Assert.Equal(12, lens.Controls.Length);
+        Assert.Equal(25, lens.Controls[0].Y, 3);
+        Assert.Equal(32, lens.Controls[3].X, 3);
+        Assert.Equal(-25, lens.Controls[6].Y, 3);
+        Assert.Equal(-30, lens.Controls[9].X, 3);
+        for (int i = 0; i < lens.Controls.Length; i++)
+        {
+            var p = lens.Controls[i];
+            Assert.Equal(1, new Vector2(p.X / (p.X > 0 ? 32 : 30), p.Y / 25).Length(), 4);
+            Assert.Equal(1, Vector2.Dot(Vector2.Normalize(p),
+                new(MathF.Sin(i * MathF.PI / 6), MathF.Cos(i * MathF.PI / 6))), 4);
+            Assert.Equal(p, lens.Outline(i, 0));
+            Assert.Equal(lens.Controls[(i + 1) % 12], lens.Outline(i, 1));
+            for (int j = 0; j < 8; j++)
+            {
+                var sample = lens.Outline(i, j / 8f);
+                var a = lens.Left.ToHead(sample);
+                var b = lens.Right.ToHead(sample);
+                Assert.InRange(sample.X, -30, 32);
+                Assert.InRange(sample.Y, -25, 25);
+                Assert.Equal(distance, Vector3.Dot(a - lens.Left.Pupil, gaze), 3);
+                Assert.True(Vector3.Distance(b, a * new Vector3(-1, 1, 1)) < .001f);
+            }
+        }
+    }
+
+    [Fact]
+    public void LensRaysUseNearestAlignedSampleOnEitherSide()
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        // The second scan places a point 20 mm inward on the left. The right
+        // has a farther hit and a closer sample outside the plane's clearance.
+        var lens = new LensPlan(face, [[new(7, 0, 27), new(22, 0, 24)], [new(-16, 0, 27)]],
+            [Matrix4x4.Identity, Matrix4x4.CreateTranslation(4, 0, 0)], 0, 15);
+        Assert.Equal(18, lens.Controls[3].X, 3);
+        Assert.Equal(-14, lens.Left.ToHead(lens.Controls[3]).X, 3);
+        Assert.Equal(14, lens.Right.ToHead(lens.Controls[3]).X, 3);
+        Assert.Equal(-30, lens.Controls[9].X, 3);
+        var blocked = new LensPlan(face, [[new(32, 0, 27)]], [Matrix4x4.Identity], 0, 15);
+        Assert.False(blocked.HasOutline);
+    }
+
     [Fact]
     public void EyeCentersUseAllAlignedPosesAndPupilsLookStraightAhead()
     {
@@ -779,7 +833,29 @@ public class GeometryPlannerTest
                 Assert.Contains(Enumerable.Range(x + radius - 1, 3), OutlineAt);
             }
         }
+        Tap("Geometry.Next");
+        var lens = doc.ToSVG();
+        Assert.Contains("Straight ahead", lens);
+        Assert.Contains("15.0 mm", lens.Replace(',', '.'));
+        Assert.Equal(2, lens.Split("#FFDD63").Length - 1);
+        Assert.Equal(26, lens.Split("#FFF4BB").Length - 1);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLens.png"))) doc.WritePng(png);
+        Tap("Geometry.Gaze", .01f);
+        Tap("Geometry.LensDistance", .01f);
+        var up = doc.ToSVG();
+        Assert.Contains("10° up", up);
+        Assert.Contains("10.0 mm", up.Replace(',', '.'));
+        Tap("Geometry.Gaze", .99f);
+        Tap("Geometry.LensDistance", .99f);
         Touch(TouchPhase.Start, a); Touch(TouchPhase.Move, b); Touch(TouchPhase.End, b);
+        var down = doc.ToSVG();
+        Assert.Contains("30° down", down);
+        Assert.Contains("20.0 mm", down.Replace(',', '.'));
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLensTurn.png"))) doc.WritePng(png);
+        page.Open(ScanStage.Preview);
+        Assert.DoesNotContain("#FFDD63", doc.ToSVG());
+        Tap("Geometry.Next");
+        Assert.Equal(down, doc.ToSVG());
         page.Open(ScanStage.Relax);
         doc.ToSVG();
         Tap("Geometry.Relaxation", .01f);

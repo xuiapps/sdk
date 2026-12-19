@@ -144,6 +144,7 @@ public class RawCaptureGuideTest
         Assert.Contains("looking for a face...", empty);
         Assert.Contains("modifier stack", empty);
         Assert.Contains("Preview", empty);
+        Assert.Contains("Lens", empty);
         using (var waiting = File.Create(Path.Combine(AppContext.BaseDirectory, "RawCaptureWaiting.png"))) doc.WritePng(waiting);
         var lens = Matrix4x4.CreatePerspectiveFieldOfView(.85f, 330f / 250, .01f, 10);
         var headPose = Matrix4x4.CreateTranslation(.026f, .013f, -.3f);

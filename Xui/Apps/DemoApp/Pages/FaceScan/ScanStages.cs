@@ -7,7 +7,7 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public enum ScanStage { Capture, Clouds, Controls, Relax, Smooth, Shell, Preview }
+public enum ScanStage { Capture, Clouds, Controls, Relax, Smooth, Shell, Preview, Lens }
 
 public sealed class ScanSettings
 {
@@ -16,6 +16,8 @@ public sealed class ScanSettings
     public int Smoothing { get; set; } = 100;
     public int ThicknessStep { get; set; } = 5;
     public float ThicknessMm => (ThicknessStep + 1) * .5f;
+    public int GazeDownDegrees { get; set; }
+    public float LensDistanceMm { get; set; } = 15;
 }
 
 public sealed class ScanStages : VerticalStack
@@ -96,9 +98,11 @@ public sealed class ScanStages : VerticalStack
                     ctx.CurveTo(new(x - 4, y - 9), new(x + 4, y - 9), new(x + 10, y));
                     ctx.CurveTo(new(x + 4, y + 9), new(x - 4, y + 9), new(x - 10, y));
                     Ring(0, 0, 3); break;
+                case ScanStage.Lens:
+                    Ring(-6, 0, 5); Ring(6, 0, 5); Line(-1, -1, 1, -1); break;
             }
             ctx.Stroke();
-            ctx.SetFill(ink); ctx.SetFont(new Font(10, "Inter")); ctx.TextAlign = TextAlign.Center;
+            ctx.SetFill(ink); ctx.SetFont(new Font(Frame.Width < 42 ? 9 : 10, "Inter")); ctx.TextAlign = TextAlign.Center;
             ctx.TextBaseline = TextBaseline.Middle;
             ctx.FillText(stage == ScanStage.Capture ? "Scan" : stage.ToString(), new(x, Frame.Top + 36));
         }

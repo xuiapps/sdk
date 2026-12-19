@@ -23,6 +23,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     public RawPointCloudView(IImage image) : this(image, [], default) { }
 
     private FaceGeometryPlan? plan;
+    private LensPlan? lenses;
     internal RawPointCloudView CopyForPlanner(IImage target)
     {
         var copy = new RawPointCloudView(target, clouds, center) { smoothed = smoothed };
@@ -41,11 +42,21 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? surface, ScanStage stage)
     {
         plan = geometry;
+        lenses = null;
         controlMesh = controls;
         surfaceMesh = surface;
         this.stage = stage;
         dirty = true;
         InvalidateRender();
+    }
+
+    internal bool ShowLens(int downDegrees, float distanceMm)
+    {
+        if (plan is null || stage != ScanStage.Lens) return false;
+        lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
+            transforms, downDegrees, distanceMm);
+        InvalidateRender();
+        return lenses.HasOutline;
     }
 
     public static Matrix4x4 LiveProjection(Matrix4x4 headToWorld, Matrix4x4 cameraToWorld, Matrix4x4 worldToClip)
@@ -203,7 +214,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                     int x = (int)MathF.Round(pixelPosition.X), y = (int)MathF.Round(pixelPosition.Y);
                     if ((uint)x >= w || (uint)y >= h) continue;
                     int pixel = y * w + x;
-                    if (stage == ScanStage.Preview && shot.Colors is { } samples && samples[j] != 0)
+                    if (stage >= ScanStage.Preview && shot.Colors is { } samples && samples[j] != 0)
                     {
                         // Cover the spacing between adjacent samples at the review scale.
                         for (int row = y; row <= Math.Min(y + 1, h - 1); row++)
@@ -215,7 +226,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                     Plot(pixel, pixelPosition.Z, 0xFF000000 | gray * 0x010101, colors);
                 }
             }
-            if (stage == ScanStage.Preview && plan is not null && surfaceMesh is not null)
+            if (stage >= ScanStage.Preview && plan is not null && surfaceMesh is not null)
                 DrawShell(plan, surfaceMesh, rotation, colors);
             image.LoadPixels(w, h, pixels);
             dirty = false;
@@ -223,7 +234,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         ctx.DrawImage(image, Frame);
         if (plan is { } geometry)
         {
-            if (stage == ScanStage.Preview) DrawEyes(ctx, geometry);
+            if (stage >= ScanStage.Preview) DrawEyes(ctx, geometry);
             else DrawPlan(ctx, geometry);
         }
         if (trackedEyes is { } eyes)
@@ -249,12 +260,15 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         var rotation = ReviewRotation;
         ctx.Save();
         ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
-        void Ring(Vector3 position, bool pupil)
+        Point Project(Vector3 position, out float scale)
         {
             var p = Vector3.Transform(position - center, rotation);
-            if (p.Z >= reviewDistance - 1) return;
-            float scale = PixelsPerMm * reviewDistance / (reviewDistance - p.Z);
-            var at = new Point(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
+            scale = PixelsPerMm * reviewDistance / Math.Max(1, reviewDistance - p.Z);
+            return new(Frame.Center.X + p.X * scale, Frame.Center.Y - p.Y * scale);
+        }
+        void Ring(Vector3 position, bool pupil)
+        {
+            var at = Project(position, out float scale);
             // Screen-space circles stay round in profile. Only the physical
             // outline scales with zoom and the eye's distance from the viewer.
             NFloat radius = pupil ? 3 : EyeLandmark.RadiusMm * scale;
@@ -265,9 +279,42 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         }
         Ring(geometry.LeftEye.Center, false);
         Ring(geometry.RightEye.Center, false);
-        Ring(geometry.LeftEye.Pupil, true);
-        Ring(geometry.RightEye.Pupil, true);
+        if (lenses is { } pair)
+        {
+            DrawLens(pair, pair.Left);
+            DrawLens(pair, pair.Right);
+        }
+        Ring(lenses?.Left.Pupil ?? geometry.LeftEye.Pupil, true);
+        Ring(lenses?.Right.Pupil ?? geometry.RightEye.Pupil, true);
         ctx.Restore();
+
+        void DrawLens(LensPlan pair, LensPlane plane)
+        {
+            var at = Project(plane.Center, out _);
+            Point OnLens(Vector2 p) => Project(plane.ToHead(p), out _);
+            ctx.BeginPath(); ctx.MoveTo(Project(plane.Pupil, out _)); ctx.LineTo(at);
+            ctx.LineWidth = 2; ctx.SetStroke(new Color(0xFF934DFF)); ctx.Stroke();
+            if (!pair.HasOutline) return;
+            ctx.BeginPath();
+            foreach (var control in pair.Controls)
+            {
+                ctx.MoveTo(at); ctx.LineTo(OnLens(control));
+            }
+            ctx.SetStroke(new Color(0xFFF2B599)); ctx.LineWidth = 1; ctx.Stroke();
+            ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Controls[0]));
+            for (int i = 0; i < LensPlan.RayCount; i++)
+            for (int step = 1; step <= 8; step++)
+                ctx.LineTo(OnLens(pair.Outline(i, step / 8f)));
+            ctx.ClosePath();
+            ctx.SetStroke(new Color(0x102337BB)); ctx.LineWidth = 3.5f; ctx.Stroke();
+            ctx.SetStroke(new Color(0xFFDD63FF)); ctx.LineWidth = 1.75f; ctx.Stroke();
+            ctx.SetFill(new Color(0xFFF4BBFF));
+            foreach (var control in pair.Controls)
+            {
+                ctx.BeginPath(); ctx.Arc(OnLens(control), 2.25f, 0, MathF.Tau); ctx.Fill();
+            }
+            ctx.BeginPath(); ctx.Arc(at, 2, 0, MathF.Tau); ctx.Fill();
+        }
     }
 
     private void Plot(int index, float z, uint color, Span<uint> colors)
