@@ -13,6 +13,53 @@ public class RawCaptureGuideTest
         new([Vector3.One], [Vector3.UnitZ], new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), new(yaw, pitch));
 
     [Fact]
+    public void CameraColorsFollowTheFinalPoseAndMirrorOnlyForDisplay()
+    {
+        byte[] y = [10, 20, 30, 40, 0, 0, 50, 60, 70, 80, 0, 0];
+        byte[] uv = [128, 128, 128, 148, 0, 0];
+        var camera = new CameraColorFrame(y, 6, uv, 6, 4, 2, new(1, 1), new(2, 1));
+        var projection = RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity,
+            Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 2, .01f, 10));
+        uint[] pixels = new uint[8];
+        camera.DrawPreview(pixels, 4, 2, projection);
+        Assert.Equal(0xFF441A28u, pixels[0]);
+        Assert.Equal(0xFF0A0A0Au, pixels[3]);
+        Assert.Equal(0xFF323232u, pixels[7]);
+        var portrait = RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity,
+            Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 2, .01f, 10) *
+            Matrix4x4.CreateRotationZ(MathF.PI / 2));
+        uint[] rotated = new uint[8];
+        camera.DrawPreview(rotated, 2, 4, portrait);
+        Assert.Equal(pixels[4], rotated[0]);
+        Assert.Equal(pixels[3], rotated[7]);
+        var shot = new RawDepthShot([new(5, 0, 0), new(0, 0, 0), new(5, 0, 260)],
+            new Vector3[3], default, default, new(5, 0, 250), default);
+        var closeup = new CameraColorFrame(y, 6, uv, 6, 4, 2, new(50, 50), new(2, 1));
+        closeup.Colorize(shot, Matrix4x4.CreateTranslation(.005f, 0, .25f));
+        Assert.Equal(new uint[] { pixels[5], pixels[6], 0 }, shot.Colors);
+        Array.Clear(y);
+        Assert.Equal(pixels[5], shot.Colors![0]);
+    }
+
+    internal static CameraColorFrame SyntheticCamera()
+    {
+        const int size = 256;
+        var y = new byte[size * size];
+        var uv = new byte[size * size / 2];
+        for (int i = 0; i < y.Length; i++)
+        {
+            int x = i % size - 128, row = i / size - 128;
+            y[i] = (byte)Math.Clamp(190 - (x * x + row * row) / 160, 50, 190);
+        }
+        for (int i = 0; i < uv.Length; i += 2)
+        {
+            uv[i] = 106;
+            uv[i + 1] = 155;
+        }
+        return new(y, size, uv, size, size, size, new(200, 200), new(128, 128));
+    }
+
+    [Fact]
     public void ThreeTargetsRequireMatchingYawAndPitchAndAllowRetakes()
     {
         var set = new RawCaptureSet();
@@ -92,13 +139,17 @@ public class RawCaptureGuideTest
         Assert.Contains("front camera", empty);
         Assert.Contains("looking for a face...", empty);
         Assert.Contains("modifier stack", empty);
+        Assert.Contains("Preview", empty);
         using (var waiting = File.Create(Path.Combine(AppContext.BaseDirectory, "RawCaptureWaiting.png"))) doc.WritePng(waiting);
         var lens = Matrix4x4.CreatePerspectiveFieldOfView(.85f, 330f / 250, .01f, 10);
         var headPose = Matrix4x4.CreateTranslation(.026f, .013f, -.3f);
         var projection = RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity, lens);
         Assert.Equal(projection, RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity,
             lens * Matrix4x4.CreateScale(-1, 1, 1)));
-        camera.ShowLive(WeightInspectionTest.SyntheticShot(step: 3), projection);
+        var pixels = new uint[330 * 250];
+        SyntheticCamera().DrawPreview(pixels, 330, 250,
+            RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity, lens));
+        camera.ShowLive(WeightInspectionTest.SyntheticShot(step: 3), projection, pixels);
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");
         Assert.DoesNotContain("looking for a face...", svg.Root!.Value);

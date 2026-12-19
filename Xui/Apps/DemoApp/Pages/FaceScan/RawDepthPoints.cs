@@ -12,6 +12,7 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
 {
     public DepthPixelGrid? Grid { get; } = grid;
     public Vector3[] Points { get; } = points;
+    public uint[]? Colors { get; internal set; }
     public Vector3[] Normals { get; } = normals;
     public Vector3 LeftEye { get; } = leftEye;
     public Vector3 RightEye { get; } = rightEye;

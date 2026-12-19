@@ -13,12 +13,13 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 {
     private ARSession? session;
     private UIWindowScene? scene;
-    private double lastFrame = -1, lastDepth = -1, lastPreview = -1, lastTracked = -1;
+    private double lastFrame = -1, lastDepth = -1, lastPreview = -1;
     internal RawDepthBurst Burst { get; } = new();
     internal string? Error { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
     internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
+    internal uint[] Background { get; private set; } = [];
 
     internal static bool Supported
     {
@@ -37,8 +38,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         session.Run(config, ARSessionRunOptions.ResetTracking | ARSessionRunOptions.RemoveExistingAnchors);
     }
 
-    // True means a new preview is available or tracking was lost. Frames
-    // without synchronized depth leave the displayed cloud in place.
+    // Keep the last synchronized image and overlay together between depth frames.
     internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
     {
         shot = null;
@@ -65,38 +65,78 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
                         -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
             }
-            if (Angle is not { } angle)
-            {
-                Burst.Reset();
-                if (Preview is null || frame.Timestamp - lastTracked < .25) return false;
-                Preview = null;
-                return true;
-            }
-            lastTracked = frame.Timestamp;
-            if (!requested && frame.Timestamp - lastPreview < 1.0 / 15) return false;
-            using var depth = frame.CapturedDepthData;
-            if (depth is null || lastDepth == frame.CapturedDepthDataTimestamp ||
-                Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) > .035) return false;
-            lastDepth = frame.CapturedDepthDataTimestamp;
-            if (requested)
-            {
-                shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, lastDepth);
-                return false;
-            }
-            var cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth);
-            if (cloud is not { Points.Length: > 0 }) return false;
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
+            if (Angle is null) Burst.Reset();
+            if (!requested && frame.Timestamp - lastPreview < 1.0 / 15) return false;
+            RawDepthShot? cloud = null;
+            if (Angle is { } angle)
+            {
+                using var depth = frame.CapturedDepthData;
+                if (depth is not null && lastDepth != frame.CapturedDepthDataTimestamp &&
+                    Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) <= .035)
+                {
+                    lastDepth = frame.CapturedDepthDataTimestamp;
+                    if (requested)
+                    {
+                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, lastDepth);
+                        if (shot is not null) ReadColor(frame, camera, shot, cameraToHead);
+                        return false;
+                    }
+                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth);
+                }
+            }
+            // Bridge brief dropouts, then keep the camera moving without stale markers.
+            if (cloud is not { Points.Length: > 0 })
+            {
+                if (Preview is not null && frame.Timestamp - lastPreview < .25) return false;
+                cloud = null;
+            }
             scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
             var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
                 ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
             if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
-            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, Numerics(camera.Transform),
-                WorldToClip(camera, orientation, viewport));
+            var cameraPose = Numerics(camera.Transform);
+            var worldToClip = WorldToClip(camera, orientation, viewport);
+            var cameraMmToClip = RawPointCloudView.MirroredProjection(cameraPose, cameraPose, worldToClip);
+            ReadColor(frame, camera, null, cameraMmToClip, viewport);
+            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, cameraPose, worldToClip);
             Preview = cloud;
             lastPreview = frame.Timestamp;
             return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
+    }
+
+    private unsafe void ReadColor(ARFrame frame, ARCamera camera, RawDepthShot? shot,
+        Matrix4x4 transform, CGSize viewport = default)
+    {
+        using var buffer = frame.CapturedImage;
+        if (buffer is null || buffer.PlaneCount != 2 ||
+            buffer.PixelFormatType != CVPixelFormatType.CV420YpCbCr8BiPlanarFullRange ||
+            buffer.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success)
+        {
+            if (shot is null) Background = [];
+            return;
+        }
+        try
+        {
+            int yStride = checked((int)buffer.GetBytesPerRowOfPlane(0));
+            int uvStride = checked((int)buffer.GetBytesPerRowOfPlane(1));
+            var y = new ReadOnlySpan<byte>((void*)buffer.GetBaseAddress(0), checked(yStride * (int)buffer.GetHeightOfPlane(0)));
+            var uv = new ReadOnlySpan<byte>((void*)buffer.GetBaseAddress(1), checked(uvStride * (int)buffer.GetHeightOfPlane(1)));
+            var k = camera.Intrinsics;
+            var color = new CameraColorFrame(y, yStride, uv, uvStride, (int)buffer.Width, (int)buffer.Height,
+                new(k.M11, k.M22), new(k.M13, k.M23));
+            if (shot is not null)
+            {
+                color.Colorize(shot, transform);
+                return;
+            }
+            int w = (int)Math.Ceiling(viewport.Width), h = (int)Math.Ceiling(viewport.Height);
+            if (Background.Length != w * h) Background = new uint[checked(w * h)];
+            color.DrawPreview(Background, w, h, transform);
+        }
+        finally { buffer.Unlock(CVPixelBufferLock.ReadOnly); }
     }
 
     private static Matrix4x4 WorldToClip(ARCamera camera, UIInterfaceOrientation orientation, CGSize viewport)
@@ -166,6 +206,8 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 
     private void CloseSession()
     {
+        Array.Clear(Background);
+        Background = [];
         if (session is null) return;
         session.Delegate = null;
         session.Pause();

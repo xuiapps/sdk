@@ -7,7 +7,7 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public enum ScanStage { Capture, Clouds, Controls, Relax, Smooth, Shell }
+public enum ScanStage { Capture, Clouds, Controls, Relax, Smooth, Shell, Preview }
 
 public sealed class ScanSettings
 {
@@ -91,6 +91,11 @@ public sealed class ScanStages : VerticalStack
                 case ScanStage.Shell:
                     Line(-8,-3,0,-7); Line(0,-7,8,-3); Line(8,-3,0,1); Line(0,1,-8,-3);
                     Line(-8,2,0,6); Line(0,6,8,2); break;
+                case ScanStage.Preview:
+                    ctx.MoveTo(new(x - 10, y));
+                    ctx.CurveTo(new(x - 4, y - 9), new(x + 4, y - 9), new(x + 10, y));
+                    ctx.CurveTo(new(x + 4, y + 9), new(x - 4, y + 9), new(x - 10, y));
+                    Ring(0, 0, 3); break;
             }
             ctx.Stroke();
             ctx.SetFill(ink); ctx.SetFont(new Font(10, "Inter")); ctx.TextAlign = TextAlign.Center;

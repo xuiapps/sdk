@@ -581,6 +581,7 @@ public class GeometryPlannerTest
             p with { Z = p.Z - 2.8f * Math.Max(0, Math.Abs(p.X) - 48) }).ToArray();
         var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, points.Length).ToArray(),
             Left, Right, new(0, 0, 250), default);
+        RawCaptureGuideTest.SyntheticCamera().Colorize(shot, Matrix4x4.CreateTranslation(0, 0, .25f));
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
         FaceQuadMesh? surfaceDownload = null, shellDownload = null;
         var page = new GeometryPlannerExample(cloud)
@@ -713,6 +714,28 @@ public class GeometryPlannerTest
         Assert.NotNull(surfaceDownload); Assert.NotNull(shellDownload);
         Assert.True(shellDownload.Quads.Length > 2 * surfaceDownload.Quads.Length);
         var previousShell = shellDownload;
+        page.Open(ScanStage.Preview);
+        var preview = doc.ToSVG();
+        Assert.Contains("Mask preview", preview);
+        Assert.DoesNotContain("Download shell", preview);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerPreview.png")))
+        {
+            doc.WritePng(png);
+            png.Position = 0;
+            var rgba = PngDecoder.LoadRGBA(png, out _, out _);
+            int facePixels = 0, maskPixels = 0;
+            for (int i = 0; i < rgba.Length; i += 4)
+            {
+                if (rgba[i] > rgba[i + 2] + 60) facePixels++;
+                if (rgba[i + 2] > rgba[i] + 70) maskPixels++;
+            }
+            Assert.True(facePixels > 500);
+            Assert.True(maskPixels > 500);
+        }
+        Touch(TouchPhase.Start, b); Touch(TouchPhase.Move, a); Touch(TouchPhase.End, a);
+        Assert.Equal(0, (double)cloud.Yaw, 3);
+        Assert.NotEqual(preview, doc.ToSVG());
+        Touch(TouchPhase.Start, a); Touch(TouchPhase.Move, b); Touch(TouchPhase.End, b);
         page.Open(ScanStage.Relax);
         doc.ToSVG();
         Tap("Geometry.Relaxation", .01f);

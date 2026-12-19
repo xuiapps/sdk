@@ -147,7 +147,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         if (pressed && !spaceDown) RequestShot();
         spaceDown = pressed;
         if (capture.Update(requestedTarget.HasValue, new(live.Frame.Width, live.Frame.Height), out var shot))
-            live.ShowLive(capture.Preview, capture.PreviewProjection);
+            live.ShowLive(capture.Preview, capture.PreviewProjection, capture.Background);
         if (guide.Current != capture.Angle) { guide.Current = capture.Angle; guide.InvalidateRender(); }
         int? target = capture.Angle is { } angle ? RawCaptureSet.Target(angle) : null;
         if (requestedTarget.HasValue)

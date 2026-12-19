@@ -68,7 +68,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         if (stage == ScanStage.Controls)
         {
             Cancel(ref refinement);
-            cloud.ShowPlan(plan, plan.Controls, null, false);
+            cloud.ShowPlan(plan, plan.Controls, null, stage);
             status.Text = plan.NoseAnchors.HasValue ? $"Control mesh · {plan.Controls.Quads.Length} quads" :
                 "Nose ridge incomplete · retake the front pose";
             if (plan.Controls.Quads.Length > 0) NextButton();
@@ -128,15 +128,21 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
             {
                 if (token.IsCancellationRequested) return;
                 (relaxed, interpolated, projected, smoothed) = (controls, grid, hit, smooth);
-                if (target == ScanStage.Shell && smooth is not null) shell = MaskShell.Extrude(smooth, thickness);
-                var mesh = target == ScanStage.Shell ? shell : target == ScanStage.Smooth ? smooth : grid;
-                cloud.ShowPlan(current, controls, mesh, target >= ScanStage.Smooth);
-                status.Text = target == ScanStage.Relax ? "Topology refinement · 4 × 4 per quad" :
-                    target == ScanStage.Shell ? $"Rounded shell · {thickness:F1} mm" : $"Projected surface · {mesh?.Quads.Length} quads";
+                if (target >= ScanStage.Shell && smooth is not null) shell = MaskShell.Extrude(smooth, thickness);
+                var mesh = target >= ScanStage.Shell ? shell : target == ScanStage.Smooth ? smooth : grid;
+                cloud.ShowPlan(current, controls, mesh, target);
+                status.Text = target switch
+                {
+                    ScanStage.Relax => "Topology refinement · 4 × 4 per quad",
+                    ScanStage.Shell => $"Rounded shell · {thickness:F1} mm",
+                    ScanStage.Preview => $"Mask preview · {thickness:F1} mm",
+                    _ => $"Projected surface · {mesh?.Quads.Length} quads",
+                };
                 if (mesh is null || mesh.Quads.Length == 0) { status.Text = "Insufficient measured surface."; return; }
                 if (target < ScanStage.Shell) NextButton();
-                else if (actions.Count == 1)
+                else if (target == ScanStage.Shell && actions.Count == 1)
                 {
+                    Ready?.Invoke(ScanStage.Preview);
                     Button("Download surface (OBJ)", "Geometry.DownloadSurface", () => { if (smoothed is { } m) Export?.Invoke(false, m); });
                     Button("Download shell (STL)", "Geometry.DownloadStl", () => { if (shell is { } m) Export?.Invoke(true, m); });
                 }

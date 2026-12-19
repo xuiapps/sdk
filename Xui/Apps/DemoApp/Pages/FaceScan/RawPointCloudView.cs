@@ -16,6 +16,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private readonly float reviewDistance = captures.Count == 0 ? 0 :
         Math.Max(1, Vector3.Distance(captures[0].Camera, initialCenter));
     private RawDepthShot? live;
+    private uint[]? background;
     private Matrix4x4 liveProjection;
     private int selected = -1;
     public RawPointCloudView(IImage image) : this(image, [], default) { }
@@ -34,14 +35,15 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     private FaceQuadMesh controlMesh = FaceQuadMesh.Empty;
     private FaceQuadMesh? surfaceMesh;
-    private bool surfaceOnly;
+    private ScanStage stage;
 
-    internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? surface, bool final)
+    internal void ShowPlan(FaceGeometryPlan geometry, FaceQuadMesh controls, FaceQuadMesh? surface, ScanStage stage)
     {
         plan = geometry;
         controlMesh = controls;
         surfaceMesh = surface;
-        surfaceOnly = final;
+        this.stage = stage;
+        dirty = true;
         InvalidateRender();
     }
 
@@ -55,9 +57,10 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         return Matrix4x4.CreateScale(.001f) * headToWorld * worldToClip;
     }
 
-    public void ShowLive(RawDepthShot? frame, Matrix4x4 headMmToClip)
+    public void ShowLive(RawDepthShot? frame, Matrix4x4 headMmToClip, uint[]? cameraPixels = null)
     {
         live = frame;
+        background = cameraPixels;
         liveProjection = headMmToClip;
         dirty = true;
         InvalidateRender();
@@ -87,6 +90,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private bool dirty = true;
     private float PixelsPerMm => (float)Zoom * Math.Min(width / 210f, height / (width > height ? 150f : 210f));
     private float[] depths = [];
+    private Vector3[] shellPositions = [], shellScreen = [];
     private readonly Matrix4x4[] transforms = Enumerable.Repeat(Matrix4x4.Identity, captures.Count).ToArray();
 
     public void ShowSmoothed(Vector3[][]? positions)
@@ -148,12 +152,12 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
-        if (clouds.Length == 0 && live is null)
+        if (clouds.Length == 0 && live is null && background is not { Length: > 0 })
         {
             DrawWaiting(ctx);
             return;
         }
-        if (surfaceOnly && plan is { } finalPlan)
+        if (stage is ScanStage.Smooth or ScanStage.Shell && plan is { } finalPlan)
         {
             width = w; height = h;
             ctx.SetFill(new Color(0x14232DFF)); ctx.FillRect(Frame);
@@ -171,7 +175,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         {
             Array.Fill(depths, float.NegativeInfinity);
             var colors = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
-            colors.Fill(0xFF14232D);
+            if (background?.Length == colors.Length) background.CopyTo(colors);
+            else colors.Fill(0xFF14232D);
             float scale = PixelsPerMm;
             var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
                 Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
@@ -195,17 +200,25 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                     int x = (int)MathF.Round(pixelPosition.X), y = (int)MathF.Round(pixelPosition.Y);
                     if ((uint)x >= w || (uint)y >= h) continue;
                     int pixel = y * w + x;
-                    if (pixelPosition.Z <= depths[pixel]) continue;
-                    depths[pixel] = pixelPosition.Z;
+                    if (stage == ScanStage.Preview && shot.Colors is { } samples && samples[j] != 0)
+                    {
+                        // Cover the spacing between adjacent samples at the review scale.
+                        for (int row = y; row <= Math.Min(y + 1, h - 1); row++)
+                        for (int col = x; col <= Math.Min(x + 1, w - 1); col++)
+                            Plot(row * w + col, pixelPosition.Z, samples[j], colors);
+                        continue;
+                    }
                     uint gray = 54 + (uint)shot.Weights[j] * 201 / 255;
-                    colors[pixel] = 0xFF000000 | gray * 0x010101;
+                    Plot(pixel, pixelPosition.Z, 0xFF000000 | gray * 0x010101, colors);
                 }
             }
+            if (stage == ScanStage.Preview && plan is not null && surfaceMesh is not null)
+                DrawShell(plan, surfaceMesh, rotation, colors);
             image.LoadPixels(w, h, pixels);
             dirty = false;
         }
         ctx.DrawImage(image, Frame);
-        if (plan is { } geometry) DrawPlan(ctx, geometry);
+        if (stage != ScanStage.Preview && plan is { } geometry) DrawPlan(ctx, geometry);
         if (live is { } frame)
         {
             ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
@@ -222,6 +235,70 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
             ctx.Restore();
         }
+    }
+
+    private void Plot(int index, float z, uint color, Span<uint> colors)
+    {
+        if (z <= depths[index]) return;
+        depths[index] = z;
+        colors[index] = color;
+    }
+
+    // Share the cloud's depth buffer so the nose and cheeks can occlude the shell in profile.
+    private void DrawShell(FaceGeometryPlan geometry, FaceQuadMesh shell, Matrix4x4 rotation, Span<uint> colors)
+    {
+        if (shellPositions.Length != shell.Vertices.Length)
+        {
+            shellPositions = new Vector3[shell.Vertices.Length];
+            shellScreen = new Vector3[shell.Vertices.Length];
+        }
+        var points = shellPositions;
+        var screen = shellScreen;
+        for (int i = 0; i < points.Length; i++)
+        {
+            if (shell.Vertices[i] is not { } vertex) continue;
+            var p = Vector3.Transform(geometry.ToHead(vertex) - center, rotation);
+            points[i] = p;
+            float inverse = 1 / Math.Max(1, reviewDistance - p.Z);
+            float scale = PixelsPerMm * reviewDistance * inverse;
+            screen[i] = new(width * .5f + p.X * scale, height * .5f - p.Y * scale, inverse);
+        }
+        foreach (var q in shell.Quads)
+        {
+            float light = Lighting(points[q.A], points[q.B], points[q.C], points[q.D]);
+            uint color = 0xFF000000 | (uint)(29 + 55 * light) << 16 |
+                (uint)(93 + 108 * light) << 8 | (uint)(105 + 109 * light);
+            Triangle(screen[q.A], screen[q.B], screen[q.C], color, colors);
+            Triangle(screen[q.A], screen[q.C], screen[q.D], color, colors);
+        }
+    }
+
+    private void Triangle(Vector3 a, Vector3 b, Vector3 c, uint color, Span<uint> colors)
+    {
+        var min = Vector3.Min(a, Vector3.Min(b, c));
+        var max = Vector3.Max(a, Vector3.Max(b, c));
+        int left = Math.Max(0, (int)MathF.Ceiling(min.X)), right = Math.Min(width - 1, (int)max.X);
+        int top = Math.Max(0, (int)MathF.Ceiling(min.Y)), bottom = Math.Min(height - 1, (int)max.Y);
+        var ab = b - a;
+        var ac = c - a;
+        float area = ab.X * ac.Y - ab.Y * ac.X;
+        if (Math.Abs(area) < 1e-6f) return;
+        for (int y = top; y <= bottom; y++)
+        for (int x = left; x <= right; x++)
+        {
+            float u = ((x - a.X) * ac.Y - (y - a.Y) * ac.X) / area;
+            float v = ((y - a.Y) * ab.X - (x - a.X) * ab.Y) / area;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            float inverse = a.Z + u * ab.Z + v * ac.Z;
+            Plot(y * width + x, reviewDistance - 1 / inverse, color, colors);
+        }
+    }
+
+    private static float Lighting(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    {
+        var n = Vector3.Cross(c - a, d - b);
+        return n.LengthSquared() < 1e-8f ? 0 :
+            Math.Abs(Vector3.Dot(Vector3.Normalize(n), new Vector3(-.32f, .43f, .84f)));
     }
 
     private void DrawWaiting(IContext ctx)
@@ -252,7 +329,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         }
         ctx.Save();
         ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
-        if (!surfaceOnly)
+        if (stage < ScanStage.Smooth)
         {
             ctx.SetFill(new Color(0x14232D88));
             ctx.FillRect(Frame);
@@ -268,9 +345,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.LineTo(Project(c)); ctx.LineTo(Project(d)); ctx.ClosePath();
             if (surfaceMesh is not null)
             {
-                var n = Vector3.Cross(c - a, d - b);
-                float light = n.LengthSquared() < 1e-8f ? 0 :
-                    Math.Abs(Vector3.Dot(Vector3.Normalize(n), new Vector3(-.32f, .43f, .84f)));
+                float light = Lighting(a, b, c, d);
                 ctx.SetFill(new Color((byte)(29 + 55 * light), (byte)(93 + 108 * light),
                     (byte)(105 + 109 * light), (byte)255));
                 ctx.Fill();
@@ -279,7 +354,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.LineWidth = surfaceMesh is null ? 1.6f : .65f;
             ctx.Stroke();
         }
-        if (!surfaceOnly)
+        if (stage < ScanStage.Smooth)
         {
             void NoseMarker(Vector3? landmark, Color color, float radius)
             {
@@ -327,6 +402,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         if (oldFirst >= 0) ReleasePointer(oldFirst);
         if (oldSecond >= 0) ReleasePointer(oldSecond);
         image.LoadPixels(1, 1, [0, 0, 0, 0]);
+        background = null;
         pixels = [];
         depths = [];
         width = height = 0;
