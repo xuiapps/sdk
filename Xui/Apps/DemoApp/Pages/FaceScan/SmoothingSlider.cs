@@ -121,3 +121,10 @@ internal sealed class LensDistanceSlider(Action<float> changed, float distanceMm
     protected override string Caption => "Pupil to lens plane";
     protected override string Readout => $"{Value / 2:F1} mm";
 }
+
+internal sealed class LensDiameterSlider(Action<int> changed, int diameterMm)
+    : ScanSlider(LensPlan.MaxDiameterMm, diameterMm, changed)
+{
+    protected override string Caption => "Lens diameter";
+    protected override string Readout => $"{Value / 10:F1} cm";
+}

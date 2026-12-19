@@ -89,6 +89,19 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
                 settings.GazeDownDegrees) { Id = "Geometry.Gaze" });
             actions.Add(new LensDistanceSlider(v => { settings.LensDistanceMm = v; UpdateLens(); },
                 settings.LensDistanceMm) { Id = "Geometry.LensDistance" });
+            actions.Add(new LensDiameterSlider(v => { settings.LensDiameterMm = v; UpdateLens(); },
+                settings.LensDiameterMm) { Id = "Geometry.LensDiameter" });
+            var mode = new HorizontalStack { Margin = (6, 0, 0, 0) };
+            mode.Add(new Toggle
+            {
+                Id = "Geometry.Symmetry", IsOn = settings.SymmetricLenses,
+                Changed = on => { settings.SymmetricLenses = on; UpdateLens(); }
+            });
+            var caption = Text("Symmetric lenses", 14);
+            caption.Margin = (0, 0, 0, 10);
+            caption.VerticalAlignment = VerticalAlignment.Middle;
+            mode.Add(caption);
+            actions.Add(mode);
         }
         _ = UpdateAsync();
     }
@@ -96,9 +109,12 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     private void UpdateLens()
     {
         if (stage != ScanStage.Lens || shell is null) return;
-        status.Text = cloud.ShowLens(settings.GazeDownDegrees, settings.LensDistanceMm)
-            ? "Shared lens plane · 2 mm sightline clearance"
-            : "Center sightline blocked · adjust gaze or distance";
+        var pair = cloud.ShowLens(settings);
+        if (pair is null) return;
+        status.Text = pair.RadiusMm == 0 ? "Increase diameter to show lenses"
+            : pair.Left.Blocked || pair.Right.Blocked ? "Center sightline blocked · adjust gaze"
+            : pair.Symmetric ? "Symmetric · shorter limit from either eye"
+            : "Asymmetric · gray mirrors the opposite lens";
     }
 
     private void NextButton()

@@ -18,6 +18,8 @@ public sealed class ScanSettings
     public float ThicknessMm => (ThicknessStep + 1) * .5f;
     public int GazeDownDegrees { get; set; }
     public float LensDistanceMm { get; set; } = 15;
+    public int LensDiameterMm { get; set; } = LensPlan.DefaultDiameterMm;
+    public bool SymmetricLenses { get; set; }
 }
 
 public sealed class ScanStages : VerticalStack

@@ -24,6 +24,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     private FaceGeometryPlan? plan;
     private LensPlan? lenses;
+    private (int Gaze, float Distance) lensPose;
     internal RawPointCloudView CopyForPlanner(IImage target)
     {
         var copy = new RawPointCloudView(target, clouds, center) { smoothed = smoothed };
@@ -50,13 +51,19 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    internal bool ShowLens(int downDegrees, float distanceMm)
+    internal LensPlan? ShowLens(ScanSettings settings)
     {
-        if (plan is null || stage != ScanStage.Lens) return false;
-        lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
-            transforms, downDegrees, distanceMm, clouds);
+        if (plan is null || stage != ScanStage.Lens) return null;
+        var pose = (settings.GazeDownDegrees, settings.LensDistanceMm);
+        if (lenses is null || lensPose != pose)
+        {
+            lensPose = pose;
+            lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
+                transforms, settings.GazeDownDegrees, settings.LensDistanceMm, clouds);
+        }
+        lenses.SetPreview(settings.LensDiameterMm, settings.SymmetricLenses);
         InvalidateRender();
-        return lenses.HasOutline;
+        return lenses;
     }
 
     public static Matrix4x4 LiveProjection(Matrix4x4 headToWorld, Matrix4x4 cameraToWorld, Matrix4x4 worldToClip)
@@ -281,38 +288,49 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         Ring(geometry.RightEye.Center, false);
         if (lenses is { } pair)
         {
-            DrawLens(pair, pair.Left);
-            DrawLens(pair, pair.Right);
+            DrawLens(pair, pair.Left, pair.Right);
+            DrawLens(pair, pair.Right, pair.Left);
         }
         Ring(lenses?.Left.Pupil ?? geometry.LeftEye.Pupil, true);
         Ring(lenses?.Right.Pupil ?? geometry.RightEye.Pupil, true);
         ctx.Restore();
 
-        void DrawLens(LensPlan pair, LensEye eye)
+        void DrawLens(LensPlan pair, LensEye eye, LensEye other)
         {
             Point OnLens(Vector2 p) => Project(pair.Plane.ToHead(eye.ToPlane(p)), out _);
+            void Trace(LensEye profile)
+            {
+                ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Outline(profile, 0)));
+                for (int i = 0; i < LensPlan.RayCount; i++)
+                for (int step = 1; step <= 8; step++)
+                    ctx.LineTo(OnLens(pair.Outline(profile, i, step / 8f)));
+                ctx.ClosePath();
+            }
             var at = OnLens(Vector2.Zero);
             var origin = Project(eye.SightOrigin, out _);
             ctx.BeginPath(); ctx.MoveTo(origin); ctx.LineTo(at);
             ctx.LineWidth = 2; ctx.SetStroke(new Color(0xFF934DFF)); ctx.Stroke();
-            if (!pair.HasOutline) return;
-            ctx.BeginPath();
-            foreach (var control in pair.Controls)
+            // Both profiles use inward-positive X. Mapping the other profile
+            // onto this eye reflects it without adding any comparison markers.
+            if (pair.HasOutline(other))
             {
-                ctx.MoveTo(origin); ctx.LineTo(OnLens(control));
+                Trace(other);
+                ctx.SetStroke(new Color(0xBFC4CAFF)); ctx.LineWidth = 1; ctx.Stroke();
+            }
+            if (!pair.HasOutline(eye)) return;
+            ctx.BeginPath();
+            for (int i = 0; i < LensPlan.RayCount; i++)
+            {
+                ctx.MoveTo(origin); ctx.LineTo(OnLens(pair.Outline(eye, i)));
             }
             ctx.SetStroke(new Color(0xFFF2B577)); ctx.LineWidth = .8f; ctx.Stroke();
-            ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Controls[0]));
-            for (int i = 0; i < LensPlan.RayCount; i++)
-            for (int step = 1; step <= 8; step++)
-                ctx.LineTo(OnLens(pair.Outline(i, step / 8f)));
-            ctx.ClosePath();
+            Trace(eye);
             ctx.SetStroke(new Color(0x102337BB)); ctx.LineWidth = 3.5f; ctx.Stroke();
             ctx.SetStroke(new Color(0xFFDD63FF)); ctx.LineWidth = 1.75f; ctx.Stroke();
             ctx.SetFill(new Color(0xFFF4BBFF));
-            foreach (var control in pair.Controls)
+            for (int i = 0; i < LensPlan.RayCount; i++)
             {
-                ctx.BeginPath(); ctx.Arc(OnLens(control), 1.75f, 0, MathF.Tau); ctx.Fill();
+                ctx.BeginPath(); ctx.Arc(OnLens(pair.Outline(eye, i)), 1.75f, 0, MathF.Tau); ctx.Fill();
             }
             ctx.BeginPath(); ctx.Arc(at, 2, 0, MathF.Tau); ctx.Fill();
         }
