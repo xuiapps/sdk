@@ -157,6 +157,9 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
     private void AddDeviceInfo()
     {
         var panel = AddPanel("Device Info");
+#if IOS
+        panel.AddExample<Pages.FaceScan.RawDepthExample>("RawDepth", "Raw depth point cloud", MobileDemoIcon.Cube);
+#endif
         panel.AddExample<DeviceInfoExample>("DeviceInfo", "Device Info", MobileDemoIcon.Device);
     }
 

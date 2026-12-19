@@ -1,0 +1,238 @@
+#if IOS
+using System.Numerics;
+using ARKit;
+using AVFoundation;
+using CoreVideo;
+using CoreGraphics;
+using UIKit;
+using Foundation;
+
+namespace Xui.Apps.DemoApp.Pages.FaceScan;
+
+internal sealed class RawDepthCapture : ARSessionDelegate
+{
+    private ARSession? session;
+    private UIWindowScene? scene;
+    private ARFrame? pendingFrame;
+    private readonly DepthFrameTiming timing = new();
+    internal RawDepthBurst Burst { get; } = new();
+    internal string? Error { get; private set; }
+    internal CaptureAngle? Angle { get; private set; }
+    internal (Vector3 Left, Vector3 Right)? TrackedEyes { get; private set; }
+    internal Matrix4x4 PreviewProjection { get; private set; }
+    internal RawDepthShot? Preview { get; private set; }
+    internal uint[] Background { get; private set; } = [];
+
+    internal static bool Supported
+    {
+        get
+        {
+            using var camera = AVCaptureDevice.GetDefaultDevice(AVCaptureDeviceType.BuiltInTrueDepthCamera,
+                AVMediaTypes.Video, AVCaptureDevicePosition.Front);
+            return camera is not null && ARFaceTrackingConfiguration.IsSupported;
+        }
+    }
+
+    internal void Start()
+    {
+        session = new ARSession { DelegateQueue = CoreFoundation.DispatchQueue.MainQueue, Delegate = this };
+        using var config = new ARFaceTrackingConfiguration();
+        session.Run(config, ARSessionRunOptions.ResetTracking | ARSessionRunOptions.RemoveExistingAnchors);
+    }
+
+    // ARKit and Update run on the main queue. Hold at most one frame, including
+    // its original pose and color image, until the UI takes ownership.
+    public override void DidUpdateFrame(ARSession sender, ARFrame frame)
+    {
+        if (sender.Handle != session?.Handle ||
+            (pendingFrame is not null && !timing.ShouldReplace(pendingFrame.CapturedDepthDataTimestamp,
+                frame.CapturedDepthDataTimestamp)))
+        {
+            frame.Dispose();
+            return;
+        }
+        pendingFrame?.Dispose();
+        pendingFrame = frame;
+    }
+
+    internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
+    {
+        shot = null;
+        using var frame = pendingFrame;
+        pendingFrame = null;
+        if (frame is null) return false;
+        using var camera = frame.Camera;
+        var anchors = frame.Anchors;
+        try
+        {
+            var face = anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
+            var headPose = face is null ? default : Numerics(face.Transform);
+            Matrix4x4 cameraToHead = default;
+            Vector3 left = default, right = default, direction = default;
+            Angle = null;
+            if (face is not null && Matrix4x4.Invert(headPose, out var worldToHead))
+            {
+                cameraToHead = Numerics(camera.Transform) * worldToHead;
+                left = Eye(face.LeftEyeTransform);
+                right = Eye(face.RightEyeTransform);
+                direction = cameraToHead.Translation * 1000 - (left + right) / 2;
+                float lateral = Vector3.Dot(direction, Vector3.Normalize(right - left));
+                if (direction.Z > 0 && float.IsFinite(lateral))
+                    Angle = CaptureAngle.FromCameraDirection(lateral, direction.Y, direction.Z);
+            }
+            if (viewport.Width <= 0 || viewport.Height <= 0) return false;
+            if (Angle is null) Burst.Reset();
+            RawDepthShot? cloud = null;
+            double depthTime = frame.CapturedDepthDataTimestamp;
+            if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested))
+            {
+                using var depth = frame.CapturedDepthData;
+                if (depth is not null)
+                {
+                    if (requested)
+                    {
+                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime);
+                        if (shot is not null) ReadColor(frame, camera, shot, cameraToHead);
+                        return false;
+                    }
+                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime);
+                }
+            }
+            if (cloud is { Points.Length: 0 }) cloud = null;
+            if (!timing.ShowPreview(frame.Timestamp, cloud is not null)) return false;
+            scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
+            var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
+                ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
+            if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
+            var cameraPose = Numerics(camera.Transform);
+            var worldToClip = WorldToClip(camera, orientation, viewport);
+            var cameraMmToClip = RawPointCloudView.LiveProjection(cameraPose, cameraPose, worldToClip);
+            ReadColor(frame, camera, null, cameraMmToClip, viewport);
+            PreviewProjection = RawPointCloudView.LiveProjection(headPose, cameraPose, worldToClip);
+            TrackedEyes = Angle.HasValue ? (left, right) : null;
+            Preview = cloud;
+            return true;
+        }
+        finally { foreach (var anchor in anchors) anchor.Dispose(); }
+    }
+
+    private unsafe void ReadColor(ARFrame frame, ARCamera camera, RawDepthShot? shot,
+        Matrix4x4 transform, CGSize viewport = default)
+    {
+        using var buffer = frame.CapturedImage;
+        if (buffer is null || buffer.PlaneCount != 2 ||
+            buffer.PixelFormatType != CVPixelFormatType.CV420YpCbCr8BiPlanarFullRange ||
+            buffer.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success)
+        {
+            if (shot is null) Background = [];
+            return;
+        }
+        try
+        {
+            int yStride = checked((int)buffer.GetBytesPerRowOfPlane(0));
+            int uvStride = checked((int)buffer.GetBytesPerRowOfPlane(1));
+            var y = new ReadOnlySpan<byte>((void*)buffer.GetBaseAddress(0), checked(yStride * (int)buffer.GetHeightOfPlane(0)));
+            var uv = new ReadOnlySpan<byte>((void*)buffer.GetBaseAddress(1), checked(uvStride * (int)buffer.GetHeightOfPlane(1)));
+            var k = camera.Intrinsics;
+            var color = new CameraColorFrame(y, yStride, uv, uvStride, (int)buffer.Width, (int)buffer.Height,
+                new(k.M11, k.M22), new(k.M13, k.M23));
+            if (shot is not null)
+            {
+                color.Colorize(shot, transform);
+                return;
+            }
+            int w = (int)Math.Ceiling(viewport.Width), h = (int)Math.Ceiling(viewport.Height);
+            if (Background.Length != w * h) Background = new uint[checked(w * h)];
+            color.DrawPreview(Background, w, h, transform);
+        }
+        finally { buffer.Unlock(CVPixelBufferLock.ReadOnly); }
+    }
+
+    private static Matrix4x4 WorldToClip(ARCamera camera, UIInterfaceOrientation orientation, CGSize viewport)
+    {
+#if IOS27_0_OR_GREATER
+        if (OperatingSystem.IsIOSVersionAtLeast(27) || OperatingSystem.IsMacCatalystVersionAtLeast(27))
+        {
+            // ARKit measures clockwise degrees from landscape right.
+            System.Runtime.InteropServices.NFloat degrees = orientation switch
+            {
+                UIInterfaceOrientation.LandscapeRight => 0,
+                UIInterfaceOrientation.LandscapeLeft => 180,
+                UIInterfaceOrientation.PortraitUpsideDown => 270,
+                _ => 90,
+            };
+            return Numerics(camera.GetViewMatrix(degrees)) *
+                Numerics(camera.GetProjectionMatrix(degrees, viewport, .01f, 10));
+        }
+#endif
+        return Numerics(camera.GetViewMatrix(orientation)) *
+            Numerics(camera.GetProjectionMatrix(orientation, viewport, .01f, 10));
+    }
+
+    private static Vector3 Eye(NMatrix4 transform) =>
+        new Vector3(transform.M14, transform.M24, transform.M34) * 1000;
+
+    // Numerics transforms row vectors. Apple's SIMD matrices transform column vectors.
+    private static Matrix4x4 Numerics(NMatrix4 m) => new(
+        m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42,
+        m.M13, m.M23, m.M33, m.M43, m.M14, m.M24, m.M34, m.M44);
+
+    private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst, double timestamp)
+    {
+        using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
+        using var map = metric.DepthDataMap;
+        using var calibration = metric.CameraCalibrationData;
+        using var table = calibration?.InverseLensDistortionLookupTable;
+        var k = calibration?.IntrinsicMatrix ?? camera.Intrinsics;
+        var size = calibration?.IntrinsicMatrixReferenceDimensions ?? camera.ImageResolution;
+        var lens = calibration?.LensDistortionCenter ?? default;
+        if (map.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success) return null;
+        try
+        {
+            int stride = checked((int)map.BytesPerRow / sizeof(float));
+            var values = new ReadOnlySpan<float>((void*)map.BaseAddress, checked(stride * (int)map.Height));
+            var correction = table is null ? default : new ReadOnlySpan<float>((void*)table.Bytes, (int)table.Length / sizeof(float));
+            int width = (int)map.Width, height = (int)map.Height;
+            Vector2 reference = new((float)size.Width, (float)size.Height), focal = new(k.M11, k.M22);
+            Vector2 principal = new(k.M13, k.M23), center = new((float)lens.X, (float)lens.Y);
+            if (burst is not null)
+                return burst.Add(values, width, height, stride, reference, focal, principal, center, correction,
+                    cameraToHead, left, right, angle, timestamp);
+            return RawDepthPoints.Read(values, width, height, stride, reference, focal, principal, center, correction,
+                cameraToHead, left, right, angle, step: Math.Max(3, (width + 159) / 160));
+        }
+        finally { map.Unlock(CVPixelBufferLock.ReadOnly); }
+    }
+
+    public override void DidFail(ARSession sender, NSError error)
+    {
+        if (sender.Handle == session?.Handle) Error = error.LocalizedDescription;
+    }
+    public override void WasInterrupted(ARSession sender)
+    {
+        if (sender.Handle == session?.Handle) Error = "Camera interrupted. Reopen to capture again.";
+    }
+
+    private void CloseSession()
+    {
+        pendingFrame?.Dispose();
+        pendingFrame = null;
+        Array.Clear(Background);
+        Background = [];
+        if (session is null) return;
+        session.Delegate = null;
+        session.Pause();
+        session.Dispose();
+        session = null;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            CloseSession();
+        }
+        base.Dispose(disposing);
+    }
+}
+#endif
