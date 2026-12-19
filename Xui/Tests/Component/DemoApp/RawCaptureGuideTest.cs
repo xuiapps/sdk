@@ -13,32 +13,32 @@ public class RawCaptureGuideTest
         new([Vector3.One], [Vector3.UnitZ], new(-32, 0, 0), new(32, 0, 0), new(0, 0, 250), new(yaw, pitch));
 
     [Fact]
-    public void CameraColorsFollowTheFinalPoseAndMirrorOnlyForDisplay()
+    public void CameraColorsFollowTheFinalPoseAndUseUnreflectedDisplayCoordinates()
     {
         byte[] y = [10, 20, 30, 40, 0, 0, 50, 60, 70, 80, 0, 0];
         byte[] uv = [128, 128, 128, 148, 0, 0];
         var camera = new CameraColorFrame(y, 6, uv, 6, 4, 2, new(1, 1), new(2, 1));
-        var projection = RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity,
+        var projection = RawPointCloudView.LiveProjection(Matrix4x4.Identity, Matrix4x4.Identity,
             Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 2, .01f, 10));
         uint[] pixels = new uint[8];
         camera.DrawPreview(pixels, 4, 2, projection);
-        Assert.Equal(0xFF441A28u, pixels[0]);
-        Assert.Equal(0xFF0A0A0Au, pixels[3]);
-        Assert.Equal(0xFF323232u, pixels[7]);
-        var portrait = RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity,
+        Assert.Equal(0xFF441A28u, pixels[3]);
+        Assert.Equal(0xFF0A0A0Au, pixels[0]);
+        Assert.Equal(0xFF323232u, pixels[4]);
+        var portrait = RawPointCloudView.LiveProjection(Matrix4x4.Identity, Matrix4x4.Identity,
             Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 2, .01f, 10) *
             Matrix4x4.CreateRotationZ(MathF.PI / 2));
         uint[] rotated = new uint[8];
         camera.DrawPreview(rotated, 2, 4, portrait);
-        Assert.Equal(pixels[4], rotated[0]);
-        Assert.Equal(pixels[3], rotated[7]);
+        Assert.Equal(pixels[3], rotated[0]);
+        Assert.Equal(pixels[4], rotated[7]);
         var shot = new RawDepthShot([new(5, 0, 0), new(0, 0, 0), new(5, 0, 260)],
             new Vector3[3], default, default, new(5, 0, 250), default);
         var closeup = new CameraColorFrame(y, 6, uv, 6, 4, 2, new(50, 50), new(2, 1));
         closeup.Colorize(shot, Matrix4x4.CreateTranslation(.005f, 0, .25f));
-        Assert.Equal(new uint[] { pixels[5], pixels[6], 0 }, shot.Colors);
+        Assert.Equal(new uint[] { pixels[6], pixels[5], 0 }, shot.Colors);
         Array.Clear(y);
-        Assert.Equal(pixels[5], shot.Colors![0]);
+        Assert.Equal(pixels[6], shot.Colors![0]);
     }
 
     internal static CameraColorFrame SyntheticCamera()
@@ -87,7 +87,7 @@ public class RawCaptureGuideTest
         var doc = new SVGDocument { Content = view, Size = (200, 200), FontUris = Xui.Core.Fonts.Inter.URIs };
         byte[] At(float x, float y, float z)
         {
-            var projection = RawPointCloudView.MirroredProjection(Matrix4x4.CreateTranslation(x, y, z),
+            var projection = RawPointCloudView.LiveProjection(Matrix4x4.CreateTranslation(x, y, z),
                 Matrix4x4.Identity, Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, .01f, 10));
             view.ShowLive(shot, projection);
             using var png = new MemoryStream(); doc.WritePng(png); png.Position = 0;
@@ -106,13 +106,13 @@ public class RawCaptureGuideTest
         static bool Dot(byte r, byte g, byte b) => r == g && g == b && r >= 54;
         static bool Eye(byte r, byte g, byte b) => b > 140 && b > r + 40;
         var center = At(0, 0, -.2f);
-        Assert.True(Near(center, 90, 80, Dot));
-        Assert.True(Near(center, 116, 97, Eye));
+        Assert.True(Near(center, 110, 80, Dot));
+        Assert.True(Near(center, 84, 97, Eye));
         var moved = At(.04f, .02f, -.2f);
-        Assert.True(Near(moved, 70, 70, Dot));
-        Assert.True(Near(moved, 96, 87, Eye));
-        Assert.False(Near(moved, 90, 80, Dot));
-        Assert.True(Near(At(.04f, .02f, -.4f), 85, 85, Dot));
+        Assert.True(Near(moved, 130, 70, Dot));
+        Assert.True(Near(moved, 104, 87, Eye));
+        Assert.False(Near(moved, 110, 80, Dot));
+        Assert.True(Near(At(.04f, .02f, -.4f), 115, 85, Dot));
         var outside = At(.4f, 0, -.2f);
         Assert.All(outside.Chunk(4), p => Assert.Equal(new byte[] { 20, 35, 45, 255 }, p));
     }
@@ -121,10 +121,14 @@ public class RawCaptureGuideTest
     public void DrawsRecommendedTargetsSuccessfulShutterAnglesAndLiveRing()
     {
         var set = new RawCaptureSet();
-        set.Add(Shot(-40, 3));
-        set.Add(Shot(2));
+        var right = CaptureAngle.FromCameraDirection(140, -10, 170);
+        Assert.Equal(35, RawCaptureSet.Target(right));
+        set.Add(Shot(right.Yaw, right.Pitch));
+        set.Add(Shot(-2));
         set.Add(Shot(49, 18));
-        var guide = new RawCaptureGuide(set) { Current = new(25, -7) };
+        var current = CaptureAngle.FromCameraDirection(-105, 30, 225);
+        Assert.True(current.OnDisk().X < 0 && current.OnDisk().Y > 0);
+        var guide = new RawCaptureGuide(set) { Current = current };
         Assert.InRange(new CaptureAngle(30, 0).OnDisk().X, .85f, .86f);
         Assert.Equal(1, new CaptureAngle(35, 0).OnDisk().X, 4);
         Assert.Equal(1, new CaptureAngle(58, 0).OnDisk().X, 4);
@@ -143,12 +147,12 @@ public class RawCaptureGuideTest
         using (var waiting = File.Create(Path.Combine(AppContext.BaseDirectory, "RawCaptureWaiting.png"))) doc.WritePng(waiting);
         var lens = Matrix4x4.CreatePerspectiveFieldOfView(.85f, 330f / 250, .01f, 10);
         var headPose = Matrix4x4.CreateTranslation(.026f, .013f, -.3f);
-        var projection = RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity, lens);
-        Assert.Equal(projection, RawPointCloudView.MirroredProjection(headPose, Matrix4x4.Identity,
+        var projection = RawPointCloudView.LiveProjection(headPose, Matrix4x4.Identity, lens);
+        Assert.Equal(projection, RawPointCloudView.LiveProjection(headPose, Matrix4x4.Identity,
             lens * Matrix4x4.CreateScale(-1, 1, 1)));
         var pixels = new uint[330 * 250];
         SyntheticCamera().DrawPreview(pixels, 330, 250,
-            RawPointCloudView.MirroredProjection(Matrix4x4.Identity, Matrix4x4.Identity, lens));
+            RawPointCloudView.LiveProjection(Matrix4x4.Identity, Matrix4x4.Identity, lens));
         camera.ShowLive(WeightInspectionTest.SyntheticShot(step: 3), projection, pixels);
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");

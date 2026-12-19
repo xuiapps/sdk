@@ -9,6 +9,10 @@ namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
 public readonly record struct CaptureAngle(float Yaw, float Pitch)
 {
+    public static CaptureAngle FromCameraDirection(float lateral, float vertical, float forward) =>
+        new(MathF.Atan2(lateral, forward) * 180 / MathF.PI,
+            -MathF.Atan2(vertical, MathF.Sqrt(lateral * lateral + forward * forward)) * 180 / MathF.PI);
+
     private Vector3 Direction
     {
         get

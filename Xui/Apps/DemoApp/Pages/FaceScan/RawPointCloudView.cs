@@ -47,12 +47,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    public static Matrix4x4 MirroredProjection(Matrix4x4 headToWorld, Matrix4x4 cameraToWorld, Matrix4x4 worldToClip)
+    public static Matrix4x4 LiveProjection(Matrix4x4 headToWorld, Matrix4x4 cameraToWorld, Matrix4x4 worldToClip)
     {
-        // Portrait rotation preserves the winding of the native camera's XY
-        // basis. Reflect only when the front-camera projection hasn't already.
+        // Remove any front-camera reflection in display space, after orientation.
         var cameraToClip = cameraToWorld * worldToClip;
-        if (cameraToClip.M11 * cameraToClip.M22 - cameraToClip.M12 * cameraToClip.M21 > 0)
+        if (cameraToClip.M11 * cameraToClip.M22 - cameraToClip.M12 * cameraToClip.M21 < 0)
             worldToClip *= Matrix4x4.CreateScale(-1, 1, 1);
         return Matrix4x4.CreateScale(.001f) * headToWorld * worldToClip;
     }

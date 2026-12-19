@@ -62,8 +62,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 direction = cameraToHead.Translation * 1000 - (left + right) / 2;
                 float lateral = Vector3.Dot(direction, Vector3.Normalize(right - left));
                 if (direction.Z > 0 && float.IsFinite(lateral))
-                    Angle = new(MathF.Atan2(-lateral, direction.Z) * 180 / MathF.PI,
-                        -MathF.Atan2(direction.Y, MathF.Sqrt(lateral * lateral + direction.Z * direction.Z)) * 180 / MathF.PI);
+                    Angle = CaptureAngle.FromCameraDirection(lateral, direction.Y, direction.Z);
             }
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
             if (Angle is null) Burst.Reset();
@@ -97,9 +96,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
             var cameraPose = Numerics(camera.Transform);
             var worldToClip = WorldToClip(camera, orientation, viewport);
-            var cameraMmToClip = RawPointCloudView.MirroredProjection(cameraPose, cameraPose, worldToClip);
+            var cameraMmToClip = RawPointCloudView.LiveProjection(cameraPose, cameraPose, worldToClip);
             ReadColor(frame, camera, null, cameraMmToClip, viewport);
-            PreviewProjection = RawPointCloudView.MirroredProjection(headPose, cameraPose, worldToClip);
+            PreviewProjection = RawPointCloudView.LiveProjection(headPose, cameraPose, worldToClip);
             Preview = cloud;
             lastPreview = frame.Timestamp;
             return true;
