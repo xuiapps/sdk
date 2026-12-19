@@ -4,6 +4,8 @@ using Xui.Core.Canvas.Composition.Graphics;
 using Xui.Core.Canvas.Composition.GPU;
 using Xui.Core.Canvas.Filter;
 using Xui.Core.Math2D;
+using Xui.Core.UI;
+using Xui.Apps.DemoApp.Pages.GpuGrid;
 using Xui.GPU.Hardware;
 using Xui.Runtime.Software.Actual;
 
@@ -11,6 +13,44 @@ namespace Xui.Tests.Component;
 
 public class GpuCompositionTest
 {
+    [Fact]
+    public void SpreadsheetViewportClipsWithoutForcingCanvasFallback()
+    {
+        var grid = new GpuGridExample();
+        var viewport = Assert.IsAssignableFrom<ScrollView>(grid.Content);
+        // Exercise the real viewport with a GPU leaf independent of atlas preparation and hardware.
+        var probe = new SheetProbe();
+        viewport.Content = probe;
+        var size = new Size(390, 740);
+        using var stream = new MemoryStream();
+        using var svg = new SvgDrawingContext(size, stream, keepOpen: true);
+        var factory = new Factory();
+        using var scene = new RetainedCanvasContext(svg, factory);
+        scene.BeginFrame((0, 0, 390, 740), 3);
+        var frame = new LayoutFrameContext(default, default, scene, scene, default);
+        var update = new LayoutUpdate(LayoutPass.Measure | LayoutPass.Arrange | LayoutPass.Render,
+            new MeasureConstraints(size, LayoutSizeMode.Exact, LayoutSizeMode.Exact),
+            new ArrangeConstraints(size, default, (0, 0)));
+        LayoutMeasurements measures = default;
+        grid.Update(in frame, in update, ref measures);
+        scene.EndFrame();
+        Assert.Same(probe, Assert.Single(factory.Created).Content);
+        Assert.True(scene.Root[0].Options.ClipToBounds);
+        Assert.Equal(viewport.Frame, scene.Root[0].Options.Bounds);
+        Assert.IsType<GpuNode>(scene.Root[0][0]);
+        scene.AcceptFrame();
+    }
+
+    private sealed class SheetProbe : View, IScrollContent, IGpuSurface2DContent
+    {
+        public Size ContentSize => new(1000, 2000);
+        public event Action? ContentSizeChanges { add { } remove { } }
+        public Vector Offset { get; set; }
+        protected override void RenderCore(IContext context) =>
+            Assert.True(context.GpuSurface(new GroupOptions { Key = this, Bounds = Frame }, out var failure), failure.ToString());
+        public void Render(IGpuRenderTarget target) => throw new NotSupportedException();
+    }
+
     [Fact]
     public void GraphicsGroupsContainTypedGpuLeavesAndFactoriesPreserveCachedNodes()
     {
