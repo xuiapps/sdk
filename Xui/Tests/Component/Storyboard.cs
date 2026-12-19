@@ -120,7 +120,8 @@ internal sealed class Storyboard
     }
 
     public static void Verify(string name, int width, int height, int columns, int panels,
-        Action<Storyboard> scenario, [CallerFilePath] string source = "")
+        Action<Storyboard> scenario, Func<string, string, string>? normalizeActual = null,
+        [CallerFilePath] string source = "")
     {
         int rows = (panels + columns - 1) / columns;
         int w = Margin*2 + columns*width + (columns-1)*Gap;
@@ -146,6 +147,8 @@ internal sealed class Storyboard
         }
         string baseline = Path.Combine(Path.GetDirectoryName(source)!, "Snapshots", name + ".svg");
         Assert.True(File.Exists(baseline), $"Review {output}.svg before adding {baseline}.");
-        Assert.Equal(File.ReadAllText(baseline), File.ReadAllText(output + ".svg"), ignoreLineEndingDifferences: true);
+        var expected = File.ReadAllText(baseline);
+        var actual = File.ReadAllText(output + ".svg");
+        Assert.Equal(expected, normalizeActual?.Invoke(expected, actual) ?? actual, ignoreLineEndingDifferences: true);
     }
 }
