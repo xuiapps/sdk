@@ -97,6 +97,51 @@ public class ButtonPressFeedbackTest
     }
 
     [Fact]
+    public void GroveOfferStaysUnchangedDuringEarlySwipeAndRipplesOnHold()
+    {
+        using var app = IntegrationRuntimeVariants.CreateApp<Application, MainWindow>((478, 996),
+            TestRuntimeVariant.IPhoneEmulator, Path.Combine(Path.GetTempPath(), "xui-grove-tests", "Tests.cs"),
+            nameof(GroveOfferStaysUnchangedDuringEarlySwipeAndRipplesOnHold));
+        app.Run(() =>
+        {
+            app.Prepare();
+            app.Open<Xui.Apps.DemoApp.Pages.Grove.GroveClub>("GroveClub");
+            var offer = Assert.IsAssignableFrom<RowButton>(app.Reveal("Grove.Offer.Coffee.160"));
+            // The ten-point gap belongs to layout, outside the ripple and tap target.
+            Assert.Equal(86, (double)offer.Frame.Height);
+            Assert.Equal(10, (double)offer.Margin.Bottom);
+            Assert.False(offer.HitTest(new Point(offer.Frame.Center.X, offer.Frame.Bottom + 5)));
+            var point = TestSinglePageApp<Application, MainWindow>.ViewCenter(offer);
+            string Draw()
+            {
+                using var stream = new MemoryStream();
+                using (var context = new SvgDrawingContext((1000, 1500), stream, Xui.Core.Fonts.Inter.Source, keepOpen: true))
+                    offer.Render(context);
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+
+            var idle = Draw();
+            app.PointerDown(point, 7);
+            app.Advance(TimeSpan.FromMilliseconds(50));
+            Assert.Equal(idle, Draw());
+            var moved = point + new Vector(0, -32);
+            app.PointerMove(moved, 7);
+            Assert.IsAssignableFrom<IDrag>(offer.GetCapturedGesture(7));
+            app.PointerUp(moved, 7);
+            app.Advance(TimeSpan.FromMilliseconds(150));
+            Assert.Equal(idle, Draw());
+
+            app.PointerDown(point, 7);
+            app.Advance(TimeSpan.FromMilliseconds(110));
+            var held = Draw();
+            Assert.NotEqual(idle, held);
+            app.Advance(TimeSpan.FromMilliseconds(60));
+            Assert.NotEqual(held, Draw()); // The ripple expands while the tint stays constant.
+            app.PointerUp(point, 7);
+        });
+    }
+
+    [Fact]
     public void HomeNavigationKeepsReleasedHighlightAcrossPageReparenting()
     {
         using var app = new TestSinglePageApp<Application, MainWindow>((478, 996),

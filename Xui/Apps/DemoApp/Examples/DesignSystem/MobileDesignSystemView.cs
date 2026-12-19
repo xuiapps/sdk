@@ -13,23 +13,12 @@ using NFloat = System.Runtime.InteropServices.NFloat;
 namespace Xui.Apps.DemoApp.Examples.DesignSystem;
 
 /// <summary>Phone palette editor and live UI preview, with independent retained scroll positions.</summary>
-internal sealed class MobileDesignSystemView : View
+internal sealed class MobileDesignSystemView : TabViewBase
 {
     private readonly DemoScroll palettePage;
     private readonly DemoScroll previewPage;
     private readonly MobileDesignSystemToolbar toolbar;
-    private int pageIndex;
-    private bool transitioning;
-    private TimeSpan? transitionStart;
-    private NFloat position, from;
     private IDesignSystem? design;
-    private static readonly TimeSpan TransitionDuration = TimeSpan.FromMilliseconds(180);
-    private int pointerId = -1, resumeTarget;
-    private bool dragging;
-    private Point pointerStart;
-    private NFloat dragFrom, lastX, velocity;
-    private long lastTick;
-    private TimeProvider clock = TimeProvider.System;
 
     public MobileDesignSystemView()
     {
@@ -37,7 +26,7 @@ internal sealed class MobileDesignSystemView : View
         palettePage = CreatePalettePage();
         previewPage = CreatePreviewPage();
         previewPage.InputEnabled = false;
-        toolbar = new MobileDesignSystemToolbar(SelectPage) { Id = "DesignSystem.Tabs" };
+        toolbar = new MobileDesignSystemToolbar(SelectTab) { Id = "DesignSystem.Tabs" };
         AddProtectedChild(palettePage);
         AddProtectedChild(previewPage);
         AddProtectedChild(toolbar);
@@ -55,7 +44,6 @@ internal sealed class MobileDesignSystemView : View
     {
         base.OnActivate();
         design = GetService(typeof(IDesignSystem)) as IDesignSystem;
-        clock = GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System;
         if (design is not null) design.Changed += TokensChanged;
     }
 
@@ -63,11 +51,6 @@ internal sealed class MobileDesignSystemView : View
     {
         if (design is not null) design.Changed -= TokensChanged;
         design = null;
-        var pointer = pointerId;
-        pointerId = -1;
-        dragging = false;
-        FinishTransition();
-        if (pointer >= 0) ReleasePointer(pointer);
         base.OnDeactivate();
     }
 
@@ -119,12 +102,12 @@ internal sealed class MobileDesignSystemView : View
         {
             if (pages.NeedsRedraw)
             {
-                if (transitioning || dragging || position != pageIndex)
+                if (IsMoving)
                 {
-                    RenderPageGroup(context, palettePage, -position * Frame.Width);
-                    RenderPageGroup(context, previewPage, (1 - position) * Frame.Width);
+                    RenderPageGroup(context, palettePage, -PagePosition * Frame.Width);
+                    RenderPageGroup(context, previewPage, (1 - PagePosition) * Frame.Width);
                 }
-                else RenderPageGroup(context, pageIndex == 0 ? palettePage : previewPage, 0);
+                else RenderPageGroup(context, SelectedIndex == 0 ? palettePage : previewPage, 0);
             }
         }
         using var glass = context.Group(new GroupOptions
@@ -146,136 +129,34 @@ internal sealed class MobileDesignSystemView : View
         if (group.NeedsRedraw) RenderChild(context, page, BackdropBounds);
     }
 
-    protected override void AnimateCore(TimeSpan previous, TimeSpan current)
+    public override int TabCount => 2;
+
+    protected override bool IsSwipeArea(Point point) =>
+        palettePage.Frame.Contains(point) && !toolbar.Frame.Contains(point);
+
+    protected override void AnimatePages(TimeSpan previous, TimeSpan current)
     {
-        // Scroll inertia, spring return, expanders, and selection indicators need these ticks too.
-        if (transitioning || dragging || pageIndex == 0) palettePage.Animate(previous, current);
-        if (transitioning || dragging || pageIndex == 1) previewPage.Animate(previous, current);
+        if (IsMoving || SelectedIndex == 0) palettePage.Animate(previous, current);
+        if (IsMoving || SelectedIndex == 1) previewPage.Animate(previous, current);
         toolbar.Animate(previous, current);
-        if (!transitioning) return;
-        transitionStart ??= previous;
-        var t = NFloat.Clamp((NFloat)((current - transitionStart.Value) / TransitionDuration), 0, 1);
-        SetPosition(from + (pageIndex - from) * Easing.EaseInOutCubic(t));
-        if (t < 1) RequestAnimationFrame();
-        else FinishTransition();
     }
 
-    private void SelectPage(int index)
+    protected override void OnMotionChanged(bool moving)
     {
-        if (dragging || (index == pageIndex && transitioning)) return;
-        pageIndex = index;
+        palettePage.InputEnabled = !moving && SelectedIndex == 0;
+        previewPage.InputEnabled = !moving && SelectedIndex == 1;
+    }
+
+    protected override void OnTabSelected(int index)
+    {
         toolbar.SelectedPage = index;
         toolbar.RefreshSelection();
-        from = position;
-        transitionStart = null;
-        // Demo motion presets affect the examples, not navigation. Honor the OS
-        // accessibility preference independently of the editable theme.
-        transitioning = position != index && GetService(typeof(IDeviceInfo)) is not IDeviceInfo { PrefersReducedMotion: true };
-        palettePage.InputEnabled = previewPage.InputEnabled = false;
-        if (transitioning) RequestAnimationFrame();
-        else FinishTransition();
-        InvalidateHitTest();
-        InvalidateRender();
     }
 
-    private void FinishTransition()
+    protected override void OnPositionChanged(NFloat value)
     {
-        transitioning = false;
-        SetPosition(pageIndex);
-        palettePage.InputEnabled = pageIndex == 0;
-        previewPage.InputEnabled = pageIndex == 1;
-        InvalidateHitTest();
-        InvalidateRender();
-    }
-
-    private void SetPosition(NFloat value)
-    {
-        position = value;
         toolbar.PagePosition = value;
         toolbar.InvalidateRender();
-        InvalidateRender();
-    }
-
-    public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
-    {
-        var inPage = palettePage.Frame.Contains(e.State.Position) && !toolbar.Frame.Contains(e.State.Position);
-        var edge = this.TryFindParent<NavigationView>(out var navigation) && navigation.CanGoBack
-            ? navigation.BackSwipeEdgeWidth : 0;
-        if (phase == EventPhase.Tunnel && e.Type == PointerEventType.Down && inPage && e.State.Position.X > Frame.Left + edge)
-            e.PushPotentialGesture(this, PointerGestures.DragHorizontalTentative);
-        if (phase != EventPhase.Bubble) return;
-
-        if (e.Type == PointerEventType.Down && !dragging)
-        {
-            pointerId = -1;
-            if (!inPage || e.State.Position.X <= Frame.Left + edge || !CanTakeDrag(e.PointerId)) return;
-            pointerId = e.PointerId;
-            pointerStart = e.State.Position;
-            dragFrom = position;
-            resumeTarget = pageIndex;
-            lastX = pointerStart.X;
-            lastTick = clock.GetTimestamp();
-            velocity = 0;
-            // Hold a moving page under the finger. A tap resumes its destination.
-            transitioning = false;
-            return;
-        }
-        if (e.PointerId != pointerId) return;
-        if (e.Type == PointerEventType.Move)
-        {
-            var delta = e.State.Position - pointerStart;
-            if (!dragging)
-            {
-                if (!CanTakeDrag(pointerId) || (NFloat.Abs(delta.Y) > 8 && NFloat.Abs(delta.Y) > NFloat.Abs(delta.X)))
-                {
-                    pointerId = -1;
-                    SelectPage(resumeTarget);
-                    return;
-                }
-                if (NFloat.Abs(delta.X) <= 6 || NFloat.Abs(delta.X) <= NFloat.Abs(delta.Y)) return;
-                dragging = true;
-                CapturePointer(pointerId, PointerGestures.Drag);
-                palettePage.InputEnabled = previewPage.InputEnabled = false;
-                InvalidateHitTest();
-            }
-            UpdateDrag(e.State.Position);
-        }
-        else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
-        {
-            var captured = dragging;
-            var target = resumeTarget;
-            if (dragging && e.Type == PointerEventType.Up)
-            {
-                UpdateDrag(e.State.Position);
-                var recentVelocity = clock.GetElapsedTime(lastTick).TotalMilliseconds < 100 ? velocity : 0;
-                var travelled = (position - dragFrom) * Frame.Width;
-                var commitDistance = Frame.Width * 0.2f;
-                if (NFloat.Abs(travelled) >= commitDistance)
-                    target = travelled > 0 ? 1 : 0;
-                else if (NFloat.Abs(travelled) >= 12 && NFloat.Abs(recentVelocity) >= 220)
-                    target = recentVelocity < 0 ? 1 : 0;
-            }
-            var pointer = pointerId;
-            pointerId = -1;
-            dragging = false;
-            SelectPage(target);
-            if (captured && e.Type != PointerEventType.LostCapture) ReleasePointer(pointer);
-        }
-    }
-
-    private bool CanTakeDrag(int pointer) => GetCapturedGesture(pointer) is null or ITap or IDragVerticalTentative;
-
-    private void UpdateDrag(Point point)
-    {
-        var now = clock.GetTimestamp();
-        var elapsed = (NFloat)clock.GetElapsedTime(lastTick, now).TotalSeconds;
-        if (point.X != lastX)
-        {
-            if (elapsed >= 0.001f) velocity = (point.X - lastX) / elapsed;
-            lastX = point.X;
-            lastTick = now;
-        }
-        SetPosition(NFloat.Clamp(dragFrom - (point.X - pointerStart.X) / NFloat.Max(1, Frame.Width), 0, 1));
     }
 
     private static DemoScroll CreatePalettePage() => new()

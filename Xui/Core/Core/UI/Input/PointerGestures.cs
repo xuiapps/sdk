@@ -8,6 +8,9 @@ namespace Xui.Core.UI.Input
     /// </summary>
     public static class PointerGestures
     {
+        /// <summary>Movement in logical points a tap can tolerate before an ancestor may claim a drag.</summary>
+        public const int TapSlop = 8;
+
         /// <summary>Generic tap (e.g. <c>Button</c>, <c>Checkbox</c>) — may be stolen by an ancestor drag.</summary>
         public static ITap Tap { get; } = new TapGesture();
 

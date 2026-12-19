@@ -46,7 +46,7 @@ public partial class Button
     private void BeginPress(int pointer, Point position, bool delay)
     {
         maybeRaised = highlightRendered = false;
-        pressFeedback.SetBounds(Frame);
+        pressFeedback.SetBounds(FeedbackBounds);
         pressFeedback.Begin(this, position, delay);
         pressedPointer = pointer;
         if (pressFeedback.IsPressVisible) RaiseClickMaybe();
@@ -58,13 +58,20 @@ public partial class Button
         pressFeedback.End(this, tapped);
     }
 
-    private nfloat FeedbackOpacity => pressFeedback.FeedbackOpacity;
+    /// <summary>Strength of the recognized press, including the release fade.</summary>
+    protected nfloat FeedbackOpacity => pressFeedback.FeedbackOpacity;
+
+    /// <summary>Visible surface for feedback when the touch target is larger than the artwork.</summary>
+    protected virtual Rect FeedbackBounds => Frame;
+
+    /// <summary>Ink used for expanding touch ripples on this surface.</summary>
+    protected virtual Color RippleColor => textColor;
 
     private void RenderRipples(IContext context)
     {
-        pressFeedback.SetBounds(Frame);
+        pressFeedback.SetBounds(FeedbackBounds);
         pressFeedback.CornerRadius = cornerRadius;
-        pressFeedback.RippleColor = textColor;
+        pressFeedback.RippleColor = RippleColor;
         pressFeedback.Render(this, context);
     }
 

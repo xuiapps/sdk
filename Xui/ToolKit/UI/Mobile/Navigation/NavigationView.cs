@@ -105,12 +105,19 @@ public class NavigationView : ViewCollection, INavigation, IFullScreenView
     public bool IsTransitioning => outgoingPage is not null;
 
     /// <inheritdoc/>
-    public void Push(View page)
+    public void Push(View page) => Push(page, replaceCount: 0);
+
+    /// <summary>Push a page, removing completed steps from the back stack while preserving the root.</summary>
+    public void Push(View page, int replaceCount)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (outgoingPage is not null)
             return;
 
+        if (replaceCount < 0 || replaceCount >= stack.Count)
+            throw new ArgumentOutOfRangeException(nameof(replaceCount));
+        // StartTransition keeps the outgoing view attached until the slide finishes.
+        stack.RemoveRange(stack.Count - replaceCount, replaceCount);
         stack.Add(page);
         StartTransition(page, isForward: true);
     }

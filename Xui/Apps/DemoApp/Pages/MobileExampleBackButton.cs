@@ -12,6 +12,7 @@ namespace Xui.Apps.DemoApp.Pages;
 public sealed class MobileExampleBackButton : View
 {
     private static readonly Font Font = new(16, "Inter", FontWeight.Medium);
+    internal Business.IBusinessExample? Business { get; init; }
     internal bool Compact { get; init; }
     private bool hover;
     private bool pressed;
@@ -60,13 +61,13 @@ public sealed class MobileExampleBackButton : View
     protected override void RenderCore(IContext context)
     {
         var design = GetService(typeof(IDesignSystem)) as IDesignSystem;
-        var foreground = Compact ? Colors.White : design?.Colors.Surface.Foreground ?? Colors.Black;
+        var foreground = Compact ? Colors.White : Business?.BackColor ?? design?.Colors.Surface.Foreground ?? Colors.Black;
         if (hover || pressed)
         {
             context.BeginPath();
             var background = this.Frame.Expand(-4);
             context.RoundRect(background, background.Height / 2);
-            context.SetFill(Compact ? new Color(0xFFFFFF33) : pressed
+            context.SetFill(Business?.BackColor is { } ink ? ink with { Alpha = 0.1f } : Compact ? new Color(0xFFFFFF33) : pressed
                 ? design?.Colors.OutlineVariant ?? Colors.LightGray
                 : design?.Colors.Surface.Container ?? Colors.LightGray);
             context.Fill();
