@@ -131,7 +131,7 @@ public sealed class RawDepthExample : Example, INavigationAware
 
     private void RequestShot()
     {
-        if (requestedTarget.HasValue || capture is not { Preview: not null, Angle: { } angle } ||
+        if (requestedTarget.HasValue || capture is not { Angle: { } angle } ||
             RawCaptureSet.Target(angle) is not { } target) return;
         requestedTarget = target; deadline = clock + TimeSpan.FromSeconds(3);
         capture.Burst.Reset();
@@ -147,7 +147,7 @@ public sealed class RawDepthExample : Example, INavigationAware
         if (pressed && !spaceDown) RequestShot();
         spaceDown = pressed;
         if (capture.Update(requestedTarget.HasValue, new(live.Frame.Width, live.Frame.Height), out var shot))
-            live.ShowLive(capture.Preview, capture.PreviewProjection, capture.Background);
+            live.ShowLive(capture.Preview, capture.PreviewProjection, capture.Background, capture.TrackedEyes);
         if (guide.Current != capture.Angle) { guide.Current = capture.Angle; guide.InvalidateRender(); }
         int? target = capture.Angle is { } angle ? RawCaptureSet.Target(angle) : null;
         if (requestedTarget.HasValue)
@@ -161,8 +161,9 @@ public sealed class RawDepthExample : Example, INavigationAware
                 CaptureActions(); guide.InvalidateRender();
             }
         }
-        status.Text = capture.Preview is null ? "" :
-            requestedTarget.HasValue ? "Hold still · capturing…" :
+        status.Text = capture.Angle is null ? "Looking for a face…" :
+            requestedTarget.HasValue ? (capture.Burst.Count == 0 ? "Hold still · waiting for depth…" : "Hold still · capturing…") :
+            capture.Preview is null ? "Waiting for depth…" :
             target.HasValue && captures.HasTarget(target.Value) ? (captures.Full ? "3 of 3 · Next, or Capture to retake this pose" : "Pose captured · turn to an unticked dot") :
             target.HasValue ? "On target · tap Capture" : "Rotate your head to match a dot";
         RequestAnimationFrame();

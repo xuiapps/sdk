@@ -13,10 +13,12 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 {
     private ARSession? session;
     private UIWindowScene? scene;
-    private double lastFrame = -1, lastDepth = -1, lastPreview = -1;
+    private ARFrame? pendingFrame;
+    private readonly DepthFrameTiming timing = new();
     internal RawDepthBurst Burst { get; } = new();
     internal string? Error { get; private set; }
     internal CaptureAngle? Angle { get; private set; }
+    internal (Vector3 Left, Vector3 Right)? TrackedEyes { get; private set; }
     internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
     internal uint[] Background { get; private set; } = [];
@@ -33,18 +35,32 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 
     internal void Start()
     {
-        session = new ARSession { Delegate = this };
+        session = new ARSession { DelegateQueue = CoreFoundation.DispatchQueue.MainQueue, Delegate = this };
         using var config = new ARFaceTrackingConfiguration();
         session.Run(config, ARSessionRunOptions.ResetTracking | ARSessionRunOptions.RemoveExistingAnchors);
     }
 
-    // Keep the last synchronized image and overlay together between depth frames.
+    // ARKit and Update run on the main queue. Hold at most one frame, including
+    // its original pose and color image, until the UI takes ownership.
+    public override void DidUpdateFrame(ARSession sender, ARFrame frame)
+    {
+        if (sender.Handle != session?.Handle ||
+            (pendingFrame is not null && !timing.ShouldReplace(pendingFrame.CapturedDepthDataTimestamp,
+                frame.CapturedDepthDataTimestamp)))
+        {
+            frame.Dispose();
+            return;
+        }
+        pendingFrame?.Dispose();
+        pendingFrame = frame;
+    }
+
     internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
     {
         shot = null;
-        using var frame = session?.CurrentFrame;
-        if (frame is null || lastFrame == frame.Timestamp) return false;
-        lastFrame = frame.Timestamp;
+        using var frame = pendingFrame;
+        pendingFrame = null;
+        if (frame is null) return false;
         using var camera = frame.Camera;
         var anchors = frame.Anchors;
         try
@@ -66,30 +82,24 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             }
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
             if (Angle is null) Burst.Reset();
-            if (!requested && frame.Timestamp - lastPreview < 1.0 / 15) return false;
             RawDepthShot? cloud = null;
-            if (Angle is { } angle)
+            double depthTime = frame.CapturedDepthDataTimestamp;
+            if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested))
             {
                 using var depth = frame.CapturedDepthData;
-                if (depth is not null && lastDepth != frame.CapturedDepthDataTimestamp &&
-                    Math.Abs(frame.Timestamp - frame.CapturedDepthDataTimestamp) <= .035)
+                if (depth is not null)
                 {
-                    lastDepth = frame.CapturedDepthDataTimestamp;
                     if (requested)
                     {
-                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, lastDepth);
+                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime);
                         if (shot is not null) ReadColor(frame, camera, shot, cameraToHead);
                         return false;
                     }
-                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, lastDepth);
+                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime);
                 }
             }
-            // Bridge brief dropouts, then keep the camera moving without stale markers.
-            if (cloud is not { Points.Length: > 0 })
-            {
-                if (Preview is not null && frame.Timestamp - lastPreview < .25) return false;
-                cloud = null;
-            }
+            if (cloud is { Points.Length: 0 }) cloud = null;
+            if (!timing.ShowPreview(frame.Timestamp, cloud is not null)) return false;
             scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
             var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
                 ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
@@ -99,8 +109,8 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             var cameraMmToClip = RawPointCloudView.LiveProjection(cameraPose, cameraPose, worldToClip);
             ReadColor(frame, camera, null, cameraMmToClip, viewport);
             PreviewProjection = RawPointCloudView.LiveProjection(headPose, cameraPose, worldToClip);
+            TrackedEyes = Angle.HasValue ? (left, right) : null;
             Preview = cloud;
-            lastPreview = frame.Timestamp;
             return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
@@ -205,6 +215,8 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 
     private void CloseSession()
     {
+        pendingFrame?.Dispose();
+        pendingFrame = null;
         Array.Clear(Background);
         Background = [];
         if (session is null) return;

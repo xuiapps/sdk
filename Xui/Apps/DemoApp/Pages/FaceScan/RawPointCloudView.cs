@@ -16,6 +16,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     private readonly float reviewDistance = captures.Count == 0 ? 0 :
         Math.Max(1, Vector3.Distance(captures[0].Camera, initialCenter));
     private RawDepthShot? live;
+    private (Vector3 Left, Vector3 Right)? trackedEyes;
     private uint[]? background;
     private Matrix4x4 liveProjection;
     private int selected = -1;
@@ -56,9 +57,11 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         return Matrix4x4.CreateScale(.001f) * headToWorld * worldToClip;
     }
 
-    public void ShowLive(RawDepthShot? frame, Matrix4x4 headMmToClip, uint[]? cameraPixels = null)
+    public void ShowLive(RawDepthShot? frame, Matrix4x4 headMmToClip, uint[]? cameraPixels = null,
+        (Vector3 Left, Vector3 Right)? eyes = null)
     {
         live = frame;
+        trackedEyes = frame is null ? eyes : (frame.LeftEye, frame.RightEye);
         background = cameraPixels;
         liveProjection = headMmToClip;
         dirty = true;
@@ -223,7 +226,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             if (stage == ScanStage.Preview) DrawEyes(ctx, geometry);
             else DrawPlan(ctx, geometry);
         }
-        if (live is { } frame)
+        if (trackedEyes is { } eyes)
         {
             ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
             void Marker(Vector3 p, Color color, int radius)
@@ -234,8 +237,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 ctx.Arc(new(Frame.Left + v.X, Frame.Top + v.Y), radius, 0, MathF.Tau);
                 ctx.Stroke();
             }
-            Marker(frame.LeftEye, new Color(0x779EFFFF), 3);
-            Marker(frame.RightEye, new Color(0x779EFFFF), 3);
+            Marker(eyes.Left, new Color(0x779EFFFF), 3);
+            Marker(eyes.Right, new Color(0x779EFFFF), 3);
             Marker(Vector3.Zero, new Color(0xFFCC55FF), 4);
             ctx.Restore();
         }

@@ -16,6 +16,40 @@ public class RawDepthBurstTest
             pose, new(-32, 0, 0), new(32, 0, 0), default, time);
 
     [Fact]
+    public void ColorOnlyDisplayTicksCannotStarveStartupOrRepeatedCaptures()
+    {
+        var timing = new DepthFrameTiming();
+        Assert.True(timing.ShowPreview(1, false));
+        Assert.False(timing.TakeDepth(1, 0, false));
+        Assert.False(timing.ShouldReplace(1.015, 0));
+        Assert.True(timing.ShouldReplace(1.015, 1.016));
+        Assert.True(timing.TakeDepth(1.017, 1.016, false));
+        Assert.True(timing.ShowPreview(1.017, true));
+        Assert.False(timing.ShowPreview(1.1, false));
+        Assert.True(timing.ShowPreview(1.3, false));
+
+        var burst = new RawDepthBurst();
+        for (int capture = 0; capture < 4; capture++)
+        {
+            double start = 1.31 + capture * .5;
+            Assert.True(timing.TakeDepth(start, start, false));
+            Assert.True(timing.ShowPreview(start, true));
+            RawDepthShot? shot = null;
+            for (int i = 1; i <= 3; i++)
+            {
+                double depth = start + i / 30.0;
+                // Every display tick lands on a color-only frame after depth arrived.
+                Assert.False(timing.ShouldReplace(depth, 0));
+                Assert.True(timing.TakeDepth(depth, depth, true));
+                Assert.False(timing.TakeDepth(depth + .016, depth, true));
+                shot = Frame(burst, [.25f], 1, 1, depth, Pose());
+            }
+            Assert.Single(shot!.Points);
+            Assert.True(timing.ShowPreview(start + .48, false));
+        }
+    }
+
+    [Fact]
     public void ReprojectsAcrossPixelsAndRequiresIndependentDepthSupport()
     {
         var burst = new RawDepthBurst();

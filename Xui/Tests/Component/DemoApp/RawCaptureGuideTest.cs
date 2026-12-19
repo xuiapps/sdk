@@ -153,7 +153,14 @@ public class RawCaptureGuideTest
         var pixels = new uint[330 * 250];
         SyntheticCamera().DrawPreview(pixels, 330, 250,
             RawPointCloudView.LiveProjection(Matrix4x4.Identity, Matrix4x4.Identity, lens));
-        camera.ShowLive(WeightInspectionTest.SyntheticShot(step: 3), projection, pixels);
+        var shot = WeightInspectionTest.SyntheticShot(step: 3);
+        camera.ShowLive(null, projection, pixels, (shot.LeftEye, shot.RightEye));
+        var tracking = doc.ToSVG();
+        Assert.Equal(2, tracking.Split("#779EFF").Length - 1);
+        Assert.Contains("#FFCC55", tracking);
+        using (var pending = File.Create(Path.Combine(AppContext.BaseDirectory, "RawTrackingBeforeDepth.png")))
+            doc.WritePng(pending);
+        camera.ShowLive(shot, projection, pixels);
         var svg = XDocument.Parse(doc.ToSVG().TrimStart('\uFEFF'));
         var paths = svg.Descendants().Where(e => e.Name.LocalName == "path");
         Assert.DoesNotContain("looking for a face...", svg.Root!.Value);
