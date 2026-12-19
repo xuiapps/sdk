@@ -54,7 +54,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     {
         if (plan is null || stage != ScanStage.Lens) return false;
         lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
-            transforms, downDegrees, distanceMm);
+            transforms, downDegrees, distanceMm, clouds);
         InvalidateRender();
         return lenses.HasOutline;
     }
@@ -292,13 +292,14 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         {
             Point OnLens(Vector2 p) => Project(pair.Plane.ToHead(eye.ToPlane(p)), out _);
             var at = OnLens(Vector2.Zero);
-            ctx.BeginPath(); ctx.MoveTo(Project(eye.Pupil, out _)); ctx.LineTo(at);
+            var origin = Project(eye.SightOrigin, out _);
+            ctx.BeginPath(); ctx.MoveTo(origin); ctx.LineTo(at);
             ctx.LineWidth = 2; ctx.SetStroke(new Color(0xFF934DFF)); ctx.Stroke();
             if (!pair.HasOutline) return;
             ctx.BeginPath();
             foreach (var control in pair.Controls)
             {
-                ctx.MoveTo(at); ctx.LineTo(OnLens(control));
+                ctx.MoveTo(origin); ctx.LineTo(OnLens(control));
             }
             ctx.SetStroke(new Color(0xFFF2B577)); ctx.LineWidth = .8f; ctx.Stroke();
             ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Controls[0]));

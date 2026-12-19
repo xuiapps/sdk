@@ -29,6 +29,7 @@ public class GeometryPlannerTest
         var gaze = Vector3.Transform(Vector3.UnitZ, Matrix4x4.CreateRotationX(down * MathF.PI / 180));
         Assert.True(lens.HasOutline);
         Assert.True(Vector3.Distance(Left + 12 * gaze, lens.Left.Pupil) < .001f);
+        Assert.True(Vector3.Distance(Left + 4 * gaze, lens.Left.SightOrigin) < .001f);
         Assert.True(Vector3.Distance(lens.Left.Pupil + distance * gaze, lens.Plane.ToHead(lens.Left.Center)) < .001f);
         Assert.Equal(24, lens.Controls.Length);
         Assert.Equal(25, lens.Controls[0].Y, 3);
@@ -88,8 +89,8 @@ public class GeometryPlannerTest
     {
         var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
         // The second scan places a point 20 mm inward on the left. The right
-        // has a farther hit and a closer sample outside the plane's clearance.
-        var lens = new LensPlan(face, [[new(7, 0, 27), new(22, 0, 24)], [new(-16, 0, 27)]],
+        // has a farther hit and a sample beyond the lens.
+        var lens = new LensPlan(face, [[new(7, 0, 27), new(22, 0, 30)], [new(-16, 0, 27)]],
             [Matrix4x4.Identity, Matrix4x4.CreateTranslation(4, 0, 0)], 0, 15);
         Assert.Equal(18, lens.Controls[6].X, 3);
         Assert.Equal(-14, lens.Plane.ToHead(lens.Left.ToPlane(lens.Controls[6])).X, 3);
@@ -97,6 +98,50 @@ public class GeometryPlannerTest
         Assert.Equal(-30, lens.Controls[18].X, 3);
         var blocked = new LensPlan(face, [[new(32, 0, 27)]], [Matrix4x4.Identity], 0, 15);
         Assert.False(blocked.HasOutline);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(25)]
+    public void BrowBetweenEyeAndLensClipsBothOutlinesAtFirstSightlineContact(float down)
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var turn = Matrix4x4.CreateRotationX(down * MathF.PI / 180);
+        var brow = Left + Vector3.Transform(new Vector3(0, 10, 18), turn);
+        var lens = new LensPlan(face, [[brow]], [Matrix4x4.Identity], down, 15);
+        Assert.True(lens.HasOutline);
+        Assert.InRange(lens.Controls[0].Y, 12, 14);
+        Assert.Equal(-25, lens.Controls[12].Y, 3);
+        foreach (var eye in new[] { lens.Left, lens.Right })
+        {
+            var sample = brow + (eye == lens.Left ? Vector3.Zero : Right - Left);
+            float Clearance(float y)
+            {
+                var ray = lens.Plane.ToHead(eye.ToPlane(new(0, y))) - eye.SightOrigin;
+                float t = Vector3.Dot(sample - eye.SightOrigin, ray) / ray.LengthSquared();
+                Assert.InRange(t, 0, 1);
+                return Vector3.Distance(sample, eye.SightOrigin + ray * t);
+            }
+            Assert.Equal(2, Clearance(lens.Controls[0].Y), 3);
+            Assert.True(Clearance(lens.Controls[0].Y - .1f) > 2);
+            Assert.True(Clearance(lens.Controls[0].Y + .1f) < 2);
+            Assert.True(Clearance(25) > 2); // Testing just the final ray would miss the brow.
+        }
+    }
+
+    [Fact]
+    public void SightlinesExcludeWeakSamplesAndEyeArtifactsButKeepReliableOccluders()
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        Vector3[] points = [new(-32, 0, 2.4f), new(-32, 0, 22), new(-32, 10, 18)];
+        var shot = new RawDepthShot(points, [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
+            Left, Right, new(0, 0, 250), default, [255, 60, 255]);
+        Assert.True(shot.Weights[1] is > 0 and < 128);
+        var lens = new LensPlan(face, [points], [Matrix4x4.Identity], 0, 15, [shot]);
+        Assert.True(lens.HasOutline);
+        Assert.InRange(lens.Controls[0].Y, 12, 14);
+        Assert.False(new LensPlan(face, [points], [Matrix4x4.Identity], 0, 15).HasOutline);
+        Assert.True(new LensPlan(face, [[points[0]]], [Matrix4x4.Identity], 0, 15).HasOutline);
     }
 
     [Fact]
@@ -862,6 +907,20 @@ public class GeometryPlannerTest
             }
         }
         Tap("Geometry.Next");
+        // OffsetBridge is a continuous sheet, including a strip 22 mm in
+        // front of each eye center. With full confidence it blocks both eyes.
+        var blocked = doc.ToSVG();
+        Assert.Contains("Center sightline blocked", blocked);
+        Assert.DoesNotContain("#FFDD63", blocked);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLensBlocked.png"))) doc.WritePng(png);
+        // Simulate low-confidence returns over the two eye openings only.
+        for (int i = 0; i < points.Length; i++)
+        {
+            var p = points[i];
+            if (Math.Abs(Math.Abs(p.X) - 32) < 12 && p.Y is >= -12 and <= 8)
+                shot.Weights[i] = 0;
+        }
+        page.Open(ScanStage.Lens);
         var lens = doc.ToSVG();
         Assert.Contains("Straight ahead", lens);
         Assert.Contains("15.0 mm", lens.Replace(',', '.'));
@@ -880,6 +939,7 @@ public class GeometryPlannerTest
         Tap("Geometry.LensDistance", .99f);
         Touch(TouchPhase.Start, a); Touch(TouchPhase.Move, b); Touch(TouchPhase.End, b);
         var down = doc.ToSVG();
+        Assert.Equal(2, down.Split("#FFDD63").Length - 1);
         Assert.Contains("30° down", down);
         Assert.Contains("20.0 mm", down.Replace(',', '.'));
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLensTurn.png"))) doc.WritePng(png);
