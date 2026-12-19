@@ -112,12 +112,7 @@ public class DesignSystemExample : Example, IDesignSystemEditor, IMobileExampleP
         var device = this.GetService(typeof(IDeviceInfo)) as IDeviceInfo;
         if (device == null) return;
 
-        var hueColor = ColorWheelView.HueColor(primaryHue);
-        var hueWeight = 1 - whiteWeight - blackWeight;
-        var shade = new Oklch(new Color(
-            hueColor.Red * hueWeight + whiteWeight,
-            hueColor.Green * hueWeight + whiteWeight,
-            hueColor.Blue * hueWeight + whiteWeight, 1));
+        var shade = new Oklch(ColorWheelView.Mix(primaryHue, whiteWeight, blackWeight));
         var options = new XuiDesignSystemOptions
         {
             PrimaryHue = shade.C > 0.0001f ? shade.H : primaryHue,

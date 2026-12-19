@@ -11,9 +11,28 @@ using NFloat = System.Runtime.InteropServices.NFloat;
 namespace Xui.Apps.DemoApp.Pages.Gestures.Widgets;
 
 /// <summary>A horizontal temperature ruler that settles in half-degree increments.</summary>
-public sealed class TemperatureDial : View
+public class TemperatureDial : View
 {
     public NFloat Temperature { get; private set; } = 21;
+    protected virtual int Minimum => 16;
+    protected virtual int Maximum => 30;
+    protected virtual bool Elastic => false;
+    protected NFloat RulerPosition => Temperature + stretch;
+    private NFloat stretch, rebound;
+    protected virtual void OnAdjustmentStarted() { }
+    protected virtual void OnAdjustmentSettled(bool commit) { }
+    private bool commitOnSettle;
+    protected virtual void OnTemperatureChanged() { }
+
+    protected void ResetTemperature(NFloat value)
+    {
+        settling = false;
+        coast = null;
+        releaseVelocity = null;
+        velocity = stretch = rebound = 0;
+        SetTemperature(value, false);
+    }
+
     private int pointer = -1;
     private NFloat startX, startValue, from, target;
     private bool settling;
@@ -29,7 +48,8 @@ public sealed class TemperatureDial : View
     private void SetTemperature(NFloat value, bool tickCrossings = true)
     {
         var previous = Temperature;
-        Temperature = NFloat.Clamp(value, 16, 30);
+        Temperature = NFloat.Clamp(value, Minimum, Maximum);
+        if (Temperature != previous) OnTemperatureChanged();
         feedbackOnSettle |= Temperature != previous;
         if (tickCrossings)
         {
@@ -46,9 +66,14 @@ public sealed class TemperatureDial : View
     }
     public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
     {
+        if (Elastic && phase == EventPhase.Tunnel && e.Type == PointerEventType.Down)
+            e.PushPotentialGesture(this, PointerGestures.DragHorizontalTentative);
         if (phase != EventPhase.Bubble) return;
         if (e.Type == PointerEventType.Down && pointer == -1)
         {
+            commitOnSettle = false;
+            OnAdjustmentStarted();
+            stretch = rebound = 0;
             pointer = e.PointerId; startX = e.State.Position.X; startValue = Temperature; settling = false;
             coast = null; releaseVelocity = null; velocity = 0; sampleValue = Temperature; sampleTime = null;
             haptics = GetService(typeof(IHapticFeedback)) as IHapticFeedback;
@@ -62,13 +87,17 @@ public sealed class TemperatureDial : View
             if (e.Type == PointerEventType.Move)
             {
                 var dx = e.State.Position.X - startX;
-                if (NFloat.Abs(dx) > 20) CapturePointer(pointer, PointerGestures.Drag);
-                SetTemperature(startValue - dx / 32);
+                if (Elastic && NFloat.Abs(dx) < 6 && Temperature == startValue) return;
+                if (NFloat.Abs(dx) > (Elastic ? 6 : 20)) CapturePointer(pointer, PointerGestures.Drag);
+                var value = startValue - dx / 32;
+                SetTemperature(value);
+                if (Elastic) stretch = (value-Temperature) / (3 + NFloat.Abs(value-Temperature));
             }
             else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
             {
+                commitOnSettle = e.Type == PointerEventType.Up && Temperature != startValue;
                 var id = pointer; pointer = -1;
-                if (e.Type == PointerEventType.Up && NFloat.Abs(velocity) > 0.5f)
+                if (stretch == 0 && e.Type == PointerEventType.Up && NFloat.Abs(velocity) > 0.5f)
                 {
                     releaseVelocity = velocity; RequestAnimationFrame();
                 }
@@ -95,6 +124,18 @@ public sealed class TemperatureDial : View
             RequestAnimationFrame();
             return;
         }
+        // Spring only the ruler. The actual setpoint always stays within bounds.
+        if (stretch != 0 || rebound != 0)
+        {
+            var dt = NFloat.Clamp((NFloat)(current-previous).TotalSeconds, 0, .04f);
+            var decay = NFloat.Exp(-12 * dt);
+            var cos = NFloat.Cos(20 * dt);
+            var sin = NFloat.Sin(20 * dt);
+            (stretch, rebound) = (decay * (stretch*cos + rebound*sin), decay * (rebound*cos - stretch*sin));
+            if (NFloat.Abs(stretch) + NFloat.Abs(rebound) < .003f) stretch = rebound = 0;
+            InvalidateRender();
+            RequestAnimationFrame();
+        }
         if (releaseVelocity is { } released)
         {
             coast = new ExponentialDecayCurve(current, Temperature, released, ExponentialDecayCurve.Fast, 0.15);
@@ -104,8 +145,10 @@ public sealed class TemperatureDial : View
         {
             var value = curve[current];
             SetTemperature(value);
-            if (current >= curve.EndTime || value <= 16 || value >= 30)
+            if (current >= curve.EndTime || value <= Minimum || value >= Maximum)
             {
+                if (Elastic && (value <= Minimum || value >= Maximum))
+                    rebound = value <= Minimum ? -1 : 1;
                 coast = null; BeginSnap();
             }
             else { RequestAnimationFrame(); return; }
@@ -121,6 +164,7 @@ public sealed class TemperatureDial : View
             settling = false;
             if (feedbackOnSettle) haptics?.Play(HapticEffect.Tick);
             feedbackOnSettle = false;
+            OnAdjustmentSettled(commitOnSettle && Temperature != startValue);
         }
         else RequestAnimationFrame();
     }
@@ -133,6 +177,7 @@ public sealed class TemperatureDial : View
     {
         var id = pointer; pointer = -1; settling = false;
         coast = null; releaseVelocity = null; velocity = 0;
+        stretch = rebound = 0;
         haptics = null;
         feedbackOnSettle = false;
         if (id != -1) ReleasePointer(id);

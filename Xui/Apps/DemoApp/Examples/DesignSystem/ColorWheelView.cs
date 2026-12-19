@@ -13,13 +13,49 @@ namespace Xui.Apps.DemoApp.Examples.DesignSystem;
 /// </summary>
 internal class ColorWheelView : View
 {
+    // A standalone wheel edits a local color without changing the app theme.
+    internal sealed class Selection
+    {
+        internal NFloat Hue = 70;
+        internal int Brightness = 50;
+        private NFloat saturation = 1;
+
+        // A horizontal slice of the triangle runs from gray to fully saturated.
+        // Keep the relative position on that slice when the dimmer moves.
+        private NFloat Lightness => Brightness / (NFloat)100;
+        private NFloat HalfChroma => saturation * NFloat.Min(Lightness, 1-Lightness);
+        internal NFloat White => Lightness - HalfChroma;
+        internal NFloat Black => 1 - Lightness - HalfChroma;
+
+        internal void SetShade(NFloat white, NFloat black)
+        {
+            var lightness = (1 + white - black) / 2;
+            Brightness = Math.Clamp((int)NFloat.Round(lightness*100),0,100);
+            // At either tip the slice collapses. Retain saturation for the return trip.
+            if (Brightness is > 0 and < 100)
+                saturation = NFloat.Clamp((1-white-black)/(2*NFloat.Min(lightness,1-lightness)),0,1);
+        }
+
+        internal Color Color => Mix(Hue, White, Black);
+    }
+
+    internal Selection? Local { get; init; }
+    internal Action? Changed { get; init; }
+
+    internal static Color Mix(NFloat hue, NFloat white, NFloat black)
+    {
+        var color = HueColor(hue);
+        var weight = 1 - white - black;
+        return new Color(color.Red*weight+white, color.Green*weight+white, color.Blue*weight+white, 1);
+    }
+
     private IImage? wheelImage;
     private IImage? triangleImage;
     private int pointer = -1;
     private bool draggingShade;
 
     private static readonly NFloat WheelSize = 230;
-    private static readonly NFloat InnerFraction = 0.83f;
+    private NFloat InnerFraction => Local == null ? .83f : .71f;
     private static readonly NFloat HueHitWidth = 48;
     private static readonly NFloat IndicatorRadius = 8;
     private static readonly NFloat SmallIndicatorRadius = 5;
@@ -46,7 +82,7 @@ internal class ColorWheelView : View
     private (Point center, NFloat outerR, NFloat innerR) WheelGeometry()
     {
         var outerR = NFloat.Max(0, NFloat.Min(WheelSize, this.Frame.Width - 16)) / 2;
-        var cx = this.Frame.X + 8 + outerR;
+        var cx = Local == null ? this.Frame.X + 8 + outerR : Frame.Center.X;
         var cy = this.Frame.Y + 8 + outerR;
         return (new Point(cx, cy), outerR, outerR * InnerFraction);
     }
@@ -121,7 +157,13 @@ internal class ColorWheelView : View
             if (DistanceSquared(point, ca) < DistanceSquared(point, nearest)) nearest = ca;
             (white, black) = Weights(triangle, nearest);
         }
-        this.GetService<IDesignSystemEditor>()?.SetShade(white, black);
+        if (Local is { } local)
+        {
+            local.SetShade(white,black);
+            Changed?.Invoke();
+            InvalidateRender();
+        }
+        else this.GetService<IDesignSystemEditor>()?.SetShade(white, black);
     }
 
     private static NFloat DistanceSquared(Point a, Point b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
@@ -135,12 +177,17 @@ internal class ColorWheelView : View
 
     private void UpdateHue(NFloat dx, NFloat dy)
     {
-        var editor = this.GetService<IDesignSystemEditor>();
-        if (editor == null) return;
+
         var angle = NFloat.Atan2(dy, dx);
         var hue = (NFloat)(angle * (180.0 / Math.PI));
         if (hue < 0) hue += 360;
-        editor.SetHue(hue);
+        if (Local is { } local)
+        {
+            local.Hue = hue;
+            Changed?.Invoke();
+            InvalidateRender();
+        }
+        else this.GetService<IDesignSystemEditor>()?.SetHue(hue);
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new Size(NFloat.Min(WheelSize + 16, available.Width), NFloat.Min(WheelSize + 16, available.Width));
@@ -149,7 +196,11 @@ internal class ColorWheelView : View
     {
         var ds = this.GetService<IDesignSystem>();
         var editor = this.GetService<IDesignSystemEditor>();
-        if (ds == null || editor == null) return;
+        if (Local == null && (ds == null || editor == null)) return;
+        var hue = Local?.Hue ?? editor!.PrimaryHue;
+        var white = Local?.White ?? editor!.WhiteWeight;
+        var black = Local?.Black ?? editor!.BlackWeight;
+        var primary = Local?.Color ?? ds!.Colors.Primary.Background;
 
         var twoPi = (NFloat)(2 * Math.PI);
         var (center, outerR, innerR) = WheelGeometry();
@@ -170,7 +221,21 @@ internal class ColorWheelView : View
             context.Arc((wheelImage.Size.Width / 2, wheelImage.Size.Height / 2), wheelImage.Size.Width / 2 * InnerFraction, 0, twoPi);
             context.Fill(FillRule.EvenOdd);
             context.Restore();
-
+        }
+        else if (Local != null)
+        {
+            // Detached renderers (including storyboards) may have no image service.
+            context.Save();
+            context.LineWidth = outerR - innerR;
+            context.LineCap = LineCap.Butt;
+            for (int i = 0; i < 72; i++)
+            {
+                context.SetStroke(HueColor(i * 5));
+                context.BeginPath();
+                context.Arc(center, (outerR + innerR) / 2, i * twoPi / 72, (i + 1) * twoPi / 72 + .012f);
+                context.Stroke();
+            }
+            context.Restore();
         }
 
         var triangle = TriangleBounds(center, innerR);
@@ -181,7 +246,7 @@ internal class ColorWheelView : View
         context.LineTo((triangle.Left, triangle.Bottom));
         context.ClosePath();
         context.Clip();
-        context.SetFill(HueColor(editor.PrimaryHue));
+        context.SetFill(HueColor(hue));
         context.FillRect(triangle);
         if (triangleImage is not null && triangleImage.Size != Size.Empty)
         {
@@ -190,11 +255,20 @@ internal class ColorWheelView : View
             context.SetFill(new ImagePattern(triangleImage, PatternRepeat.NoRepeat));
             context.FillRect(new Rect(0, 0, triangleImage.Size.Width, triangleImage.Size.Height));
         }
+        else if (Local != null)
+        {
+            context.SetFill(new LinearGradient(triangle.TopLeft, (triangle.Left,triangle.Bottom),
+                [new(0,Colors.White), new(1,Colors.Black)]));
+            context.FillRect(triangle);
+            context.SetFill(new LinearGradient(triangle.TopLeft, (triangle.Right,triangle.Top),
+                [new(0,HueColor(hue) with { Alpha = 0 }), new(1,HueColor(hue))]));
+            context.FillRect(triangle);
+        }
         context.Restore();
-        var hueWeight = 1 - editor.WhiteWeight - editor.BlackWeight;
+        var hueWeight = 1 - white - black;
         var selectedPoint = new Point(triangle.Left + hueWeight * triangle.Width,
-            triangle.Top + (editor.BlackWeight + hueWeight / 2) * triangle.Height);
-        DrawHueIndicator(context, selectedPoint, 0, 0, 6, ds.Colors.Primary.Background, true);
+            triangle.Top + (black + hueWeight / 2) * triangle.Height);
+        DrawHueIndicator(context, selectedPoint, 0, 0, 6, primary, true);
 
         // Ring strokes
         context.SetStroke(new Color(0x99999966));
@@ -209,10 +283,11 @@ internal class ColorWheelView : View
         // Hue indicators
         var indicatorDist = (outerR + innerR) / 2;
 
-        DrawHueIndicator(context, center, indicatorDist, editor.PrimaryHue,
-            IndicatorRadius, ds.Colors.Primary.Background, true);
+        DrawHueIndicator(context, center, indicatorDist, hue,
+            IndicatorRadius, primary, true);
 
-        var (secHue, tertHue) = GetDerivedHues(editor.PrimaryHue, editor.Harmony);
+        if (Local != null || editor == null || ds == null) return;
+        var (secHue, tertHue) = GetDerivedHues(hue, editor.Harmony);
         DrawHueIndicator(context, center, indicatorDist, secHue,
             SmallIndicatorRadius, ds.Colors.Secondary.Background, false);
         DrawHueIndicator(context, center, indicatorDist, tertHue,

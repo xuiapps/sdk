@@ -76,7 +76,7 @@ public partial class ScrollView : View
 
     // Negotiation state for the active pointer.
     // - None:               not tracking a pointer
-    // - WaitingForTapSteal: a descendant captured ITap; we may steal once movement exceeds ScrollThreshold
+    // - WaitingForTapSteal: a descendant captured ITap; we may steal once movement exceeds PointerGestures.TapSlop
     // - WatchingTentative:  a descendant tentatively captured the other axis; we may steal if our axis dominates
     // - Scrolling:          we hold capture (IDrag or tentative) and are translating motion into scroll offset
     // - StandDown:          a descendant captured IDrag — we ignore this pointer entirely
@@ -139,8 +139,6 @@ public partial class ScrollView : View
     /// Gets or sets which axis (or axes) this scroll view responds to.
     /// </summary>
     public new ScrollDirection Direction { get; set; } = ScrollDirection.Vertical;
-
-    private static readonly nfloat ScrollThreshold = 8f; // pts before gesture is recognized as scroll
 
     /// <summary>
     /// Gets or sets the single child view to scroll.
@@ -468,7 +466,7 @@ public partial class ScrollView : View
                 }
                 else if (captured is ITap)
                 {
-                    // Tap-style descendant. We may steal capture once movement exceeds ScrollThreshold.
+                    // Tap-style descendant. We may steal capture once movement exceeds PointerGestures.TapSlop.
                     gestureMode = ScrollGestureMode.WaitingForTapSteal;
                 }
                 else
@@ -487,7 +485,7 @@ public partial class ScrollView : View
                 var totalDx = (nfloat)(e.State.Position.X - dragStartPos.X);
                 var totalDy = (nfloat)(e.State.Position.Y - dragStartPos.Y);
 
-                if (nfloat.Max(nfloat.Abs(totalDx), nfloat.Abs(totalDy)) > ScrollThreshold)
+                if (nfloat.Max(nfloat.Abs(totalDx), nfloat.Abs(totalDy)) > PointerGestures.TapSlop)
                 {
                     // Leave this move to the other axis, but keep watching while the child
                     // owns a tap. The user can turn toward our axis before any drag wins.
@@ -523,7 +521,7 @@ public partial class ScrollView : View
                 var totalDx = (nfloat)(e.State.Position.X - dragStartPos.X);
                 var totalDy = (nfloat)(e.State.Position.Y - dragStartPos.Y);
 
-                if (nfloat.Max(nfloat.Abs(totalDx), nfloat.Abs(totalDy)) > ScrollThreshold)
+                if (nfloat.Max(nfloat.Abs(totalDx), nfloat.Abs(totalDy)) > PointerGestures.TapSlop)
                 {
                     // Re-check: the inner may have promoted itself to firm IDrag in this same Move.
                     var current = GetCapturedGesture(e.PointerId);

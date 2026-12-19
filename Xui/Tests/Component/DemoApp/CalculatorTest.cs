@@ -33,9 +33,11 @@ public class CalculatorTest
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RenderKeypad(bool scientific)
+    [InlineData(false, 450)]
+    [InlineData(true, 605)]
+    [InlineData(false, 820)]
+    [InlineData(true, 820)]
+    public void RenderKeypad(bool scientific, int height)
     {
         var page = new CalculatorExample();
         var root = new ThemeRoot { Content = page };
@@ -43,7 +45,7 @@ public class CalculatorTest
         if (scientific) { Tap("Scientific"); Tap("sin"); Tap("3"); Tap("0"); Tap(")"); }
         else { Tap("1"); Tap("2"); Tap("×"); Tap("8"); }
         Tap("=");
-        var size = new Size(360, scientific ? 605 : 450);
+        var size = new Size(360, height);
         using var stream = new MemoryStream();
         using (var ctx = new SvgDrawingContext(size, stream, Xui.Core.Fonts.Inter.URIs, keepOpen: true))
         {
@@ -62,6 +64,14 @@ public class CalculatorTest
         Assert.True(Find(page, "0")!.Frame.Width > equals.Width * 1.9f);
         Assert.True(equals.Height >= 44 && equals.Width >= 44 && equals.Bottom <= size.Height);
         Assert.Equal(scientific, Find(page, "sin") != null);
+        Assert.InRange(Math.Abs((double)equals.Bottom - (height - 12)), 0, .01);
+        foreach (var key in new[] { "⌫", "AC", "7", "×", scientific ? "cos" : "1" })
+        {
+            var frame = Find(page, key)!.Frame;
+            Assert.InRange(Math.Abs((double)(frame.Height - equals.Height)), 0, .01);
+            Assert.Equal(equals.Width, frame.Width);
+        }
+        if (height == 820) return;
         svg.Save(Path.Combine(AppContext.BaseDirectory, scientific ? "Calculator.Scientific.svg" : "Calculator.Simple.svg"));
     }
 

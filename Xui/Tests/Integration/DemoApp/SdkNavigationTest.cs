@@ -28,6 +28,8 @@ public class SdkNavigationTest
             app.Prepare();
             app.Tap("Calculator");
             app.Tap("Calculator.2");
+            app.Tap("Calculator.9");
+            app.Tap("Calculator.Delete");
             app.Tap("Calculator.Scientific");
             app.Char('^');
             app.Char('3');

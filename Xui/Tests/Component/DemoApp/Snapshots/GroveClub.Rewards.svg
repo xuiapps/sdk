@@ -1,0 +1,855 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="868" height="1676" viewBox="0 0 868 1676">
+  <defs>
+    <clipPath id="clip0">
+      <path d="M 0 0 H 390 V 754 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip1">
+      <path d="M 0 0 H 390 V 688 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip2">
+      <path d="M 23 0 H 335 A 23 23 0 0 1 358 23 V 235 A 23 23 0 0 1 335 258 H 23 A 23 23 0 0 1 0 235 V 23 A 23 23 0 0 1 23 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip3">
+      <path d="M 0 0 H 390 V 754 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip4">
+      <path d="M 0 0 H 390 V 688 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip5">
+      <path d="M 0 0 H 390 V 754 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip6">
+      <path d="M 0 0 H 390 V 688 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip7">
+      <path d="M 0 0 H 390 V 754 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip8">
+      <path d="M 0 0 H 390 V 688 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="868" height="1676" fill="#203936" />
+  <g transform="translate(24,52)">
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">1   Show the member card</text>
+    <g clip-path="url(#clip0)">
+      <rect x="0" y="0" width="390" height="754" fill="#F5F6F0" />
+      <rect x="0" y="688" width="390" height="66" fill="#FFFFFF" />
+      <g>
+        <g clip-path="url(#clip1)">
+          <g>
+            <g transform="translate(16,0)">
+              <g transform="translate(18,36)">
+                <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                  <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                    <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 5.28 0 A 5.28 5.28 0 0 1 -5.28 0 A 5.28 5.28 0 0 1 5.28 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="44" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Grove Club</text>
+              <path d="M 289 17 H 339 A 19 19 0 0 1 358 36 V 36 A 19 19 0 0 1 339 55 H 289 A 19 19 0 0 1 270 36 V 36 A 19 19 0 0 1 289 17 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="286" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Mira</text>
+              <path d="M 332 34 L 337 39 L 342 34 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <g transform="translate(16,72)">
+              <g clip-path="url(#clip2)">
+                <rect x="0" y="0" width="358" height="258" fill="#084C39" />
+                <g transform="translate(328,55)">
+                  <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                    <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 33.28 -62.4 A 33.28 50.96 0 0 1 -33.28 -62.4 A 33.28 50.96 0 0 1 33.28 -62.4 " fill="#126049" fill-rule="nonzero" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 34.32 0 A 34.32 34.32 0 0 1 -34.32 0 A 34.32 34.32 0 0 1 34.32 -0 " fill="#227556" fill-rule="nonzero" />
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+                <g transform="translate(328,55)">
+                  <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                    <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 21.12 -39.6 A 21.12 32.34 0 0 1 -21.12 -39.6 A 21.12 32.34 0 0 1 21.12 -39.6 " fill="#247759" fill-rule="nonzero" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 21.78 0 A 21.78 21.78 0 0 1 -21.78 0 A 21.78 21.78 0 0 1 21.78 -0 " fill="#084C39" fill-rule="nonzero" />
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="20" y="26" fill="#FFFFFF" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">Mira Vale</text>
+              <path d="M 279 14 H 325 A 13 13 0 0 1 338 27 V 27 A 13 13 0 0 1 325 40 H 279 A 13 13 0 0 1 266 27 V 27 A 13 13 0 0 1 279 14 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="302" y="27" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="700" xml:space="preserve">Silver</text>
+              <text x="18" y="69" fill="#FFFFFF" text-anchor="start" dominant-baseline="central" font-size="44" font-family="Inter" font-weight="700" xml:space="preserve">760</text>
+              <text x="111.83" y="77" fill="#D5F48F" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">points</text>
+              <path d="M 23 104 H 335 A 3 3 0 0 1 338 107 V 107 A 3 3 0 0 1 335 110 H 23 A 3 3 0 0 1 20 107 V 107 A 3 3 0 0 1 23 104 Z " fill="#508771" fill-rule="nonzero" />
+              <path d="M 23 104 H 258.68 A 3 3 0 0 1 261.68 107 V 107 A 3 3 0 0 1 258.68 110 H 23 A 3 3 0 0 1 20 107 V 107 A 3 3 0 0 1 23 104 Z " fill="#D5F48F" fill-rule="nonzero" />
+              <text x="20" y="128" fill="#FFFFFF" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">240 points to Gold</text>
+              <text x="323" y="128" fill="#FFFFFF" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="700" xml:space="preserve">Show card</text>
+              <path d="M 332 124 L 336 128 L 332 132 " fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 25 150 H 333 A 13 13 0 0 1 346 163 V 233 A 13 13 0 0 1 333 246 H 25 A 13 13 0 0 1 12 233 V 163 A 13 13 0 0 1 25 150 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(12,161)">
+                <rect x="72" y="0" width="2" height="56" fill="#000000" />
+                <rect x="76" y="0" width="2" height="56" fill="#000000" />
+                <rect x="84" y="0" width="2" height="56" fill="#000000" />
+                <rect x="86" y="0" width="2" height="56" fill="#000000" />
+                <rect x="90" y="0" width="2" height="56" fill="#000000" />
+                <rect x="98" y="0" width="2" height="56" fill="#000000" />
+                <rect x="100" y="0" width="2" height="56" fill="#000000" />
+                <rect x="104" y="0" width="2" height="56" fill="#000000" />
+                <rect x="108" y="0" width="2" height="56" fill="#000000" />
+                <rect x="114" y="0" width="2" height="56" fill="#000000" />
+                <rect x="116" y="0" width="2" height="56" fill="#000000" />
+                <rect x="118" y="0" width="2" height="56" fill="#000000" />
+                <rect x="124" y="0" width="2" height="56" fill="#000000" />
+                <rect x="126" y="0" width="2" height="56" fill="#000000" />
+                <rect x="128" y="0" width="2" height="56" fill="#000000" />
+                <rect x="132" y="0" width="2" height="56" fill="#000000" />
+                <rect x="140" y="0" width="2" height="56" fill="#000000" />
+                <rect x="142" y="0" width="2" height="56" fill="#000000" />
+                <rect x="146" y="0" width="2" height="56" fill="#000000" />
+                <rect x="152" y="0" width="2" height="56" fill="#000000" />
+                <rect x="160" y="0" width="2" height="56" fill="#000000" />
+                <rect x="164" y="0" width="2" height="56" fill="#000000" />
+                <rect x="168" y="0" width="2" height="56" fill="#000000" />
+                <rect x="172" y="0" width="2" height="56" fill="#000000" />
+                <rect x="174" y="0" width="2" height="56" fill="#000000" />
+                <rect x="180" y="0" width="2" height="56" fill="#000000" />
+                <rect x="182" y="0" width="2" height="56" fill="#000000" />
+                <rect x="186" y="0" width="2" height="56" fill="#000000" />
+                <rect x="188" y="0" width="2" height="56" fill="#000000" />
+                <rect x="190" y="0" width="2" height="56" fill="#000000" />
+                <rect x="194" y="0" width="2" height="56" fill="#000000" />
+                <rect x="200" y="0" width="2" height="56" fill="#000000" />
+                <rect x="210" y="0" width="2" height="56" fill="#000000" />
+                <rect x="214" y="0" width="2" height="56" fill="#000000" />
+                <rect x="218" y="0" width="2" height="56" fill="#000000" />
+                <rect x="228" y="0" width="2" height="56" fill="#000000" />
+                <rect x="230" y="0" width="2" height="56" fill="#000000" />
+                <rect x="234" y="0" width="2" height="56" fill="#000000" />
+                <rect x="236" y="0" width="2" height="56" fill="#000000" />
+                <rect x="242" y="0" width="2" height="56" fill="#000000" />
+                <rect x="246" y="0" width="2" height="56" fill="#000000" />
+                <rect x="248" y="0" width="2" height="56" fill="#000000" />
+                <rect x="250" y="0" width="2" height="56" fill="#000000" />
+                <rect x="256" y="0" width="2" height="56" fill="#000000" />
+                <rect x="260" y="0" width="2" height="56" fill="#000000" />
+                <text x="167" y="72" fill="#143C32" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">2000  4071  93624</text>
+              </g>
+            </g>
+            <g transform="translate(16,330)">
+              <text x="1" y="32" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="21" font-family="Inter" font-weight="700" xml:space="preserve">Member offers</text>
+              <text x="356" y="33" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">View all  ›</text>
+            </g>
+            <g transform="translate(16,390)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFEAC3" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 44 34 A 18 18 0 0 1 8 34 A 18 18 0 0 1 44 34 " fill="#F67E1D" fill-rule="nonzero" />
+                  <path d="M 38 31 A 15 15 0 0 1 8 31 A 15 15 0 0 1 38 31 " fill="#FFAC40" fill-rule="nonzero" />
+                  <path d="M 17.65 26.13 A 2 4 34.38 0 1 14.35 23.87 A 2 4 34.38 0 1 17.65 26.13 " fill="#FFDA8C" fill-rule="nonzero" />
+                  <path d="M 43.65 7.73 A 11 4 -28.65 0 1 24.35 18.27 A 11 4 -28.65 0 1 43.65 7.73 " fill="#147456" fill-rule="nonzero" />
+                  <path d="M 57 41 A 15 15 0 0 1 27 41 A 15 15 0 0 1 57 41 " fill="#F69020" fill-rule="nonzero" />
+                  <path d="M 55 41 A 13 13 0 0 1 29 41 A 13 13 0 0 1 55 41 " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 53 41 A 11 11 0 0 1 31 41 A 11 11 0 0 1 53 41 " fill="#FFAC40" fill-rule="nonzero" />
+                  <g transform="translate(42,41)">
+                    <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Valencia oranges</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">1 kg bag  ·  €2.49</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">+90 pts</text>
+            </g>
+            <g transform="translate(16,486)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#F6DFD2" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 23 15 H 41 A 5 5 0 0 1 46 20 V 47 A 5 5 0 0 1 41 52 H 23 A 5 5 0 0 1 18 47 V 20 A 5 5 0 0 1 23 15 Z " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 19 24 H 45 A 3 3 0 0 1 48 27 V 42 A 3 3 0 0 1 45 45 H 19 A 3 3 0 0 1 16 42 V 27 A 3 3 0 0 1 19 24 Z " fill="#9E4931" fill-rule="nonzero" />
+                  <g transform="translate(32,34)">
+                    <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                    <path d="M 2.31 0 A 2.31 2.31 0 0 1 -2.31 0 A 2.31 2.31 0 0 1 2.31 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <path d="M 17 12 H 47 A 2 2 0 0 1 49 14 V 16 A 2 2 0 0 1 47 18 H 17 A 2 2 0 0 1 15 16 V 14 A 2 2 0 0 1 17 12 Z " fill="#143C32" fill-rule="nonzero" />
+                  <path d="M 20 9 H 44 A 2 2 0 0 1 46 11 V 12 A 2 2 0 0 1 44 14 H 20 A 2 2 0 0 1 18 12 V 11 A 2 2 0 0 1 20 9 Z " fill="#084C39" fill-rule="nonzero" />
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">House blend</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Large coffee  ·  €3.90</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">+160 pts</text>
+            </g>
+            <g transform="translate(16,582)">
+              <text x="1" y="32" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="21" font-family="Inter" font-weight="700" xml:space="preserve">Spend points</text>
+              <text x="356" y="33" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">View all  ›</text>
+            </g>
+            <g transform="translate(16,642)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#F6DFD2" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 23 15 H 41 A 5 5 0 0 1 46 20 V 47 A 5 5 0 0 1 41 52 H 23 A 5 5 0 0 1 18 47 V 20 A 5 5 0 0 1 23 15 Z " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 19 24 H 45 A 3 3 0 0 1 48 27 V 42 A 3 3 0 0 1 45 45 H 19 A 3 3 0 0 1 16 42 V 27 A 3 3 0 0 1 19 24 Z " fill="#9E4931" fill-rule="nonzero" />
+                  <g transform="translate(32,34)">
+                    <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                    <path d="M 2.31 0 A 2.31 2.31 0 0 1 -2.31 0 A 2.31 2.31 0 0 1 2.31 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <path d="M 17 12 H 47 A 2 2 0 0 1 49 14 V 16 A 2 2 0 0 1 47 18 H 17 A 2 2 0 0 1 15 16 V 14 A 2 2 0 0 1 17 12 Z " fill="#143C32" fill-rule="nonzero" />
+                  <path d="M 20 9 H 44 A 2 2 0 0 1 46 11 V 12 A 2 2 0 0 1 44 14 H 20 A 2 2 0 0 1 18 12 V 11 A 2 2 0 0 1 20 9 Z " fill="#084C39" fill-rule="nonzero" />
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Barista coffee</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">One regular cup</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">180 pts</text>
+            </g>
+          </g>
+          <path d="M 386.5 4 H 386.5 A 1.5 1.5 0 0 1 388 5.5 V 550.32 A 1.5 1.5 0 0 1 386.5 551.82 H 386.5 A 1.5 1.5 0 0 1 385 550.32 V 5.5 A 1.5 1.5 0 0 1 386.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+        </g>
+      </g>
+      <g transform="translate(0,688)">
+        <path d="M 39.75 6 H 57.75 A 15 15 0 0 1 72.75 21 V 21 A 15 15 0 0 1 57.75 36 H 39.75 A 15 15 0 0 1 24.75 21 V 21 A 15 15 0 0 1 39.75 6 Z " fill="#E0F2E6" fill-rule="nonzero" />
+        <g transform="translate(48.75,21)">
+          <path d="M -8 -8 H 8 A 3 3 0 0 1 11 -5 V 5 A 3 3 0 0 1 8 8 H -8 A 3 3 0 0 1 -11 5 V -5 A 3 3 0 0 1 -8 -8 Z " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 -3 L 10 -3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -7 3 L -3 3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">My card</text>
+      </g>
+      <g transform="translate(97.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -10 1 L 1 -10 L 10 -10 L 10 -1 L -1 10 L -10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 7 -5 A 2 2 0 0 1 3 -5 A 2 2 0 0 1 7 -5 " fill="#546D65" fill-rule="nonzero" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Offers</text>
+      </g>
+      <g transform="translate(195,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -7 -3 H 7 A 2 2 0 0 1 9 -1 V 8 A 2 2 0 0 1 7 10 H -7 A 2 2 0 0 1 -9 8 V -1 A 2 2 0 0 1 -7 -3 Z " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 1 L 10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 10 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -3 L -6 -6 L -5 -10 L -2 -9 L 0 -3 L 2 -9 L 5 -10 L 6 -6 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Rewards</text>
+      </g>
+      <g transform="translate(292.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M 10 0 A 10 10 0 0 1 -10 0 A 10 10 0 0 1 10 -0 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -6 L 0 0 L 5 3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Activity</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(454,52)">
+    <path d="M -34 377 L -7 377 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,377)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">2   Preview the orange bonus</text>
+    <g clip-path="url(#clip3)">
+      <rect x="0" y="0" width="390" height="754" fill="#F5F6F0" />
+      <rect x="0" y="688" width="390" height="66" fill="#FFFFFF" />
+      <g>
+        <g clip-path="url(#clip4)">
+          <g>
+            <g transform="translate(16,0)">
+              <path d="M 11 22 L 4 29 L 11 36 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="22" y="29" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">My card</text>
+            </g>
+            <g transform="translate(16,58)">
+              <path d="M 20 0 H 338 A 20 20 0 0 1 358 20 V 234 A 20 20 0 0 1 338 254 H 20 A 20 20 0 0 1 0 234 V 20 A 20 20 0 0 1 20 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(126,20)">
+                <g transform="scale(1.66,1.66)">
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFEAC3" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 44 34 A 18 18 0 0 1 8 34 A 18 18 0 0 1 44 34 " fill="#F67E1D" fill-rule="nonzero" />
+                  <path d="M 38 31 A 15 15 0 0 1 8 31 A 15 15 0 0 1 38 31 " fill="#FFAC40" fill-rule="nonzero" />
+                  <path d="M 17.65 26.13 A 2 4 34.38 0 1 14.35 23.87 A 2 4 34.38 0 1 17.65 26.13 " fill="#FFDA8C" fill-rule="nonzero" />
+                  <path d="M 43.65 7.73 A 11 4 -28.65 0 1 24.35 18.27 A 11 4 -28.65 0 1 43.65 7.73 " fill="#147456" fill-rule="nonzero" />
+                  <path d="M 57 41 A 15 15 0 0 1 27 41 A 15 15 0 0 1 57 41 " fill="#F69020" fill-rule="nonzero" />
+                  <path d="M 55 41 A 13 13 0 0 1 29 41 A 13 13 0 0 1 55 41 " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 53 41 A 11 11 0 0 1 31 41 A 11 11 0 0 1 53 41 " fill="#FFAC40" fill-rule="nonzero" />
+                  <g transform="translate(42,41)">
+                    <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="179" y="158" fill="#143C32" text-anchor="middle" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Valencia oranges</text>
+              <text x="179" y="187" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">1 kg bag  ·  €2.49</text>
+              <text x="179" y="223" fill="#147456" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">Earn 90 points</text>
+            </g>
+            <g transform="translate(16,322)">
+              <text x="2" y="22" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Member</text>
+              <text x="356" y="22" fill="#143C32" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">Mira Vale</text>
+            </g>
+            <g transform="translate(16,364)">
+              <text x="2" y="23" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Current balance</text>
+              <text x="356" y="23" fill="#143C32" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">760 pts</text>
+            </g>
+            <g transform="translate(16,418)">
+              <text x="2" y="12" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">New balance</text>
+              <text x="356" y="12" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">850 pts</text>
+            </g>
+            <g transform="translate(16,466)">
+              <path d="M 16 0 H 342 A 16 16 0 0 1 358 16 V 34 A 16 16 0 0 1 342 50 H 16 A 16 16 0 0 1 0 34 V 16 A 16 16 0 0 1 16 0 Z " fill="#084C39" fill-rule="nonzero" />
+              <text x="179" y="25" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Simulate purchase</text>
+            </g>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(0,688)">
+        <path d="M 39.75 6 H 57.75 A 15 15 0 0 1 72.75 21 V 21 A 15 15 0 0 1 57.75 36 H 39.75 A 15 15 0 0 1 24.75 21 V 21 A 15 15 0 0 1 39.75 6 Z " fill="#E0F2E6" fill-rule="nonzero" />
+        <g transform="translate(48.75,21)">
+          <path d="M -8 -8 H 8 A 3 3 0 0 1 11 -5 V 5 A 3 3 0 0 1 8 8 H -8 A 3 3 0 0 1 -11 5 V -5 A 3 3 0 0 1 -8 -8 Z " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 -3 L 10 -3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -7 3 L -3 3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">My card</text>
+      </g>
+      <g transform="translate(97.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -10 1 L 1 -10 L 10 -10 L 10 -1 L -1 10 L -10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 7 -5 A 2 2 0 0 1 3 -5 A 2 2 0 0 1 7 -5 " fill="#546D65" fill-rule="nonzero" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Offers</text>
+      </g>
+      <g transform="translate(195,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -7 -3 H 7 A 2 2 0 0 1 9 -1 V 8 A 2 2 0 0 1 7 10 H -7 A 2 2 0 0 1 -9 8 V -1 A 2 2 0 0 1 -7 -3 Z " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 1 L 10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 10 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -3 L -6 -6 L -5 -10 L -2 -9 L 0 -3 L 2 -9 L 5 -10 L 6 -6 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Rewards</text>
+      </g>
+      <g transform="translate(292.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M 10 0 A 10 10 0 0 1 -10 0 A 10 10 0 0 1 10 -0 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -6 L 0 0 L 5 3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Activity</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(24,898)">
+    <path d="M 625 -87 L 625 -72 L 195 -72 L 195 -57 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(195,-57)">
+      <g transform="matrix(0,1,-1,0,0,0)">
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">3   Collect a coffee voucher</text>
+    <g clip-path="url(#clip5)">
+      <rect x="0" y="0" width="390" height="754" fill="#F5F6F0" />
+      <rect x="0" y="688" width="390" height="66" fill="#FFFFFF" />
+      <g>
+        <g clip-path="url(#clip6)">
+          <g>
+            <g transform="translate(16,0)">
+              <g transform="translate(18,36)">
+                <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                  <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                    <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 5.28 0 A 5.28 5.28 0 0 1 -5.28 0 A 5.28 5.28 0 0 1 5.28 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="44" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Grove Club</text>
+              <path d="M 289 17 H 339 A 19 19 0 0 1 358 36 V 36 A 19 19 0 0 1 339 55 H 289 A 19 19 0 0 1 270 36 V 36 A 19 19 0 0 1 289 17 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="286" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Mira</text>
+              <path d="M 332 34 L 337 39 L 342 34 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <g transform="translate(16,72)">
+              <text x="1" y="32" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="21" font-family="Inter" font-weight="700" xml:space="preserve">My vouchers</text>
+            </g>
+            <g transform="translate(16,132)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#F6DFD2" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 23 15 H 41 A 5 5 0 0 1 46 20 V 47 A 5 5 0 0 1 41 52 H 23 A 5 5 0 0 1 18 47 V 20 A 5 5 0 0 1 23 15 Z " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 19 24 H 45 A 3 3 0 0 1 48 27 V 42 A 3 3 0 0 1 45 45 H 19 A 3 3 0 0 1 16 42 V 27 A 3 3 0 0 1 19 24 Z " fill="#9E4931" fill-rule="nonzero" />
+                  <g transform="translate(32,34)">
+                    <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 2.24 -4.2 A 2.24 3.43 0 0 1 -2.24 -4.2 A 2.24 3.43 0 0 1 2.24 -4.2 " fill="#FFE0A6" fill-rule="nonzero" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                    <path d="M 2.31 0 A 2.31 2.31 0 0 1 -2.31 0 A 2.31 2.31 0 0 1 2.31 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <path d="M 17 12 H 47 A 2 2 0 0 1 49 14 V 16 A 2 2 0 0 1 47 18 H 17 A 2 2 0 0 1 15 16 V 14 A 2 2 0 0 1 17 12 Z " fill="#143C32" fill-rule="nonzero" />
+                  <path d="M 20 9 H 44 A 2 2 0 0 1 46 11 V 12 A 2 2 0 0 1 44 14 H 20 A 2 2 0 0 1 18 12 V 11 A 2 2 0 0 1 20 9 Z " fill="#084C39" fill-rule="nonzero" />
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Barista coffee</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">One regular cup</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#D5F48F" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Use</text>
+            </g>
+            <g transform="translate(16,228)">
+              <text x="0" y="19" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Spend points</text>
+              <text x="358" y="20" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">670 pts</text>
+              <text x="0" y="49" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Your tier stays the same when you spend.</text>
+            </g>
+            <g transform="translate(16,306)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#E0F2E6" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <g transform="translate(32,32)">
+                    <g transform="matrix(0.98,-0.2,0.2,0.98,0,0)">
+                      <path d="M -19 -15 H 19 A 5 5 0 0 1 24 -10 V 10 A 5 5 0 0 1 19 15 H -19 A 5 5 0 0 1 -24 10 V -10 A 5 5 0 0 1 -19 -15 Z " fill="#084C39" fill-rule="nonzero" />
+                      <path d="M -20 0 A 4 4 0 0 1 -28 0 A 4 4 0 0 1 -20 -0 " fill="#E0F2E6" fill-rule="nonzero" />
+                      <path d="M 28 0 A 4 4 0 0 1 20 0 A 4 4 0 0 1 28 -0 " fill="#E0F2E6" fill-rule="nonzero" />
+                      <path d="M 11 -12 L 11 -10 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 -7 L 11 -5 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 -2 L 11 0 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 3 L 11 5 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 8 L 11 10 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <text x="-4" y="0" fill="#D5F48F" text-anchor="middle" dominant-baseline="central" font-size="20" font-family="Inter" font-weight="700" xml:space="preserve">€</text>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">€2 market voucher</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">On purchases over €10</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">400 pts</text>
+            </g>
+            <g transform="translate(16,402)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFEAC3" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 55.03 25.26 A 25 16 -22.92 0 1 8.97 44.74 A 25 16 -22.92 0 1 55.03 25.26 " fill="#AF5528" fill-rule="nonzero" />
+                  <path d="M 53.11 22.65 A 24 15 -22.92 0 1 8.89 41.35 A 24 15 -22.92 0 1 53.11 22.65 " fill="#E49238" fill-rule="nonzero" />
+                  <path d="M 21.56 30.43 A 3 9 -31.51 0 1 16.44 33.57 A 3 9 -31.51 0 1 21.56 30.43 " fill="#FFE7AA" fill-rule="nonzero" />
+                  <path d="M 31.56 26.43 A 3 9 -31.51 0 1 26.44 29.57 A 3 9 -31.51 0 1 31.56 26.43 " fill="#FFE7AA" fill-rule="nonzero" />
+                  <path d="M 41.56 22.43 A 3 9 -31.51 0 1 36.44 25.57 A 3 9 -31.51 0 1 41.56 22.43 " fill="#FFE7AA" fill-rule="nonzero" />
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Bakery pick</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">One sourdough loaf</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">320 pts</text>
+            </g>
+            <g transform="translate(16,498)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFEAC3" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <path d="M 44 34 A 18 18 0 0 1 8 34 A 18 18 0 0 1 44 34 " fill="#F67E1D" fill-rule="nonzero" />
+                  <path d="M 38 31 A 15 15 0 0 1 8 31 A 15 15 0 0 1 38 31 " fill="#FFAC40" fill-rule="nonzero" />
+                  <path d="M 17.65 26.13 A 2 4 34.38 0 1 14.35 23.87 A 2 4 34.38 0 1 17.65 26.13 " fill="#FFDA8C" fill-rule="nonzero" />
+                  <path d="M 43.65 7.73 A 11 4 -28.65 0 1 24.35 18.27 A 11 4 -28.65 0 1 43.65 7.73 " fill="#147456" fill-rule="nonzero" />
+                  <path d="M 57 41 A 15 15 0 0 1 27 41 A 15 15 0 0 1 57 41 " fill="#F69020" fill-rule="nonzero" />
+                  <path d="M 55 41 A 13 13 0 0 1 29 41 A 13 13 0 0 1 55 41 " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 53 41 A 11 11 0 0 1 31 41 A 11 11 0 0 1 53 41 " fill="#FFAC40" fill-rule="nonzero" />
+                  <g transform="translate(42,41)">
+                    <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  <path d="M 0 0 L 0 11 " fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" />
+                                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Fresh orange juice</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">One 500 ml bottle</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">250 pts</text>
+            </g>
+            <g transform="translate(16,594)">
+              <path d="M 17 0 H 341 A 17 17 0 0 1 358 17 V 69 A 17 17 0 0 1 341 86 H 17 A 17 17 0 0 1 0 69 V 17 A 17 17 0 0 1 17 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <g transform="translate(10,11)">
+                <g>
+                  <path d="M 14 0 H 50 A 14 14 0 0 1 64 14 V 50 A 14 14 0 0 1 50 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#E0F2E6" fill-rule="nonzero" />
+                  <path d="M 53 51 A 21 4 0 0 1 11 51 A 21 4 0 0 1 53 51 " fill="#563C24" fill-rule="nonzero" fill-opacity="0.1" />
+                  <g transform="translate(32,32)">
+                    <g transform="matrix(0.98,-0.2,0.2,0.98,0,0)">
+                      <path d="M -19 -15 H 19 A 5 5 0 0 1 24 -10 V 10 A 5 5 0 0 1 19 15 H -19 A 5 5 0 0 1 -24 10 V -10 A 5 5 0 0 1 -19 -15 Z " fill="#084C39" fill-rule="nonzero" />
+                      <path d="M -20 0 A 4 4 0 0 1 -28 0 A 4 4 0 0 1 -20 -0 " fill="#E0F2E6" fill-rule="nonzero" />
+                      <path d="M 28 0 A 4 4 0 0 1 20 0 A 4 4 0 0 1 28 -0 " fill="#E0F2E6" fill-rule="nonzero" />
+                      <path d="M 11 -12 L 11 -10 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 -7 L 11 -5 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 -2 L 11 0 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 3 L 11 5 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M 11 8 L 11 10 " fill="none" stroke="#E0F2E6" stroke-linecap="round" stroke-linejoin="round" />
+                      <text x="-4" y="0" fill="#D5F48F" text-anchor="middle" dominant-baseline="central" font-size="20" font-family="Inter" font-weight="700" xml:space="preserve">€</text>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="86" y="31" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">€5 market voucher</text>
+              <text x="86" y="55" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">On purchases over €25</text>
+              <path d="M 288 28 H 332 A 15 15 0 0 1 347 43 V 43 A 15 15 0 0 1 332 58 H 288 A 15 15 0 0 1 273 43 V 43 A 15 15 0 0 1 288 28 Z " fill="#F5F6F0" fill-rule="nonzero" />
+              <text x="310" y="43" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">1000 pts</text>
+            </g>
+          </g>
+          <path d="M 386.5 4 H 386.5 A 1.5 1.5 0 0 1 388 5.5 V 661.43 A 1.5 1.5 0 0 1 386.5 662.93 H 386.5 A 1.5 1.5 0 0 1 385 661.43 V 5.5 A 1.5 1.5 0 0 1 386.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+        </g>
+      </g>
+      <g transform="translate(0,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -8 -8 H 8 A 3 3 0 0 1 11 -5 V 5 A 3 3 0 0 1 8 8 H -8 A 3 3 0 0 1 -11 5 V -5 A 3 3 0 0 1 -8 -8 Z " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 -3 L 10 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -7 3 L -3 3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">My card</text>
+      </g>
+      <g transform="translate(97.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -10 1 L 1 -10 L 10 -10 L 10 -1 L -1 10 L -10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 7 -5 A 2 2 0 0 1 3 -5 A 2 2 0 0 1 7 -5 " fill="#546D65" fill-rule="nonzero" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Offers</text>
+      </g>
+      <g transform="translate(195,688)">
+        <path d="M 39.75 6 H 57.75 A 15 15 0 0 1 72.75 21 V 21 A 15 15 0 0 1 57.75 36 H 39.75 A 15 15 0 0 1 24.75 21 V 21 A 15 15 0 0 1 39.75 6 Z " fill="#E0F2E6" fill-rule="nonzero" />
+        <g transform="translate(48.75,21)">
+          <path d="M -7 -3 H 7 A 2 2 0 0 1 9 -1 V 8 A 2 2 0 0 1 7 10 H -7 A 2 2 0 0 1 -9 8 V -1 A 2 2 0 0 1 -7 -3 Z " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 1 L 10 1 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 10 L 0 -3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -3 L -6 -6 L -5 -10 L -2 -9 L 0 -3 L 2 -9 L 5 -10 L 6 -6 L 0 -3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Rewards</text>
+        <path d="M 64.25 2 H 64.25 A 8.5 8.5 0 0 1 72.75 10.5 V 10.5 A 8.5 8.5 0 0 1 64.25 19 H 64.25 A 8.5 8.5 0 0 1 55.75 10.5 V 10.5 A 8.5 8.5 0 0 1 64.25 2 Z " fill="#FFAC40" fill-rule="nonzero" />
+        <text x="64.25" y="10" fill="#143C32" text-anchor="middle" dominant-baseline="central" font-size="11" font-family="Inter" font-weight="700" xml:space="preserve">1</text>
+      </g>
+      <g transform="translate(292.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M 10 0 A 10 10 0 0 1 -10 0 A 10 10 0 0 1 10 -0 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -6 L 0 0 L 5 3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Activity</text>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(454,898)">
+    <path d="M -34 377 L -7 377 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,377)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">4   Check the points history</text>
+    <g clip-path="url(#clip7)">
+      <rect x="0" y="0" width="390" height="754" fill="#F5F6F0" />
+      <rect x="0" y="688" width="390" height="66" fill="#FFFFFF" />
+      <g>
+        <g clip-path="url(#clip8)">
+          <g>
+            <g transform="translate(16,0)">
+              <g transform="translate(18,36)">
+                <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                  <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                  <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                    <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                    <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                      <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                      <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                        <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                        <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                          <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                          <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                            <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                            <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                              <path d="M 5.12 -9.6 A 5.12 7.84 0 0 1 -5.12 -9.6 A 5.12 7.84 0 0 1 5.12 -9.6 " fill="#084C39" fill-rule="nonzero" />
+                              <g transform="matrix(0.71,0.71,-0.71,0.71,0,0)">
+                                <path d="M 5.28 0 A 5.28 5.28 0 0 1 -5.28 0 A 5.28 5.28 0 0 1 5.28 -0 " fill="#FFAC40" fill-rule="nonzero" />
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <text x="44" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Grove Club</text>
+              <path d="M 289 17 H 339 A 19 19 0 0 1 358 36 V 36 A 19 19 0 0 1 339 55 H 289 A 19 19 0 0 1 270 36 V 36 A 19 19 0 0 1 289 17 Z " fill="#E0F2E6" fill-rule="nonzero" />
+              <text x="286" y="36" fill="#084C39" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Mira</text>
+              <path d="M 332 34 L 337 39 L 342 34 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+            <g transform="translate(16,72)">
+              <text x="0" y="19" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="22" font-family="Inter" font-weight="700" xml:space="preserve">Activity</text>
+              <text x="358" y="20" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">670 pts</text>
+              <text x="0" y="49" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Most recent first  ·  Demo account</text>
+            </g>
+            <g transform="translate(16,150)">
+              <path d="M 14 0 H 344 A 14 14 0 0 1 358 14 V 50 A 14 14 0 0 1 344 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <text x="14" y="21" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Barista coffee</text>
+              <text x="14" y="43" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Voucher used</text>
+              <text x="344" y="32" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Used</text>
+            </g>
+            <g transform="translate(16,222)">
+              <path d="M 14 0 H 344 A 14 14 0 0 1 358 14 V 50 A 14 14 0 0 1 344 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <text x="14" y="21" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Barista coffee</text>
+              <text x="14" y="43" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Reward redeemed</text>
+              <text x="344" y="32" fill="#AD452E" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">-180 pts</text>
+            </g>
+            <g transform="translate(16,294)">
+              <path d="M 14 0 H 344 A 14 14 0 0 1 358 14 V 50 A 14 14 0 0 1 344 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <text x="14" y="21" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Valencia oranges</text>
+              <text x="14" y="43" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Purchase bonus</text>
+              <text x="344" y="32" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">+90 pts</text>
+            </g>
+            <g transform="translate(16,366)">
+              <path d="M 14 0 H 344 A 14 14 0 0 1 358 14 V 50 A 14 14 0 0 1 344 64 H 14 A 14 14 0 0 1 0 50 V 14 A 14 14 0 0 1 14 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <text x="14" y="21" fill="#143C32" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Opening balance</text>
+              <text x="14" y="43" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Demo account</text>
+              <text x="344" y="32" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">+760 pts</text>
+            </g>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(0,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -8 -8 H 8 A 3 3 0 0 1 11 -5 V 5 A 3 3 0 0 1 8 8 H -8 A 3 3 0 0 1 -11 5 V -5 A 3 3 0 0 1 -8 -8 Z " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 -3 L 10 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -7 3 L -3 3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">My card</text>
+      </g>
+      <g transform="translate(97.5,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -10 1 L 1 -10 L 10 -10 L 10 -1 L -1 10 L -10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 7 -5 A 2 2 0 0 1 3 -5 A 2 2 0 0 1 7 -5 " fill="#546D65" fill-rule="nonzero" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Offers</text>
+      </g>
+      <g transform="translate(195,688)">
+        <g transform="translate(48.75,21)">
+          <path d="M -7 -3 H 7 A 2 2 0 0 1 9 -1 V 8 A 2 2 0 0 1 7 10 H -7 A 2 2 0 0 1 -9 8 V -1 A 2 2 0 0 1 -7 -3 Z " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M -10 1 L 10 1 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 10 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -3 L -6 -6 L -5 -10 L -2 -9 L 0 -3 L 2 -9 L 5 -10 L 6 -6 L 0 -3 " fill="none" stroke="#546D65" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#546D65" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">Rewards</text>
+      </g>
+      <g transform="translate(292.5,688)">
+        <path d="M 39.75 6 H 57.75 A 15 15 0 0 1 72.75 21 V 21 A 15 15 0 0 1 57.75 36 H 39.75 A 15 15 0 0 1 24.75 21 V 21 A 15 15 0 0 1 39.75 6 Z " fill="#E0F2E6" fill-rule="nonzero" />
+        <g transform="translate(48.75,21)">
+          <path d="M 10 0 A 10 10 0 0 1 -10 0 A 10 10 0 0 1 10 -0 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 0 -6 L 0 0 L 5 3 " fill="none" stroke="#084C39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <text x="48.75" y="48" fill="#084C39" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Activity</text>
+      </g>
+    </g>
+  </g>
+</svg>

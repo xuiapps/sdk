@@ -9,7 +9,7 @@ namespace Xui.ToolKit.UI.Widgets;
 
 /// <summary>
 /// A button that consumes design system tokens for colors, shape, and typography.
-/// Supports <see cref="ButtonVariant"/> (Filled, Outline, Text) and hover/pressed states.
+/// Supports <see cref="ButtonVariant"/> (Filled, Tonal, Outline, Text) and hover/pressed states.
 /// </summary>
 public partial class Button : View, IDesignSystemChangeNotifications
 {
@@ -24,7 +24,7 @@ public partial class Button : View, IDesignSystemChangeNotifications
 
     private Color fillColor => group?.Background ?? default;
     private Color outlineColor => group?.Background ?? default;
-    private Color textColor => Variant == ButtonVariant.Outline ? group?.Background ?? default : Variant == ButtonVariant.Text ? group?.OnContainer ?? default : group?.Foreground ?? default;
+    private Color textColor => Variant == ButtonVariant.Outline ? group?.Background ?? default : Variant is ButtonVariant.Text or ButtonVariant.Tonal ? group?.OnContainer ?? default : group?.Foreground ?? default;
     private Color hoverFillColor => group?.HoverBackground ?? default;
     private Color pressedFillColor => group?.PressedBackground ?? default;
     private Color hoverTextBgColor => group?.Container ?? default;
@@ -158,10 +158,27 @@ public partial class Button : View, IDesignSystemChangeNotifications
         ApplyDesignSystem();
         if (clickPending && !highlightRendered) pressFeedback.HoldReleasedFeedback();
 
+        RenderBackground(context);
+        RenderRipples(context);
+        if (Text.Length > 0) RenderLabel(context);
+        if ((pressedPointer != -1 || clickPending) && FeedbackOpacity > 0)
+            highlightRendered = true;
+    }
+
+    /// <summary>Whether the mouse is over this button.</summary>
+    protected bool IsHovered => hover;
+
+    /// <summary>Draw the surface below the shared ripple and label.</summary>
+    protected virtual void RenderBackground(IContext context)
+    {
         switch (Variant)
         {
+            case ButtonVariant.Tonal:
+                var tint = Blend(group?.Container ?? default, textColor, (hover ? .06f : 0) + .1f * FeedbackOpacity);
+                RenderFilled(context, tint);
+                break;
             case ButtonVariant.Filled:
-                RenderFilled(context);
+                RenderFilled(context, Blend(hover ? hoverFillColor : fillColor, pressedFillColor, FeedbackOpacity));
                 break;
             case ButtonVariant.Outline:
                 RenderOutline(context);
@@ -170,16 +187,10 @@ public partial class Button : View, IDesignSystemChangeNotifications
                 RenderText(context);
                 break;
         }
-
-        RenderRipples(context);
-        RenderLabel(context);
-        if ((pressedPointer != -1 || clickPending) && FeedbackOpacity > 0)
-            highlightRendered = true;
     }
 
-    private void RenderFilled(IContext context)
+    private void RenderFilled(IContext context, Color fill)
     {
-        var fill = Blend(hover ? hoverFillColor : fillColor, pressedFillColor, FeedbackOpacity);
         context.BeginPath();
         context.RoundRect(this.Frame, cornerRadius);
         context.SetFill(fill);

@@ -13,4 +13,7 @@ public enum ButtonVariant
 
     /// <summary>Text only — lowest visual weight. Background appears on hover/press only.</summary>
     Text,
+
+    /// <summary>A softer filled surface using the role’s container colors.</summary>
+    Tonal,
 }

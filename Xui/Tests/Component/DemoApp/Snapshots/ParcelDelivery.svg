@@ -1,0 +1,380 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808" height="1696" viewBox="0 0 808 1696">
+  <defs>
+    <clipPath id="clip0">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip1">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip2">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip3">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip4">
+      <path d="M 18 79 H 306 A 18 18 0 0 1 324 97 V 210 A 18 18 0 0 1 306 228 H 18 A 18 18 0 0 1 0 210 V 97 A 18 18 0 0 1 18 79 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip5">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip6">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip7">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip8">
+      <path d="M 0 0 H 360 V 764 H 0 Z " clip-rule="nonzero" />
+    </clipPath>
+    <clipPath id="clip9">
+      <path d="M 18 79 H 306 A 18 18 0 0 1 324 97 V 210 A 18 18 0 0 1 306 228 H 18 A 18 18 0 0 1 0 210 V 97 A 18 18 0 0 1 18 79 Z " clip-rule="nonzero" />
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="808" height="1696" fill="#203936" />
+  <g transform="translate(24,52)">
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">1   Choose an order</text>
+    <g clip-path="url(#clip0)">
+      <rect x="0" y="0" width="360" height="764" fill="#F2F5FB" />
+      <g>
+        <g clip-path="url(#clip1)">
+          <g>
+            <g transform="translate(18,0)">
+              <text x="1" y="21" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">PARCEL   /   ORDERS</text>
+              <text x="0" y="52" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="29" font-family="Inter" font-weight="700" xml:space="preserve">My deliveries</text>
+            </g>
+            <g transform="translate(18,82)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Today</text>
+            </g>
+            <g transform="translate(18,128)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#F2F5FB" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M -12 -8 H 1 A 2 2 0 0 1 3 -6 V 4 A 2 2 0 0 1 1 6 H -12 A 2 2 0 0 1 -14 4 V -6 A 2 2 0 0 1 -12 -8 Z " fill="#324FDB" fill-rule="nonzero" />
+                <path d="M 7 -4 H 12 A 2 2 0 0 1 14 -2 V 4 A 2 2 0 0 1 12 6 H 7 A 2 2 0 0 1 5 4 V -2 A 2 2 0 0 1 7 -4 Z " fill="#324FDB" fill-rule="nonzero" />
+                <path d="M -5 8 A 3 3 0 0 1 -11 8 A 3 3 0 0 1 -5 8 " fill="#324FDB" fill-rule="nonzero" />
+                <path d="M 12 8 A 3 3 0 0 1 6 8 A 3 3 0 0 1 12 8 " fill="#324FDB" fill-rule="nonzero" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 826 392</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Chapter Books  ·  3 items</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#324FDB" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Expected today by 14:20</text>
+            </g>
+            <g transform="translate(18,240)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#BFF4DF" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M -9 -12 H -3 A 2 2 0 0 1 -1 -10 V -3 A 2 2 0 0 1 -3 -1 H -9 A 2 2 0 0 1 -11 -3 V -10 A 2 2 0 0 1 -9 -12 Z " fill="#087457" fill-rule="nonzero" />
+                <path d="M 3 -12 H 9 A 2 2 0 0 1 11 -10 V -3 A 2 2 0 0 1 9 -1 H 3 A 2 2 0 0 1 1 -3 V -10 A 2 2 0 0 1 3 -12 Z " fill="#087457" fill-rule="nonzero" />
+                <path d="M -9 1 H -3 A 2 2 0 0 1 -1 3 V 10 A 2 2 0 0 1 -3 12 H -9 A 2 2 0 0 1 -11 10 V 3 A 2 2 0 0 1 -9 1 Z " fill="#087457" fill-rule="nonzero" />
+                <path d="M 3 1 H 9 A 2 2 0 0 1 11 3 V 10 A 2 2 0 0 1 9 12 H 3 A 2 2 0 0 1 1 10 V 3 A 2 2 0 0 1 3 1 Z " fill="#087457" fill-rule="nonzero" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 359 107</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Stride Shoes  ·  2 items</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#087457" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Pick up by tomorrow, 18:00</text>
+            </g>
+            <g transform="translate(18,352)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Earlier</text>
+            </g>
+            <g transform="translate(18,398)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#F2F5FB" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M 11 0 A 11 11 0 0 1 -11 0 A 11 11 0 0 1 11 -0 " fill="none" stroke="#566580" stroke-width="2" />
+                <path d="M -5 0 L -1 4 L 6 -4 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 740 216</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">North Studio  ·  2 items</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected yesterday at 15:12</text>
+            </g>
+            <g transform="translate(18,510)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#F2F5FB" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M 11 0 A 11 11 0 0 1 -11 0 A 11 11 0 0 1 11 -0 " fill="none" stroke="#566580" stroke-width="2" />
+                <path d="M -5 0 L -1 4 L 6 -4 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 613 802</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Field Supply  ·  1 item</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected yesterday at 18:45</text>
+            </g>
+            <g transform="translate(18,622)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#F2F5FB" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M 11 0 A 11 11 0 0 1 -11 0 A 11 11 0 0 1 11 -0 " fill="none" stroke="#566580" stroke-width="2" />
+                <path d="M -5 0 L -1 4 L 6 -4 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 590 843</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Chapter Books  ·  2 items</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected Mon 14 Dec at 17:26</text>
+            </g>
+            <g transform="translate(18,734)">
+              <path d="M 18 0 H 306 A 18 18 0 0 1 324 18 V 82 A 18 18 0 0 1 306 100 H 18 A 18 18 0 0 1 0 82 V 18 A 18 18 0 0 1 18 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 27 14 H 41 A 13 13 0 0 1 54 27 V 41 A 13 13 0 0 1 41 54 H 27 A 13 13 0 0 1 14 41 V 27 A 13 13 0 0 1 27 14 Z " fill="#F2F5FB" fill-rule="nonzero" />
+              <g transform="translate(34,34)">
+                <path d="M 11 0 A 11 11 0 0 1 -11 0 A 11 11 0 0 1 11 -0 " fill="none" stroke="#566580" stroke-width="2" />
+                <path d="M -5 0 L -1 4 L 6 -4 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+              <text x="66" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">PD 482 371</text>
+              <text x="66" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Alpine Gear  ·  2 items</text>
+              <path d="M 299 27 L 304 32 L 299 37 " fill="none" stroke="#566580" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <text x="16" y="78" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected Fri 11 Dec at 15:32</text>
+            </g>
+          </g>
+          <path d="M 356.5 4 H 356.5 A 1.5 1.5 0 0 1 358 5.5 V 440.73 A 1.5 1.5 0 0 1 356.5 442.23 H 356.5 A 1.5 1.5 0 0 1 355 440.73 V 5.5 A 1.5 1.5 0 0 1 356.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(424,52)">
+    <path d="M -34 382 L -7 382 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,382)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">2   Track the van</text>
+    <g clip-path="url(#clip2)">
+      <rect x="0" y="0" width="360" height="764" fill="#F2F5FB" />
+      <g>
+        <g clip-path="url(#clip3)">
+          <g>
+            <g transform="translate(18,0)">
+              <text x="1" y="22" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">‹   Back</text>
+            </g>
+            <g transform="translate(18,44)">
+              <text x="1" y="21" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Chapter Books</text>
+              <text x="0" y="52" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="29" font-family="Inter" font-weight="700" xml:space="preserve">PD 826 392</text>
+            </g>
+            <g transform="translate(18,126)">
+              <path d="M 21 0 H 303 A 21 21 0 0 1 324 21 V 207 A 21 21 0 0 1 303 228 H 21 A 21 21 0 0 1 0 207 V 21 A 21 21 0 0 1 21 0 Z " fill="#192644" fill-rule="nonzero" />
+              <text x="16" y="22" fill="#BFF4DF" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Expected today by 14:20</text>
+              <text x="16" y="53" fill="#FFFFFF" text-anchor="start" dominant-baseline="central" font-size="23" font-family="Inter" font-weight="700" xml:space="preserve">Out for delivery</text>
+              <g clip-path="url(#clip4)">
+                <g transform="translate(0,79)">
+                  <path d="M 0 0 H 324 A 0 0 0 0 1 324 0 V 149 A 0 0 0 0 1 324 149 H 0 A 0 0 0 0 1 0 149 V 0 A 0 0 0 0 1 0 0 Z " fill="#DFE5F2" fill-rule="nonzero" />
+                  <path d="M 205 19 H 294 A 9 9 0 0 1 303 28 V 89 A 9 9 0 0 1 294 98 H 205 A 9 9 0 0 1 196 89 V 28 A 9 9 0 0 1 205 19 Z " fill="#B2E5CE" fill-rule="nonzero" />
+                  <path d="M 113.4 -15 L 155.52 58 L 145.8 115 L 178.2 170 " fill="none" stroke="#9CCFF4" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -31 -10 L 26 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 33.8 -10 L 90.8 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 98.6 -10 L 155.6 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 163.4 -10 L 220.4 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 228.2 -10 L 285.2 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 293 -10 L 350 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 33 L 329 15 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 79 L 329 61 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 129 L 329 111 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 32 114 L 90.72 114 L 90.72 70 L 274 70 L 274 34 " fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 32 114 L 90.72 114 L 90.72 70 L 274 70 L 274 34 " fill="none" stroke="#324FDB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 40 114 A 8 8 0 0 1 24 114 A 8 8 0 0 1 40 114 " fill="#324FDB" fill-rule="nonzero" />
+                  <path d="M 36 114 A 4 4 0 0 1 28 114 A 4 4 0 0 1 36 114 " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 292 34 A 18 18 0 0 1 256 34 A 18 18 0 0 1 292 34 " fill="#192644" fill-rule="nonzero" />
+                  <path d="M 266 34 L 272 40 L 282 29 " fill="none" stroke="#BFF4DF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                  <g transform="translate(178.2,70)">
+                    <path d="M 23 0 A 23 23 0 0 1 -23 0 A 23 23 0 0 1 23 -0 " fill="#324FDB" fill-rule="nonzero" />
+                    <path d="M -12 -8 H 1 A 2 2 0 0 1 3 -6 V 4 A 2 2 0 0 1 1 6 H -12 A 2 2 0 0 1 -14 4 V -6 A 2 2 0 0 1 -12 -8 Z " fill="#FFFFFF" fill-rule="nonzero" />
+                    <path d="M 7 -4 H 12 A 2 2 0 0 1 14 -2 V 4 A 2 2 0 0 1 12 6 H 7 A 2 2 0 0 1 5 4 V -2 A 2 2 0 0 1 7 -4 Z " fill="#BFF4DF" fill-rule="nonzero" />
+                    <path d="M -5 8 A 3 3 0 0 1 -11 8 A 3 3 0 0 1 -5 8 " fill="#FFFFFF" fill-rule="nonzero" />
+                    <path d="M 12 8 A 3 3 0 0 1 6 8 A 3 3 0 0 1 12 8 " fill="#FFFFFF" fill-rule="nonzero" />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <g transform="translate(18,361)">
+              <path d="M 15 0 H 309 A 15 15 0 0 1 324 15 V 52 A 15 15 0 0 1 309 67 H 15 A 15 15 0 0 1 0 52 V 15 A 15 15 0 0 1 15 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 26 12 H 44 A 12 12 0 0 1 56 24 V 42 A 12 12 0 0 1 44 54 H 26 A 12 12 0 0 1 14 42 V 24 A 12 12 0 0 1 26 12 Z " fill="#BFF4DF" fill-rule="nonzero" />
+              <g transform="translate(35,33)">
+                <path d="M -9 -12 H -3 A 2 2 0 0 1 -1 -10 V -3 A 2 2 0 0 1 -3 -1 H -9 A 2 2 0 0 1 -11 -3 V -10 A 2 2 0 0 1 -9 -12 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M 3 -12 H 9 A 2 2 0 0 1 11 -10 V -3 A 2 2 0 0 1 9 -1 H 3 A 2 2 0 0 1 1 -3 V -10 A 2 2 0 0 1 3 -12 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M -9 1 H -3 A 2 2 0 0 1 -1 3 V 10 A 2 2 0 0 1 -3 12 H -9 A 2 2 0 0 1 -11 10 V 3 A 2 2 0 0 1 -9 1 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M 3 1 H 9 A 2 2 0 0 1 11 3 V 10 A 2 2 0 0 1 9 12 H 3 A 2 2 0 0 1 1 10 V 3 A 2 2 0 0 1 3 1 Z " fill="#192644" fill-rule="nonzero" />
+              </g>
+              <text x="68" y="22" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">River Park locker</text>
+              <text x="68" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">14 Willow St  ·  Open 24 h</text>
+            </g>
+            <g transform="translate(18,440)">
+              <path d="M 16 0 H 308 A 16 16 0 0 1 324 16 V 34 A 16 16 0 0 1 308 50 H 16 A 16 16 0 0 1 0 34 V 16 A 16 16 0 0 1 16 0 Z " fill="#324FDB" fill-rule="nonzero" />
+              <text x="162" y="25" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">Simulate arrival</text>
+            </g>
+            <g transform="translate(18,496)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Order contents</text>
+              <text x="324" y="23" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">3 items</text>
+            </g>
+            <g transform="translate(18,542)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Field guide to trees</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,580)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Pocket sketchbook</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,618)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Graphite pencil set</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,656)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Tracking history</text>
+              <text x="324" y="23" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">today</text>
+            </g>
+            <g transform="translate(18,702)">
+              <path d="M 10 18 L 10 56 " fill="none" stroke="#C8D1E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 16 16 A 6 6 0 0 1 4 16 A 6 6 0 0 1 16 16 " fill="#324FDB" fill-rule="nonzero" />
+              <text x="29" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Out for delivery</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">10:40</text>
+            </g>
+            <g transform="translate(18,744)">
+              <path d="M 16 16 A 6 6 0 0 1 4 16 A 6 6 0 0 1 16 16 " fill="#566580" fill-rule="nonzero" />
+              <text x="29" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Sorted at depot</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">08:15</text>
+            </g>
+          </g>
+          <path d="M 356.5 4 H 356.5 A 1.5 1.5 0 0 1 358 5.5 V 715.57 A 1.5 1.5 0 0 1 356.5 717.07 H 356.5 A 1.5 1.5 0 0 1 355 715.57 V 5.5 A 1.5 1.5 0 0 1 356.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(24,908)">
+    <path d="M 580 -87 L 580 -72 L 180 -72 L 180 -57 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(180,-57)">
+      <g transform="matrix(0,1,-1,0,0,0)">
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">3   Scan the pickup code</text>
+    <g clip-path="url(#clip5)">
+      <rect x="0" y="0" width="360" height="764" fill="#F2F5FB" />
+      <g>
+        <g clip-path="url(#clip6)">
+          <g>
+            <g transform="translate(18,0)">
+              <text x="1" y="22" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">‹   Back</text>
+            </g>
+            <g transform="translate(18,44)">
+              <text x="1" y="21" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Chapter Books   /   PD 826 392</text>
+              <text x="0" y="52" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="29" font-family="Inter" font-weight="700" xml:space="preserve">Pickup code</text>
+            </g>
+            <g transform="translate(18,126)">
+              <path d="M 20 0 H 304 A 20 20 0 0 1 324 20 V 350 A 20 20 0 0 1 304 370 H 20 A 20 20 0 0 1 0 350 V 20 A 20 20 0 0 1 20 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <text x="162" y="36" fill="#192644" text-anchor="middle" dominant-baseline="central" font-size="19" font-family="Inter" font-weight="700" xml:space="preserve">River Park locker</text>
+              <path d="M 78 88 H 134 V 96 H 78 Z M 158 88 H 166 V 96 H 158 Z M 190 88 H 246 V 96 H 190 Z M 78 96 H 86 V 104 H 78 Z M 126 96 H 134 V 104 H 126 Z M 158 96 H 166 V 104 H 158 Z M 190 96 H 198 V 104 H 190 Z M 238 96 H 246 V 104 H 238 Z M 78 104 H 86 V 112 H 78 Z M 94 104 H 118 V 112 H 94 Z M 126 104 H 134 V 112 H 126 Z M 142 104 H 158 V 112 H 142 Z M 174 104 H 182 V 112 H 174 Z M 190 104 H 198 V 112 H 190 Z M 206 104 H 230 V 112 H 206 Z M 238 104 H 246 V 112 H 238 Z M 78 112 H 86 V 120 H 78 Z M 94 112 H 118 V 120 H 94 Z M 126 112 H 134 V 120 H 126 Z M 142 112 H 150 V 120 H 142 Z M 166 112 H 174 V 120 H 166 Z M 190 112 H 198 V 120 H 190 Z M 206 112 H 230 V 120 H 206 Z M 238 112 H 246 V 120 H 238 Z M 78 120 H 86 V 128 H 78 Z M 94 120 H 118 V 128 H 94 Z M 126 120 H 134 V 128 H 126 Z M 142 120 H 158 V 128 H 142 Z M 166 120 H 182 V 128 H 166 Z M 190 120 H 198 V 128 H 190 Z M 206 120 H 230 V 128 H 206 Z M 238 120 H 246 V 128 H 238 Z M 78 128 H 86 V 136 H 78 Z M 126 128 H 134 V 136 H 126 Z M 142 128 H 158 V 136 H 142 Z M 174 128 H 182 V 136 H 174 Z M 190 128 H 198 V 136 H 190 Z M 238 128 H 246 V 136 H 238 Z M 78 136 H 134 V 144 H 78 Z M 142 136 H 150 V 144 H 142 Z M 158 136 H 166 V 144 H 158 Z M 174 136 H 182 V 144 H 174 Z M 190 136 H 246 V 144 H 190 Z M 142 144 H 150 V 152 H 142 Z M 166 144 H 182 V 152 H 166 Z M 78 152 H 86 V 160 H 78 Z M 94 152 H 134 V 160 H 94 Z M 174 152 H 182 V 160 H 174 Z M 190 152 H 230 V 160 H 190 Z M 86 160 H 102 V 168 H 86 Z M 134 160 H 150 V 168 H 134 Z M 158 160 H 166 V 168 H 158 Z M 174 160 H 182 V 168 H 174 Z M 198 160 H 206 V 168 H 198 Z M 230 160 H 246 V 168 H 230 Z M 86 168 H 118 V 176 H 86 Z M 126 168 H 142 V 176 H 126 Z M 150 168 H 174 V 176 H 150 Z M 182 168 H 190 V 176 H 182 Z M 206 168 H 214 V 176 H 206 Z M 222 168 H 230 V 176 H 222 Z M 118 176 H 126 V 184 H 118 Z M 150 176 H 166 V 184 H 150 Z M 198 176 H 214 V 184 H 198 Z M 222 176 H 230 V 184 H 222 Z M 86 184 H 94 V 192 H 86 Z M 126 184 H 134 V 192 H 126 Z M 142 184 H 174 V 192 H 142 Z M 182 184 H 190 V 192 H 182 Z M 206 184 H 222 V 192 H 206 Z M 230 184 H 238 V 192 H 230 Z M 142 192 H 158 V 200 H 142 Z M 166 192 H 206 V 200 H 166 Z M 222 192 H 246 V 200 H 222 Z M 78 200 H 134 V 208 H 78 Z M 150 200 H 166 V 208 H 150 Z M 174 200 H 182 V 208 H 174 Z M 190 200 H 206 V 208 H 190 Z M 78 208 H 86 V 216 H 78 Z M 126 208 H 134 V 216 H 126 Z M 142 208 H 150 V 216 H 142 Z M 166 208 H 198 V 216 H 166 Z M 222 208 H 230 V 216 H 222 Z M 238 208 H 246 V 216 H 238 Z M 78 216 H 86 V 224 H 78 Z M 94 216 H 118 V 224 H 94 Z M 126 216 H 134 V 224 H 126 Z M 142 216 H 150 V 224 H 142 Z M 158 216 H 166 V 224 H 158 Z M 174 216 H 182 V 224 H 174 Z M 198 216 H 222 V 224 H 198 Z M 230 216 H 238 V 224 H 230 Z M 78 224 H 86 V 232 H 78 Z M 94 224 H 118 V 232 H 94 Z M 126 224 H 134 V 232 H 126 Z M 142 224 H 158 V 232 H 142 Z M 174 224 H 182 V 232 H 174 Z M 206 224 H 230 V 232 H 206 Z M 78 232 H 86 V 240 H 78 Z M 94 232 H 118 V 240 H 94 Z M 126 232 H 134 V 240 H 126 Z M 142 232 H 150 V 240 H 142 Z M 166 232 H 174 V 240 H 166 Z M 182 232 H 190 V 240 H 182 Z M 198 232 H 206 V 240 H 198 Z M 78 240 H 86 V 248 H 78 Z M 126 240 H 134 V 248 H 126 Z M 158 240 H 166 V 248 H 158 Z M 222 240 H 230 V 248 H 222 Z M 78 248 H 134 V 256 H 78 Z M 142 248 H 158 V 256 H 142 Z M 166 248 H 174 V 256 H 166 Z M 182 248 H 190 V 256 H 182 Z M 198 248 H 206 V 256 H 198 Z M 214 248 H 222 V 256 H 214 Z M 230 248 H 238 V 256 H 230 Z " fill="#000000" fill-rule="nonzero" />
+              <text x="162" y="300" fill="#324FDB" text-anchor="middle" dominant-baseline="central" font-size="32" font-family="Inter" font-weight="700" xml:space="preserve">482619</text>
+              <text x="162" y="340" fill="#566580" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">Demo pass  ·  Scan or enter the PIN</text>
+            </g>
+            <g transform="translate(18,512)">
+              <path d="M 16 0 H 308 A 16 16 0 0 1 324 16 V 34 A 16 16 0 0 1 308 50 H 16 A 16 16 0 0 1 0 34 V 16 A 16 16 0 0 1 16 0 Z " fill="#324FDB" fill-rule="nonzero" />
+              <text x="162" y="25" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">Simulate pickup</text>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(424,908)">
+    <path d="M -34 382 L -7 382 " fill="none" stroke="#FFDA87" stroke-width="3" />
+    <g transform="translate(-7,382)">
+      <g>
+        <path d="M -8 -7 L 0 0 L -8 7 " fill="none" stroke="#FFDA87" stroke-width="3" />
+      </g>
+    </g>
+    <text x="0" y="-16" fill="#FFDA87" text-anchor="start" dominant-baseline="alphabetic" font-size="18" font-family="Inter" font-weight="700" xml:space="preserve">4   Review collection</text>
+    <g clip-path="url(#clip7)">
+      <rect x="0" y="0" width="360" height="764" fill="#F2F5FB" />
+      <g>
+        <g clip-path="url(#clip8)">
+          <g>
+            <g transform="translate(18,0)">
+              <text x="1" y="22" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">‹   Back</text>
+            </g>
+            <g transform="translate(18,44)">
+              <text x="1" y="21" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="700" xml:space="preserve">Chapter Books</text>
+              <text x="0" y="52" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="29" font-family="Inter" font-weight="700" xml:space="preserve">PD 826 392</text>
+            </g>
+            <g transform="translate(18,126)">
+              <path d="M 21 0 H 303 A 21 21 0 0 1 324 21 V 207 A 21 21 0 0 1 303 228 H 21 A 21 21 0 0 1 0 207 V 21 A 21 21 0 0 1 21 0 Z " fill="#192644" fill-rule="nonzero" />
+              <text x="16" y="22" fill="#BFF4DF" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected today at 16:05</text>
+              <text x="16" y="53" fill="#FFFFFF" text-anchor="start" dominant-baseline="central" font-size="23" font-family="Inter" font-weight="700" xml:space="preserve">Collected</text>
+              <g clip-path="url(#clip9)">
+                <g transform="translate(0,79)">
+                  <path d="M 0 0 H 324 A 0 0 0 0 1 324 0 V 149 A 0 0 0 0 1 324 149 H 0 A 0 0 0 0 1 0 149 V 0 A 0 0 0 0 1 0 0 Z " fill="#DFE5F2" fill-rule="nonzero" />
+                  <path d="M 205 19 H 294 A 9 9 0 0 1 303 28 V 89 A 9 9 0 0 1 294 98 H 205 A 9 9 0 0 1 196 89 V 28 A 9 9 0 0 1 205 19 Z " fill="#B2E5CE" fill-rule="nonzero" />
+                  <path d="M 113.4 -15 L 155.52 58 L 145.8 115 L 178.2 170 " fill="none" stroke="#9CCFF4" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -31 -10 L 26 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 33.8 -10 L 90.8 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 98.6 -10 L 155.6 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 163.4 -10 L 220.4 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 228.2 -10 L 285.2 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 293 -10 L 350 162 " fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 33 L 329 15 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 79 L 329 61 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M -5 129 L 329 111 " fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 32 114 L 90.72 114 L 90.72 70 L 274 70 L 274 34 " fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 32 114 L 90.72 114 L 90.72 70 L 274 70 L 274 34 " fill="none" stroke="#324FDB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M 40 114 A 8 8 0 0 1 24 114 A 8 8 0 0 1 40 114 " fill="#324FDB" fill-rule="nonzero" />
+                  <path d="M 36 114 A 4 4 0 0 1 28 114 A 4 4 0 0 1 36 114 " fill="#FFFFFF" fill-rule="nonzero" />
+                  <path d="M 292 34 A 18 18 0 0 1 256 34 A 18 18 0 0 1 292 34 " fill="#192644" fill-rule="nonzero" />
+                  <path d="M 266 34 L 272 40 L 282 29 " fill="none" stroke="#BFF4DF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </g>
+              </g>
+            </g>
+            <g transform="translate(18,361)">
+              <path d="M 15 0 H 309 A 15 15 0 0 1 324 15 V 52 A 15 15 0 0 1 309 67 H 15 A 15 15 0 0 1 0 52 V 15 A 15 15 0 0 1 15 0 Z " fill="#FFFFFF" fill-rule="nonzero" />
+              <path d="M 26 12 H 44 A 12 12 0 0 1 56 24 V 42 A 12 12 0 0 1 44 54 H 26 A 12 12 0 0 1 14 42 V 24 A 12 12 0 0 1 26 12 Z " fill="#BFF4DF" fill-rule="nonzero" />
+              <g transform="translate(35,33)">
+                <path d="M -9 -12 H -3 A 2 2 0 0 1 -1 -10 V -3 A 2 2 0 0 1 -3 -1 H -9 A 2 2 0 0 1 -11 -3 V -10 A 2 2 0 0 1 -9 -12 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M 3 -12 H 9 A 2 2 0 0 1 11 -10 V -3 A 2 2 0 0 1 9 -1 H 3 A 2 2 0 0 1 1 -3 V -10 A 2 2 0 0 1 3 -12 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M -9 1 H -3 A 2 2 0 0 1 -1 3 V 10 A 2 2 0 0 1 -3 12 H -9 A 2 2 0 0 1 -11 10 V 3 A 2 2 0 0 1 -9 1 Z " fill="#192644" fill-rule="nonzero" />
+                <path d="M 3 1 H 9 A 2 2 0 0 1 11 3 V 10 A 2 2 0 0 1 9 12 H 3 A 2 2 0 0 1 1 10 V 3 A 2 2 0 0 1 3 1 Z " fill="#192644" fill-rule="nonzero" />
+              </g>
+              <text x="68" y="22" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">River Park locker</text>
+              <text x="68" y="45" fill="#566580" text-anchor="start" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">14 Willow St  ·  Open 24 h</text>
+            </g>
+            <g transform="translate(18,436)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Order contents</text>
+              <text x="324" y="23" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">3 items</text>
+            </g>
+            <g transform="translate(18,482)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Field guide to trees</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,520)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Pocket sketchbook</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,558)">
+              <text x="0" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">Graphite pencil set</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">× 1</text>
+            </g>
+            <g transform="translate(18,596)">
+              <text x="0" y="23" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="17" font-family="Inter" font-weight="700" xml:space="preserve">Tracking history</text>
+              <text x="324" y="23" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="12" font-family="Inter" font-weight="500" xml:space="preserve">today</text>
+            </g>
+            <g transform="translate(18,642)">
+              <path d="M 10 18 L 10 56 " fill="none" stroke="#C8D1E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 16 16 A 6 6 0 0 1 4 16 A 6 6 0 0 1 16 16 " fill="#324FDB" fill-rule="nonzero" />
+              <text x="29" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="700" xml:space="preserve">Collected</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">16:05</text>
+            </g>
+            <g transform="translate(18,684)">
+              <path d="M 10 18 L 10 56 " fill="none" stroke="#C8D1E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 16 16 A 6 6 0 0 1 4 16 A 6 6 0 0 1 16 16 " fill="#566580" fill-rule="nonzero" />
+              <text x="29" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Ready for pickup</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">14:20</text>
+            </g>
+            <g transform="translate(18,726)">
+              <path d="M 10 18 L 10 56 " fill="none" stroke="#C8D1E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M 16 16 A 6 6 0 0 1 4 16 A 6 6 0 0 1 16 16 " fill="#566580" fill-rule="nonzero" />
+              <text x="29" y="16" fill="#192644" text-anchor="start" dominant-baseline="central" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Out for delivery</text>
+              <text x="324" y="16" fill="#566580" text-anchor="end" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="500" xml:space="preserve">10:40</text>
+            </g>
+          </g>
+          <path d="M 356.5 4 H 356.5 A 1.5 1.5 0 0 1 358 5.5 V 695.05 A 1.5 1.5 0 0 1 356.5 696.55 H 356.5 A 1.5 1.5 0 0 1 355 695.05 V 5.5 A 1.5 1.5 0 0 1 356.5 4 Z " fill="#000000" fill-rule="nonzero" fill-opacity="0.35" />
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

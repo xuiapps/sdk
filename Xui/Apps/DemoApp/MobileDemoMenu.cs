@@ -26,12 +26,18 @@ internal sealed class MobileDemoMenu : MobileSurfaceStack
         AddDesign();
         AddDeviceInfo();
         AddPerformance();
-        var applications = AddPanel("Applications");
-        applications.AddExample<Pages.Circuits.CircuitsExample>("Circuits", "Circuits", MobileDemoIcon.Circuit);
-        applications.AddExample<Pages.Calculator.CalculatorExample>("Calculator", "Calculator", MobileDemoIcon.Grid);
-        applications.AddExample<Pages.Asteroids.AsteroidRun>("AsteroidRun", "Asteroid Run", MobileDemoIcon.Rocket);
-        applications.AddExample<Pages.Archery.ArcherRange>("ArcherRange", "Archer Range", MobileDemoIcon.Target);
-        applications.AddExample<Pages.Archery.ForkliftPro>("ForkliftPro", "Forklift Pro", MobileDemoIcon.Cube);
+        var business = AddPanel("Line of Business");
+        business.AddExample<Pages.Grove.GroveClub>("GroveClub", "Grove Club", MobileDemoIcon.Membership);
+        business.AddExample<Pages.Business.ParcelDelivery>("ParcelDelivery", "Parcel Delivery", MobileDemoIcon.Cube);
+        business.AddExample<Pages.Business.Reservations>("Reservations", Pages.Business.Reservations.Name, MobileDemoIcon.Dining);
+        business.AddExample<Pages.Business.SmartHome>("SmartHome", "Smart Home", MobileDemoIcon.Home);
+        business.AddExample<Pages.Calculator.CalculatorExample>("Calculator", "Calculator", MobileDemoIcon.Grid);
+
+        var games = AddPanel("Games");
+        games.AddExample<Pages.Circuits.CircuitsExample>("Circuits", "Circuits", MobileDemoIcon.Circuit);
+        games.AddExample<Pages.Asteroids.AsteroidRun>("AsteroidRun", "Asteroid Run", MobileDemoIcon.Rocket);
+        games.AddExample<Pages.Archery.ArcherRange>("ArcherRange", "Archer Range", MobileDemoIcon.Target);
+        games.AddExample<Pages.Archery.ForkliftPro>("ForkliftPro", "Forklift Pro", MobileDemoIcon.Cube);
     }
 
     private ExampleSettings? settings;

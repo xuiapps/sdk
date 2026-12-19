@@ -10,7 +10,7 @@ using NFloat = System.Runtime.InteropServices.NFloat;
 namespace Xui.Apps.DemoApp;
 
 /// <summary>A full-width, token-driven mobile navigation row for a DemoApp demo.</summary>
-internal sealed class MobileDemoButton<TExample> : Button
+internal sealed class MobileDemoButton<TExample> : RowButton
     where TExample : Example, new()
 {
     public MobileDemoIcon Icon { get; init; }
@@ -20,12 +20,6 @@ internal sealed class MobileDemoButton<TExample> : Button
 
     public MobileDemoButton()
     {
-        Variant = ButtonVariant.Text;
-        Role = ColorRole.Neutral;
-        LabelTextAlign = TextAlign.Left;
-        HorizontalAlignment = HorizontalAlignment.Stretch;
-        MinimumHeight = 44;
-        WaitForPressFeedback = true;
         Clicked = NavigateToExample;
     }
 
