@@ -163,11 +163,8 @@ export class XuiPlayer {
         if (!['compiling', 'starting'].includes(this.state.status)) this.state.progress = null;
         this.report(this.state);
     }
-    async run(project) {
-        if (this.running) throw new Error('A compilation is already in progress.');
-        this.running = true;
-        const generation = ++this.generation;
-        try {
+    run(project) {
+        return this.start(project, async generation => {
             this.update({ status: 'compiling', diagnostics: [], error: null, progress: { stage: 'preparing' } });
             this.compiler ??= createRuntime(this.baseUrl, this.container, true,
                 error => this.update({ status: 'error', error }),
@@ -175,7 +172,21 @@ export class XuiPlayer {
             const compiled = await this.compiler.request('compile', { files: project.files, defines: project.defines });
             if (generation !== this.generation) throw new Error('Run cancelled.');
             this.update({ diagnostics: compiled.diagnostics });
-            if (!compiled.success) { this.update({ status: 'compile-error' }); return this.state; }
+            if (!compiled.success) this.update({ status: 'compile-error' });
+            return compiled.assembly;
+        });
+    }
+    runAssembly(project, assembly) {
+        return this.start(project, () => assembly);
+    }
+    async start(project, getAssembly) {
+        if (this.running) throw new Error('A preview is already starting.');
+        this.running = true;
+        const generation = ++this.generation;
+        try {
+            const assembly = await getAssembly(generation);
+            if (generation !== this.generation) throw new Error('Run cancelled.');
+            if (!assembly) return this.state;
             const next = createRuntime(this.baseUrl, this.container, false,
                 error => this.update({ status: 'error', error }),
                 progress => { if (generation === this.generation && this.state.status === 'starting') this.update({ progress }); });
@@ -186,7 +197,7 @@ export class XuiPlayer {
             Object.assign(next.iframe.style, { position: 'absolute', inset: '0', opacity: '0', pointerEvents: 'none' });
             next.iframe.setAttribute('aria-hidden', 'true');
             this.update({ status: 'starting', progress: { stage: 'runtime', role: 'preview' } });
-            const tree = await next.request('run', { assembly: compiled.assembly, entryType: project.entryType, mode: project.mode ?? 'phone' });
+            const tree = await next.request('run', { assembly, entryType: project.entryType, mode: project.mode ?? 'phone' });
             if (generation !== this.generation) throw new Error('Run cancelled.');
             this.preview?.dispose(); this.preview = next; this.staging = null;
             next.iframe.style.opacity = '1'; next.iframe.style.pointerEvents = ''; next.iframe.removeAttribute('aria-hidden');

@@ -1,0 +1,23 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}iframe{display:block;width:100%;height:clamp(300px,68vw,540px);border:0}</style>
+<iframe title="Xui Player" data-origin="{{ORIGIN}}" sandbox="allow-scripts allow-same-origin"></iframe>
+<script>
+const frame = document.querySelector("iframe");
+function show(output) {
+    const id = output?.build_id;
+    if (typeof id !== "string" || !/^[0-9a-f]{64}$/.test(id)) return;
+    const url = frame.dataset.origin + "/scene/?build=" + id;
+    if (frame.src !== url) frame.src = url;
+}
+window.addEventListener("openai:set_globals", event => show(event.detail?.globals?.toolOutput));
+show(window.openai?.toolOutput);
+window.addEventListener("message", event => {
+    if (event.source !== parent || event.data?.jsonrpc !== "2.0") return;
+    if (event.data.method === "ui/notifications/tool-result") show(event.data.params?.structuredContent);
+    if (event.data.id === 1 && event.data.result)
+        parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}}, "*");
+});
+parent.postMessage({jsonrpc:"2.0",id:1,method:"ui/initialize",params:{
+    appInfo:{name:"Xui Player",version:"2"},appCapabilities:{},protocolVersion:"2026-01-26"
+}}, "*");
+</script>
