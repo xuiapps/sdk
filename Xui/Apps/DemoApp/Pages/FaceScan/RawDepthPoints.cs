@@ -21,7 +21,7 @@ public sealed class RawDepthShot(Vector3[] points, Vector3[] normals, Vector3 le
     public Vector3 ToCamera => Vector3.Normalize(Camera - Center);
     public CaptureAngle Angle { get; } = angle;
     public byte[] NeighborhoodSupport { get; } = support ?? Enumerable.Repeat(byte.MaxValue, points.Length).ToArray();
-    public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera, support);
+    public byte[] Weights { get; } = RawDepthPoints.Weights(points, normals, leftEye, rightEye, camera, support, angle);
 }
 
 /// <summary>Deprojects registered TrueDepth pixels into the tracked head's millimeter coordinates.</summary>
@@ -36,7 +36,8 @@ public static class RawDepthPoints
         return fromEyes.LengthSquared();
     }
 
-    public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye, Vector3 camera, byte[]? support = null)
+    public static byte[] Weights(Vector3[] points, Vector3[] normals, Vector3 leftEye, Vector3 rightEye,
+        Vector3 camera, byte[]? support = null, CaptureAngle angle = default)
     {
         static float Smooth(float x)
         {
@@ -44,8 +45,15 @@ public static class RawDepthPoints
             return x * x * (3 - 2 * x);
         }
         var weights = new byte[points.Length];
+        var midpoint = (leftEye + rightEye) / 2;
+        var side = RawCaptureSet.Target(angle) ?? 0;
+        var towardCameraSide = (rightEye - leftEye) * Math.Sign(side);
+        // A computed midpoint can differ by a few floating-point units under rotation.
+        float midlineTolerance = .0001f * towardCameraSide.Length();
         for (int i = 0; i < points.Length; i++)
         {
+            // Keep the far half for registration and fallback, with zero confidence.
+            if (side != 0 && Vector3.Dot(points[i] - midpoint, towardCameraSide) < -midlineTolerance) continue;
             float eyeDistance = MathF.Sqrt(Math.Min(Vector3.DistanceSquared(points[i], leftEye),
                 Vector3.DistanceSquared(points[i], rightEye)));
             var toCamera = Vector3.Normalize(camera - points[i]);

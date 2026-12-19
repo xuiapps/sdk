@@ -16,6 +16,10 @@ public readonly record struct LensPlane(Vector3 Origin, Vector3 Across, Vector3 
 public sealed record LensEye(Vector3 Pupil, Vector3 SightOrigin, Vector2 Center, float InwardSign)
 {
     internal readonly float[] Limits = new float[LensPlan.RayCount];
+    internal readonly float[] HitWeights = new float[LensPlan.RayCount];
+    internal readonly float[] ShapeRadii = new float[LensPlan.RayCount];
+    internal readonly float[] Weights = new float[LensPlan.RayCount];
+    public float ControlWeight(int index) => Weights[index];
     public bool Blocked { get; internal set; }
     public Vector2 ToPlane(Vector2 control) => Center + new Vector2(InwardSign * control.X, control.Y);
 }
@@ -23,9 +27,10 @@ public sealed record LensEye(Vector3 Pupil, Vector3 SightOrigin, Vector2 Center,
 /// <summary>Independent sightline limits in a common plane, with positive local X toward the nose.</summary>
 public sealed class LensPlan
 {
-    public const int RayCount = 24;
+    public const int RayCount = 48;
     public const int MaxDiameterMm = 100, DefaultDiameterMm = 60;
     private const float ClearanceMm = 2;
+    private const float FreeGapMm = 5;
     private const float EyeExclusionMm = 2.5f;
     private const byte MinimumWeight = 128;
     public LensPlane Plane { get; }
@@ -42,6 +47,8 @@ public sealed class LensPlan
     {
         RadiusMm = Math.Clamp(diameterMm, 0, MaxDiameterMm) * .5f;
         Symmetric = symmetric;
+        FitShape(Left, Right);
+        FitShape(Right, Left);
     }
 
     public LensPlan(FaceGeometryPlan face, Vector3[][] positions, Matrix4x4[] alignments,
@@ -70,7 +77,7 @@ public sealed class LensPlan
         Array.Fill(Left.Limits, MaxDiameterMm / 2f);
         Array.Fill(Right.Limits, MaxDiameterMm / 2f);
 
-        // Skip all 24 sweeps for points outside the largest possible rim.
+        // Skip all sweeps for points outside the largest possible rim.
         const float reach = MaxDiameterMm / 2f + ClearanceMm;
         // Smoothing preserves the capture's sample order and confidence weights.
         for (int i = 0; i < positions.Length; i++)
@@ -89,6 +96,7 @@ public sealed class LensPlan
                 ClipSightlines(point, Right, rightDepth, depth, directions);
             if (Left.Blocked && Right.Blocked) return;
         }
+        SetPreview(DefaultDiameterMm, false);
     }
 
     // Sweep each sightline continuously from the lens center toward its rim.
@@ -116,6 +124,7 @@ public sealed class LensPlan
             if (r2 < 0) continue;
             float x = Vector2.Dot(offset, dir);
             if (x <= 0 || x > limits[i] + ClearanceMm) continue;
+            float limit, gap;
             if (z < lensDepth)
             {
                 // Solve x - slope*z = radius*sqrt(1 + slope²) for the near tangent.
@@ -123,14 +132,27 @@ public sealed class LensPlan
                 float contactDepth = (z + slope * x) / (1 + slope * slope);
                 if (contactDepth <= lensDepth)
                 {
-                    limits[i] = Math.Min(limits[i], slope * lensDepth);
+                    limit = slope * lensDepth;
+                    // Measure along the tilted sightline, from its contact with
+                    // the clearance sphere to the point on the lens plane.
+                    gap = (lensDepth - contactDepth) * MathF.Sqrt(1 + slope * slope);
+                    RecordHit(eye, i, limit, gap);
                     continue;
                 }
             }
             float chordSquared = r2 - planeOffset * planeOffset;
             if (chordSquared >= 0)
-                limits[i] = Math.Min(limits[i], x - MathF.Sqrt(chordSquared));
+                RecordHit(eye, i, x - MathF.Sqrt(chordSquared), 0);
         }
+    }
+
+    private static void RecordHit(LensEye eye, int i, float radius, float gap)
+    {
+        if (radius > eye.Limits[i]) return;
+        float t = Math.Clamp(1 - gap / FreeGapMm, 0, 1);
+        float weight = t * t * (3 - 2 * t);
+        eye.HitWeights[i] = radius == eye.Limits[i] ? Math.Max(eye.HitWeights[i], weight) : weight;
+        eye.Limits[i] = radius;
     }
 
     private static Vector2 Direction(float index)
@@ -141,9 +163,9 @@ public sealed class LensPlan
 
     // Interpolate radius, not Cartesian components, to preserve circular arcs.
     // Monotone cubic tangents avoid overshooting adjacent sightline limits.
-    private float Radius(LensEye eye, int segment, float t)
+    private float Radius(float[] radii, int segment, float t)
     {
-        float At(int i) => Math.Min(RadiusMm, eye.Limits[(i + RayCount) % RayCount]);
+        float At(int i) => Math.Min(RadiusMm, radii[(i + RayCount) % RayCount]);
         static float Slope(float a, float b) => a * b <= 0 ? 0 : 2 * a * b / (a + b);
         float a = At(segment), b = At(segment + 1);
         float start = Slope(a - At(segment - 1), b - a);
@@ -153,15 +175,57 @@ public sealed class LensPlan
             + start * (t * s * s) - end * (s * t * t);
     }
 
-    public Vector2 Outline(LensEye eye, int segment, float t = 0)
+    private float Cap(LensEye eye, Vector2 direction) => direction.X > 0
+        ? Math.Min(RadiusMm, Math.Abs(eye.Center.X) / direction.X) : RadiusMm;
+
+    private void FitShape(LensEye eye, LensEye other)
+    {
+        var radii = eye.ShapeRadii;
+        if (!HasOutline(eye))
+        {
+            Array.Clear(radii);
+            Array.Clear(eye.Weights);
+            return;
+        }
+        Span<float> caps = stackalloc float[RayCount];
+        for (int i = 0; i < RayCount; i++)
+        {
+            float limit = eye.Limits[i], weight = eye.HitWeights[i];
+            if (Symmetric && other.Limits[i] <= limit)
+            {
+                weight = other.Limits[i] == limit ? Math.Max(weight, other.HitWeights[i]) : other.HitWeights[i];
+                limit = other.Limits[i];
+            }
+            caps[i] = Cap(eye, Direction(i));
+            radii[i] = Math.Min(limit, caps[i]);
+            // A smaller diameter or the midline can end a ray before contact.
+            eye.Weights[i] = limit <= caps[i] ? weight : 0;
+        }
+
+        // Smooth a closed ring in radius space to preserve circular sections.
+        // Every control influences its neighbors, including fixed direct hits.
+        Span<float> next = stackalloc float[RayCount];
+        for (int pass = 0; pass < 4; pass++)
+        {
+            for (int i = 0; i < RayCount; i++)
+            {
+                float near = radii[(i + RayCount - 1) % RayCount] + radii[(i + 1) % RayCount];
+                float far = radii[(i + RayCount - 2) % RayCount] + radii[(i + 2) % RayCount];
+                float average = (far + 4 * near + 6 * radii[i]) / 16;
+                next[i] = Math.Min(caps[i], radii[i] + (average - radii[i]) * (1 - eye.Weights[i]));
+            }
+            next.CopyTo(radii);
+        }
+    }
+
+    public Vector2 Outline(LensEye eye, int segment, float t = 0, bool smoothed = false)
     {
         if (!HasOutline(eye)) return default;
         var direction = Direction((segment + t) % RayCount);
-        float radius = Symmetric
-            ? Math.Min(Radius(Left, segment, t), Radius(Right, segment, t))
-            : Radius(eye, segment, t);
+        float radius = smoothed ? Radius(eye.ShapeRadii, segment, t)
+            : Symmetric ? Math.Min(Radius(Left.Limits, segment, t), Radius(Right.Limits, segment, t))
+            : Radius(eye.Limits, segment, t);
         // Clip the whole interpolated rim at the shared plane's midline.
-        if (direction.X > 0) radius = Math.Min(radius, Math.Abs(eye.Center.X) / direction.X);
-        return direction * radius;
+        return direction * Math.Min(radius, Cap(eye, direction));
     }
 }

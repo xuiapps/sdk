@@ -293,17 +293,19 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         }
         Ring(lenses?.Left.Pupil ?? geometry.LeftEye.Pupil, true);
         Ring(lenses?.Right.Pupil ?? geometry.RightEye.Pupil, true);
+        if (lenses is { } preview && (preview.HasOutline(preview.Left) || preview.HasOutline(preview.Right)))
+            DrawLensKey(ctx);
         ctx.Restore();
 
         void DrawLens(LensPlan pair, LensEye eye, LensEye other)
         {
             Point OnLens(Vector2 p) => Project(pair.Plane.ToHead(eye.ToPlane(p)), out _);
-            void Trace(LensEye profile)
+            void Trace(LensEye profile, bool smoothed = false)
             {
-                ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Outline(profile, 0)));
+                ctx.BeginPath(); ctx.MoveTo(OnLens(pair.Outline(profile, 0, smoothed: smoothed)));
                 for (int i = 0; i < LensPlan.RayCount; i++)
-                for (int step = 1; step <= 8; step++)
-                    ctx.LineTo(OnLens(pair.Outline(profile, i, step / 8f)));
+                for (int step = 1; step <= 4; step++)
+                    ctx.LineTo(OnLens(pair.Outline(profile, i, step / 4f, smoothed)));
                 ctx.ClosePath();
             }
             var at = OnLens(Vector2.Zero);
@@ -318,21 +320,58 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
                 ctx.SetStroke(new Color(0xBFC4CAFF)); ctx.LineWidth = 1; ctx.Stroke();
             }
             if (!pair.HasOutline(eye)) return;
-            ctx.BeginPath();
+            // Separate spokes avoid tessellating a many-way intersection at the pupil.
+            ctx.SetStroke(new Color(0xFFF2B53A)); ctx.LineWidth = .65f;
             for (int i = 0; i < LensPlan.RayCount; i++)
             {
-                ctx.MoveTo(origin); ctx.LineTo(OnLens(pair.Outline(eye, i)));
+                ctx.BeginPath(); ctx.MoveTo(origin); ctx.LineTo(OnLens(pair.Outline(eye, i))); ctx.Stroke();
             }
-            ctx.SetStroke(new Color(0xFFF2B577)); ctx.LineWidth = .8f; ctx.Stroke();
             Trace(eye);
-            ctx.SetStroke(new Color(0x102337BB)); ctx.LineWidth = 3.5f; ctx.Stroke();
-            ctx.SetStroke(new Color(0xFFDD63FF)); ctx.LineWidth = 1.75f; ctx.Stroke();
-            ctx.SetFill(new Color(0xFFF4BBFF));
+            ctx.SetStroke(new Color(0x102337BB)); ctx.LineWidth = 3; ctx.Stroke();
+            ctx.SetStroke(new Color(0xFFDD63FF)); ctx.LineWidth = 1.25f; ctx.Stroke();
+            Trace(eye, smoothed: true);
+            ctx.SetStroke(new Color(0x0B342DBB)); ctx.LineWidth = 3; ctx.Stroke();
+            ctx.SetStroke(LensGreen); ctx.LineWidth = 1.8f; ctx.Stroke();
             for (int i = 0; i < LensPlan.RayCount; i++)
             {
-                ctx.BeginPath(); ctx.Arc(OnLens(pair.Outline(eye, i)), 1.75f, 0, MathF.Tau); ctx.Fill();
+                float weight = eye.ControlWeight(i);
+                var p = OnLens(pair.Outline(eye, i));
+                ctx.BeginPath(); ctx.Arc(p, 1.25f + .85f * weight, 0, MathF.Tau);
+                ctx.SetStroke(new Color(0x14232DFF)); ctx.LineWidth = 1; ctx.Stroke();
+                ctx.SetFill(ContactColor(weight)); ctx.Fill();
             }
+            ctx.SetFill(new Color(0xFFF4BBFF));
             ctx.BeginPath(); ctx.Arc(at, 2, 0, MathF.Tau); ctx.Fill();
+        }
+    }
+
+    private static readonly Color LensGreen = new(0x41FFA0FF);
+    private static Color ContactColor(NFloat weight)
+    {
+        static Color Mix(Color a, Color b, NFloat t) => new(
+            a.Red + (b.Red - a.Red) * t, a.Green + (b.Green - a.Green) * t,
+            a.Blue + (b.Blue - a.Blue) * t, 1);
+        Color yellow = new(0xFFE04EFF), orange = new(0xFF9135FF), red = new(0xFF4845FF);
+        var t = weight * 3;
+        return t < 1 ? Mix(LensGreen, yellow, t) : t < 2 ? Mix(yellow, orange, t - 1) : Mix(orange, red, t - 2);
+    }
+
+    private void DrawLensKey(IContext ctx)
+    {
+        var y = Frame.Bottom - 12;
+        ctx.SetFill(new Color(0x10202DD9)); ctx.FillRect(new Rect(Frame.Left, y - 11, Frame.Width, 23));
+        ctx.SetStroke(LensGreen); ctx.LineWidth = 2;
+        ctx.BeginPath(); ctx.MoveTo(new(Frame.Left + 10, y)); ctx.LineTo(new(Frame.Left + 28, y)); ctx.Stroke();
+        ctx.SetFont(new Font(11, "Inter")); ctx.TextBaseline = TextBaseline.Middle;
+        ctx.TextAlign = TextAlign.Left; ctx.SetFill(Colors.White);
+        ctx.FillText("Lens shape", new(Frame.Left + 34, y));
+        ctx.TextAlign = TextAlign.Right;
+        ctx.FillText("Free", new(Frame.Right - 100, y));
+        ctx.FillText("Fixed", new(Frame.Right - 10, y));
+        for (int i = 0; i < 4; i++)
+        {
+            ctx.SetFill(ContactColor((NFloat)i / 3));
+            ctx.BeginPath(); ctx.Arc(new(Frame.Right - 88 + 13 * i, y), 3.5f, 0, MathF.Tau); ctx.Fill();
         }
     }
 

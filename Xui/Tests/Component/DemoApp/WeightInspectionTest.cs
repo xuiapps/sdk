@@ -24,6 +24,38 @@ public class WeightInspectionTest
         Assert.InRange((int)weights[0], Math.Max(0, expected - 1), Math.Min(255, expected + 1));
     }
 
+    [Fact]
+    public void SideShotsKeepOnlyNearHalfAtFullConfidenceInTheEyeFrame()
+    {
+        var mid = new Vector3(10, -5, 6);
+        var across = new Vector3(-.8f, .6f, 0);
+        var ridge = mid + new Vector3(0, 0, 30);
+        Vector3[] points = [ridge - 8 * across, ridge, ridge + 8 * across];
+        RawDepthShot Shot(int yaw) => new(points, [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
+            mid - 32 * across, mid + 32 * across, mid + Vector3.UnitZ * 250, new(yaw, 0));
+        Assert.Equal(new byte[] { 255, 255, 255 }, Shot(3).Weights);
+        Assert.Equal(new byte[] { 255, 255, 0 }, Shot(-32).Weights);
+        Assert.Equal(new byte[] { 0, 255, 255 }, Shot(36).Weights);
+    }
+
+    [Theory]
+    [InlineData(-35, "Left")]
+    [InlineData(35, "Right")]
+    public void SideScanInspectionShowsTheFarHalfAtZeroConfidence(int yaw, string name)
+    {
+        var face = SyntheticShot();
+        var shot = new RawDepthShot(face.Points, face.Normals, face.LeftEye, face.RightEye,
+            face.Camera, new(yaw, 0), face.NeighborhoodSupport);
+        Assert.Contains((byte)255, shot.Weights);
+        for (int i = 0; i < shot.Points.Length; i++)
+            Assert.Equal(shot.Points[i].X * yaw < 0 ? (byte)0 : face.Weights[i], shot.Weights[i]);
+        var view = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
+        view.SelectCloud(0);
+        var doc = new SVGDocument { Content = view, Size = (384, 216), FontUris = Xui.Core.Fonts.Inter.URIs };
+        using var png = File.Create(Path.Combine(AppContext.BaseDirectory, $"RawDepthWeights{name}.png"));
+        doc.WritePng(png);
+    }
+
     internal static RawDepthShot SyntheticShot(int step = 1)
     {
         const int w = 151, h = 131;

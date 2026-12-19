@@ -40,19 +40,20 @@ public class GeometryPlannerTest
         Assert.Equal(Left, lens.Left.SightOrigin);
         Assert.Equal(Right, lens.Right.SightOrigin);
         Assert.True(Vector3.Distance(lens.Left.Pupil + distance * gaze, lens.Plane.ToHead(lens.Left.Center)) < .001f);
-        Assert.Equal(24, LensPlan.RayCount);
+        Assert.Equal(48, LensPlan.RayCount);
         for (int i = 0; i < LensPlan.RayCount; i++)
         {
             var p = lens.Outline(lens.Left, i);
             Assert.Equal(1, Vector2.Dot(Vector2.Normalize(p),
-                new(MathF.Sin(i * MathF.PI / 12), MathF.Cos(i * MathF.PI / 12))), 4);
-            Assert.Equal(lens.Outline(lens.Left, (i + 1) % 24), lens.Outline(lens.Left, i, 1));
+                new(MathF.Sin(i * MathF.PI / 24), MathF.Cos(i * MathF.PI / 24))), 4);
+            Assert.Equal(lens.Outline(lens.Left, (i + 1) % 48), lens.Outline(lens.Left, i, 1));
             for (int j = 0; j < 8; j++)
             {
                 var sample = lens.Outline(lens.Left, i, j / 8f);
                 var a = lens.Plane.ToHead(lens.Left.ToPlane(sample));
                 var b = lens.Plane.ToHead(lens.Right.ToPlane(lens.Outline(lens.Right, i, j / 8f)));
                 Assert.Equal(30, sample.Length(), 3);
+                Assert.Equal(30, lens.Outline(lens.Left, i, j / 8f, smoothed: true).Length(), 3);
                 Assert.Equal(distance, Vector3.Dot(a - lens.Left.Pupil, gaze), 3);
                 Assert.True(Vector3.Distance(b, a * new Vector3(-1, 1, 1)) < .001f);
             }
@@ -97,14 +98,17 @@ public class GeometryPlannerTest
             lens.SetPreview(100, symmetric);
             foreach (var eye in new[] { lens.Left, lens.Right })
             {
-                Assert.Equal(32, lens.Outline(eye, 6).X, 3);
+                Assert.Equal(32, lens.Outline(eye, 12).X, 3);
                 Assert.Equal(50, lens.Outline(eye, 0).Y, 3);
-                Assert.Equal(-50, lens.Outline(eye, 18).X, 3);
+                Assert.Equal(-50, lens.Outline(eye, 36).X, 3);
                 for (int i = 0; i < LensPlan.RayCount; i++)
                 for (int j = 0; j < 32; j++)
                 {
                     var p = lens.Outline(eye, i, j / 32f);
                     Assert.True(eye.ToPlane(p).X * eye.InwardSign <= .0001f);
+                    var shape = lens.Outline(eye, i, j / 32f, smoothed: true);
+                    Assert.True(eye.ToPlane(shape).X * eye.InwardSign <= .0001f);
+                    Assert.True(shape.Length() <= 50.0001f);
                     if (p.X < 31.999f) Assert.Equal(50, p.Length(), 3);
                 }
             }
@@ -112,11 +116,11 @@ public class GeometryPlannerTest
     }
 
     [Fact]
-    public void UnequalEyeDepthsProjectToOnePlaneAndClipAtFifteenDegrees()
+    public void UnequalEyeDepthsProjectToOnePlaneAndClipAtSevenAndAHalfDegrees()
     {
         RawDepthShot shot = new([], [], Left + 3 * Vector3.UnitZ, Right - 3 * Vector3.UnitZ, default, default);
         var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity], shots: [shot]);
-        var (x, y) = MathF.SinCos(MathF.PI / 12);
+        var (x, y) = MathF.SinCos(MathF.PI / 24);
         var obstacle = Right + new Vector3(-20 * x, 20 * y, 27);
         var lens = new LensPlan(face, [[obstacle]], [Matrix4x4.Identity], 0, 15);
         Assert.Equal(18, lens.Outline(lens.Right, 1).Length(), 3);
@@ -147,13 +151,13 @@ public class GeometryPlannerTest
         // has a farther hit and a sample beyond the lens.
         var lens = new LensPlan(face, [[new(7, 0, 27), new(22, 0, 30)], [new(-16, 0, 27)]],
             [Matrix4x4.Identity, Matrix4x4.CreateTranslation(4, 0, 0)], 0, 15);
-        Assert.Equal(18, lens.Outline(lens.Left, 6).X, 3);
-        Assert.Equal(23, lens.Outline(lens.Right, 6).X, 3);
+        Assert.Equal(18, lens.Outline(lens.Left, 12).X, 3);
+        Assert.Equal(23, lens.Outline(lens.Right, 12).X, 3);
         lens.SetPreview(60, true);
-        Assert.Equal(-14, lens.Plane.ToHead(lens.Left.ToPlane(lens.Outline(lens.Left, 6))).X, 3);
-        Assert.Equal(14, lens.Plane.ToHead(lens.Right.ToPlane(lens.Outline(lens.Right, 6))).X, 3);
+        Assert.Equal(-14, lens.Plane.ToHead(lens.Left.ToPlane(lens.Outline(lens.Left, 12))).X, 3);
+        Assert.Equal(14, lens.Plane.ToHead(lens.Right.ToPlane(lens.Outline(lens.Right, 12))).X, 3);
         lens.SetPreview(60, false);
-        Assert.Equal(23, lens.Outline(lens.Right, 6).X, 3);
+        Assert.Equal(23, lens.Outline(lens.Right, 12).X, 3);
         var blocked = new LensPlan(face, [[new(32, 0, 27)]], [Matrix4x4.Identity], 0, 15);
         Assert.False(blocked.HasOutline(blocked.Right));
         Assert.True(blocked.HasOutline(blocked.Left));
@@ -175,7 +179,7 @@ public class GeometryPlannerTest
         float top = lens.Outline(lens.Left, 0).Y;
         Assert.InRange(top, 11, 12);
         Assert.Equal(top, lens.Outline(lens.Right, 0).Y);
-        Assert.Equal(-30, lens.Outline(lens.Left, 12).Y, 3);
+        Assert.Equal(-30, lens.Outline(lens.Left, 24).Y, 3);
         foreach (var eye in new[] { lens.Left, lens.Right })
         {
             var sample = brow + (eye == lens.Left ? Vector3.Zero : Right - Left);
@@ -190,6 +194,49 @@ public class GeometryPlannerTest
             Assert.True(Clearance(top - .1f) > 2);
             Assert.True(Clearance(top + .1f) < 2);
             Assert.True(Clearance(30) > 2); // Testing just the final ray would miss the brow.
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1.25, .84375)]
+    [InlineData(2.5, .5)]
+    [InlineData(3.75, .15625)]
+    [InlineData(5, 0)]
+    [InlineData(8, 0)]
+    public void ContactWeightUsesGapAlongTheSightline(float gap, float expected)
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var rim = new Vector3(0, 12, 27);
+        var ray = Vector3.Normalize(rim);
+        // A 2 mm sphere tangent to the sightline at a known distance behind the rim.
+        var sample = Left + rim - gap * ray + 2 * new Vector3(0, ray.Z, -ray.Y);
+        var lens = new LensPlan(face, [[sample]], [Matrix4x4.Identity], 0, 15);
+        Assert.Equal(12, lens.Outline(lens.Left, 0).Y, 3);
+        Assert.InRange(Math.Abs(expected - lens.Left.ControlWeight(0)), 0, .00001f);
+        Assert.Equal(0, lens.Right.ControlWeight(0));
+        if (gap >= 5) Assert.True(lens.Outline(lens.Left, 0, smoothed: true).Y > 12.5f);
+        lens.SetPreview(60, true);
+        Assert.InRange(Math.Abs(expected - lens.Right.ControlWeight(0)), 0, .00001f);
+        for (int i = 0; i < LensPlan.RayCount; i++)
+            Assert.Equal(lens.Outline(lens.Left, i, smoothed: true), lens.Outline(lens.Right, i, smoothed: true));
+        lens.SetPreview(20, false);
+        Assert.Equal(0, lens.Left.ControlWeight(0));
+        Assert.Equal(10, lens.Outline(lens.Left, 0, smoothed: true).Y, 3);
+    }
+
+    [Fact]
+    public void RedContactStaysFixedAndSmoothsGreenNeighborsAcrossTheSeam()
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var lens = new LensPlan(face, [[Left + new Vector3(0, 22, 27)]], [Matrix4x4.Identity], 0, 15);
+        Assert.Equal(1, lens.Left.ControlWeight(0));
+        Assert.Equal(20, lens.Outline(lens.Left, 0, smoothed: true).Y, 3);
+        foreach (var index in new[] { 1, LensPlan.RayCount - 1 })
+        {
+            Assert.Equal(0, lens.Left.ControlWeight(index));
+            Assert.Equal(30, lens.Outline(lens.Left, index).Length(), 3);
+            Assert.InRange(lens.Outline(lens.Left, index, smoothed: true).Length(), 20.1f, 29.9f);
         }
     }
 
@@ -997,7 +1044,11 @@ public class GeometryPlannerTest
         Assert.Contains("Straight ahead", lens);
         Assert.Contains("15.0 mm", lens.Replace(',', '.'));
         Assert.Equal(2, lens.Split("#FFDD63").Length - 1);
-        Assert.Equal(50, lens.Split("#FFF4BB").Length - 1);
+        Assert.Equal(2, lens.Split("#FFF4BB").Length - 1);
+        Assert.Contains("Lens shape", lens);
+        Assert.Contains("Fixed", lens);
+        Assert.Contains("Free", lens);
+        Assert.True(lens.Split("#41FFA0").Length > 4);
         Assert.Contains("Asymmetric", lens);
         Assert.Contains("6.0 cm", lens.Replace(',', '.'));
         Assert.Equal(2, lens.Split("#BFC4CA").Length - 1);
@@ -1019,7 +1070,7 @@ public class GeometryPlannerTest
         Tap("Geometry.Symmetry");
         var symmetric = doc.ToSVG();
         Assert.Contains("shorter limit", symmetric);
-        Assert.Equal(50, symmetric.Split("#FFF4BB").Length - 1);
+        Assert.Contains("Lens shape", symmetric);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLensSymmetric.png"))) doc.WritePng(png);
         Tap("Geometry.LensDiameter", .01f);
         var zero = doc.ToSVG();
@@ -1027,6 +1078,7 @@ public class GeometryPlannerTest
         Assert.DoesNotContain("#FFDD63", zero);
         Assert.DoesNotContain("#BFC4CA", zero);
         Assert.DoesNotContain("#FFF4BB", zero);
+        Assert.DoesNotContain("Lens shape", zero);
         Tap("Geometry.LensDiameter", .99f);
         Assert.Contains("10.0 cm", doc.ToSVG().Replace(',', '.'));
         Tap("Geometry.Symmetry");
