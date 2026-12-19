@@ -24,7 +24,8 @@ public static class CloudSmoothing
         return (clouds, (float)Math.Sqrt(squared / Math.Max(count, 1)));
     }
 
-    public static Vector3[] Apply(RawDepthShot shot, int radius, CancellationToken token = default)
+    public static Vector3[] Apply(RawDepthShot shot, int radius, CancellationToken token = default,
+        byte minimumWeight = 0)
     {
         var points = shot.Points;
         if (radius == 0 || points.Length == 0) return points;
@@ -35,6 +36,8 @@ public static class CloudSmoothing
         var depth = new float[grid.Width * grid.Height];
         for (int i = 0; i < points.Length; i++)
         {
+            // Exclude weak samples before choosing the local depth layer or fitting the plane.
+            if (shot.Weights[i] < minimumWeight) continue;
             float z = Vector3.Dot(points[i] - shot.Camera, grid.Forward);
             ref float cell = ref depth[grid.Pixels[i]];
             if (z > 0 && (cell == 0 || z < cell)) cell = z;
@@ -48,6 +51,7 @@ public static class CloudSmoothing
         for (int i = 0; i < points.Length; i++)
         {
             if ((i & 255) == 0) token.ThrowIfCancellationRequested();
+            if (shot.Weights[i] < minimumWeight) { result[i] = points[i]; continue; }
             var ray = points[i] - shot.Camera;
             float original = Vector3.Dot(ray, grid.Forward);
             int pixel = grid.Pixels[i], cx = pixel % grid.Width, cy = pixel / grid.Width;

@@ -51,14 +51,17 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    internal LensPlan? ShowLens(ScanSettings settings)
+    internal Vector3[][] PrepareSightlines(int radius, CancellationToken token) =>
+        LensPlan.PrepareSightlines(clouds, radius, token);
+
+    internal LensPlan? ShowLens(ScanSettings settings, Vector3[][] sightlines)
     {
         if (plan is null || stage != ScanStage.Lens) return null;
         var pose = (settings.GazeDownDegrees, settings.LensDistanceMm, settings.EyeOffset);
         if (lenses is null || lensPose != pose)
         {
             lensPose = pose;
-            lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
+            lenses = new LensPlan(plan, sightlines,
                 transforms, settings.GazeDownDegrees, settings.LensDistanceMm, clouds, settings.EyeOffset);
         }
         lenses.SetPreview(settings.LensDiameterMm, settings.SymmetricLenses);

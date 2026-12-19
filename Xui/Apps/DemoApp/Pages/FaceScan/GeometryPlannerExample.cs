@@ -1,3 +1,4 @@
+using System.Numerics;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -17,6 +18,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
     private CancellationTokenSource? work, refinement;
     private Action<Action>? post;
     private FaceGeometryPlan? plan;
+    private Vector3[][]? sightlines;
     private FaceQuadMesh? interpolated, projected, smoothed, shell;
     private FaceQuadMesh relaxed = FaceQuadMesh.Empty;
     private ScanStage stage = ScanStage.Controls;
@@ -119,8 +121,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
 
     private void UpdateLens()
     {
-        if (stage != ScanStage.Lens || shell is null) return;
-        var pair = cloud.ShowLens(settings);
+        if (stage != ScanStage.Lens || shell is null || sightlines is null) return;
+        var pair = cloud.ShowLens(settings, sightlines);
         if (pair is null) return;
         status.Text = pair.RadiusMm == 0 ? "Increase diameter to show lenses"
             : pair.Left.Blocked || pair.Right.Blocked ? "Center sightline blocked · adjust gaze"
@@ -142,6 +144,8 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
         refinement = new();
         var token = refinement.Token;
         var target = stage;
+        int radius = settings.CloudRadius;
+        Vector3[][]? lensPoints = null;
         int relaxation = settings.Relaxation;
         var controls = relaxed;
         var grid = interpolated;
@@ -161,6 +165,9 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
                 hit ??= current.ProjectInterpolated(grid, token);
                 smooth ??= hit.Smooth(strength);
             }
+            // A separate high-confidence grid keeps weak neighbors out of lens fitting
+            // without changing the clouds used for alignment, display or mask controls.
+            if (target == ScanStage.Lens) lensPoints = cloud.PrepareSightlines(radius, token);
         }
         try
         {
@@ -169,6 +176,7 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
             void Apply()
             {
                 if (token.IsCancellationRequested) return;
+                sightlines = lensPoints;
                 (relaxed, interpolated, projected, smoothed) = (controls, grid, hit, smooth);
                 if (target >= ScanStage.Shell && smooth is not null) shell = MaskShell.Extrude(smooth, thickness);
                 var mesh = target >= ScanStage.Shell ? shell : target == ScanStage.Smooth ? smooth : grid;

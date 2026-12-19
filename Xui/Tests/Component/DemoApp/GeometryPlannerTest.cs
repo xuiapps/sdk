@@ -241,6 +241,55 @@ public class GeometryPlannerTest
     }
 
     [Fact]
+    public void LensConfidenceCutoffAppliesToCenterAndRimHits()
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        Vector3[] points = [Left + new Vector3(0, 0, 22), Right + new Vector3(0, 22, 27)];
+        LensPlan Fit(byte support)
+        {
+            var shot = new RawDepthShot(points, [Vector3.UnitZ, Vector3.UnitZ], Left, Right,
+                new(0, 0, 250), default, [support, support]);
+            return new LensPlan(face, LensPlan.PrepareSightlines([shot], 0), [Matrix4x4.Identity], 0, 15, [shot]);
+        }
+        var weak = Fit(203);
+        Assert.False(weak.Left.Blocked);
+        Assert.Equal(30, weak.Outline(weak.Right, 0).Y, 3);
+        Assert.Equal(0, weak.Right.ControlWeight(0));
+        var strong = Fit(204);
+        Assert.True(strong.Left.Blocked);
+        Assert.Equal(20, strong.Outline(strong.Right, 0).Y, 3);
+        Assert.Equal(1, strong.Right.ControlWeight(0));
+    }
+
+    [Theory]
+    [InlineData(-35)]
+    [InlineData(35)]
+    public void OppositeHalfCannotBlockSightlinesOrPullTheNearSideDuringSmoothing(int yaw)
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var farEye = yaw < 0 ? Right : Left;
+        // A reliable bridge sample surrounded on the pixel grid by wrong-side
+        // returns that would otherwise shift it and block the opposite eye.
+        var points = Enumerable.Repeat(farEye + 23 * Vector3.UnitZ, 9).ToArray();
+        points[4] = new(5 * Math.Sign(yaw), 0, 27);
+        var grid = new DepthPixelGrid(3, 3, Enumerable.Range(0, 9).ToArray(), -Vector3.UnitZ);
+        var shot = new RawDepthShot(points, Enumerable.Repeat(Vector3.UnitZ, 9).ToArray(),
+            Left, Right, new(0, 0, 250), new(yaw, 0), grid: grid);
+        Assert.Equal(0, shot.Weights[0]);
+        Assert.Equal(255, shot.Weights[4]);
+        Assert.True(Vector3.Distance(CloudSmoothing.Apply(shot, 2)[4], points[4]) > 1);
+        var prepared = LensPlan.PrepareSightlines([shot], 2);
+        Assert.Equal(points[4], prepared[0][4]);
+        var lens = new LensPlan(face, prepared, [Matrix4x4.Identity], 0, 15, [shot]);
+        var near = yaw < 0 ? lens.Left : lens.Right;
+        var far = yaw < 0 ? lens.Right : lens.Left;
+        Assert.False(far.Blocked);
+        Assert.Equal(25, lens.Outline(near, 12).X, 3);
+        Assert.Equal(1, near.ControlWeight(12));
+        Assert.Equal(30, lens.Outline(far, 12).X, 3);
+    }
+
+    [Fact]
     public void SightlinesExcludeWeakSamplesAndEyeArtifactsButKeepReliableOccluders()
     {
         var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);

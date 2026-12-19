@@ -32,7 +32,18 @@ public sealed class LensPlan
     private const float ClearanceMm = 2;
     private const float FreeGapMm = 5;
     private const float EyeExclusionMm = 2.5f;
-    private const byte MinimumWeight = 128;
+    private const byte MinimumWeight = 204; // 80% of the capture confidence range.
+
+    public static Vector3[][] PrepareSightlines(RawDepthShot[] shots, int radius, CancellationToken token = default)
+    {
+        var points = new Vector3[shots.Length][];
+        for (int i = 0; i < shots.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            points[i] = CloudSmoothing.Apply(shots[i], radius, token, MinimumWeight);
+        }
+        return points;
+    }
     public LensPlane Plane { get; }
     public LensEye Left { get; }
     public LensEye Right { get; }
