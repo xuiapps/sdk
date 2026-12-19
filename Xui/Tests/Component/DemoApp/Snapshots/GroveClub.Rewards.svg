@@ -443,9 +443,9 @@
               <text x="2" y="12" fill="#546D65" text-anchor="start" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="500" xml:space="preserve">New balance</text>
               <text x="356" y="12" fill="#147456" text-anchor="end" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="700" xml:space="preserve">850 pts</text>
             </g>
-            <g transform="translate(16,462)">
-              <path d="M 16 4 H 342 A 16 16 0 0 1 358 20 V 38 A 16 16 0 0 1 342 54 H 16 A 16 16 0 0 1 0 38 V 20 A 16 16 0 0 1 16 4 Z " fill="#084C39" fill-rule="nonzero" />
-              <text x="179" y="29" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Simulate purchase</text>
+            <g transform="translate(16,466)">
+              <path d="M 16 0 H 342 A 16 16 0 0 1 358 16 V 34 A 16 16 0 0 1 342 50 H 16 A 16 16 0 0 1 0 34 V 16 A 16 16 0 0 1 16 0 Z " fill="#084C39" fill-rule="nonzero" />
+              <text x="179" y="25" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="15" font-family="Inter" font-weight="700" xml:space="preserve">Simulate purchase</text>
             </g>
           </g>
         </g>
