@@ -85,13 +85,21 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
                 settings.ThicknessStep) { Id = "Geometry.Thickness" });
         else if (stage == ScanStage.Lens)
         {
-            actions.Add(new GazeSlider(v => { settings.GazeDownDegrees = v; UpdateLens(); },
+            var adjustment = new FlexBox { ColumnGap = 6, MinimumHeight = 150 };
+            var pad = new EyePositionPad(settings.EyeOffset, v => { settings.EyeOffset = v; UpdateLens(); })
+                { Id = "Geometry.EyePosition" };
+            pad[FlexBox.Grow] = 4; pad[FlexBox.Basis] = 0;
+            var sliders = new VerticalStack();
+            sliders[FlexBox.Grow] = 5; sliders[FlexBox.Basis] = 0;
+            adjustment.Add(pad); adjustment.Add(sliders);
+            actions.Add(adjustment);
+            sliders.Add(new GazeSlider(v => { settings.GazeDownDegrees = v; UpdateLens(); },
                 settings.GazeDownDegrees) { Id = "Geometry.Gaze" });
-            actions.Add(new LensDistanceSlider(v => { settings.LensDistanceMm = v; UpdateLens(); },
+            sliders.Add(new LensDistanceSlider(v => { settings.LensDistanceMm = v; UpdateLens(); },
                 settings.LensDistanceMm) { Id = "Geometry.LensDistance" });
-            actions.Add(new LensDiameterSlider(v => { settings.LensDiameterMm = v; UpdateLens(); },
+            sliders.Add(new LensDiameterSlider(v => { settings.LensDiameterMm = v; UpdateLens(); },
                 settings.LensDiameterMm) { Id = "Geometry.LensDiameter" });
-            var mode = new HorizontalStack { Margin = (6, 0, 0, 0) };
+            var mode = new FlexBox { Margin = (4, 0, 0, 0), FlexAlignItems = FlexBox.AlignItems.Center };
             mode.Add(new Toggle
             {
                 Id = "Geometry.Symmetry", IsOn = settings.SymmetricLenses,
@@ -100,7 +108,10 @@ public sealed class GeometryPlannerExample : Example, INavigationAware
             var caption = Text("Symmetric lenses", 14);
             caption.Margin = (0, 0, 0, 10);
             caption.VerticalAlignment = VerticalAlignment.Middle;
+            caption[FlexBox.Grow] = 1;
             mode.Add(caption);
+            mode.Add(new Button { Id = "Geometry.ResetEyes", Text = "Reset eyes",
+                Variant = ButtonVariant.Text, FontSize = 13, Clicked = pad.Reset });
             actions.Add(mode);
         }
         _ = UpdateAsync();

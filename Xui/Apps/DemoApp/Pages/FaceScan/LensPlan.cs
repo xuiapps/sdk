@@ -2,6 +2,9 @@ using System.Numerics;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
+/// <summary>Shared adjustment in head coordinates, independent of the gaze angle.</summary>
+public readonly record struct EyeOffset(float ForwardMm, float UpMm);
+
 /// <summary>Both outlines live in the same 2D coordinate system, in millimeters.</summary>
 public readonly record struct LensPlane(Vector3 Origin, Vector3 Across, Vector3 Up, Vector3 Normal)
 {
@@ -23,7 +26,7 @@ public sealed class LensPlan
     public const int RayCount = 24;
     public const int MaxDiameterMm = 100, DefaultDiameterMm = 60;
     private const float ClearanceMm = 2;
-    private const float BehindPupilMm = 8, EyeExclusionMm = 2.5f;
+    private const float EyeExclusionMm = 2.5f;
     private const byte MinimumWeight = 128;
     public LensPlane Plane { get; }
     public LensEye Left { get; }
@@ -33,7 +36,7 @@ public sealed class LensPlan
     public bool HasOutline(LensEye eye) => RadiusMm > 0 && !eye.Blocked &&
         (!Symmetric || (!Left.Blocked && !Right.Blocked));
 
-    // Both eyes are fitted out to the maximum diameter once per gaze and distance.
+    // Fit out to the maximum diameter once per eye position, gaze and distance.
     // Changing diameter or symmetry only updates the preview.
     public void SetPreview(int diameterMm, bool symmetric)
     {
@@ -42,19 +45,22 @@ public sealed class LensPlan
     }
 
     public LensPlan(FaceGeometryPlan face, Vector3[][] positions, Matrix4x4[] alignments,
-        float downDegrees, float distanceMm, RawDepthShot[]? shots = null)
+        float downDegrees, float distanceMm, RawDepthShot[]? shots = null, EyeOffset eyeOffset = default)
     {
         float pitch = downDegrees * MathF.PI / 180;
         var (sin, cos) = MathF.SinCos(pitch);
         var gaze = face.Forward * cos - face.Up * sin;
         var up = face.Up * cos + face.Forward * sin;
-        var left = face.LeftEye.Center + gaze * EyeLandmark.RadiusMm;
-        var right = face.RightEye.Center + gaze * EyeLandmark.RadiusMm;
+        var shift = face.Forward * eyeOffset.ForwardMm + face.Up * eyeOffset.UpMm;
+        var left = face.LeftEye.Center + shift;
+        var right = face.RightEye.Center + shift;
         // Aligned eye estimates can differ in depth. Set the distance once at
         // the pupil midpoint, then intersect both parallel gaze lines with it.
-        Plane = new((left + right) / 2 + gaze * distanceMm, face.Across, up, gaze);
-        Left = new(left, left - gaze * BehindPupilMm, Plane.Project(left), 1);
-        Right = new(right, right - gaze * BehindPupilMm, Plane.Project(right), -1);
+        Plane = new((left + right) / 2 + gaze * (EyeLandmark.RadiusMm + distanceMm), face.Across, up, gaze);
+        LensEye Eye(Vector3 center, float inward) =>
+            new(center + gaze * EyeLandmark.RadiusMm, center, Plane.Project(center), inward);
+        Left = Eye(left, 1);
+        Right = Eye(right, -1);
         float leftDepth = Vector3.Dot(Plane.Origin - Left.SightOrigin, gaze);
         float rightDepth = Vector3.Dot(Plane.Origin - Right.SightOrigin, gaze);
         Left.Blocked = leftDepth <= 0 || Left.Center.X >= 0;
@@ -72,8 +78,8 @@ public sealed class LensPlan
         {
             if (shots is not null && shots[i].Weights[j] < MinimumWeight) continue;
             var p = face.Origin + Vector3.Transform(positions[i][j] - face.Origin, alignments[i]);
-            if (Vector3.DistanceSquared(p, face.LeftEye.Center) < EyeExclusionMm * EyeExclusionMm ||
-                Vector3.DistanceSquared(p, face.RightEye.Center) < EyeExclusionMm * EyeExclusionMm) continue;
+            if (Vector3.DistanceSquared(p, left) < EyeExclusionMm * EyeExclusionMm ||
+                Vector3.DistanceSquared(p, right) < EyeExclusionMm * EyeExclusionMm) continue;
             float depth = Vector3.Dot(p - Plane.Origin, Plane.Normal);
             if (depth > ClearanceMm || depth < -Math.Max(leftDepth, rightDepth)) continue;
             var point = Plane.Project(p);

@@ -15,6 +15,13 @@ namespace Xui.Tests.DemoApp.Example;
 
 public class GeometryPlannerTest
 {
+    private sealed class PlannerClock : TimeProvider
+    {
+        private long ticks;
+        public override long GetTimestamp() => ticks;
+        public void FinishPress() => ticks += TimestampFrequency;
+    }
+
     private static readonly Vector3 Left = new(-32, 0, 0), Right = new(32, 0, 0);
 
     [Theory]
@@ -30,7 +37,8 @@ public class GeometryPlannerTest
         Assert.True(lens.HasOutline(lens.Left));
         Assert.False(lens.Symmetric);
         Assert.True(Vector3.Distance(Left + 12 * gaze, lens.Left.Pupil) < .001f);
-        Assert.True(Vector3.Distance(Left + 4 * gaze, lens.Left.SightOrigin) < .001f);
+        Assert.Equal(Left, lens.Left.SightOrigin);
+        Assert.Equal(Right, lens.Right.SightOrigin);
         Assert.True(Vector3.Distance(lens.Left.Pupil + distance * gaze, lens.Plane.ToHead(lens.Left.Center)) < .001f);
         Assert.Equal(24, LensPlan.RayCount);
         for (int i = 0; i < LensPlan.RayCount; i++)
@@ -49,6 +57,31 @@ public class GeometryPlannerTest
                 Assert.True(Vector3.Distance(b, a * new Vector3(-1, 1, 1)) < .001f);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(-10, -5)]
+    [InlineData(5, 5)]
+    [InlineData(-2.5f, 1.5f)]
+    public void EyeAdjustmentUsesHeadAxesAndRecastsFromBothCenters(float forward, float up)
+    {
+        var face = FaceGeometryPlan.Build(Left, Right, [[]], [Matrix4x4.Identity]);
+        var shift = new Vector3(0, up, forward);
+        var gaze = new Vector3(0, -.5f, MathF.Sqrt(.75f));
+        var blocker = Left + shift + gaze * 10;
+        var plan = new LensPlan(face, [[blocker]], [Matrix4x4.Identity], 30, 15, eyeOffset: new(forward, up));
+        Assert.Equal(Left + shift, plan.Left.SightOrigin);
+        Assert.Equal(Right + shift, plan.Right.SightOrigin);
+        Assert.True(plan.Left.Blocked);
+        Assert.False(plan.Right.Blocked);
+        Assert.True(Vector3.Distance(shift + 27 * gaze, plan.Plane.Origin) < .001f);
+        foreach (var eye in new[] { plan.Left, plan.Right })
+        {
+            Assert.True(Vector3.Distance(eye.SightOrigin + gaze * 12, eye.Pupil) < .001f);
+            Assert.True(Vector3.Distance(eye.Pupil + gaze * 15, plan.Plane.ToHead(eye.Center)) < .001f);
+        }
+        Assert.Equal(Left, face.LeftEye.Center);
+        Assert.Equal(Right, face.RightEye.Center);
     }
 
     [Fact]
@@ -140,7 +173,7 @@ public class GeometryPlannerTest
         Assert.Equal(30, lens.Outline(lens.Right, 0).Y, 3);
         lens.SetPreview(60, true);
         float top = lens.Outline(lens.Left, 0).Y;
-        Assert.InRange(top, 12, 14);
+        Assert.InRange(top, 11, 12);
         Assert.Equal(top, lens.Outline(lens.Right, 0).Y);
         Assert.Equal(-30, lens.Outline(lens.Left, 12).Y, 3);
         foreach (var eye in new[] { lens.Left, lens.Right })
@@ -170,7 +203,7 @@ public class GeometryPlannerTest
         Assert.True(shot.Weights[1] is > 0 and < 128);
         var lens = new LensPlan(face, [points], [Matrix4x4.Identity], 0, 15, [shot]);
         Assert.True(lens.HasOutline(lens.Left));
-        Assert.InRange(lens.Outline(lens.Left, 0).Y, 12, 14);
+        Assert.InRange(lens.Outline(lens.Left, 0).Y, 11, 12);
         Assert.True(new LensPlan(face, [points], [Matrix4x4.Identity], 0, 15).Left.Blocked);
         Assert.False(new LensPlan(face, [[points[0]]], [Matrix4x4.Identity], 0, 15).Left.Blocked);
     }
@@ -764,7 +797,8 @@ public class GeometryPlannerTest
         RawCaptureGuideTest.SyntheticCamera().Colorize(shot, Matrix4x4.CreateTranslation(0, 0, .25f));
         var cloud = new RawPointCloudView(new SoftwareImagePipeline().CreateImage(), [shot], shot.Center);
         FaceQuadMesh? surfaceDownload = null, shellDownload = null;
-        var page = new GeometryPlannerExample(cloud)
+        var settings = new ScanSettings();
+        var page = new GeometryPlannerExample(cloud, settings)
         {
             Export = (solid, mesh) => { if (solid) shellDownload = mesh; else surfaceDownload = mesh; }
         };
@@ -794,7 +828,8 @@ public class GeometryPlannerTest
         Assert.DoesNotContain(partial.Contours.Arcs.SelectMany(a => a.Segments),
             e => e.A.X < -49 || e.B.X < -49);
         page.Show(plan);
-        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+        var clock = new PlannerClock();
+        using var services = new ServiceCollection().AddSingleton<TimeProvider>(clock).AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 490), Content = new Border { Content = new Xui.ToolKit.UI.Design.DesignSystemView(page), BackgroundColor = Colors.White } };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 490), FontUris = Xui.Core.Fonts.Inter.URIs };
@@ -844,7 +879,7 @@ public class GeometryPlannerTest
         Assert.NotEqual(front, doc.ToSVG());
         using var profile = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerTurn.png"));
         doc.WritePng(profile);
-        void Tap(string id, float part = .5f)
+        View Control(string id)
         {
             View? Find(View parent)
             {
@@ -854,9 +889,15 @@ public class GeometryPlannerTest
                 return null;
             }
             var control = Find(page);
-            Assert.NotNull(control);
+            Assert.True(control is not null, $"Missing {id} on geometry planner");
+            return control;
+        }
+        void Tap(string id, float part = .5f)
+        {
+            var control = Control(id);
             var position = control.LocalToGlobal(new(control.Frame.Left + control.Frame.Width * part, control.Frame.Center.Y));
             Touch(TouchPhase.Start, position); Touch(TouchPhase.End, position);
+            clock.FinishPress();
         }
         Tap("Geometry.Next");
         var initial = doc.ToSVG();
@@ -961,6 +1002,20 @@ public class GeometryPlannerTest
         Assert.Contains("6.0 cm", lens.Replace(',', '.'));
         Assert.Equal(2, lens.Split("#BFC4CA").Length - 1);
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLens.png"))) doc.WritePng(png);
+        var pad = Control("Geometry.EyePosition");
+        Point OnPad(float x, float y) => pad.LocalToGlobal(new(pad.Frame.Left + pad.Frame.Width * x,
+            pad.Frame.Top + pad.Frame.Height * y));
+        // Drag past both corners while captured. The eye offset must stop at the pad limits.
+        Touch(TouchPhase.Start, OnPad(.66f, .45f));
+        Touch(TouchPhase.Move, OnPad(-.1f, -.1f));
+        Assert.Equal(new EyeOffset(-10, 5), settings.EyeOffset);
+        Touch(TouchPhase.Move, OnPad(1.05f, 1.05f));
+        Touch(TouchPhase.End, OnPad(1.05f, 1.05f));
+        Assert.Equal(new EyeOffset(5, -5), settings.EyeOffset);
+        Assert.NotEqual(lens, doc.ToSVG());
+        Tap("Geometry.ResetEyes");
+        Assert.Equal(default, settings.EyeOffset);
+        Assert.Equal(lens, doc.ToSVG());
         Tap("Geometry.Symmetry");
         var symmetric = doc.ToSVG();
         Assert.Contains("shorter limit", symmetric);
@@ -992,9 +1047,19 @@ public class GeometryPlannerTest
         Assert.Contains("20.0 mm", down.Replace(',', '.'));
         Assert.Contains("10.0 cm", down.Replace(',', '.'));
         using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerLensTurn.png"))) doc.WritePng(png);
+        Touch(TouchPhase.Start, OnPad(.66f, .45f));
+        Touch(TouchPhase.Move, OnPad(.35f, .35f));
+        Touch(TouchPhase.End, OnPad(.35f, .35f));
+        Assert.True(settings.EyeOffset.ForwardMm < 0 && settings.EyeOffset.UpMm > 0);
+        var moved = doc.ToSVG();
+        Assert.Contains("Back", moved);
+        Assert.NotEqual(down, moved);
+        using (var png = File.Create(Path.Combine(AppContext.BaseDirectory, "GeometryPlannerEyeOffset.png"))) doc.WritePng(png);
         page.Open(ScanStage.Preview);
         Assert.DoesNotContain("#FFDD63", doc.ToSVG());
         Tap("Geometry.Next");
+        Assert.Equal(moved, doc.ToSVG());
+        Tap("Geometry.ResetEyes");
         Assert.Equal(down, doc.ToSVG());
         page.Open(ScanStage.Relax);
         doc.ToSVG();

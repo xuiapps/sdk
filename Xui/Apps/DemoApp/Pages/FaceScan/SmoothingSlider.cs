@@ -63,7 +63,7 @@ public abstract class ScanSlider(int maximum, int initial, Action<int> changed) 
         var y = Frame.Top + 35;
         var start = Frame.Left + 12;
         var thumb = start + Value / maximum * TrackWidth;
-        ctx.SetFont(new Font(13, "Inter"));
+        ctx.SetFont(new Font(Frame.Width < 178 ? 11 : 13, "Inter"));
         ctx.SetFill(Blue);
         ctx.TextBaseline = TextBaseline.Middle;
         ctx.TextAlign = TextAlign.Left;
@@ -118,7 +118,7 @@ internal sealed class GazeSlider(Action<int> changed, int downDegrees)
 internal sealed class LensDistanceSlider(Action<float> changed, float distanceMm)
     : ScanSlider(40, (int)(distanceMm * 2), value => changed(value * .5f))
 {
-    protected override string Caption => "Pupil to lens plane";
+    protected override string Caption => "Pupil to lens";
     protected override string Readout => $"{Value / 2:F1} mm";
 }
 

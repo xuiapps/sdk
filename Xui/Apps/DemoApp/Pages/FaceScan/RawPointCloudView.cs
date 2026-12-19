@@ -24,7 +24,7 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     private FaceGeometryPlan? plan;
     private LensPlan? lenses;
-    private (int Gaze, float Distance) lensPose;
+    private (int Gaze, float Distance, EyeOffset Offset) lensPose;
     internal RawPointCloudView CopyForPlanner(IImage target)
     {
         var copy = new RawPointCloudView(target, clouds, center) { smoothed = smoothed };
@@ -54,12 +54,12 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
     internal LensPlan? ShowLens(ScanSettings settings)
     {
         if (plan is null || stage != ScanStage.Lens) return null;
-        var pose = (settings.GazeDownDegrees, settings.LensDistanceMm);
+        var pose = (settings.GazeDownDegrees, settings.LensDistanceMm, settings.EyeOffset);
         if (lenses is null || lensPose != pose)
         {
             lensPose = pose;
             lenses = new LensPlan(plan, smoothed ?? clouds.Select(c => c.Points).ToArray(),
-                transforms, settings.GazeDownDegrees, settings.LensDistanceMm, clouds);
+                transforms, settings.GazeDownDegrees, settings.LensDistanceMm, clouds, settings.EyeOffset);
         }
         lenses.SetPreview(settings.LensDiameterMm, settings.SymmetricLenses);
         InvalidateRender();
@@ -284,8 +284,8 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
             ctx.SetStroke(pupil ? new Color(0x779EFFFF) : new Color(0xE2F3FFFF));
             ctx.LineWidth = 1.5f; ctx.Stroke();
         }
-        Ring(geometry.LeftEye.Center, false);
-        Ring(geometry.RightEye.Center, false);
+        Ring(lenses?.Left.SightOrigin ?? geometry.LeftEye.Center, false);
+        Ring(lenses?.Right.SightOrigin ?? geometry.RightEye.Center, false);
         if (lenses is { } pair)
         {
             DrawLens(pair, pair.Left, pair.Right);
