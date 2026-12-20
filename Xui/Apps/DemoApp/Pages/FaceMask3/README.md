@@ -57,10 +57,13 @@ move to avoid nearby points and text as the face rotates.
   to its section within 4 mm either side of the anchor. The outward handle
   covers two-thirds of the X gap to the temple. The inward handle measures
   one-third of the cheek-to-nose distance projected into the XZ plane.
-- **RTI** and **LTI** use the same tangent fit on a shared horizontal
-  section 25 mm above eye height. Each inward handle measures one-quarter
-  of the distance between the two anchors. Each outward handle covers
-  one-third of the X gap to its own inner temple (**RCI** or **LCI**).
+- **RTI** and **LTI** share a horizontal plane 25 mm above eye height.
+  At each anchor both handles lie along the intersection of this plane
+  and the face tangent plane, using the interpolated mesh normal.
+  Each inward handle measures one-quarter
+  of the distance between the two anchors. **RTI2** and **LTI2** extend
+  along their tangents by one-third of the distance to the corresponding
+  inner temple (**RCI** or **LCI**) projected onto the horizontal XZ plane.
   **RTO** and **LTO** retain their slope in the unwrapped surface chart.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
   When there is no distinct dip, the ridge nearest the eye midpoint

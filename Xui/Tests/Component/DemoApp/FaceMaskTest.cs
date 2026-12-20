@@ -306,6 +306,7 @@ public sealed class FaceMaskTest
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
                 Assert.Equal(2, plan.Handles.Count(h => h.Anchor == anchor));
+        var surfaceProfile = new SurfaceProfile(plan.Surface);
         foreach (var (rim, brow) in new[] { (plan.Outer, false), (plan.Inner, false), (plan.Inner, true) })
         {
             var leftAnchor = rim.Marks[brow ? 3 : 1]!.Value;
@@ -320,7 +321,19 @@ public sealed class FaceMaskTest
                 var inward = Assert.Single(offsets, v => side * v.X < 0);
                 Assert.Equal(0, outward.Y);
                 Assert.Equal(0, inward.Y);
-                Assert.Equal((temple.X - anchor.X) * (brow ? 1 : 2) / 3, outward.X, 3);
+                if (brow)
+                {
+                    var projectedTemple = temple with { Y = anchor.Y };
+                    Assert.Equal(Vector3.Distance(anchor, projectedTemple) / 3, outward.Length(), 3);
+                    var hit = surfaceProfile.Over(anchor.X, anchor.Y)!;
+                    var (a, b, c) = hit.Face;
+                    var w = hit.Barycentric;
+                    var nodes = plan.Surface.Nodes;
+                    var normal = nodes[a].Normal * w.X + nodes[b].Normal * w.Y + nodes[c].Normal * w.Z;
+                    Assert.All(offsets, v => Assert.InRange(Math.Abs(Vector3.Dot(normal, v)), 0, .0001f));
+                }
+                else
+                    Assert.Equal((temple.X - anchor.X) * 2 / 3, outward.X, 3);
                 var nose = rim.Marks[0]!.Value;
                 float inwardLength = brow ? Vector3.Distance(leftAnchor, rightAnchor) / 4
                     : new Vector2(nose.X - anchor.X, nose.Z - anchor.Z).Length() / 3;

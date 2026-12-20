@@ -104,24 +104,43 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
     private readonly record struct HandlePair(Vector2 Inward, Vector2 Outward,
         Vector3? InnerControl = null, Vector3? OuterControl = null);
 
-    // Both handles follow one tangent to the horizontal slice through the
-    // anchor. The two chart offsets use the same local derivative.
-    private HandlePair HorizontalHandles(int side, Vector3? point, Vector3? inner, Vector3? temple,
-        float innerFraction, float outerXFraction)
+    private Vector3 HorizontalTangent(Vector3 anchor, bool brow)
     {
-        if (point is not { } anchor) return default;
+        // Intersect the horizontal plane with the smooth tangent plane at
+        // the brow. Orient the line toward +X before choosing the side.
+        if (brow && profile.Over(anchor.X, anchor.Y) is { } hit)
+        {
+            var (a, b, c) = hit.Face;
+            var w = hit.Barycentric;
+            var normal = w.X * mesh.Nodes[a].Normal + w.Y * mesh.Nodes[b].Normal + w.Z * mesh.Nodes[c].Normal;
+            var tangent = Vector3.Cross(Vector3.UnitY, normal);
+            if (Math.Abs(tangent.X) > 1e-5f)
+                return Vector3.Normalize(tangent.X < 0 ? -tangent : tangent);
+        }
+
+        // Retain the section fit for cheeks and degenerate brow normals.
         float xz = 0, xx = 0;
         for (int dx = -4; dx <= 4; dx++)
         {
-            if (dx == 0 || profile.Over(anchor.X + dx, anchor.Y) is not { } hit) continue;
-            xz += dx * (hit.Point.Z - anchor.Z);
+            if (dx == 0 || profile.Over(anchor.X + dx, anchor.Y) is not { } sample) continue;
+            xz += dx * (sample.Point.Z - anchor.Z);
             xx += dx * dx;
         }
-        var axis = side * Vector3.Normalize(new Vector3(1, 0, xx > 0 ? xz / xx : 0));
+        return Vector3.Normalize(new Vector3(1, 0, xx > 0 ? xz / xx : 0));
+    }
+
+    private HandlePair HorizontalHandles(int side, Vector3? point, Vector3? inner, Vector3? temple, bool brow)
+    {
+        if (point is not { } anchor) return default;
+        var axis = side * HorizontalTangent(anchor, brow);
         var direction = Unwrap(anchor + axis * .5f) - Unwrap(anchor - axis * .5f);
-        float inward = inner is { } n
-            ? new Vector2(n.X - anchor.X, n.Z - anchor.Z).Length() * innerFraction : 0;
-        float outward = temple is { } t ? (t.X - anchor.X) * outerXFraction / axis.X : 0;
+        float HorizontalDistance(Vector3 target) =>
+            new Vector2(target.X - anchor.X, target.Z - anchor.Z).Length();
+        float inward = inner is { } n ? HorizontalDistance(n) / (brow ? 4 : 3) : 0;
+        // Brow handles use length along the tangent. Cheeks retain their X displacement.
+        float outward = temple is not { } t ? 0 : brow
+            ? HorizontalDistance(t) / 3
+            : (t.X - anchor.X) * (2f / 3) / axis.X;
         return new(-direction * inward, direction * outward, anchor - axis * inward, anchor + axis * outward);
     }
 
@@ -129,7 +148,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
     {
         HandlePair Brow(int side, Vector3? anchor, Vector3? opposite, Vector3? temple)
         {
-            if (!outer) return HorizontalHandles(side, anchor, opposite, temple, .25f, 1f / 3);
+            if (!outer) return HorizontalHandles(side, anchor, opposite, temple, brow: true);
             float width = temple is { } t ? Math.Abs(Unwrap(t).X) - mesh.EyeHalfSpan : 0;
             var tangent = OuterBrowTangent(side);
             return new(-20 * tangent, tangent * (width * .53f));
@@ -145,7 +164,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
             float down = LengthTo(cheek), up = LengthTo(brow);
 
-            var bottomHandles = HorizontalHandles(sign, cheek, nose, temple, 1f / 3, 2f / 3);
+            var bottomHandles = HorizontalHandles(sign, cheek, nose, temple, brow: false);
             var bottom = Bezier(cheek, bottomHandles.Outward, new(0, down), temple,
                 bottomHandles.OuterControl, temple + Vector3.UnitY * down);
             var top = Bezier(temple, new(0, up), topHandles.Outward, brow,
