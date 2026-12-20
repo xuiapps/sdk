@@ -83,3 +83,59 @@ from the matching camera image after YCbCr conversion. Files contain no
 weights, fitted geometry, merged frames or full-resolution color images.
 The loader rejects unknown versions. Extend the reader before changing the
 version written by the app.
+
+## One-piece headset prototype
+
+Open **Design headset** on the review screen after capturing or loading a model.
+Processing runs locally. Drag to turn the assembly. Tap **Housing only**, then
+**Eye section** to see a slice through one optical axis. The section shows
+the case in purple, lens in teal, assumed eyeball in gray and gaze in orange.
+
+**Gaze** cycles between 12.5°, 15° and 10° down. **Relief** adds 0, 2, 4 or
+6 mm to the automatically chosen distance. Each change rebuilds the contact
+surface without changing the lens-to-display spacing. The same head surface
+registration is used in the offline experiments. The first front frame sets
+the tracked eye separation. A shared tilted frame projects the nearest
+measured skin onto a 0.5 mm grid. Both eyes use a common lens plane, with
+extra clearance for the more prominent side. The two sides of the divider
+follow the nose independently and meet on the midplane. A missing contact
+region can prevent a fit. The supported eye spacing is 58–74 mm.
+
+Estimated relief is measured from an assumed point 12 mm forward of the eye
+center along gaze to the 7.5 mm lens crown. The starting target is 15 mm.
+The scan cannot establish corneal position, focus, comfort or light sealing.
+The forehead and cheek bands include 0.4 mm nominal relief with additional
+room around the nose and rolled edges. Check an unloaded trial fit first.
+
+### Printing and assembly
+
+1. **Fit gauge** exports a single socket. Print it first at actual size, flat
+   side on the bed. The circular half has 28.5 mm radius. The shorter nasal
+   half is approximated by a half ellipse for a 50.5 mm total span. The
+   2.5 mm edge, smooth 1.5 mm back border and 7.5 mm center are measured
+   inputs. **Lens pair STL** is a placement reference with a smooth convex
+   envelope. It omits the Fresnel grooves and carries no optical prescription.
+2. **Export headset STL** writes just the connected housing in millimeters.
+   Leave the phone rails on the bed and face opening up. Inspect slicer
+   supports under the display frame, divider and rigid retaining lips.
+   Remove support residue before testing. The housing and nose pads are
+   one rigid print. The rails are open-ended and provide no lateral lock.
+3. Insert each real lens from the face side, short side toward the nose,
+   flat back toward the screen. Lead with the upper edge tipped about 13°
+   into the deeper pocket. Slide up about 1.8 mm from center, swing the
+   lower edge past its lip, and slide down onto the 1.15 mm bearing land.
+   Reverse to remove. If it binds, check the gauge against the actual edge
+   profile and print tolerances before printing the whole part.
+4. Insert the phone bottom-end first, screen toward the lenses. Center it
+   by hand and support it while handling. The channel is 83.1 × 12.4 mm for
+   an 82.5 × 12 mm case. The nominal screen stop is 33 mm from the flat
+   lens backs. Case lips, camera bump, buttons and glass recess need a
+   physical check. The STL encodes no strap, padding or end stops.
+
+The exported headset contains personal facial geometry. Keep it private.
+To reproduce the default model locally, follow the private fixture setup
+above and set both XUI_PRIVATE_FACE_MODEL and XUI_HEAD_REVIEW=1. Run the
+component test filtered to HeadsetTest.PrivateHeadset. It writes the three
+STLs and previews in Headset beside the private fixture. The synthetic
+equivalent is HeadsetTest.SyntheticHeadset with XUI_SYNTHETIC_OUTPUT set
+to a scratch directory. The capture file format remains version 1.

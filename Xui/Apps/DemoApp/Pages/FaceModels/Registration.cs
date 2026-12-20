@@ -1,8 +1,7 @@
 using System.Numerics;
-using Xui.Apps.DemoApp.Pages.FaceModels;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 
-namespace Xui.Tests.DemoApp.HeadFit;
+namespace Xui.Apps.DemoApp.Pages.FaceModels;
 
 internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToLocal, CloudFit Fit)
 {

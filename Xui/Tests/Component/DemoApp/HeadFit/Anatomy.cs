@@ -1,5 +1,6 @@
+using Xui.Apps.DemoApp.Pages.FaceModels;
 using System.Numerics;
-using static Xui.Tests.DemoApp.HeadFit.HeadSurface;
+using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 
 namespace Xui.Tests.DemoApp.HeadFit;
 

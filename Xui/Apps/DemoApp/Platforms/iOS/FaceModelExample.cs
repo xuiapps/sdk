@@ -39,9 +39,17 @@ public sealed class FaceModelExample : Example, INavigationAware
     private static void Export(string path)
     {
         var host = Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController();
-        if (host is null || host is UIDocumentPickerViewController) return;
+        void Cleanup()
+        {
+            if (Path.GetExtension(path) != ".stl") return;
+            try { File.Delete(path); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        if (host is null || host is UIDocumentPickerViewController) { Cleanup(); return; }
         using var url = NSUrl.FromFilename(path);
         var picker = new UIDocumentPickerViewController([url], true) { ModalInPresentation = true };
+        picker.DidPickDocumentAtUrls += (_, _) => Cleanup();
+        picker.WasCancelled += (_, _) => Cleanup();
         host.PresentViewController(picker, true, null);
     }
 

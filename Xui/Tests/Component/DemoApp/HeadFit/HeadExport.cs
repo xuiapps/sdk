@@ -1,3 +1,4 @@
+using Xui.Apps.DemoApp.Pages.FaceModels;
 using System.Text.Json;
 
 namespace Xui.Tests.DemoApp.HeadFit;

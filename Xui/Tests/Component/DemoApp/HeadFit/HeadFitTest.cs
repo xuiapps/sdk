@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Xui.Apps.DemoApp.Pages.FaceModels;
 using Xunit.Abstractions;
-using static Xui.Tests.DemoApp.HeadFit.HeadSurface;
+using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 
 namespace Xui.Tests.DemoApp.HeadFit;
 

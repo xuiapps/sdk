@@ -302,7 +302,12 @@ public sealed class FaceModelTest
     }
 
     [Fact]
-    public async Task LibrarySavesOnlyOnRequestAndConfirmsDeletion()
+    public Task LibrarySavesOnlyOnRequestAndConfirmsDeletion() => LibraryInteraction(false);
+
+    [Fact]
+    public Task HeadsetPreviewAndExportRequireAnExplicitTap() => LibraryInteraction(true);
+
+    private static async Task LibraryInteraction(bool headset)
     {
         var directory = Directory.CreateTempSubdirectory("xui-synthetic-");
         try
@@ -340,6 +345,34 @@ public sealed class FaceModelTest
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 var apply = await posts.Reader.ReadAsync(timeout.Token);
                 apply();
+            }
+            if (headset)
+            {
+                library.Review(HeadFit.Phantom.Create());
+                Tap("Designheadset");
+                await FinishIO();
+                Assert.Contains("Export headset STL", Render(doc, "HeadsetDesigner"));
+                Tap("Housingonly");
+                Assert.Contains("Eye section", doc.ToSVG());
+                Tap("Housingonly"); // same button, now cycles to the section
+                Assert.Contains("Screen to flat lens back", Render(doc, "HeadsetSection"));
+                Tap("Relief+0mm");
+                await FinishIO();
+                Assert.Contains("Relief +2 mm", doc.ToSVG());
+                Assert.Null(exported);
+                Assert.Empty(directory.GetFiles());
+                Tap("ExportheadsetSTL");
+                Assert.NotNull(exported);
+                try
+                {
+                    Assert.Equal(".stl", Path.GetExtension(exported));
+                    var bytes = File.ReadAllBytes(exported);
+                    Assert.Equal(84L + 50L * BitConverter.ToUInt32(bytes,80), bytes.LongLength);
+                }
+                finally { File.Delete(exported); }
+                Tap("Backtomodel");
+                Assert.Contains("Save model", doc.ToSVG());
+                return;
             }
             library.Home();
             Assert.Contains("Capture model", Render(doc, "FaceModelHome"));

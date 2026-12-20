@@ -146,7 +146,90 @@ public sealed class FaceLibrary(string directory, Action capture, Action<string>
             $"Saved on this device · .xuiface v{FaceModelFile.Version}")));
         rows.Add(path is null ? ActionButton("Save model", () => Save(model, index)) :
             ActionButton("Export to Files", () => export(path)));
+        rows.Add(ActionButton("Design headset", () =>
+            Design(model, () => Review(model, path, index)), ButtonVariant.Outline));
         rows.Add(ActionButton(path is null ? "Discard and return" : "Back to models", () => Home(expanded: path is not null), ButtonVariant.Text));
         Content = rows;
+    }
+
+    private async void Design(FaceModel model, Action back, HeadSurface? surface = null,
+        float gaze = 12.5f, float extra = 0)
+    {
+        var busy = Rows();
+        busy.Add(Text("Fitting headset…", 20, FontWeight.SemiBold));
+        busy.Add(Caption("Aligning the lenses and shaping the seal."));
+        busy.Add(ActionButton("Back to model", back, ButtonVariant.Text));
+        Content = busy;
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var head = surface ?? HeadSurface.Build(RegisteredFrame.Align(model, _ => true));
+                return (head, design: new HeadsetDesign(new(head, gaze), extra));
+            }).ConfigureAwait(false);
+            post(() =>
+            {
+                if (Content != busy) return;
+                if (GetService(typeof(IImage)) is not IImage image) { back(); return; }
+                var design = result.design;
+                var viewer = new HeadsetView(image, design);
+                viewer[FlexBox.Grow] = 1;
+                viewer[FlexBox.Basis] = 0;
+                var rows = Rows();
+                rows.Add(Text("VR headset", 22, FontWeight.SemiBold));
+                rows.Add(Caption($"IPD {design.Fit.HalfIpd*2:F1} mm · Estimated eye relief {design.Relief:F1} mm"));
+                rows.Add(viewer);
+                var hint = Caption("Drag to rotate · Teal shows the lens fit.");
+                rows.Add(hint);
+                int mode = 0;
+                string[] titles = ["Housing only", "Eye section", "Show lenses"];
+                var toggle = ActionButton(titles[0], () => { }, ButtonVariant.Outline);
+                toggle.Clicked = () =>
+                {
+                    mode = (mode + 1) % titles.Length;
+                    viewer.Show((HeadsetMode)mode);
+                    toggle.Text = titles[mode];
+                    hint.Text = mode switch
+                    {
+                        1 => "Phone side down · Supports under rails",
+                        2 => "Screen to flat lens back · 33 mm",
+                        _ => "Drag to rotate · Teal shows the lens fit."
+                    };
+                };
+                rows.Add(Pair(toggle, ActionButton($"Gaze ↓ {gaze:0.#}°", () =>
+                    Design(model, back, result.head, gaze >= 15 ? 10 : gaze + 2.5f, extra), ButtonVariant.Outline)));
+                rows.Add(Pair(ActionButton($"Relief +{extra:0} mm", () =>
+                    Design(model, back, result.head, gaze, extra >= 6 ? 0 : extra + 2), ButtonVariant.Outline),
+                    ActionButton("Fit gauge", () => Download("Lens-gauge", HeadsetDesign.Gauge()), ButtonVariant.Outline)));
+                rows.Add(Caption("17 Pro Max · 82.5 × 12 mm case · Trial fit"));
+                rows.Add(ActionButton("Export headset STL", () => Download("Headset", design.Body)));
+                rows.Add(Pair(ActionButton("Lens pair STL", () => Download("Lens-pair",design.Lenses), ButtonVariant.Text),
+                    ActionButton("Back to model", back, ButtonVariant.Text)));
+                Content = rows;
+
+                void Download(string name, HeadsetMesh mesh)
+                {
+                    try
+                    {
+                        var file = Path.Combine(Path.GetTempPath(), $"{name}-{Guid.NewGuid():N}.stl");
+                        using (var stream = File.Create(file)) mesh.WriteStl(stream);
+                        export(file);
+                    }
+                    catch (Exception e) when (FileError(e)) { hint.Text = "Couldn’t export. Check free space."; }
+                }
+            });
+        }
+        catch (InvalidDataException e)
+        {
+            post(() =>
+            {
+                if (Content != busy) return;
+                var rows = Rows();
+                rows.Add(Text("Couldn’t fit this scan", 20, FontWeight.SemiBold));
+                rows.Add(Caption(e.Message));
+                rows.Add(ActionButton("Back to model", back));
+                Content = rows;
+            });
+        }
     }
 }

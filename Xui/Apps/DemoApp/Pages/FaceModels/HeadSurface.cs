@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Xui.Tests.DemoApp.HeadFit;
+namespace Xui.Apps.DemoApp.Pages.FaceModels;
 
 /// <summary>One open skin sheet. The central chart follows the nose, the outer
 /// charts wrap around the temples so the side and front do not collapse into one column.</summary>
