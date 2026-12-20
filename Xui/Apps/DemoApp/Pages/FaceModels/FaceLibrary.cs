@@ -133,7 +133,7 @@ public sealed class FaceLibrary(string directory, Action capture, Action<string>
         {
             index = (i + model.Frames.Length) % model.Frames.Length;
             var frame = model.Frames[index];
-            string side = (index / FaceModel.PerView) switch { 0 => "Front", 1 => "Left", _ => "Right" };
+            string side = FacePose.ViewName(index / FaceModel.PerView);
             label.Text = $"{side} · frame {index % FaceModel.PerView + 1} of 5";
             details.Text = $"{frame.Width} × {frame.Height} depth · {frame.Samples.Length:N0} points";
             viewer.Show(frame);

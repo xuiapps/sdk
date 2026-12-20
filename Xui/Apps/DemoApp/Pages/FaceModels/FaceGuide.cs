@@ -102,7 +102,7 @@ public sealed class FaceGuide : Button
         // when the user keeps the eyes perfectly centered in the image.
         // When the angle is good, guide the final framing without letting
         // camera aim cancel a large yaw or elevation error.
-        var dx = (current.Yaw - target.Yaw) / 110;
+        var dx = (current.PhoneYaw - target.PhoneYaw) / 110;
         var dy = (current.Elevation - target.Elevation) / 95;
         bool horizontalOk = Math.Abs(current.Yaw - target.Yaw) <= FacePose.YawTolerance(capturing);
         bool verticalOk = Math.Abs(current.Elevation - target.Elevation) <= FacePose.ElevationTolerance(step, capturing);
@@ -151,25 +151,27 @@ public sealed class FaceGuide : Button
             ctx.BeginPath(); ctx.RoundRect(new(cx - 42, progressY - 73, 84, 4), 2); ctx.Fill();
             ctx.SetFill(i < step ? Teal : i == step ? Blue : Muted);
             ctx.SetFont(new Font(13, "Inter", FontWeight.SemiBold));
-            ctx.FillText(i switch { 0 => "Front", 1 => "Left", _ => "Right" }, new(cx, progressY - 53));
+            ctx.FillText(FacePose.ViewName(i), new(cx, progressY - 53));
         }
+        string title = "Capture from slightly above";
         if (step != 0)
         {
-            var side = step == 1 ? "left" : "right";
+            bool left = FacePose.Target(step).PhoneYaw < 0;
+            var side = left ? "left" : "right";
+            title = $"Move the phone 30° {side}";
             if (extra >= 25)
             {
-                DrawTurn(ctx, x, y - 45, step == 1, NFloat.Min(1, extra / 40));
+                DrawTurn(ctx, x, y - 45, left, NFloat.Min(1, extra / 40));
                 Line($"Turn 90° {side} · camera on the {side}", y - 43 + extra, 15, Blue, true);
             }
             else
             {
-                DrawTurn(ctx, x - 105, y - 35, step == 1, .48f);
+                DrawTurn(ctx, x - 105, y - 35, left, .48f);
                 Line($"90° · camera on the {side}", y - 35, 12, Blue, true);
             }
             y += extra;
         }
-        Line(step switch { 0 => "Capture from slightly above", 1 => "Move the phone 30° left", _ => "Move the phone 30° right" },
-            y - 18, Frame.Width < 340 ? 17 : 20, Ink, true);
+        Line(title, y - 18, Frame.Width < 340 ? 17 : 20, Ink, true);
         Line(step == 0 ? "Look at the preview with the phone 10° up." : "Keep facing forward. Hold it 10–15° below.",
             y + 9, Frame.Width < 340 ? 12 : 14, Ink);
         Line(sequence.Armed ? $"Capturing · {sequence.Progress} of {FaceModel.PerView}" :
@@ -198,7 +200,7 @@ public sealed class FaceGuide : Button
             {
                 ctx.BeginPath(); ctx.RoundRect(new(x - 106, rect.Bottom - 38, 212, 26), 13);
                 ctx.SetFill(new Color(0x091C32DB)); ctx.Fill();
-                Line($"{pose.DistanceMm / 10:F1} cm   ·   {pose.Yaw:+0;-0;0}°   ·   {Math.Abs(pose.Elevation):F0}° {(pose.Elevation >= 0 ? "up" : "down")}",
+                Line($"{pose.DistanceMm / 10:F1} cm   ·   {pose.PhoneYaw:0° R;0° L;0°}   ·   {Math.Abs(pose.Elevation):F0}° {(pose.Elevation >= 0 ? "up" : "down")}",
                     rect.Bottom - 25, 13, Colors.White);
             }
         }

@@ -11,11 +11,11 @@ Follow the guide to resume automatically from the same count.
 | Phone position | Horizontal angle | Elevation |
 | --- | --- | --- |
 | Front | 0° | 10° above |
-| Left | 30° left | 10–15° below |
 | Right | 30° right | 10–15° below |
+| Left | 30° left | 10–15° below |
 
-For the left view, turn the phone a quarter turn so the front camera is on
-the left edge. For the right view, put the camera on the right edge. The
+For the right view, turn the phone a quarter turn so the front camera is on
+the right edge. For the left view, put the camera on the left edge. The
 30° position in the table describes where to hold the camera relative to
 your face. The guide follows the forehead in the preview, so raising or
 lowering a sideways phone moves the oval across the screen. The page and
@@ -60,7 +60,9 @@ guide and library snapshot tests always use synthetic inputs.
 Numbers are little-endian. Counts, dimensions and indices are signed 32-bit
 integers. The file starts with the eight bytes `XUIFACE\0`, version 1,
 creation time in Unix milliseconds (signed 64-bit), view count 3, then
-frames per view 5. Frame order is front, left, right. Each frame contains
+frames per view 5. Frame order is front, right, left in the preview. The
+raw yaw targets remain 0°, −30°, +30° in the original eye-relative coordinates.
+Each frame contains
 
 1. ARKit frame and depth timestamps in seconds, two 64-bit floating-point values.
 2. Camera-to-world then head-to-world transforms, each 16 row-major 32-bit

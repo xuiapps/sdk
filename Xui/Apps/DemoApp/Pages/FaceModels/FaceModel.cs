@@ -52,6 +52,16 @@ public readonly record struct FacePose(float Yaw, float Elevation, float Distanc
 {
     public const float IdealMm = 200;
 
+    // The preview and the eye-to-eye measurement use opposite lateral axes.
+    // Keep the raw targets and v1 frame order stable. Positive phone yaw is right.
+    public float PhoneYaw => -Yaw;
+    public static string ViewName(int view) => Target(view).PhoneYaw switch
+    {
+        > 0 => "Right",
+        < 0 => "Left",
+        _ => "Front"
+    };
+
     public static FacePose Measure(Vector3 camera, Vector3 left, Vector3 right, Matrix4x4 projection)
     {
         var center = (left + right) / 2;
@@ -86,7 +96,8 @@ public readonly record struct FacePose(float Yaw, float Elevation, float Distanc
         var target = Target(view);
         if (DistanceMm < IdealMm - DistanceTolerance(capturing)) return "Move the phone farther away";
         if (DistanceMm > IdealMm + DistanceTolerance(capturing)) return "Move the phone closer";
-        if (Math.Abs(Yaw - target.Yaw) > YawTolerance(capturing)) return Yaw > target.Yaw ? "Move the phone left" : "Move the phone right";
+        if (Math.Abs(PhoneYaw - target.PhoneYaw) > YawTolerance(capturing))
+            return PhoneYaw > target.PhoneYaw ? "Move the phone left" : "Move the phone right";
         if (Math.Abs(Elevation - target.Elevation) > ElevationTolerance(view, capturing)) return Elevation > target.Elevation ? "Lower the phone" : "Raise the phone";
         if (!Matches(view, capturing)) return "Center your eyes in the preview";
         return capturing ? "Hold still" : "Ready · tap to capture";

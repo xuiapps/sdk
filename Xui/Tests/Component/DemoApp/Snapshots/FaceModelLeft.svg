@@ -8,10 +8,10 @@
   <rect x="0" y="0" width="390" height="680" fill="#FFFFFF" />
   <path d="M 63 30 H 143 A 2 2 0 0 1 145 32 V 32 A 2 2 0 0 1 143 34 H 63 A 2 2 0 0 1 61 32 V 32 A 2 2 0 0 1 63 30 Z " fill="#208B80" fill-rule="nonzero" />
   <text x="103" y="50" fill="#208B80" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Front</text>
-  <path d="M 155 30 H 235 A 2 2 0 0 1 237 32 V 32 A 2 2 0 0 1 235 34 H 155 A 2 2 0 0 1 153 32 V 32 A 2 2 0 0 1 155 30 Z " fill="#5266DE" fill-rule="nonzero" />
-  <text x="195" y="50" fill="#5266DE" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Left</text>
-  <path d="M 247 30 H 327 A 2 2 0 0 1 329 32 V 32 A 2 2 0 0 1 327 34 H 247 A 2 2 0 0 1 245 32 V 32 A 2 2 0 0 1 247 30 Z " fill="#E9EDFC" fill-rule="nonzero" />
-  <text x="287" y="50" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Right</text>
+  <path d="M 155 30 H 235 A 2 2 0 0 1 237 32 V 32 A 2 2 0 0 1 235 34 H 155 A 2 2 0 0 1 153 32 V 32 A 2 2 0 0 1 155 30 Z " fill="#208B80" fill-rule="nonzero" />
+  <text x="195" y="50" fill="#208B80" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Right</text>
+  <path d="M 247 30 H 327 A 2 2 0 0 1 329 32 V 32 A 2 2 0 0 1 327 34 H 247 A 2 2 0 0 1 245 32 V 32 A 2 2 0 0 1 247 30 Z " fill="#5266DE" fill-rule="nonzero" />
+  <text x="287" y="50" fill="#5266DE" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Left</text>
   <g transform="translate(195,106)">
     <g transform="scale(-1,1)">
       <path d="M -56 -22 H -42 A 5 5 0 0 1 -37 -17 V 17 A 5 5 0 0 1 -42 22 H -56 A 5 5 0 0 1 -61 17 V -17 A 5 5 0 0 1 -56 -22 Z " fill="none" stroke="#727B8D" stroke-width="2" />

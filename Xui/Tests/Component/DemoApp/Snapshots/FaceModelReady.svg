@@ -9,9 +9,9 @@
   <path d="M 63 78 H 143 A 2 2 0 0 1 145 80 V 80 A 2 2 0 0 1 143 82 H 63 A 2 2 0 0 1 61 80 V 80 A 2 2 0 0 1 63 78 Z " fill="#5266DE" fill-rule="nonzero" />
   <text x="103" y="98" fill="#5266DE" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Front</text>
   <path d="M 155 78 H 235 A 2 2 0 0 1 237 80 V 80 A 2 2 0 0 1 235 82 H 155 A 2 2 0 0 1 153 80 V 80 A 2 2 0 0 1 155 78 Z " fill="#E9EDFC" fill-rule="nonzero" />
-  <text x="195" y="98" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Left</text>
+  <text x="195" y="98" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Right</text>
   <path d="M 247 78 H 327 A 2 2 0 0 1 329 80 V 80 A 2 2 0 0 1 327 82 H 247 A 2 2 0 0 1 245 80 V 80 A 2 2 0 0 1 247 78 Z " fill="#E9EDFC" fill-rule="nonzero" />
-  <text x="287" y="98" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Right</text>
+  <text x="287" y="98" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Left</text>
   <text x="195" y="133" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="20" font-family="Inter" font-weight="600" xml:space="preserve">Capture from slightly above</text>
   <text x="195" y="160" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" xml:space="preserve">Look at the preview with the phone 10° up.</text>
   <text x="195" y="180" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" xml:space="preserve">Aim for 20 cm. Tap when both ovals turn green.</text>

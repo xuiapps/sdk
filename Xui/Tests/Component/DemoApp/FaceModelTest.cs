@@ -87,6 +87,25 @@ public sealed class FaceModelTest
     }
 
     [Fact]
+    public void PhoneDirectionsAndReviewLabelsUsePreviewSidesWithOriginalFrameOrder()
+    {
+        var front = new FacePose(0, 10, 200, default);
+        var right = new FacePose(-30, -12.5f, 200, default);
+        var left = new FacePose(30, -12.5f, 200, default);
+        Assert.Equal("Front", FacePose.ViewName(0));
+        Assert.Equal("Right", FacePose.ViewName(1));
+        Assert.Equal("Left", FacePose.ViewName(2));
+        Assert.True(right.Matches(1));
+        Assert.True(left.Matches(2));
+        Assert.Equal("Move the phone right", front.Guidance(1));
+        Assert.Equal("Move the phone left", front.Guidance(2));
+        Assert.Equal("Move the phone left", right.Guidance(0));
+        Assert.Equal("Move the phone right", left.Guidance(0));
+        Assert.Equal("Move the phone left", (right with { Yaw = -40 }).Guidance(1));
+        Assert.Equal("Move the phone right", (left with { Yaw = 40 }).Guidance(2));
+    }
+
+    [Fact]
     public void SidePositionsUseTenToFifteenDegreesBelowToStart()
     {
         foreach (int side in new[] { 1, 2 })
@@ -239,6 +258,10 @@ public sealed class FaceModelTest
             Tap("Load");
             FinishIO();
             Assert.Contains("frame 1 of 5", doc.ToSVG());
+            Tap("Previous");
+            Assert.Contains("Left · frame 5 of 5", doc.ToSVG());
+            for (int i = 0; i < 5; i++) Tap("Previous");
+            Assert.Contains("Right · frame 5 of 5", doc.ToSVG());
             Tap("Backtomodels");
             Tap("Delete");
             Assert.Contains("Delete this model?", doc.ToSVG());
@@ -330,13 +353,16 @@ public sealed class FaceModelTest
         Assert.Contains("Move the phone closer", correcting);
         Assert.Contains("3 of 5", correcting);
         for (int i = 3; i < 5; i++) sequence.Add(target, Frame(i));
-        Show(target);
-        Assert.Contains("Move the phone 30° left", Render(doc, "FaceModelLeft"));
         for (int step = 1; step <= 2; step++)
         {
+            bool left = step == 2;
+            Show(target);
+            var prompt = Render(doc, left ? "FaceModelLeft" : "FaceModelRight");
+            Assert.Contains(left ? "Move the phone 30° left" : "Move the phone 30° right", prompt);
+            Assert.Contains(left ? "Move the phone left" : "Move the phone right", prompt);
             var side = FacePose.Target(step);
-            var roll = step == 1 ? GuideRoll.TopToLeft : GuideRoll.TopToRight;
-            int sign = step == 1 ? 1 : -1;
+            var roll = left ? GuideRoll.TopToLeft : GuideRoll.TopToRight;
+            int sign = left ? 1 : -1;
             Show(side, sign * 90);
             Assert.Equal(roll, guide.Roll);
             Show(side, sign * 44);
@@ -344,8 +370,9 @@ public sealed class FaceModelTest
             Show(side, 0);
             Assert.Equal(GuideRoll.Upright, guide.Roll);
             Show(side with { Elevation = side.Elevation + 12 }, sign * 90);
-            var svg = Render(doc, step == 1 ? "FaceModelCameraLeft" : "FaceModelCameraRight");
-            Assert.Contains(step == 1 ? "Turn 90° left · camera on the left" : "Turn 90° right · camera on the right", svg);
+            var svg = Render(doc, left ? "FaceModelCameraLeft" : "FaceModelCameraRight");
+            Assert.Contains(left ? "Turn 90° left · camera on the left" : "Turn 90° right · camera on the right", svg);
+            Assert.Contains(left ? "30° L" : "30° R", svg);
             Assert.Contains("Lower the phone", svg);
             var goal = FaceGuide.GuideBounds(bounds, null, step, roll: guide.Roll);
             Assert.Equal(ideal.Height, goal.Width);
@@ -354,7 +381,7 @@ public sealed class FaceModelTest
             Assert.True((elevated.Center.X - goal.Center.X) * sign > 0);
             Assert.Equal((double)goal.Center.Y, (double)elevated.Center.Y, 3);
             var turned = FaceGuide.GuideBounds(bounds, side with { Yaw = side.Yaw + 15 }, step, roll: guide.Roll);
-            Assert.True((turned.Center.Y - goal.Center.Y) * sign < 0);
+            Assert.True((turned.Center.Y - goal.Center.Y) * sign > 0);
             Assert.Equal((double)goal.Center.X, (double)turned.Center.X, 3);
             var offCenter = FaceGuide.GuideBounds(bounds, side with { Offset = new(.18f, 0) }, step, roll: guide.Roll);
             Assert.True(offCenter.Center.X > goal.Center.X);
