@@ -7,7 +7,7 @@ guide turns green, then hold still until the bottom strip advances.
 
 | Head target in the guide | Yaw | Pitch |
 | --- | --- | --- |
-| Center | 0° | 5° down |
+| Center | 0° | 10° down |
 | Left | 32° left | 10° up |
 | Right | 32° right | 10° up |
 

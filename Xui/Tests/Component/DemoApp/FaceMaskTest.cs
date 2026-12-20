@@ -63,23 +63,31 @@ public sealed class FaceMaskTest
             return frame;
         }
 
-        foreach (int d in new[] { 180, 250 }) Assert.True(sequence.Matches(new(0, 5, d, default)));
-        Assert.False(sequence.Matches(new(0, 0, 205, default)));
-        Show(0, -5, 179);
-        Assert.Contains("move away from camera", Render(doc, "MaskNear"));
+        foreach (int d in new[] { 180, 250 }) Assert.True(sequence.Matches(new(0, 10, d, default)));
+        Assert.False(sequence.Matches(new(0, 5, 205, default)));
+        Show(0, -10, 179);
+        var near = Render(doc, "MaskNear");
+        Assert.Contains("move away from camera", near);
+        // The two shafts run from the center outward for "away".
+        Assert.Contains("M 147.05 195 L 121.05 195", near);
+        Assert.Contains("M 242.95 195 L 268.95 195", near);
         Tap();
         Assert.False(sequence.Armed);
-        Show(0, -5, 251);
-        Assert.Contains("move closer to camera", Render(doc, "MaskFar"));
+        Show(0, -10, 251);
+        var far = Render(doc, "MaskFar");
+        Assert.Contains("move closer to camera", far);
+        Assert.Contains("M 121.05 195 L 147.05 195", far);
+        Assert.Contains("M 268.95 195 L 242.95 195", far);
         Tap();
         Assert.False(sequence.Armed);
-        foreach (var (yaw, pitch, name) in new[] { (0, -5, "Center"), (-32, 10, "Left"), (32, 10, "Right") })
+        foreach (var (yaw, pitch, name) in new[] { (0, -10, "Center"), (-32, 10, "Left"), (32, 10, "Right") })
         {
             Show(yaw == 0 ? 32 : -yaw, pitch, 205);
             Tap();
             Assert.False(sequence.Armed);
             var shot = Show(yaw, pitch, 205);
             string svg = Render(doc, "Mask" + name);
+            Assert.Contains(yaw == 0 ? "10° down" : "10° up", svg);
             Assert.Contains("#35F390", svg);
             Assert.Contains("Ready", svg);
             Tap();

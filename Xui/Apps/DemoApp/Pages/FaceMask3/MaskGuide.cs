@@ -19,7 +19,7 @@ internal sealed class MaskGuide : FaceGuide
     // Use head angles throughout. FacePose.Elevation measures the camera above the eyes.
     internal static CaptureAngle Target(int step) => step switch
     {
-        0 => new(0, -5),
+        0 => new(0, -10),
         1 => new(-32, 10),
         2 => new(32, 10),
         _ => throw new ArgumentOutOfRangeException(nameof(step))
@@ -96,7 +96,7 @@ internal sealed class MaskGuide : FaceGuide
                     for (int sign = -1; sign <= 1; sign += 2)
                     {
                         var center = x + sign * radius * .53f;
-                        int dir = near ? -sign : sign;
+                        int dir = near ? sign : -sign;
                         var tip = center + dir * 13;
                         ctx.MoveTo(new(center - dir * 13, y)); ctx.LineTo(new(tip, y));
                         ctx.MoveTo(new(tip - dir * 8, y - 8)); ctx.LineTo(new(tip, y)); ctx.LineTo(new(tip - dir * 8, y + 8));
@@ -112,7 +112,7 @@ internal sealed class MaskGuide : FaceGuide
                 else if (Math.Abs(pose.Yaw - target.Yaw) > (sequence.Armed ? 10 : 6))
                     hint = pose.Yaw > target.Yaw ? "Turn a little left" : "Turn a little right";
                 else hint = -pose.Elevation > target.Pitch ? "Lower your chin" : "Raise your chin";
-                Line($"{pose.DistanceMm / 10:F1} cm", y + ry * .57f, 13, Colors.White, true);
+                Line($"{pose.DistanceMm / 10:F1} cm", y + (step == 0 ? -1 : 1) * ry * .57f, 13, Colors.White, true);
             }
             ctx.Restore();
         }
@@ -120,7 +120,7 @@ internal sealed class MaskGuide : FaceGuide
         var middle = (rect.Bottom + Frame.Bottom - 54) / 2;
         Line(step switch { 0 => "Face forward", 1 => "Turn 32° left", _ => "Turn 32° right" },
             middle - 34, 22, Ink, true);
-        Line(step == 0 ? "Keep the phone upright. Tilt your chin 5° down." : "Keep the phone upright. Tilt your chin 10° up.",
+        Line(step == 0 ? "Keep the phone upright. Tilt your chin 10° down." : "Keep the phone upright. Tilt your chin 10° up.",
             middle - 4, Frame.Width < 360 ? 12 : 14, Muted);
         Line(hint, middle + 30, 17, ready ? Teal : Blue, true);
         if (sequence.Armed)
