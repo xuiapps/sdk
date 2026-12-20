@@ -124,10 +124,11 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                         {
                             var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
                             var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
-                            if (pose.Matches(sequence.View, capturing: true))
+                            if (sequence.Matches(pose))
                             {
                                 var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
-                                if (model is { Samples.Length: > 0 } && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
+                                if (model is { Samples.Length: > 0 } &&
+                                    (!sequence.RequireColor || ReadColor(frame, camera, null, cameraToHead, samples: model.Samples)))
                                 {
                                     sequence.Add(pose, model);
                                     return false;

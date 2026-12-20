@@ -35,48 +35,13 @@ internal sealed class Review : View
             pixels[4 * i + 2] = 15;
             pixels[4 * i + 3] = 255;
         }
+        var raster = new SurfaceRaster();
         for (int view = -1; view <= 1; view++)
         {
             var rot = Matrix4x4.CreateRotationY(-view * 1.15f);
-            var vertices = new Vector3[mesh.Nodes.Length];
-            var colors = new Vector3[mesh.Nodes.Length];
-            foreach (int k in mesh.Active)
-            {
-                var node = mesh.Nodes[k];
-                vertices[k] = Project(node.Point, view);
-                var n = Vector3.TransformNormal(node.Normal, rot);
-                float light = Math.Max(0, Vector3.Dot(n, Vector3.Normalize(new Vector3(-.6f, .8f, 1))));
-                colors[k] = new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
-            }
-            foreach (var (i, j, k) in mesh.Faces)
-            {
-                var a = vertices[i];
-                var b = vertices[j];
-                var c = vertices[k];
-                float det = Cross(b - a, c - a);
-                if (Math.Abs(det) < 1e-5f)
-                    continue;
-                for (int y = Math.Max(0, (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y <= MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) && y < H; y++)
-                    for (int x = Math.Max(0, (int)MathF.Min(a.X, MathF.Min(b.X, c.X))); x <= MathF.Max(a.X, MathF.Max(b.X, c.X)) && x < W; x++)
-                    {
-                        var offset = new Vector3(x, y, 0) - a;
-                        float u = Cross(offset, c - a) / det, v = Cross(b - a, offset) / det, w = 1 - u - v;
-                        if (Math.Min(w, Math.Min(u, v)) < -1e-5f)
-                            continue;
-                        int id = y * W + x;
-                        float depth = w * a.Z + u * b.Z + v * c.Z;
-                        if (depth <= z[id])
-                            continue;
-                        z[id] = depth;
-                        var color = w * colors[i] + u * colors[j] + v * colors[k];
-                        pixels[4 * id] = (byte)color.Z;
-                        pixels[4 * id + 1] = (byte)color.Y;
-                        pixels[4 * id + 2] = (byte)color.X;
-                    }
-            }
+            raster.Draw(mesh, rot, p => Project(p, view), W, H, pixels, z);
         }
         image.LoadPixels(W, H, pixels);
-        static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(W, H + 144);

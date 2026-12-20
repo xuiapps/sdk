@@ -1,0 +1,121 @@
+using System.Numerics;
+using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
+
+namespace Xui.Apps.DemoApp.Pages.FaceModels;
+
+/// <summary>All lengths in mm. Positive X is the tracked left eye, Y up, Z forward.
+/// Surface landmarks carry a triangle and barycentric coordinates for reuse on the mesh.</summary>
+internal class SurfaceProfile
+{
+    internal record Hit(Vector3 Point, Triangle Face, Vector3 Barycentric);
+    internal record Guide(string Name, Hit?[] Samples);
+    internal Dictionary<string, Hit> Marks { get; } = [];
+    internal List<Guide> Paths { get; } = [];
+    protected readonly HeadSurface mesh;
+    private readonly List<Triangle>[] rows = Enumerable.Range(0, Top - Bottom + 1).Select(_ => new List<Triangle>()).ToArray();
+
+    internal SurfaceProfile(HeadSurface surface)
+    {
+        mesh = surface;
+        foreach (var t in mesh.Faces)
+        {
+            float a = P(t.A).Y, b = P(t.B).Y, c = P(t.C).Y;
+            for (int j = (int)MathF.Floor(Math.Min(a, Math.Min(b, c))); j <= Math.Max(a, Math.Max(b, c)); j++)
+                rows[j - Bottom].Add(t);
+        }
+        FindNose();
+    }
+
+    protected Vector3 P(int k) => mesh.Nodes[k].Point;
+
+    // Exact triangle intersection in either XY (front) or ZY (profile).
+    // No nearest-point fallback across unsupported areas.
+    internal Hit? Over(float x, float y, int side = 0)
+    {
+        if (y < Bottom || y >= Top)
+            return null;
+        Hit? hit = null;
+        float best = float.NegativeInfinity;
+        float X(Vector3 p) => side == 0 ? p.X : p.Z;
+        foreach (var t in rows[(int)MathF.Floor(y) - Bottom])
+        {
+            var a = P(t.A);
+            if (Math.Abs(X(a) - x) > 6)
+                continue;
+            var b = P(t.B) - a;
+            var c = P(t.C) - a;
+            float dx = x - X(a), dy = y - a.Y;
+            float det = X(b) * c.Y - X(c) * b.Y;
+            if (Math.Abs(det) < 1e-6f)
+                continue;
+            float u = (dx * c.Y - dy * X(c)) / det;
+            float v = (dy * X(b) - dx * b.Y) / det;
+            if (u < -1e-5f || v < -1e-5f || u + v > 1.00001f)
+                continue;
+            var p = a + u * b + v * c;
+            float depth = side == 0 ? p.Z : side * p.X;
+            if (depth <= best || side != 0 && depth < 45)
+                continue;
+            best = depth;
+            hit = new(p, t, new(1 - u - v, u, v));
+        }
+        return hit;
+    }
+
+    private void FindNose()
+    {
+        // Find a local ridge in each row. Average the upper cap of the ridge
+        // to avoid jumping between nearly tied pixels on a broad, asymmetric tip.
+        var profile = new Dictionary<int, Hit>();
+        for (int y = -55; y <= 24; y++)
+        {
+            var points = Enumerable.Range(-12, 25).Select(x => Over(x, y)).OfType<Hit>().ToArray();
+            if (points.Length < 14)
+                continue;
+            float peak = points.Max(h => h.Point.Z);
+            var cap = points.Where(h => h.Point.Z > peak - 1.5f).ToArray();
+            float x = cap.Average(h => h.Point.X) * Math.Clamp((10 - y) / 18f, 0, 1);
+            if (Over(x, y) is { } hit)
+                profile[y] = hit;
+        }
+        // Regularize the trace only. Return an exact intersection on the skin.
+        var scores = new Dictionary<int, float>();
+        foreach (int y in profile.Keys)
+        {
+            float z = 0, mass = 0;
+            for (int j = -5; j <= 5; j++)
+                if (profile.TryGetValue(y + j, out var h))
+                {
+                    float w = 6 - Math.Abs(j);
+                    z += w * h.Point.Z;
+                    mass += w;
+                }
+            if (mass >= 30)
+                scores[y] = z / mass;
+        }
+        void Mark(string name, int min, int max, int sign)
+        {
+            var candidates = scores.Keys.Where(y => y >= min && y <= max &&
+                scores.ContainsKey(y - 4) && scores.ContainsKey(y + 4) &&
+                sign * (scores[y] - scores[y - 4]) > .05f && sign * (scores[y] - scores[y + 4]) > .05f).ToArray();
+            if (candidates.Length == 0)
+                return;
+            int k = candidates.MaxBy(y => sign * scores[y]);
+            var window = scores.Keys.Where(y => Math.Abs(y - k) <= 4).ToArray();
+            float W(int y) => MathF.Exp(sign * (scores[y] - scores[k]) * 2);
+            float y0 = window.Sum(y => W(y) * y) / window.Sum(W);
+            float x0 = window.Sum(y => W(y) * profile[y].Point.X) / window.Sum(W);
+            if (Over(x0, y0) is { } hit)
+                Marks[name] = hit;
+        }
+        Mark("NoseTip", -48, -12, 1);
+        Mark("NoseRoot", -6, 18, -1);
+        if (Marks.TryGetValue("NoseTip", out var tip))
+        {
+            int start = (int)MathF.Ceiling(tip.Point.Y);
+            Paths.Add(new("Ridge", Enumerable.Range(start, 63 - start)
+                .Select(y => y > 20 ? Over(0, y) : profile.GetValueOrDefault(y)).ToArray()));
+        }
+    }
+
+}

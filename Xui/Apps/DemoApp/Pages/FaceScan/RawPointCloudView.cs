@@ -3,11 +3,10 @@ using System.Runtime.InteropServices;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
-using Xui.Core.UI.Input;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
-public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> captures, Vector3 initialCenter) : View
+public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> captures, Vector3 initialCenter) : OrbitView
 {
     private readonly RawDepthShot[] clouds = captures.ToArray();
     private Vector3[][]? smoothed;
@@ -103,11 +102,6 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    private int first = -1, second = -1;
-    private Point a, b;
-    public NFloat Zoom { get; private set; } = 1;
-    public NFloat Yaw { get; private set; }
-    public NFloat Pitch { get; private set; }
     private int width, height;
     private byte[] pixels = [];
     private bool dirty = true;
@@ -132,45 +126,12 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
         InvalidateRender();
     }
 
-    public override void OnPointerEvent(ref PointerEventRef e, EventPhase phase)
+    protected override bool CanOrbit => clouds.Length != 0;
+
+    protected override void OrbitChanged()
     {
-        if (phase != EventPhase.Bubble || clouds.Length == 0) return;
-        var id = e.PointerId;
-        var position = e.State.Position;
-        if (e.Type == PointerEventType.Down)
-        {
-            if (first < 0) (first, a) = (id, position);
-            else if (second < 0 && first != id) (second, b) = (id, position);
-            else return;
-            CapturePointer(id, PointerGestures.Drag);
-        }
-        else if (id == first || id == second)
-        {
-            if (e.Type == PointerEventType.Move)
-            {
-                if (second < 0)
-                {
-                    var delta = position - a;
-                    Yaw = (Yaw + 180 * delta.X / NFloat.Max(1, Frame.Width)) % 360;
-                    Pitch = NFloat.Clamp(Pitch + 180 * delta.Y / NFloat.Max(1, Frame.Height), -90, 90);
-                    a = position;
-                }
-                else
-                {
-                    var before = (a - b).Magnitude;
-                    if (id == first) a = position; else b = position;
-                    if (before > 1) Zoom = NFloat.Clamp(Zoom * (a - b).Magnitude / before, 0.25f, 8);
-                }
-                dirty = true;
-                InvalidateRender();
-            }
-            else if (e.Type is PointerEventType.Up or PointerEventType.Cancel or PointerEventType.LostCapture)
-            {
-                if (id == first) (first, a) = (second, b);
-                second = -1;
-                if (e.Type != PointerEventType.LostCapture) ReleasePointer(id);
-            }
-        }
+        dirty = true;
+        base.OrbitChanged();
     }
 
     protected override void RenderCore(IContext ctx)
@@ -537,10 +498,6 @@ public sealed class RawPointCloudView(IImage image, IReadOnlyList<RawDepthShot> 
 
     protected override void OnDeactivate()
     {
-        int oldFirst = first, oldSecond = second;
-        first = second = -1;
-        if (oldFirst >= 0) ReleasePointer(oldFirst);
-        if (oldSecond >= 0) ReleasePointer(oldSecond);
         image.LoadPixels(1, 1, [0, 0, 0, 0]);
         background = null;
         pixels = [];

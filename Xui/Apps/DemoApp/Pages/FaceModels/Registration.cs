@@ -7,6 +7,39 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
 {
     public Vector3 Camera => Vector3.Transform(Frame.CameraMm, ToLocal);
 
+    // Stabilize and fuse each burst independently before solving for the two
+    // side poses. Apply those corrections to the original observations so the
+    // final surface still has frame-level outlier rejection and view support.
+    internal static HeadSurface FuseBursts(FaceModel model, CancellationToken token)
+    {
+        var frames = new RegisteredFrame[FaceModel.FrameCount];
+        PointCloudAlignment? center = null;
+        for (int view = 0; view < FaceModel.Views; view++)
+        {
+            token.ThrowIfCancellationRequested();
+            int offset = view * FaceModel.PerView;
+            var group = Align(new(model.Created, model.Frames[offset..(offset + FaceModel.PerView)]), _ => true);
+            var fused = HeadSurface.Build(group);
+            var patch = fused.Active.Select(i => fused.Nodes[i].Point).Where(OnRigidFace).ToArray();
+            if (patch.Length < 100) throw new InvalidDataException("Too little stable depth. Scan again.");
+            Matrix4x4 correction = Matrix4x4.Identity;
+            if (center is null) center = new(patch, default);
+            else
+            {
+                var fit = center.Align(patch, token);
+                if (!fit.Accepted) throw new InvalidDataException("The scans didn’t overlap enough. Try again.");
+                correction = fit.At(1);
+            }
+            foreach (var f in group)
+                frames[offset + f.Index] = f with { Index = offset + f.Index, ToLocal = f.ToLocal * correction };
+        }
+        token.ThrowIfCancellationRequested();
+        return HeadSurface.Build(frames);
+    }
+
+    private static bool OnRigidFace(Vector3 p) => Math.Abs(p.X) < 62 && p.Y is > -46 and < 51 &&
+        p.Z is > -21 and < 68 && (Math.Abs(Math.Abs(p.X) - 33) > 14 || Math.Abs(p.Y) > 9);
+
     // Keep the front eye frame fixed. Side ARKit head poses can disagree by several
     // millimeters. Register on the shared, relatively rigid upper face only.
     public static RegisteredFrame[] Align(FaceModel model, Func<int, bool> include)
@@ -27,8 +60,7 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
             foreach (ref readonly var sample in frame.Samples.AsSpan())
             {
                 var p = Vector3.Transform(sample.Position, local);
-                if (Math.Abs(p.X) < 62 && p.Y is > -46 and < 51 && p.Z is > -21 and < 68 &&
-                    (Math.Abs(Math.Abs(p.X) - 33) > 14 || Math.Abs(p.Y) > 9))
+                if (OnRigidFace(p))
                     points.Add(p);
             }
             return points.ToArray();

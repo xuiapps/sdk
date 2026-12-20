@@ -12,7 +12,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceModels;
 public enum GuideRoll { Upright, TopToLeft, TopToRight }
 
 /// <summary>The whole guide is the shutter, including the instructions above the preview.</summary>
-public sealed class FaceGuide : Button
+public class FaceGuide : Button
 {
     private readonly IImage image;
     private readonly FaceSequence sequence;
@@ -31,14 +31,14 @@ public sealed class FaceGuide : Button
         VerticalAlignment = VerticalAlignment.Stretch;
         Clicked = () =>
         {
-            if (!sequence.Armed && !sequence.Complete && Pose is { } pose && pose.Matches(sequence.View))
+            if (!sequence.Armed && Pose is { } pose && sequence.Matches(pose))
                 capture(pose);
         };
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 500);
 
-    public Rect PreviewBounds
+    public virtual Rect PreviewBounds
     {
         get
         {
@@ -143,15 +143,7 @@ public sealed class FaceGuide : Button
         var y = (Frame.Top + rect.Top) / 2;
         var extra = step == 0 ? 0 : NFloat.Clamp((rect.Top - Frame.Top - 156) / 2, 0, 48);
         var progressY = y - extra;
-        for (int i = 0; i < 3; i++)
-        {
-            var cx = x + (i - 1) * 92;
-            ctx.SetFill(i < step ? Teal : i == step ? Blue : PaleBlue);
-            ctx.BeginPath(); ctx.RoundRect(new(cx - 42, progressY - 73, 84, 4), 2); ctx.Fill();
-            ctx.SetFill(i < step ? Teal : i == step ? Blue : Muted);
-            ctx.SetFont(new Font(13, "Inter", FontWeight.SemiBold));
-            ctx.FillText(FacePose.ViewName(i), new(cx, progressY - 53));
-        }
+        DrawProgress(ctx, x, progressY - 73, step, FacePose.ViewName);
         string title = "Capture from slightly above";
         if (step != 0)
         {
@@ -180,10 +172,7 @@ public sealed class FaceGuide : Button
         Line(hint, y + 61, 16, ready ? Teal : Blue, true);
         if (rect.Width <= 0) return;
 
-        ctx.Save();
-        Squircle(ctx, rect); ctx.Clip();
-        ctx.SetFill(Navy); ctx.FillRect(rect);
-        if (hasImage) ctx.DrawImage(image, rect);
+        BeginPreview(ctx, rect);
         void Guide(Rect bounds, Color stroke, int width)
         {
             ctx.BeginPath(); ctx.Ellipse(bounds.Center, bounds.Width / 2, bounds.Height / 2, 0, 0, MathF.Tau);
@@ -204,6 +193,27 @@ public sealed class FaceGuide : Button
             }
         }
         ctx.Restore();
+    }
+
+    protected void BeginPreview(IContext ctx, Rect rect)
+    {
+        ctx.Save();
+        Squircle(ctx, rect); ctx.Clip();
+        ctx.SetFill(Navy); ctx.FillRect(rect);
+        if (hasImage) ctx.DrawImage(image, rect);
+    }
+
+    protected static void DrawProgress(IContext ctx, NFloat x, NFloat top, int step, Func<int, string> names)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            var cx = x + (i - 1) * 92;
+            ctx.SetFill(i < step ? Teal : i == step ? Blue : PaleBlue);
+            ctx.BeginPath(); ctx.RoundRect(new(cx - 42, top, 84, 4), 2); ctx.Fill();
+            ctx.SetFill(i < step ? Teal : i == step ? Blue : Muted);
+            ctx.SetFont(new Font(13, "Inter", FontWeight.SemiBold));
+            ctx.FillText(names(i), new(cx, top + 20));
+        }
     }
 
     private static void DrawTurn(IContext ctx, NFloat x, NFloat y, bool left, NFloat scale)

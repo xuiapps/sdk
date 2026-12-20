@@ -138,15 +138,20 @@ public sealed class FaceSequence
     public bool Complete => frames.Count == FaceModel.FrameCount;
     public FaceModel Model => Complete ? new(created, frames.ToArray()) : throw new InvalidOperationException();
 
+    internal Func<FacePose, int, bool, bool>? PoseGate { get; init; }
+    internal bool RequireColor { get; init; } = true;
+    internal bool Matches(FacePose pose) => !Complete &&
+        (PoseGate?.Invoke(pose, View, Armed) ?? pose.Matches(View, Armed));
+
     public bool Start(FacePose pose)
     {
-        if (Armed || Complete || !pose.Matches(View)) return false;
+        if (Armed || !Matches(pose)) return false;
         return Armed = true;
     }
 
     public void Add(FacePose pose, FaceFrame frame)
     {
-        if (!Armed || !pose.Matches(View, capturing: true) || frame.Samples.Length == 0) return;
+        if (!Armed || !Matches(pose) || frame.Samples.Length == 0) return;
         if (!double.IsFinite(frame.Timestamp) || !double.IsFinite(frame.DepthTimestamp) ||
             frame.DepthTimestamp <= (frames.Count == 0 ? 0 : frames[^1].DepthTimestamp)) return;
         frames.Add(frame);
