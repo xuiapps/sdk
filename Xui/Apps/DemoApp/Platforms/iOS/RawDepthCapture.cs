@@ -6,6 +6,7 @@ using CoreVideo;
 using CoreGraphics;
 using UIKit;
 using Foundation;
+using Xui.Apps.DemoApp.Pages.FaceModels;
 
 namespace Xui.Apps.DemoApp.Pages.FaceScan;
 
@@ -22,6 +23,16 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
     internal uint[] Background { get; private set; } = [];
+    internal FaceSequence? Sequence { get; init; }
+    private CGSize previewSize;
+
+    internal void Arm(FacePose pose)
+    {
+        if (Sequence?.Start(pose) != true) return;
+        // Never include a buffered pre-tap image in a model.
+        pendingFrame?.Dispose();
+        pendingFrame = null;
+    }
 
     internal static bool Supported
     {
@@ -53,6 +64,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         }
         pendingFrame?.Dispose();
         pendingFrame = frame;
+        // During the five-frame burst consume every incoming depth frame, even
+        // when multiple frames arrive between screen refreshes.
+        if (Sequence is { Armed: true }) Update(false, previewSize, out _);
     }
 
     internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
@@ -81,9 +95,26 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = CaptureAngle.FromCameraDirection(lateral, direction.Y, direction.Z);
             }
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
+            previewSize = viewport;
             if (Angle is null) Burst.Reset();
             RawDepthShot? cloud = null;
             double depthTime = frame.CapturedDepthDataTimestamp;
+            if (Sequence is { Armed: true } sequence)
+            {
+                if (Angle is null) { sequence.CancelBurst(); return false; }
+                if (!timing.TakeDepth(frame.Timestamp, depthTime, true)) return false;
+                var cameraTransform = Numerics(camera.Transform);
+                var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
+                var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
+                using var data = frame.CapturedDepthData;
+                if (!pose.Matches(sequence.View) || data is null) { sequence.CancelBurst(); return false; }
+                var metadata = new FaceFrame(frame.Timestamp, depthTime, cameraTransform, headPose, left, right, 0, 0, []);
+                var model = ReadPoints(data, camera, cameraToHead, left, right, Angle.Value, null, depthTime, metadata).Model;
+                if (model is not null && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
+                    sequence.Add(pose, model);
+                else sequence.CancelBurst();
+                return false;
+            }
             if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested))
             {
                 using var depth = frame.CapturedDepthData;
@@ -91,21 +122,17 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                 {
                     if (requested)
                     {
-                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime);
+                        shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime).Shot;
                         if (shot is not null) ReadColor(frame, camera, shot, cameraToHead);
                         return false;
                     }
-                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime);
+                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime).Shot;
                 }
             }
             if (cloud is { Points.Length: 0 }) cloud = null;
             if (!timing.ShowPreview(frame.Timestamp, cloud is not null)) return false;
-            scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
-            var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
-                ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
-            if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
             var cameraPose = Numerics(camera.Transform);
-            var worldToClip = WorldToClip(camera, orientation, viewport);
+            var worldToClip = Projection(camera, viewport);
             var cameraMmToClip = RawPointCloudView.LiveProjection(cameraPose, cameraPose, worldToClip);
             ReadColor(frame, camera, null, cameraMmToClip, viewport);
             PreviewProjection = RawPointCloudView.LiveProjection(headPose, cameraPose, worldToClip);
@@ -116,16 +143,25 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }
 
-    private unsafe void ReadColor(ARFrame frame, ARCamera camera, RawDepthShot? shot,
-        Matrix4x4 transform, CGSize viewport = default)
+    private Matrix4x4 Projection(ARCamera camera, CGSize viewport)
+    {
+        scene ??= Microsoft.Maui.ApplicationModel.Platform.GetCurrentUIViewController()?.View?.Window?.WindowScene;
+        var orientation = (OperatingSystem.IsIOSVersionAtLeast(26) || OperatingSystem.IsMacCatalystVersionAtLeast(26)
+            ? scene?.EffectiveGeometry.InterfaceOrientation : scene?.InterfaceOrientation) ?? UIInterfaceOrientation.Portrait;
+        if (orientation == UIInterfaceOrientation.Unknown) orientation = UIInterfaceOrientation.Portrait;
+        return WorldToClip(camera, orientation, viewport);
+    }
+
+    private unsafe bool ReadColor(ARFrame frame, ARCamera camera, RawDepthShot? shot,
+        Matrix4x4 transform, CGSize viewport = default, FaceSample[]? samples = null)
     {
         using var buffer = frame.CapturedImage;
         if (buffer is null || buffer.PlaneCount != 2 ||
             buffer.PixelFormatType != CVPixelFormatType.CV420YpCbCr8BiPlanarFullRange ||
             buffer.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success)
         {
-            if (shot is null) Background = [];
-            return;
+            if (shot is null && samples is null) Background = [];
+            return false;
         }
         try
         {
@@ -136,14 +172,25 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             var k = camera.Intrinsics;
             var color = new CameraColorFrame(y, yStride, uv, uvStride, (int)buffer.Width, (int)buffer.Height,
                 new(k.M11, k.M22), new(k.M13, k.M23));
+            if (samples is not null)
+            {
+                if (!Matrix4x4.Invert(transform, out var inverse)) return false;
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    var point = Vector3.Transform(samples[i].Position * .001f, inverse);
+                    samples[i] = samples[i] with { Color = color.Sample(point) };
+                }
+                return true;
+            }
             if (shot is not null)
             {
                 color.Colorize(shot, transform);
-                return;
+                return true;
             }
             int w = (int)Math.Ceiling(viewport.Width), h = (int)Math.Ceiling(viewport.Height);
             if (Background.Length != w * h) Background = new uint[checked(w * h)];
             color.DrawPreview(Background, w, h, transform);
+            return true;
         }
         finally { buffer.Unlock(CVPixelBufferLock.ReadOnly); }
     }
@@ -177,7 +224,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         m.M11, m.M21, m.M31, m.M41, m.M12, m.M22, m.M32, m.M42,
         m.M13, m.M23, m.M33, m.M43, m.M14, m.M24, m.M34, m.M44);
 
-    private static unsafe RawDepthShot? ReadPoints(AVDepthData depth, ARCamera camera, Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst, double timestamp)
+    private static unsafe (RawDepthShot? Shot, FaceFrame? Model) ReadPoints(AVDepthData depth, ARCamera camera,
+        Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst,
+        double timestamp, FaceFrame? metadata = null)
     {
         using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
         using var map = metric.DepthDataMap;
@@ -186,7 +235,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         var k = calibration?.IntrinsicMatrix ?? camera.Intrinsics;
         var size = calibration?.IntrinsicMatrixReferenceDimensions ?? camera.ImageResolution;
         var lens = calibration?.LensDistortionCenter ?? default;
-        if (map.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success) return null;
+        if (map.Lock(CVPixelBufferLock.ReadOnly) != CVReturn.Success) return default;
         try
         {
             int stride = checked((int)map.BytesPerRow / sizeof(float));
@@ -195,11 +244,17 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             int width = (int)map.Width, height = (int)map.Height;
             Vector2 reference = new((float)size.Width, (float)size.Height), focal = new(k.M11, k.M22);
             Vector2 principal = new(k.M13, k.M23), center = new((float)lens.X, (float)lens.Y);
+            if (metadata is not null)
+            {
+                var samples = FaceFrame.ReadDepth(values, width, height, stride, reference, focal, principal,
+                    center, correction, cameraToHead);
+                return (null, metadata with { Width = width, Height = height, Samples = samples });
+            }
             if (burst is not null)
-                return burst.Add(values, width, height, stride, reference, focal, principal, center, correction,
-                    cameraToHead, left, right, angle, timestamp);
-            return RawDepthPoints.Read(values, width, height, stride, reference, focal, principal, center, correction,
-                cameraToHead, left, right, angle, step: Math.Max(3, (width + 159) / 160));
+                return (burst.Add(values, width, height, stride, reference, focal, principal, center, correction,
+                    cameraToHead, left, right, angle, timestamp), null);
+            return (RawDepthPoints.Read(values, width, height, stride, reference, focal, principal, center, correction,
+                cameraToHead, left, right, angle, step: Math.Max(3, (width + 159) / 160)), null);
         }
         finally { map.Unlock(CVPixelBufferLock.ReadOnly); }
     }

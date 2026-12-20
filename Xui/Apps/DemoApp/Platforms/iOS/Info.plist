@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan your face with the front depth camera to preview headset fit. The scan stays in memory.</string>
+	<string>Capture face depth and color for headset fitting. Models stay in memory until you choose to save them.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

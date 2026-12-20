@@ -1,0 +1,283 @@
+using System.Numerics;
+using Microsoft.Extensions.DependencyInjection;
+using Xui.Apps.DemoApp.Pages.FaceModels;
+using Xui.Apps.DemoApp.Pages.FaceScan;
+using Xui.Core.Abstract;
+using Xui.Core.Abstract.Events;
+using Xui.Core.Actual;
+using Xui.Core.Canvas;
+using Xui.Core.Math2D;
+using Xui.Core.UI;
+using Xui.Runtime.Software;
+using Xui.Runtime.Software.Actual;
+using Xui.Runtime.Test.Actual;
+using Xui.ToolKit.UI.Design;
+
+namespace Xui.Tests.DemoApp.Example;
+
+public sealed class FaceModelTest
+{
+    private static readonly Vector3 Left = new(-32, 0, 0), Right = new(32, 0, 0);
+
+    private static Vector3 Camera(FacePose pose)
+    {
+        float a = pose.Yaw * MathF.PI / 180, b = pose.Elevation * MathF.PI / 180;
+        return pose.DistanceMm * new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Sin(b), MathF.Cos(a) * MathF.Cos(b));
+    }
+
+    private static FaceFrame Frame(int i)
+    {
+        var head = Matrix4x4.CreateRotationY(.13f) * Matrix4x4.CreateTranslation(.01f, .02f, .03f);
+        var camera = Matrix4x4.CreateTranslation(Camera(FacePose.Target(i / 5)) * .001f) * head;
+        return new(1 + i * .04, 1 + i * .04 - .002, camera, head, Left, Right, 3, 2,
+            [new(0, new(i, 2, 3), 0xFF112233), new(3, new(4, i, 6), 0), new(5, new(7, 8, i), 0xFF121314)]);
+    }
+
+    private static FaceModel Synthetic() => new(DateTimeOffset.UnixEpoch, Enumerable.Range(0, 15).Select(Frame).ToArray());
+
+    [Fact]
+    public void TapRequiresCorrectPoseAndEachBurstNeedsFiveDistinctFrames()
+    {
+        var sequence = new FaceSequence();
+        for (int step = 0; step < 3; step++)
+        {
+            var target = FacePose.Target(step);
+            var pose = FacePose.Measure(Camera(target), Left, Right, Matrix4x4.Identity);
+            Assert.Equal(target.Yaw, pose.Yaw, 3);
+            Assert.Equal(target.Elevation, pose.Elevation, 3);
+            Assert.False(sequence.Start(pose with { Offset = Vector2.One }));
+            Assert.False(sequence.Start(pose with { DistanceMm = 300 }));
+            Assert.False(sequence.Start(pose with { Elevation = -pose.Elevation }));
+            Assert.False(sequence.Start(FacePose.Target((step + 1) % 3)));
+            Assert.True(sequence.Start(pose));
+            sequence.Add(pose, Frame(5 * step));
+            sequence.Add(pose, Frame(5 * step));
+            Assert.Equal(1, sequence.Progress);
+            sequence.Add(pose with { DistanceMm = 400 }, Frame(5 * step + 1));
+            Assert.False(sequence.Armed);
+            Assert.Equal(0, sequence.Progress);
+            Assert.True(sequence.Start(pose));
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.False(sequence.Start(pose));
+                sequence.Add(pose, Frame(5 * step + i));
+            }
+            Assert.False(sequence.Armed);
+            Assert.Equal(step + 1, sequence.View);
+        }
+        Assert.True(sequence.Complete);
+        Assert.Equal(15, sequence.Model.Frames.Select(f => f.DepthTimestamp).Distinct().Count());
+        Assert.False(sequence.Start(FacePose.Target(0)));
+    }
+
+    [Fact]
+    public void ReplayModelFramesInMemory()
+    {
+        // An explicitly configured private fixture never enters the snapshot pipeline.
+        var path = Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL");
+        var model = string.IsNullOrEmpty(path) ? Synthetic() : FaceModelFile.Load(path);
+        var viewer = new FaceFrameView(new SoftwareImagePipeline().CreateImage(), model.Frames[0]);
+        var doc = new SVGDocument { Content = viewer, Size = (320, 320), FontUris = Xui.Core.Fonts.Inter.URIs };
+        foreach (var frame in model.Frames)
+        {
+            viewer.Show(frame);
+            var svg = doc.ToSVG();
+            // Avoid assertions that include model data in a failure report.
+            Assert.True(svg.Contains("<image ", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void SidePositionsUseTenToFifteenDegreesBelowAndRejectStaleBursts()
+    {
+        foreach (int side in new[] { 1, 2 })
+        {
+            var pose = FacePose.Target(side);
+            Assert.True((pose with { Elevation = -10 }).Matches(side));
+            Assert.True((pose with { Elevation = -15 }).Matches(side));
+            Assert.False((pose with { Elevation = -8 }).Matches(side));
+            Assert.False((pose with { Elevation = -17 }).Matches(side));
+        }
+        var sequence = new FaceSequence();
+        var front = FacePose.Target(0);
+        Assert.True(sequence.Start(front));
+        sequence.Add(front, Frame(0));
+        sequence.Add(front, Frame(1) with { DepthTimestamp = 4 });
+        Assert.False(sequence.Armed);
+        Assert.Equal(0, sequence.Progress);
+    }
+
+    [Fact]
+    public void FullResolutionKeepsEyeAndBackgroundSamplesWithoutPaddingOrInvalidDepth()
+    {
+        var points = FaceFrame.ReadDepth([.25f, float.NaN, 1, 9, 0, float.PositiveInfinity, .2f, 9],
+            3, 2, 4, new(3, 2), new(250, 250), default, default, [], Matrix4x4.CreateTranslation(0, 0, .25f));
+        Assert.Equal(new[] { 0, 2, 5 }, points.Select(p => p.Pixel));
+        Assert.Equal(Vector3.Zero, points[0].Position);
+        Assert.Equal(-750, points[1].Position.Z, 3);
+    }
+
+    [Fact]
+    public void FilesPreserveEveryFrameAndRejectFutureVersionsAndTruncation()
+    {
+        var directory = Directory.CreateTempSubdirectory("xui-synthetic-");
+        try
+        {
+            var model = Synthetic();
+            var path = FaceModelFile.Save(directory.FullName, model);
+            Assert.NotEqual(path, FaceModelFile.Save(directory.FullName, model));
+            var copy = FaceModelFile.Load(path);
+            Assert.Equal(model.Created, copy.Created);
+            for (int i = 0; i < 15; i++)
+            {
+                var a = model.Frames[i]; var b = copy.Frames[i];
+                Assert.Equal(a.Samples, b.Samples);
+                Assert.Equal(a, b with { Samples = a.Samples });
+                Assert.InRange(Vector3.Distance(b.CameraMm, Camera(FacePose.Target(i / 5))), 0, .001f);
+            }
+            byte[] data = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, data[..^1]);
+            Assert.Throws<InvalidDataException>(() => FaceModelFile.Load(path));
+            data[8] = 2;
+            File.WriteAllBytes(path, data);
+            Assert.Throws<InvalidDataException>(() => FaceModelFile.Load(path));
+            model.Frames[1].Samples[0] = new(20, default, 0);
+            Assert.Throws<InvalidDataException>(() => FaceModelFile.Save(directory.FullName, model));
+            Assert.Empty(directory.GetFiles("*.tmp"));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    private static string Render(SVGDocument doc, string name)
+    {
+        var svg = doc.ToSVG();
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, name + ".svg"), svg);
+        using var output = File.Create(Path.Combine(AppContext.BaseDirectory, name + ".png"));
+        doc.WritePng(output);
+        return svg;
+    }
+
+    [Fact]
+    public void LibrarySavesOnlyOnRequestAndConfirmsDeletion()
+    {
+        var directory = Directory.CreateTempSubdirectory("xui-synthetic-");
+        try
+        {
+            using var posts = new System.Collections.Concurrent.BlockingCollection<Action>();
+            string? exported = null;
+            var library = new FaceLibrary(directory.FullName, () => { }, path => exported = path, posts.Add);
+            using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+                .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
+            using var window = new Window(services) { DisplayArea = new(0, 0, 390, 680),
+                Content = new Border { BackgroundColor = Colors.White, Content = new DesignSystemView(library) } };
+            var doc = new SVGDocument { Content = window.RootView, Size = (390, 680), FontUris = Xui.Core.Fonts.Inter.URIs };
+            void Tap(string id)
+            {
+                doc.ToSVG();
+                View? Find(View parent)
+                {
+                    if (parent.Id == "FaceModels." + id) return parent;
+                    for (int i = 0; i < parent.Count; i++)
+                        if (Find(parent[i]) is { } child) return child;
+                    return null;
+                }
+                var button = Find(library);
+                Assert.True(button is not null, $"Missing {id}");
+                var position = button.LocalToGlobal(button.Frame.Center);
+                foreach (var phase in new[] { TouchPhase.Start, TouchPhase.End })
+                {
+                    var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = position }]);
+                    window.OnTouch(ref touch);
+                }
+            }
+            void FinishIO()
+            {
+                Assert.True(posts.TryTake(out var apply, 5000));
+                apply();
+            }
+            library.Home();
+            Assert.Contains("Capture model", Render(doc, "FaceModelHome"));
+            Tap("Loadmodel");
+            Assert.Contains("No models saved", doc.ToSVG());
+            library.Review(Synthetic());
+            Assert.Contains("Save model", doc.ToSVG());
+            Assert.Empty(directory.GetFiles());
+            Tap("Next");
+            Assert.Contains("frame 2 of 5", doc.ToSVG());
+            Tap("Savemodel");
+            FinishIO();
+            var file = Assert.Single(directory.GetFiles());
+            Assert.Null(exported);
+            Tap("ExporttoFiles");
+            Assert.Equal(file.FullName, exported);
+            Tap("Backtomodels");
+            Tap("Load");
+            FinishIO();
+            Assert.Contains("frame 1 of 5", doc.ToSVG());
+            Tap("Backtomodels");
+            Tap("Delete");
+            Assert.Contains("Delete this model?", doc.ToSVG());
+            Tap("Cancel");
+            Assert.True(File.Exists(file.FullName));
+            Tap("Delete");
+            Tap("Deletemodel");
+            Assert.False(File.Exists(file.FullName));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public void GuideDisplaysWhiteDepthAndOnlyAcceptsATapOnGreen()
+    {
+        var sequence = new FaceSequence();
+        var guide = new FaceGuide(new SoftwareImagePipeline().CreateImage(), sequence, p => sequence.Start(p));
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 680), Content = guide };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 680), FontUris = Xui.Core.Fonts.Inter.URIs };
+        doc.ToSVG();
+        var bounds = guide.PreviewBounds;
+        Assert.Equal(bounds.Width, bounds.Height);
+        Assert.Equal(668, (double)bounds.Bottom, 2);
+        var target = FacePose.Target(0);
+        var ideal = FaceGuide.GuideBounds(bounds, null, 0);
+        Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 190 }, 0).Width > ideal.Width);
+        Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 310 }, 0).Width < ideal.Width);
+        void Show(FacePose pose)
+        {
+            int side = (int)bounds.Width;
+            var background = Enumerable.Repeat(0xFF18364Bu, side * side).ToArray();
+            var points = new List<Vector3>();
+            for (int y = -92; y <= 92; y += 4)
+            for (int x = -76; x <= 76; x += 4)
+            {
+                if (x * x / 5184f + y * y / 8464f > 1 || Math.Abs(y) < 6 && Math.Abs(Math.Abs(x) - 30) < 13) continue;
+                points.Add(new(x, y, 0));
+            }
+            var cloud = new RawDepthShot(points.ToArray(), new Vector3[points.Count], Left, Right, Camera(pose), default);
+            guide.Show(cloud, Matrix4x4.CreateScale(1 / (.55f * pose.DistanceMm)), background);
+        }
+        void Tap(View view)
+        {
+            foreach (var phase in new[] { TouchPhase.Start, TouchPhase.End })
+            {
+                var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = view.LocalToGlobal(view.Frame.Center) }]);
+                window.OnTouch(ref touch);
+            }
+        }
+        Show(target with { DistanceMm = 335 });
+        var far = Render(doc, "FaceModelFar");
+        Assert.Contains("Move the phone closer", far);
+        Assert.Contains("#58DEFF", far);
+        Tap(guide);
+        Assert.False(sequence.Armed);
+        Show(target);
+        var ready = Render(doc, "FaceModelReady");
+        Assert.Contains("#35F390", ready);
+        Assert.Contains("Ready", ready);
+        Tap(guide);
+        Assert.True(sequence.Armed);
+        for (int i = 0; i < 5; i++) sequence.Add(target, Frame(i));
+        Show(target);
+        Assert.Contains("Move the phone 30° left", Render(doc, "FaceModelLeft"));
+    }
+}

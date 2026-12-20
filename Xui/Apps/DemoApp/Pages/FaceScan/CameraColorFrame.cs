@@ -21,6 +21,13 @@ public readonly ref struct CameraColorFrame(ReadOnlySpan<byte> yPlane, int lumaS
             Channel(light - 88 * cb - 183 * cr) << 8 | Channel(light + 454 * cb);
     }
 
+    public uint Sample(Vector3 cameraPoint)
+    {
+        if (cameraPoint.Z >= 0) return 0;
+        var uv = principal + focal * new Vector2(cameraPoint.X, -cameraPoint.Y) / -cameraPoint.Z;
+        return Pixel((int)MathF.Round(uv.X), (int)MathF.Round(uv.Y));
+    }
+
     public void Colorize(RawDepthShot shot, Matrix4x4 cameraToHead)
     {
         // The fused points live in head space. Project into this frame even if
@@ -30,9 +37,7 @@ public readonly ref struct CameraColorFrame(ReadOnlySpan<byte> yPlane, int lumaS
         for (int i = 0; i < colors.Length; i++)
         {
             var p = Vector3.Transform(shot.Points[i] * .001f, headToCamera);
-            if (p.Z >= 0) continue;
-            var uv = principal + focal * new Vector2(p.X, -p.Y) / -p.Z;
-            colors[i] = Pixel((int)MathF.Round(uv.X), (int)MathF.Round(uv.Y));
+            colors[i] = Sample(p);
         }
         shot.Colors = colors;
     }
