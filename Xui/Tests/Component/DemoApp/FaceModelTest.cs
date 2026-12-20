@@ -274,7 +274,7 @@ public sealed class FaceModelTest
             foreach (int angle in new[] { 10, 20, 30, 40 })
             {
                 var actual = FaceGuide.GuideBounds(bounds, target with { Elevation = target.Elevation + sign * angle }, 0);
-                double travel = (double)(ideal.Center.Y - actual.Center.Y) * sign;
+                double travel = (double)(actual.Center.Y - ideal.Center.Y) * sign;
                 Assert.True(travel > previous);
                 Assert.True(actual.Top > bounds.Top && actual.Bottom < bounds.Bottom - 38);
                 previous = travel;
@@ -283,7 +283,7 @@ public sealed class FaceModelTest
         }
         Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 190 }, 0).Width > ideal.Width);
         Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 310 }, 0).Width < ideal.Width);
-        void Show(FacePose pose)
+        void Show(FacePose pose, float rollDegrees = 0)
         {
             int side = (int)bounds.Width;
             var background = Enumerable.Repeat(0xFF18364Bu, side * side).ToArray();
@@ -295,7 +295,9 @@ public sealed class FaceModelTest
                 points.Add(new(x, y, 0));
             }
             var cloud = new RawDepthShot(points.ToArray(), new Vector3[points.Count], Left, Right, Camera(pose), default);
-            guide.Show(cloud, Matrix4x4.CreateScale(1 / (.55f * pose.DistanceMm)), background);
+            var projection = Matrix4x4.CreateScale(1 / (.55f * pose.DistanceMm)) *
+                Matrix4x4.CreateRotationZ(rollDegrees * MathF.PI / 180);
+            guide.Show(cloud, projection, background);
         }
         void Tap(View view)
         {
@@ -330,5 +332,39 @@ public sealed class FaceModelTest
         for (int i = 3; i < 5; i++) sequence.Add(target, Frame(i));
         Show(target);
         Assert.Contains("Move the phone 30° left", Render(doc, "FaceModelLeft"));
+        for (int step = 1; step <= 2; step++)
+        {
+            var side = FacePose.Target(step);
+            var roll = step == 1 ? GuideRoll.TopToLeft : GuideRoll.TopToRight;
+            int sign = step == 1 ? 1 : -1;
+            Show(side, sign * 90);
+            Assert.Equal(roll, guide.Roll);
+            Show(side, sign * 44);
+            Assert.Equal(roll, guide.Roll);
+            Show(side, 0);
+            Assert.Equal(GuideRoll.Upright, guide.Roll);
+            Show(side with { Elevation = side.Elevation + 12 }, sign * 90);
+            var svg = Render(doc, step == 1 ? "FaceModelCameraLeft" : "FaceModelCameraRight");
+            Assert.Contains(step == 1 ? "Turn 90° left · camera on the left" : "Turn 90° right · camera on the right", svg);
+            Assert.Contains("Lower the phone", svg);
+            var goal = FaceGuide.GuideBounds(bounds, null, step, roll: guide.Roll);
+            Assert.Equal(ideal.Height, goal.Width);
+            Assert.Equal(ideal.Width, goal.Height);
+            var elevated = FaceGuide.GuideBounds(bounds, guide.Pose, step, roll: guide.Roll);
+            Assert.True((elevated.Center.X - goal.Center.X) * sign > 0);
+            Assert.Equal((double)goal.Center.Y, (double)elevated.Center.Y, 3);
+            var turned = FaceGuide.GuideBounds(bounds, side with { Yaw = side.Yaw + 15 }, step, roll: guide.Roll);
+            Assert.True((turned.Center.Y - goal.Center.Y) * sign < 0);
+            Assert.Equal((double)goal.Center.X, (double)turned.Center.X, 3);
+            var offCenter = FaceGuide.GuideBounds(bounds, side with { Offset = new(.18f, 0) }, step, roll: guide.Roll);
+            Assert.True(offCenter.Center.X > goal.Center.X);
+            Assert.Equal(goal.Center.Y, offCenter.Center.Y);
+            Show(side, sign * 90);
+            Assert.Contains("Ready", doc.ToSVG());
+            Tap(guide);
+            Assert.True(sequence.Armed);
+            for (int i = 0; i < 5; i++) sequence.Add(side, Frame(step * 5 + i));
+        }
+        Assert.True(sequence.Complete);
     }
 }

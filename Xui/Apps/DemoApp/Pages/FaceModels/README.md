@@ -14,6 +14,13 @@ Follow the guide to resume automatically from the same count.
 | Left | 30° left | 10–15° below |
 | Right | 30° right | 10–15° below |
 
+For the left view, turn the phone a quarter turn so the front camera is on
+the left edge. For the right view, put the camera on the right edge. The
+30° position in the table describes where to hold the camera relative to
+your face. The guide follows the forehead in the preview, so raising or
+lowering a sideways phone moves the oval across the screen. The page and
+camera feed keep their original orientation.
+
 The target distance is 20 cm from the eye midpoint, with 2.5 cm tolerance.
 Yaw tolerance is 5°. Front elevation tolerance is 4°. The eye midpoint must
 start within 13% of the preview width and height from its center.

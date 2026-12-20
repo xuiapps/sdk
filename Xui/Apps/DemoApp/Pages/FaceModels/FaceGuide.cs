@@ -9,6 +9,9 @@ using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceModels;
 
+/// <summary>Direction of the forehead in the displayed camera image.</summary>
+public enum GuideRoll { Upright, TopToLeft, TopToRight }
+
 /// <summary>The whole guide is the shutter, including the instructions above the preview.</summary>
 public sealed class FaceGuide : Button
 {
@@ -19,6 +22,7 @@ public sealed class FaceGuide : Button
     private static readonly Color Green = new(0x35F390FF);
     private static readonly Color Navy = new(0x112434FF);
     public FacePose? Pose { get; private set; }
+    public GuideRoll Roll { get; private set; }
 
     public FaceGuide(IImage image, FaceSequence sequence, Action<FacePose> capture)
     {
@@ -56,6 +60,7 @@ public sealed class FaceGuide : Button
             if (cloud is { Points.Length: > 0 })
             {
                 Pose = FacePose.Measure(cloud.Camera, cloud.LeftEye, cloud.RightEye, projection);
+                Roll = MeasureRoll(cloud.Center, projection, Roll);
                 foreach (var point in cloud.Points)
                 {
                     var p = Vector4.Transform(new Vector4(point, 1), projection);
@@ -70,7 +75,23 @@ public sealed class FaceGuide : Button
         InvalidateRender();
     }
 
-    public static Rect GuideBounds(Rect preview, FacePose? pose, int step, bool capturing = false)
+    private static GuideRoll MeasureRoll(Vector3 center, Matrix4x4 projection, GuideRoll previous)
+    {
+        // Use the same head-to-screen projection as the white dots. This works
+        // with orientation lock and doesn't turn the guide twice if UIKit rotates.
+        var eyes = Vector4.Transform(new Vector4(center, 1), projection);
+        var brow = Vector4.Transform(new Vector4(center + 40 * Vector3.UnitY, 1), projection);
+        if (eyes.W <= 0 || brow.W <= 0) return previous;
+        float x = brow.X / brow.W - eyes.X / eyes.W;
+        float y = brow.Y / brow.W - eyes.Y / eyes.W;
+        // Keep the previous orientation near 45° to avoid flicker during a turn.
+        if (Math.Abs(x) > 1.25f * Math.Abs(y)) return x < 0 ? GuideRoll.TopToLeft : GuideRoll.TopToRight;
+        if (Math.Abs(y) > 1.25f * Math.Abs(x)) return GuideRoll.Upright;
+        return previous;
+    }
+
+    public static Rect GuideBounds(Rect preview, FacePose? pose, int step, bool capturing = false,
+        GuideRoll roll = GuideRoll.Upright)
     {
         var target = FacePose.Target(step);
         var current = pose ?? target;
@@ -82,11 +103,18 @@ public sealed class FaceGuide : Button
         // When the angle is good, guide the final framing without letting
         // camera aim cancel a large yaw or elevation error.
         var dx = (current.Yaw - target.Yaw) / 110;
-        var dy = (target.Elevation - current.Elevation) / 95;
-        if (Math.Abs(current.Offset.X) > FacePose.FramingTolerance(capturing) && Math.Abs(dx) <= FacePose.YawTolerance(capturing) / 110)
-            dx = current.Offset.X;
-        if (Math.Abs(current.Offset.Y) > FacePose.FramingTolerance(capturing) && Math.Abs(dy) <= FacePose.ElevationTolerance(step, capturing) / 95)
-            dy = current.Offset.Y;
+        var dy = (current.Elevation - target.Elevation) / 95;
+        bool horizontalOk = Math.Abs(current.Yaw - target.Yaw) <= FacePose.YawTolerance(capturing);
+        bool verticalOk = Math.Abs(current.Elevation - target.Elevation) <= FacePose.ElevationTolerance(step, capturing);
+        if (roll != GuideRoll.Upright)
+        {
+            (width, height) = (height, width);
+            (dx, dy) = roll == GuideRoll.TopToRight ? (-dy, dx) : (dy, -dx);
+            (horizontalOk, verticalOk) = (verticalOk, horizontalOk);
+        }
+        // Offset already uses preview axes, so only rotate the angular errors.
+        if (horizontalOk && Math.Abs(current.Offset.X) > FacePose.FramingTolerance(capturing)) dx = current.Offset.X;
+        if (verticalOk && Math.Abs(current.Offset.Y) > FacePose.FramingTolerance(capturing)) dy = current.Offset.Y;
         // Ease toward the edge so the guide keeps moving through the full
         // front-to-side angle change. Leave room for the distance readout.
         static NFloat Travel(NFloat delta, NFloat room) =>
@@ -114,14 +142,31 @@ public sealed class FaceGuide : Button
         }
 
         var y = (Frame.Top + rect.Top) / 2;
+        var extra = step == 0 ? 0 : NFloat.Clamp((rect.Top - Frame.Top - 156) / 2, 0, 48);
+        var progressY = y - extra;
         for (int i = 0; i < 3; i++)
         {
             var cx = x + (i - 1) * 92;
             ctx.SetFill(i < step ? Teal : i == step ? Blue : PaleBlue);
-            ctx.BeginPath(); ctx.RoundRect(new(cx - 42, y - 73, 84, 4), 2); ctx.Fill();
+            ctx.BeginPath(); ctx.RoundRect(new(cx - 42, progressY - 73, 84, 4), 2); ctx.Fill();
             ctx.SetFill(i < step ? Teal : i == step ? Blue : Muted);
             ctx.SetFont(new Font(13, "Inter", FontWeight.SemiBold));
-            ctx.FillText(i switch { 0 => "Front", 1 => "Left", _ => "Right" }, new(cx, y - 53));
+            ctx.FillText(i switch { 0 => "Front", 1 => "Left", _ => "Right" }, new(cx, progressY - 53));
+        }
+        if (step != 0)
+        {
+            var side = step == 1 ? "left" : "right";
+            if (extra >= 25)
+            {
+                DrawTurn(ctx, x, y - 45, step == 1, NFloat.Min(1, extra / 40));
+                Line($"Turn 90° {side} · camera on the {side}", y - 43 + extra, 15, Blue, true);
+            }
+            else
+            {
+                DrawTurn(ctx, x - 105, y - 35, step == 1, .48f);
+                Line($"90° · camera on the {side}", y - 35, 12, Blue, true);
+            }
+            y += extra;
         }
         Line(step switch { 0 => "Capture from slightly above", 1 => "Move the phone 30° left", _ => "Move the phone 30° right" },
             y - 18, Frame.Width < 340 ? 17 : 20, Ink, true);
@@ -145,10 +190,10 @@ public sealed class FaceGuide : Button
             ctx.BeginPath(); ctx.Ellipse(bounds.Center, bounds.Width / 2, bounds.Height / 2, 0, 0, MathF.Tau);
             ctx.SetStroke(stroke); ctx.LineWidth = width; ctx.Stroke();
         }
-        Guide(GuideBounds(rect, null, step), ready ? Green : new Color(0xC2C8D0FF), 3);
+        Guide(GuideBounds(rect, null, step, roll: Roll), ready ? Green : new Color(0xC2C8D0FF), 3);
         if (Pose is { } pose)
         {
-            Guide(GuideBounds(rect, pose, step, sequence.Armed), ready ? Green : new Color(0x58DEFFFF), 2);
+            Guide(GuideBounds(rect, pose, step, sequence.Armed, Roll), ready ? Green : new Color(0x58DEFFFF), 2);
             if (rect.Width >= 218)
             {
                 ctx.BeginPath(); ctx.RoundRect(new(x - 106, rect.Bottom - 38, 212, 26), 13);
@@ -157,6 +202,28 @@ public sealed class FaceGuide : Button
                     rect.Bottom - 25, 13, Colors.White);
             }
         }
+        ctx.Restore();
+    }
+
+    private static void DrawTurn(IContext ctx, NFloat x, NFloat y, bool left, NFloat scale)
+    {
+        ctx.Save();
+        ctx.Translate((x, y));
+        ctx.Scale((left ? -scale : scale, scale));
+        // The small lens starts at the top and ends at the outer edge.
+        ctx.SetStroke(Muted); ctx.LineWidth = 2;
+        ctx.BeginPath(); ctx.RoundRect(new(-61, -22, 24, 44), 5); ctx.Stroke();
+        ctx.SetFill(Muted);
+        ctx.BeginPath(); ctx.Arc(new(-49, -16), 2.5f, 0, MathF.Tau); ctx.Fill();
+        ctx.SetStroke(Blue); ctx.LineWidth = 2.5f;
+        ctx.BeginPath(); ctx.MoveTo(new(-27, -10));
+        ctx.CurveTo(new(-12, -16), new(1, -8), new(1, 8));
+        ctx.MoveTo(new(-6, 2)); ctx.LineTo(new(1, 10)); ctx.LineTo(new(8, 2)); ctx.Stroke();
+        ctx.BeginPath(); ctx.RoundRect(new(17, -13, 46, 26), 6);
+        ctx.SetFill(PaleBlue); ctx.Fill();
+        ctx.BeginPath(); ctx.RoundRect(new(17, -13, 46, 26), 6); ctx.Stroke();
+        ctx.SetFill(Blue);
+        ctx.BeginPath(); ctx.Arc(new(56, 0), 3, 0, MathF.Tau); ctx.Fill();
         ctx.Restore();
     }
 
