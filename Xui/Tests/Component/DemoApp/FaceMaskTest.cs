@@ -154,13 +154,25 @@ public sealed class FaceMaskTest
             && Math.Max(s.A.X, s.B.X) > mesh.EyeHalfSpan - 3);
         Assert.DoesNotContain(broken.LeftEye, s => Math.Min(s.A.Y, s.B.Y) < 3 && Math.Max(s.A.Y, s.B.Y) > -3);
         Assert.Equal(plan.RightEye, broken.RightEye);
+
+        // A missing left cheek row moves its partner to the same measured
+        // height. The outer pair is independent of that choice.
+        bool AtCheek(int i) => Math.Abs(mesh.Nodes[i].Point.X - mesh.EyeHalfSpan) < 3
+            && HeadSurface.Y(i) == -20;
+        Assert.True(mesh.Faces.RemoveAll(t => AtCheek(t.A) || AtCheek(t.B) || AtCheek(t.C)) > 0);
+        Assert.Null(new SurfaceProfile(mesh).Over(mesh.EyeHalfSpan, -20));
+        var shifted = new MaskContours(mesh);
+        Assert.NotEqual(-20, shifted.Inner.Marks[1]!.Value.Y);
+        Assert.Equal(shifted.Inner.Marks[1]!.Value.Y, shifted.Inner.Marks[6]!.Value.Y);
+        Assert.Equal(-40, shifted.Outer.Marks[1]!.Value.Y);
+        Assert.Equal(-40, shifted.Outer.Marks[6]!.Value.Y);
     }
 
     [Fact]
-    public void TemplePairsShareDepthAndFollowSlopedSections()
+    public void TemplePairsShareDepthWithVerticalHandlesOnSlopedSections()
     {
         var model = HeadFit.Phantom.Create();
-        // Make one temple wider and shear both so vertical handles would fail.
+        // Make one temple wider and shear both. The handles must stay vertical.
         foreach (var frame in model.Frames)
         foreach (ref var sample in frame.Samples.AsSpan())
         {
@@ -190,7 +202,8 @@ public sealed class FaceMaskTest
                 var down = Assert.Single(controls, v => v.Y < 0);
                 Assert.Equal(0, up.Z);
                 Assert.Equal(0, down.Z);
-                Assert.True(up.X > .05f * up.Y);
+                Assert.Equal(0, up.X);
+                Assert.Equal(0, down.X);
                 Assert.True(Vector3.Dot(Vector3.Normalize(up), Vector3.Normalize(down)) < -.99999f);
                 Assert.Equal(rim.Marks[side > 0 ? 3 : 4]!.Value.Y * 2 / 3, up.Length(), 3);
                 Assert.Equal(-rim.Marks[side > 0 ? 1 : 6]!.Value.Y * 2 / 3, down.Length(), 3);
@@ -223,7 +236,7 @@ public sealed class FaceMaskTest
         Assert.NotEmpty(plan.Ridge);
         Assert.True(plan.Complete);
         Assert.InRange(plan.Inner.Marks[0]!.Value.Y, -5, 5);
-        Assert.Contains(plan.Inner.Marks[0], plan.Inner.Pad);
+        Assert.Contains(plan.Inner.Marks[0], plan.Inner.Curve);
 
         // A gap farther down the ridge must not erase either supported station.
         bool Missing(int i) => mesh.Nodes[i].Point is { X: > -5 and < 5, Y: >= -15 and <= -9 };
@@ -234,14 +247,14 @@ public sealed class FaceMaskTest
         Assert.NotNull(broken.Outer.Marks[0]);
         Assert.NotNull(broken.Inner.Marks[0]);
 
-        // Missing lower coverage leaves the brow and upper pad independent.
+        // Missing lower coverage leaves the upper nose anchor independent.
         bool AtLower(int i) => Math.Abs(mesh.Nodes[i].Point.Y - broken.Outer.Marks[0]!.Value.Y) < 3 &&
             Math.Abs(mesh.Nodes[i].Point.X) < 7;
         mesh.Faces.RemoveAll(t => AtLower(t.A) || AtLower(t.B) || AtLower(t.C));
         var partial = new MaskContours(mesh);
         Assert.Null(partial.Outer.Marks[0]);
         Assert.NotNull(partial.Inner.Marks[0]);
-        Assert.Contains(true, partial.Bridge.Vertices);
+        Assert.Contains(partial.Inner.Marks[0], partial.Inner.Curve);
     }
 
     [Fact]
@@ -277,9 +290,9 @@ public sealed class FaceMaskTest
             Assert.All(rim.Marks, p => Assert.Contains(p, rim.Curve));
             Assert.True(rim.Curve.Count(p => p.HasValue) > .9 * rim.Curve.Length);
         }
-        Assert.Equal(36, plan.Handles.Length);
+        Assert.Equal(28, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
-        foreach (var (rim, length) in new[] { (plan.Outer, 12f), (plan.Inner, 3.8f) })
+        foreach (var (rim, length) in new[] { (plan.Outer, 12f), (plan.Inner, .15f * (2 * plan.Surface.EyeHalfSpan)) })
         {
             var nose = rim.Marks[0]!.Value;
             var controls = plan.Handles.Where(h => h.Anchor == nose).Select(h => h.Control).ToArray();
@@ -292,38 +305,32 @@ public sealed class FaceMaskTest
         }
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
-                Assert.True(plan.Handles.Count(h => h.Anchor == anchor) >= 2);
-        Assert.True(plan.Bridge.Vertices.Count(v => v) > 100);
-        foreach (var rail in new[] { plan.Bridge.Left, plan.Bridge.Right })
+                Assert.Equal(2, plan.Handles.Count(h => h.Anchor == anchor));
+        foreach (var rim in new[] { plan.Outer, plan.Inner })
         {
-            Assert.Contains(rail[0], plan.Inner.Marks);
-            Assert.Contains(rail[^1], plan.Inner.Pad);
-            Assert.Contains(rail[^1], plan.Inner.Curve);
-            Assert.DoesNotContain(plan.Outer.Marks[0], rail);
-            Assert.All(rail, p => Assert.True(p!.Value.Y >= plan.Inner.Marks[0]!.Value.Y - 2));
+            Assert.Equal(rim.Marks[1]!.Value.Y, rim.Marks[6]!.Value.Y);
+            var nose = rim.Marks[0]!.Value;
+            foreach (int side in new[] { -1, 1 })
+            {
+                var cheek = rim.Marks[side > 0 ? 1 : 6]!.Value;
+                var temple = rim.Marks[side > 0 ? 2 : 5]!.Value;
+                var offsets = plan.Handles.Where(h => h.Anchor == cheek).Select(h => h.Control - cheek).ToArray();
+                var outward = Assert.Single(offsets, v => side * v.X > 0);
+                var inward = Assert.Single(offsets, v => side * v.X < 0);
+                Assert.Equal(0, outward.Y);
+                Assert.Equal(0, inward.Y);
+                Assert.Equal((temple.X - cheek.X) * 2 / 3, outward.X, 3);
+                Assert.Equal(new Vector2(nose.X - cheek.X, nose.Z - cheek.Z).Length() / 3, inward.Length(), 3);
+                Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
+                float slope = (HeadFit.Phantom.Z(cheek.X + 3, cheek.Y) - HeadFit.Phantom.Z(cheek.X - 3, cheek.Y)) / 6;
+                Assert.InRange(Math.Abs(outward.Z / outward.X - slope), 0, .1f);
+                int i = Array.IndexOf(rim.Curve, cheek);
+                var incoming = Vector3.Normalize(cheek - rim.Curve[i - 1]!.Value);
+                var outgoing = Vector3.Normalize(rim.Curve[i + 1]!.Value - cheek);
+                Assert.True(Vector3.Dot(incoming, outgoing) > .999f);
+                Assert.True(Vector3.Dot(incoming, Vector3.Normalize(outward)) * side > .999f);
+            }
         }
-        Assert.NotEqual(plan.Bridge.Left[^1], plan.Bridge.Right[^1]);
-        Assert.Contains(plan.Inner.Marks[0], plan.Inner.Pad);
-        Assert.All(plan.Inner.Pad, p => Assert.Contains(p, plan.Inner.Curve));
-        foreach (var k in plan.Surface.Active.Where(k => plan.Bridge.Vertices[k]))
-        {
-            Assert.True(plan.Surface.Nodes[k].Point.Y >= plan.Inner.Marks[0]!.Value.Y - 2);
-        }
-        foreach (var join in new[] { plan.Inner.Pad[0], plan.Inner.Pad[^1] })
-            Assert.Single(plan.Handles, h => h.Anchor == join);
-        foreach (var corner in new[] { plan.Inner.LeftCorner, plan.Inner.RightCorner })
-        {
-            var handles = plan.Handles.Where(h => h.Anchor == corner).ToArray();
-            Assert.Equal(2, handles.Length);
-            var midpoint = (handles[0].Control + handles[1].Control) / 2;
-            Assert.InRange(Vector3.Distance(midpoint, corner!.Value), 0, .001f);
-            int i = Array.IndexOf(plan.Inner.Curve, corner);
-            var incoming = Vector3.Normalize(corner.Value - plan.Inner.Curve[i - 1]!.Value);
-            var outgoing = Vector3.Normalize(plan.Inner.Curve[i + 1]!.Value - corner.Value);
-            Assert.True(Vector3.Dot(incoming, outgoing) > .999f);
-        }
-        Assert.Null(plan.Outer.LeftCorner);
-        Assert.Null(plan.Outer.RightCorner);
         var lower = plan.Outer.Marks[0]!.Value;
         var right = plan.Outer.Curve.TakeWhile(p => p != plan.Outer.Marks[1]);
         var left = plan.Outer.Curve.Reverse().TakeWhile(p => p != plan.Outer.Marks[6]);
@@ -340,9 +347,12 @@ public sealed class FaceMaskTest
         foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96", "#DFE6EE" })
             Assert.Contains(color, front);
         foreach (var name in new[] { "LTO", "LTI", "LCO", "LCI", "LBO", "LBI", "RTO", "RTI", "RCO", "RCI", "RBO", "RBI",
-            "LG", "RG", "LP", "RP", "NI", "NO" })
+            "NI", "NO" })
             Assert.Contains($">{name}<", front);
-        Assert.DoesNotContain(">NI1<", front);
+        foreach (var removed in new[] { "LG", "RG", "LP", "RP" })
+            Assert.DoesNotContain($">{removed}<", front);
+        Assert.DoesNotContain(">NIL<", front);
+        Assert.DoesNotContain(">NIR<", front);
         var textNodes = System.Xml.Linq.XDocument.Parse(front).Descendants().Where(n => n.Name.LocalName == "text");
         foreach (var node in textNodes.Where(n => n.Value.StartsWith('L') || n.Value.StartsWith('R')))
         {
@@ -374,7 +384,7 @@ public sealed class FaceMaskTest
         var profile = Render(doc, "MaskProfile");
         Assert.NotEqual(front, profile);
         Assert.Contains("#878D96", profile);
-        // Inspect the short bridge and separate lower outline up close.
+        // Inspect both direct nose-to-cheek spans up close.
         Touch(1, TouchPhase.Start, 51);
         Touch(1, TouchPhase.Move, -40);
         Touch(2, TouchPhase.Start, 40);
@@ -383,10 +393,15 @@ public sealed class FaceMaskTest
         Touch(1, TouchPhase.End, -40);
         Assert.Equal(18, (double)view.Yaw, 3);
         Assert.Equal(2.5, (double)view.Zoom, 3);
-        string pad = Render(doc, "MaskPad");
-        Assert.Contains(">NI1<", pad);
-        Assert.Contains(">NO2<", pad);
-        foreach (var color in new[] { "#FAA8FF", "#49F498", "#3FEAD6", "#FFDC48" })
-            Assert.Contains(color, pad);
+        string noseView = Render(doc, "MaskNose");
+        Assert.DoesNotContain(">NI1<", noseView);
+        Assert.DoesNotContain(">NI2<", noseView);
+        var noseLabels = System.Xml.Linq.XDocument.Parse(noseView).Descendants().Where(n => n.Name.LocalName == "text");
+        double LabelX(string name) => (double)noseLabels.Single(n => n.Value == name).Attribute("x")!;
+        Assert.True(LabelX("NIR") < LabelX("NI"));
+        Assert.True(LabelX("NI") < LabelX("NIL"));
+        Assert.Contains(">NO2<", noseView);
+        foreach (var color in new[] { "#FAA8FF", "#3FEAD6", "#FFDC48" })
+            Assert.Contains(color, noseView);
     }
 }

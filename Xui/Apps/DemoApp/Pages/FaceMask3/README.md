@@ -38,20 +38,25 @@ the front view. The center row follows the section around the temples.
 | Center | LCI / LCO | RCI / RCO |
 | Bottom | LBI / LBO | RBI / RBO |
 
-**NI** and **NO** mark the inner and outer nose anchors. **LP** and **RP**
-mark the pad turns. **LG** and **RG** mark the green bridge joins.
-At 2× zoom, smaller handles get their anchor's name and a number, such as
-**NI1**. Labels move to avoid nearby points and text as the face rotates.
+**NI** and **NO** mark the inner and outer nose anchors. Each oval has
+seven landmarks. A single span connects each cheek to its nose anchor.
+At 2× zoom, **NIL** and **NIR** identify the wearer's left and right inner
+nose handles. Other handles use the anchor name and a number. Labels
+move to avoid nearby points and text as the face rotates.
 
 - Blue points mark the brow, forehead and cheeks. Each green temple point
   starts at the first outward crossing of the eye-height section at a
   straight-line distance of 35 mm (inner) or 55 mm (outer) from its eye.
   Each pair then shares its mean Z. The mesh supplies X independently on
   each side at that depth, so final distances can differ on asymmetric faces.
-- The temple handles share a tangent to the constant-Z section. A local
-  line fit through the anchor uses samples up to 4 mm above and below it.
-  Each handle extends along that line by two-thirds of the vertical gap
-  to the corresponding brow or cheek.
+- Temple handles point straight up and down along Y. Each extends
+  two-thirds of the vertical gap to its brow or cheek.
+- The inner cheeks share a horizontal section 20 mm below eye height and
+  the outer cheeks share one 40 mm below. A pair can move together by up
+  to 3 mm to find coverage. Each cheek's handles share the tangent fitted
+  to its section within 4 mm either side of the anchor. The outward handle
+  covers two-thirds of the X gap to the temple. The inward handle measures
+  one-third of the cheek-to-nose distance projected into the XZ plane.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
@@ -61,23 +66,19 @@ At 2× zoom, smaller handles get their anchor's name and a number, such as
   underside. Only the curves get extra smoothing.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
-  at the ridge anchor's height and depth, 12 mm each way on the lower
-  outline and 3.8 mm on the upper pad. The curves leave the ridge
+  at the ridge anchor's height and depth, 12 mm each way at **NO** and
+  15% of the measured eye separation each way at **NI**. The curves leave the ridge
   horizontally and blend back onto the measured face. Pinch to inspect
   the handles and rotate to check their alignment in profile.
-- The purple nose pad crosses the upper yellow point. Opposing handles
-  share a tangent where each side turns down toward the cheek. Each short
-  green bridge curve ends on the pad about 6.5 mm from the ridge, with one
-  green handle at the join. The teal outline runs directly from the lower
-  yellow point to each cheek in a single span. Unsupported areas can
-  interrupt the curves. The scan does not measure tissue stiffness or pressure.
+- Unsupported areas can interrupt the curves. The scan does not measure
+  tissue stiffness or pressure.
 
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
-registration of a synthetic asymmetric face, landmark placement, pad
-tangents, bridge joins, rotation and zoom. Inspect the synthetic
+registration of a synthetic asymmetric face, landmark placement, cheek
+tangents, vertical temple handles, rotation and zoom. Inspect the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

@@ -9,7 +9,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskLabels
 {
     private static readonly Color Yellow = new(0xFFDC48FF), Blue = new(0x63BCFFFF),
-        Green = new(0x49F498FF), Purple = new(0xFAA8FFFF), Ink = new(0x0F1E2EFF);
+        Green = new(0x49F498FF), Ink = new(0x0F1E2EFF);
     private readonly record struct Mark(string Name, Vector3 Position, Color Color, NFloat Radius,
         int Side, int Row, Vector3? Parent = null);
     private readonly List<Mark> marks = [];
@@ -36,19 +36,19 @@ internal sealed class MaskLabels
         }
         Rim(plan.Inner, "I", -1);
         Rim(plan.Outer, "O", 1);
-        Add("LG", plan.Inner.Pad[^1], Green, 3.5f, 1, -1);
-        Add("RG", plan.Inner.Pad[0], Green, 3.5f, -1, -1);
-        Add("LP", plan.Inner.RightCorner, Purple, 3.75f, 1, 0);
-        Add("RP", plan.Inner.LeftCorner, Purple, 3.75f, -1, 0);
-
         int anchors = marks.Count;
         for (int i = 0; i < anchors; i++)
         {
             var a = marks[i];
             int number = 0;
             foreach (var handle in plan.Handles)
-                if (handle.Anchor == a.Position)
-                    marks.Add(new(a.Name + ++number, handle.Control, a.Color, 2.3f, 0, -1, a.Position));
+            {
+                if (handle.Anchor != a.Position) continue;
+                string name = a.Name == "NI"
+                    ? (handle.Control.X > a.Position.X ? "NIL" : "NIR")
+                    : a.Name + ++number;
+                marks.Add(new(name, handle.Control, a.Color, 2.3f, 0, -1, a.Position));
+            }
         }
     }
 

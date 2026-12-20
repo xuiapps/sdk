@@ -14,7 +14,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private float[] depth = [];
     private byte[] pixels = [];
     private readonly MaskLabels labels = new(plan);
-    private static readonly Color Green = new(0x49F498FF), Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
+    private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 420);
 
@@ -37,7 +37,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
-        raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth, plan.Bridge.Vertices);
+        raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         image.LoadPixels(w, h, pixels);
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
@@ -81,8 +81,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Trace(plan.Ridge, Guide, guide: true);
         Trace(plan.Outer.Curve, new Color(0x3FEAD6FF));
         Trace(plan.Inner.Curve, new Color(0xFAA8FFFF));
-        Trace(plan.Bridge.Left, Green);
-        Trace(plan.Bridge.Right, Green);
         labels.Draw(ctx, Frame, Zoom, Visible);
         ctx.Restore();
     }

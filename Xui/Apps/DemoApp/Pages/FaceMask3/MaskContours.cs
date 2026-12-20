@@ -6,12 +6,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 internal sealed class MaskContours
 {
-    internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Forehead,
-        Vector3? LeftCorner, Vector3? RightCorner, Vector3?[] Pad);
+    internal record Rim(Vector3?[] Marks, Vector3?[] Curve);
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
-    internal record BridgePatch(Vector3?[] Left, Vector3?[] Right, bool[] Vertices);
-    internal BridgePatch Bridge { get; }
     internal HeadSurface Surface { get; }
     internal Rim Inner { get; }
     internal Rim Outer { get; }
@@ -20,8 +17,7 @@ internal sealed class MaskContours
     internal Segment[] EyeLevel { get; }
     internal Segment[] LeftEye { get; }
     internal Segment[] RightEye { get; }
-    internal bool Complete => Inner.Marks.All(p => p.HasValue) && Outer.Marks.All(p => p.HasValue)
-        && Bridge.Vertices.Contains(true);
+    internal bool Complete => Inner.Marks.All(p => p.HasValue) && Outer.Marks.All(p => p.HasValue);
 
     internal static MaskContours Build(FaceModel model, CancellationToken token = default) =>
         new(RegisteredFrame.FuseBursts(model, token));
@@ -45,6 +41,22 @@ internal sealed class MaskContours
                 if (profile.Over(x, y + sign * d) is { } hit) return hit.Point;
             return null;
         }
+        // Move both cheek anchors together if a hole interrupts either eye column.
+        (Vector3? Left, Vector3? Right) Cheeks(float y)
+        {
+            (Vector3? Left, Vector3? Right) partial = default;
+            ReadOnlySpan<int> offsets = [0, -1, 1, -2, 2, -3, 3];
+            foreach (int d in offsets)
+            {
+                float row = y + d;
+                Vector3? Hit(float x) => profile.Over(x, row) is { } hit ? new Vector3(x, row, hit.Point.Z) : null;
+                var left = Hit(half);
+                var right = Hit(-half);
+                if (left.HasValue && right.HasValue) return (left, right);
+                if (partial == default) partial = (left, right);
+            }
+            return partial;
+        }
         var curves = new SkinCurves(mesh, profile);
         // Each rim has seven stations. The forehead is one uninterrupted
         // span between the brows, with no midline control or crease.
@@ -62,12 +74,12 @@ internal sealed class MaskContours
                 left = AtDepth(1);
                 right = AtDepth(-1);
             }
-            return [nose, At(half, cheek), left, At(half, brow), At(-half, brow), right, At(-half, cheek)];
+            var bottom = Cheeks(cheek);
+            return [nose, bottom.Left, left, At(half, brow), At(-half, brow), right, bottom.Right];
         }
 
         Outer = curves.Trace(Marks(lower, -40, 60, 55), true);
         Inner = curves.Trace(Marks(bridge, -20, 25, 35), false);
-        Bridge = curves.Bridge(Inner);
         Handles = curves.Handles.Distinct().ToArray();
     }
 
