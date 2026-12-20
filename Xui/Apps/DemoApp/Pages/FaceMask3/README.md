@@ -37,20 +37,20 @@ pinch to zoom.
   connects to it with a thin gray line. Handles are defined in the unwrapped
   surface chart. Outside measured coverage, only the handle guide uses
   the anchor depth. Pinch to inspect the closely spaced nose handles.
-- The continuous purple nose pad crosses the upper yellow point, turns
-  down each side of the nose and rounds into the cheeks. The short green
-  bridge ends on the pad 6 mm either side of the upper point. The teal
-  outline passes independently through the lower yellow point and rises
-  2.5 mm beside the lower anchor to clear more of the tip. These are
-  preview offsets. The scan does not measure tissue stiffness or pressure.
-  Unsupported areas can interrupt the curves.
+- The purple nose pad crosses the upper yellow point. Opposing handles
+  share a tangent where each side turns down toward the cheek. Each short
+  green bridge curve ends on the pad about 6.5 mm from the ridge, with one
+  green handle at the join. The teal outline runs directly from the lower
+  yellow point to each cheek in a single span. Unsupported areas can
+  interrupt the curves. The scan does not measure tissue stiffness or pressure.
 
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
-registration of a synthetic asymmetric face, landmark placement, rotation
-and zoom. Inspect the synthetic `Mask*.png` and `Mask*.svg` files in the
-test output folder. The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
+registration of a synthetic asymmetric face, landmark placement, pad
+tangents, bridge joins, rotation and zoom. Inspect the synthetic
+`Mask*.png` and `Mask*.svg` files in the test output folder.
+The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability
 still require a physical TrueDepth session.

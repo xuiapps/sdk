@@ -76,7 +76,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 anchor == plan.Outer.Marks[2] || anchor == plan.Outer.Marks[5] ||
                 anchor == plan.Inner.Pad[0] || anchor == plan.Inner.Pad[^1]) return Green;
             if (anchor == plan.Inner.LeftCorner || anchor == plan.Inner.RightCorner) return new Color(0xFAA8FFFF);
-            if (anchor == plan.Outer.LeftCorner || anchor == plan.Outer.RightCorner) return new Color(0x3FEAD6FF);
             return Blue;
         }
         void Marker(Point p, Color color, NFloat radius, NFloat stroke)

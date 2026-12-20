@@ -45,13 +45,14 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
 
     // Handles are offsets from the two endpoints. Suppress small depth
     // ripples on the path only. Keep both anchors exact and stop at holes.
-    private Vector3?[] Bezier(Vector3? start, Vector2 from, Vector2 to, Vector3? end)
+    private Vector3?[] Bezier(Vector3? start, Vector2 from, Vector2 to, Vector3? end,
+        Vector3? startHandle = null, Vector3? endHandle = null)
     {
         if (start is not { } a || end is not { } b) return [start, null, end];
         var p = Unwrap(a);
         var q = Unwrap(b);
-        AddHandle(a, p + from);
-        AddHandle(b, q + to);
+        if (startHandle is { } h1) Handles.Add(new(a, h1)); else AddHandle(a, p + from);
+        if (endHandle is { } h2) Handles.Add(new(b, h2)); else AddHandle(b, q + to);
         int n = Math.Max(12, (int)MathF.Ceiling(2 * (from.Length() + to.Length() + Vector2.Distance(p + from, q + to))));
         var raw = new Vector3?[n + 1];
         raw[0] = a;
@@ -80,6 +81,21 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var delta = sum / weight;
             smooth[i] = v + delta / Math.Max(1, delta.Length() / .8f);
         }
+        // The two projected spans can land on different triangles. Ease
+        // their first 2 mm onto the same tangent without moving the join.
+        void MatchTangent(int index, int direction, Vector3 anchor, Vector3 control)
+        {
+            var tangent = Vector3.Normalize(control - anchor);
+            for (int j = index + direction; j > 0 && j < n && smooth[j] is { } point; j += direction)
+            {
+                float distance = Vector3.Distance(point, anchor);
+                if (distance >= 2) break;
+                float u = distance / 2;
+                smooth[j] = Vector3.Lerp(anchor + tangent * distance, point, u * u * (3 - 2 * u));
+            }
+        }
+        if (startHandle is { } first) MatchTangent(0, 1, a, first);
+        if (endHandle is { } last) MatchTangent(n, -1, b, last);
         return smooth;
     }
 
@@ -100,37 +116,36 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var bottom = Bezier(cheek, Out(width * .64f), new(0, outer ? -27 : -15), temple);
             var top = Bezier(temple, new(0, outer ? 39 : 17), towardBrow * (width * .53f), brow);
             var rim = bottom.Concat(top.Skip(1)).ToArray();
-            Vector3? corner = null;
-            if (nose is { } root)
-            {
-                // Relieve the lower edge beside the ridge before dropping
-                // to the cheek. The upper edge turns onto a short upright pad.
-                var offset = outer ? Out(7, 2.5f) : Out(11, -7);
-                corner = SurfaceAt(Unwrap(root) + offset);
-            }
             if (outer)
             {
-                var lift = Bezier(nose, Out(3), Out(-3), corner);
-                var fall = Bezier(corner, Out(9), Out(-12), cheek);
-                return new(lift, [.. fall, .. rim.Skip(1)], []);
+                // One uninterrupted span from the lower ridge to the cheek.
+                return new(Bezier(nose, Out(12), Out(-12), cheek), rim, []);
             }
 
-            // The short bridge joins the top of the purple pad, before
-            // it turns down the nasal wall and rounds out onto the cheek.
-            var join = nose is { } upper ? SurfaceAt(Unwrap(upper) + Out(6, -1.5f)) : null;
-            var tangent = Out(2.5f, -1.5f);
-            var cap = Bezier(nose, Out(3), -tangent, join);
-            var turn = Bezier(join, tangent, new(0, 3.5f), corner);
-            float drop = corner is { } c && cheek is { } e ? Math.Clamp(c.Y - e.Y, 0, 16) : 0;
-            var edge = Bezier(corner, new(0, -.92f * drop), Out(-15), cheek);
-            return new([.. cap, .. turn.Skip(1)], [.. edge, .. rim.Skip(1)], cap);
+            // One cubic crosses the bridge to the pad turn. The green rail
+            // attaches to an existing sample, without subdividing the cubic.
+            var corner = nose is { } upper ? SurfaceAt(Unwrap(upper) + Out(11, -7)) : null;
+            Vector3? tangent = null;
+            if (corner is { } c)
+            {
+                var uv = Unwrap(c);
+                var above = SurfaceAt(uv + Vector2.UnitY);
+                var below = SurfaceAt(uv - Vector2.UnitY);
+                float slope = above is { } hi && below is { } lo ? (hi.Z - lo.Z) / 2 : 0;
+                tangent = new Vector3(0, 5, 5 * slope);
+            }
+            var cap = Bezier(nose, Out(3.8f), new(0, 5), corner, endHandle: corner + tangent);
+            var edge = Bezier(corner, new(0, -5), Out(-15), cheek, startHandle: corner - tangent);
+            int join = nose is { } root
+                ? Array.FindIndex(cap, v => v is { } p && sign * (p.X - root.X) >= 6.5f) : -1;
+            return new(cap, [.. edge, .. rim.Skip(1)], join > 0 ? cap[..(join + 1)] : [nose, null]);
         }
         var right = HalfRim(1, marks[1], marks[2], marks[3]);
         var left = HalfRim(-1, marks[6], marks[5], marks[4]);
         Vector3?[] loop = [.. right.Nose, .. right.Rim.Skip(1), .. forehead.Skip(1),
             .. left.Rim.Reverse().Skip(1), .. left.Nose.Reverse().Skip(1)];
         Vector3?[] pad = [.. left.Pad.Reverse(), .. right.Pad.Skip(1)];
-        return new(marks, loop, forehead, left.Nose[^1], right.Nose[^1], pad);
+        return new(marks, loop, forehead, outer ? null : left.Nose[^1], outer ? null : right.Nose[^1], pad);
     }
 
     internal MaskContours.BridgePatch Bridge(MaskContours.Rim inner)

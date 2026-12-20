@@ -189,7 +189,7 @@ public sealed class FaceMaskTest
             Assert.All(rim.Marks, p => Assert.Contains(p, rim.Curve));
             Assert.True(rim.Curve.Count(p => p.HasValue) > .9 * rim.Curve.Length);
         }
-        Assert.Equal(44, plan.Handles.Length);
+        Assert.Equal(36, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
@@ -210,8 +210,25 @@ public sealed class FaceMaskTest
         {
             Assert.True(plan.Surface.Nodes[k].Point.Y >= plan.Inner.Marks[0]!.Value.Y - 2);
         }
-        Assert.Contains(plan.Outer.Curve, p => p is { } v &&
-            Math.Abs(v.X - plan.Outer.Marks[0]!.Value.X) < 9 && v.Y > plan.Outer.Marks[0]!.Value.Y + 2);
+        foreach (var join in new[] { plan.Inner.Pad[0], plan.Inner.Pad[^1] })
+            Assert.Single(plan.Handles, h => h.Anchor == join);
+        foreach (var corner in new[] { plan.Inner.LeftCorner, plan.Inner.RightCorner })
+        {
+            var handles = plan.Handles.Where(h => h.Anchor == corner).ToArray();
+            Assert.Equal(2, handles.Length);
+            var midpoint = (handles[0].Control + handles[1].Control) / 2;
+            Assert.InRange(Vector3.Distance(midpoint, corner!.Value), 0, .001f);
+            int i = Array.IndexOf(plan.Inner.Curve, corner);
+            var incoming = Vector3.Normalize(corner.Value - plan.Inner.Curve[i - 1]!.Value);
+            var outgoing = Vector3.Normalize(plan.Inner.Curve[i + 1]!.Value - corner.Value);
+            Assert.True(Vector3.Dot(incoming, outgoing) > .999f);
+        }
+        Assert.Null(plan.Outer.LeftCorner);
+        Assert.Null(plan.Outer.RightCorner);
+        var lower = plan.Outer.Marks[0]!.Value;
+        var right = plan.Outer.Curve.TakeWhile(p => p != plan.Outer.Marks[1]);
+        var left = plan.Outer.Curve.Reverse().TakeWhile(p => p != plan.Outer.Marks[6]);
+        Assert.All(right.Concat(left), p => Assert.True(p!.Value.Y <= lower.Y + .1f));
         var errors = plan.Surface.Active.Select(i => plan.Surface.Nodes[i].Point)
             .Where(p => Math.Abs(p.X) < 49 && Math.Abs(p.Y) < 53)
             .Select(p => Math.Abs(p.Z - HeadFit.Phantom.Z(p.X, p.Y))).Order().ToArray();
