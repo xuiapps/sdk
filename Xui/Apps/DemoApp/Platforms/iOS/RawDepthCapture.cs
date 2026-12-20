@@ -25,6 +25,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal uint[] Background { get; private set; } = [];
     internal FaceSequence? Sequence { get; init; }
     private CGSize previewSize;
+    private bool modelPreviewPending;
 
     internal void Arm(FacePose pose)
     {
@@ -66,7 +67,17 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         pendingFrame = frame;
         // During the five-frame burst consume every incoming depth frame, even
         // when multiple frames arrive between screen refreshes.
-        if (Sequence is { Armed: true }) Update(false, previewSize, out _);
+        if (Sequence is { Armed: true }) modelPreviewPending |= Update(false, previewSize, out _);
+    }
+
+    internal bool UpdateModel(CGSize viewport)
+    {
+        // A preview produced by the delegate while waiting for depth or a
+        // corrected pose must reach the guide even if the frame was consumed.
+        previewSize = viewport;
+        bool updated = Update(false, viewport, out _) || modelPreviewPending;
+        modelPreviewPending = false;
+        return updated;
     }
 
     internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
@@ -95,31 +106,31 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                     Angle = CaptureAngle.FromCameraDirection(lateral, direction.Y, direction.Z);
             }
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
-            previewSize = viewport;
             if (Angle is null) Burst.Reset();
             RawDepthShot? cloud = null;
             double depthTime = frame.CapturedDepthDataTimestamp;
-            if (Sequence is { Armed: true } sequence)
-            {
-                if (Angle is null) { sequence.CancelBurst(); return false; }
-                if (!timing.TakeDepth(frame.Timestamp, depthTime, true)) return false;
-                var cameraTransform = Numerics(camera.Transform);
-                var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
-                var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
-                using var data = frame.CapturedDepthData;
-                if (!pose.Matches(sequence.View) || data is null) { sequence.CancelBurst(); return false; }
-                var metadata = new FaceFrame(frame.Timestamp, depthTime, cameraTransform, headPose, left, right, 0, 0, []);
-                var model = ReadPoints(data, camera, cameraToHead, left, right, Angle.Value, null, depthTime, metadata).Model;
-                if (model is not null && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
-                    sequence.Add(pose, model);
-                else sequence.CancelBurst();
-                return false;
-            }
-            if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested))
+            if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested || Sequence is { Armed: true }))
             {
                 using var depth = frame.CapturedDepthData;
                 if (depth is not null)
                 {
+                    if (Sequence is { Armed: true } sequence)
+                    {
+                        var cameraTransform = Numerics(camera.Transform);
+                        var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
+                        var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
+                        if (pose.Matches(sequence.View, capturing: true))
+                        {
+                            var metadata = new FaceFrame(frame.Timestamp, depthTime, cameraTransform, headPose, left, right, 0, 0, []);
+                            var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
+                            if (model is { Samples.Length: > 0 } && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
+                            {
+                                sequence.Add(pose, model);
+                                return false;
+                            }
+                        }
+                        // Keep the accepted frames and show live corrections until tracking recovers.
+                    }
                     if (requested)
                     {
                         shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime).Shot;

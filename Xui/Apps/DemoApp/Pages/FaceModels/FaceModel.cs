@@ -50,7 +50,7 @@ public sealed record FaceModel(DateTimeOffset Created, FaceFrame[] Frames)
 
 public readonly record struct FacePose(float Yaw, float Elevation, float DistanceMm, Vector2 Offset)
 {
-    public const float IdealMm = 250;
+    public const float IdealMm = 200;
 
     public static FacePose Measure(Vector3 camera, Vector3 left, Vector3 right, Matrix4x4 projection)
     {
@@ -71,27 +71,35 @@ public readonly record struct FacePose(float Yaw, float Elevation, float Distanc
         _ => throw new ArgumentOutOfRangeException(nameof(view))
     };
 
-    public bool Matches(int view)
+    // Keep a precise target for the tap, then allow hand movement during the burst.
+    public bool Matches(int view, bool capturing = false)
     {
         var goal = Target(view);
-        return Math.Abs(Yaw - goal.Yaw) <= 5 && Math.Abs(Elevation - goal.Elevation) <= ElevationTolerance(view) &&
-            Math.Abs(DistanceMm - IdealMm) <= 25 && Math.Abs(Offset.X) <= .13f && Math.Abs(Offset.Y) <= .13f;
+        return Math.Abs(Yaw - goal.Yaw) <= YawTolerance(capturing) &&
+            Math.Abs(Elevation - goal.Elevation) <= ElevationTolerance(view, capturing) &&
+            Math.Abs(DistanceMm - IdealMm) <= DistanceTolerance(capturing) &&
+            Math.Abs(Offset.X) <= FramingTolerance(capturing) && Math.Abs(Offset.Y) <= FramingTolerance(capturing);
     }
 
-    public string Guidance(int view)
+    public string Guidance(int view, bool capturing = false)
     {
         var target = Target(view);
-        if (DistanceMm < IdealMm - 25) return "Move the phone farther away";
-        if (DistanceMm > IdealMm + 25) return "Move the phone closer";
-        if (Math.Abs(Yaw - target.Yaw) > 5) return Yaw > target.Yaw ? "Move the phone left" : "Move the phone right";
-        if (Math.Abs(Elevation - target.Elevation) > ElevationTolerance(view)) return Elevation > target.Elevation ? "Lower the phone" : "Raise the phone";
-        return Matches(view) ? "Ready · tap to capture" : "Center your eyes in the preview";
+        if (DistanceMm < IdealMm - DistanceTolerance(capturing)) return "Move the phone farther away";
+        if (DistanceMm > IdealMm + DistanceTolerance(capturing)) return "Move the phone closer";
+        if (Math.Abs(Yaw - target.Yaw) > YawTolerance(capturing)) return Yaw > target.Yaw ? "Move the phone left" : "Move the phone right";
+        if (Math.Abs(Elevation - target.Elevation) > ElevationTolerance(view, capturing)) return Elevation > target.Elevation ? "Lower the phone" : "Raise the phone";
+        if (!Matches(view, capturing)) return "Center your eyes in the preview";
+        return capturing ? "Hold still" : "Ready · tap to capture";
     }
 
-    internal static float ElevationTolerance(int view) => view == 0 ? 4 : 2.5f;
+    private static float DistanceTolerance(bool capturing) => capturing ? 40 : 25;
+    internal static float FramingTolerance(bool capturing) => capturing ? .20f : .13f;
+    internal static float YawTolerance(bool capturing) => capturing ? 9 : 5;
+    internal static float ElevationTolerance(int view, bool capturing) =>
+        (view == 0 ? 4 : 2.5f) + (capturing ? 3.5f : 0);
 }
 
-/// <summary>One tap arms one uninterrupted set of five distinct depth frames.</summary>
+/// <summary>One tap collects the next five usable depth frames, regardless of gaps in delivery.</summary>
 public sealed class FaceSequence
 {
     private readonly List<FaceFrame> frames = new(FaceModel.FrameCount);
@@ -108,22 +116,11 @@ public sealed class FaceSequence
         return Armed = true;
     }
 
-    public void CancelBurst()
-    {
-        frames.RemoveRange(frames.Count - Progress, Progress);
-        Armed = false;
-    }
-
     public void Add(FacePose pose, FaceFrame frame)
     {
-        if (!Armed) return;
-        if (!pose.Matches(View) || frame.Samples.Length == 0) { CancelBurst(); return; }
-        if (frames.Count > 0)
-        {
-            double elapsed = frame.DepthTimestamp - frames[^1].DepthTimestamp;
-            if (elapsed <= 0) return;
-            if (Progress != 0 && elapsed > .35) { CancelBurst(); return; }
-        }
+        if (!Armed || !pose.Matches(View, capturing: true) || frame.Samples.Length == 0) return;
+        if (!double.IsFinite(frame.Timestamp) || !double.IsFinite(frame.DepthTimestamp) ||
+            frame.DepthTimestamp <= (frames.Count == 0 ? 0 : frames[^1].DepthTimestamp)) return;
         frames.Add(frame);
         if (Progress == 0) Armed = false;
     }

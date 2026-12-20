@@ -14,7 +14,6 @@ public sealed class FaceModelExample : Example, INavigationAware
     private readonly FaceLibrary library;
     private RawDepthCapture? capture;
     private FaceGuide? guide;
-    private TimeSpan now, deadline;
     private (int View, int Progress, bool Armed) lastState;
     private int generation;
 
@@ -52,11 +51,7 @@ public sealed class FaceModelExample : Example, INavigationAware
         if (GetService(typeof(IImage)) is not IImage image) { library.Home("Camera preview unavailable."); return; }
         int request = ++generation;
         var sequence = new FaceSequence();
-        guide = new FaceGuide(image, sequence, pose =>
-        {
-            capture?.Arm(pose);
-            deadline = now + TimeSpan.FromSeconds(3);
-        });
+        guide = new FaceGuide(image, sequence, pose => capture?.Arm(pose));
         library.Content = guide;
         AVCaptureDevice.RequestAccessForMediaType(AVAuthorizationMediaType.Video, granted =>
             DispatchQueue.MainQueue.DispatchAsync(() =>
@@ -72,7 +67,6 @@ public sealed class FaceModelExample : Example, INavigationAware
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
     {
         base.AnimateCore(previous, current);
-        now = current;
         if (capture?.Sequence is not { } sequence || guide is null) return;
         if (capture.Error is { } error) { Stop(); library.Home(error); return; }
         if (sequence.Complete)
@@ -81,9 +75,8 @@ public sealed class FaceModelExample : Example, INavigationAware
             library.Review(sequence.Model);
             return;
         }
-        if (sequence.Armed && current >= deadline) sequence.CancelBurst();
         var side = guide.PreviewBounds.Width;
-        if (capture.Update(false, new(side, side), out _))
+        if (capture.UpdateModel(new(side, side)))
             guide.Show(capture.Preview, capture.PreviewProjection, capture.Background);
         var state = (sequence.View, sequence.Progress, sequence.Armed);
         if (state != lastState) guide.InvalidateRender();

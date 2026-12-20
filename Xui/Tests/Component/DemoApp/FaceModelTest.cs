@@ -54,10 +54,9 @@ public sealed class FaceModelTest
             sequence.Add(pose, Frame(5 * step));
             Assert.Equal(1, sequence.Progress);
             sequence.Add(pose with { DistanceMm = 400 }, Frame(5 * step + 1));
-            Assert.False(sequence.Armed);
-            Assert.Equal(0, sequence.Progress);
-            Assert.True(sequence.Start(pose));
-            for (int i = 0; i < 5; i++)
+            Assert.True(sequence.Armed);
+            Assert.Equal(1, sequence.Progress);
+            for (int i = 1; i < 5; i++)
             {
                 Assert.False(sequence.Start(pose));
                 sequence.Add(pose, Frame(5 * step + i));
@@ -88,7 +87,7 @@ public sealed class FaceModelTest
     }
 
     [Fact]
-    public void SidePositionsUseTenToFifteenDegreesBelowAndRejectStaleBursts()
+    public void SidePositionsUseTenToFifteenDegreesBelowToStart()
     {
         foreach (int side in new[] { 1, 2 })
         {
@@ -98,13 +97,39 @@ public sealed class FaceModelTest
             Assert.False((pose with { Elevation = -8 }).Matches(side));
             Assert.False((pose with { Elevation = -17 }).Matches(side));
         }
+    }
+
+    [Fact]
+    public void IntermittentDepthAndHandMotionEventuallyCompleteAllThreeBursts()
+    {
         var sequence = new FaceSequence();
-        var front = FacePose.Target(0);
-        Assert.True(sequence.Start(front));
-        sequence.Add(front, Frame(0));
-        sequence.Add(front, Frame(1) with { DepthTimestamp = 4 });
-        Assert.False(sequence.Armed);
-        Assert.Equal(0, sequence.Progress);
+        var timing = new DepthFrameTiming();
+        for (int view = 0; view < 3; view++)
+        {
+            var pose = FacePose.Target(view);
+            var drift = pose with { Yaw = pose.Yaw + 8, Elevation = pose.Elevation + 5,
+                DistanceMm = 234, Offset = new(.18f, -.16f) };
+            Assert.False(sequence.Start(drift));
+            Assert.True(sequence.Start(pose));
+            for (int i = 0; i < 5; i++)
+            {
+                int index = view * 5 + i;
+                double time = 1 + index * 4.5;
+                var frame = Frame(index) with { Timestamp = time, DepthTimestamp = time };
+                Assert.False(timing.TakeDepth(time - .4, 0, true));
+                sequence.Add(pose, frame with { Samples = [] });
+                sequence.Add(pose, frame with { DepthTimestamp = double.NaN });
+                sequence.Add(FacePose.Target((view + 1) % 3), frame);
+                Assert.True(sequence.Armed);
+                Assert.Equal(i, sequence.Progress);
+                Assert.True(timing.TakeDepth(time, time, true));
+                sequence.Add(drift, frame);
+                Assert.False(timing.TakeDepth(time + .1, time, true));
+            }
+            Assert.Equal(view + 1, sequence.View);
+            Assert.False(sequence.Armed);
+        }
+        Assert.Equal(Enumerable.Range(0, 15).Select(i => 1 + i * 4.5), sequence.Model.Frames.Select(f => f.DepthTimestamp));
     }
 
     [Fact]
@@ -240,6 +265,22 @@ public sealed class FaceModelTest
         Assert.Equal(668, (double)bounds.Bottom, 2);
         var target = FacePose.Target(0);
         var ideal = FaceGuide.GuideBounds(bounds, null, 0);
+        Assert.Equal(200, target.DistanceMm);
+        Assert.Equal(.265, (double)(ideal.Width / bounds.Width), 5);
+        Assert.Equal(.335, (double)(ideal.Height / bounds.Height), 5);
+        foreach (int sign in new[] { -1, 1 })
+        {
+            double previous = 0;
+            foreach (int angle in new[] { 10, 20, 30, 40 })
+            {
+                var actual = FaceGuide.GuideBounds(bounds, target with { Elevation = target.Elevation + sign * angle }, 0);
+                double travel = (double)(ideal.Center.Y - actual.Center.Y) * sign;
+                Assert.True(travel > previous);
+                Assert.True(actual.Top > bounds.Top && actual.Bottom < bounds.Bottom - 38);
+                previous = travel;
+            }
+            Assert.True(previous > (double)bounds.Height * .18);
+        }
         Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 190 }, 0).Width > ideal.Width);
         Assert.True(FaceGuide.GuideBounds(bounds, target with { DistanceMm = 310 }, 0).Width < ideal.Width);
         void Show(FacePose pose)
@@ -273,10 +314,20 @@ public sealed class FaceModelTest
         Show(target);
         var ready = Render(doc, "FaceModelReady");
         Assert.Contains("#35F390", ready);
+        Assert.Contains("20 cm", ready);
         Assert.Contains("Ready", ready);
         Tap(guide);
         Assert.True(sequence.Armed);
-        for (int i = 0; i < 5; i++) sequence.Add(target, Frame(i));
+        for (int i = 0; i < 3; i++) sequence.Add(target, Frame(i));
+        guide.Show(null, default, new uint[(int)(bounds.Width * bounds.Height)]);
+        var waiting = doc.ToSVG();
+        Assert.Contains("Waiting for depth", waiting);
+        Assert.Contains("3 of 5", waiting);
+        Show(target with { DistanceMm = 290 });
+        var correcting = doc.ToSVG();
+        Assert.Contains("Move the phone closer", correcting);
+        Assert.Contains("3 of 5", correcting);
+        for (int i = 3; i < 5; i++) sequence.Add(target, Frame(i));
         Show(target);
         Assert.Contains("Move the phone 30° left", Render(doc, "FaceModelLeft"));
     }

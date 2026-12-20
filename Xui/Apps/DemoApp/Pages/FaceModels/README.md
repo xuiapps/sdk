@@ -2,10 +2,11 @@
 
 In DemoApp on a TrueDepth iPhone, open **Device Info → Face model capture**.
 Choose **Capture model**. Keep your head still and move the phone around your face.
-The gray rectangle marks the target. The cyan rectangle grows as the phone
-comes closer. Tap anywhere on the guide when both rectangles turn green.
+The gray oval marks the target. The cyan oval grows as the phone
+comes closer. Tap anywhere on the guide when both ovals turn green.
 Hold still while the app takes five distinct depth frames. If tracking drops,
-the pose leaves the target or the depth stream stalls, repeat that tap.
+the pose leaves the target or the depth stream stalls, the counter pauses.
+Follow the guide to resume automatically from the same count.
 
 | Phone position | Horizontal angle | Elevation |
 | --- | --- | --- |
@@ -13,9 +14,12 @@ the pose leaves the target or the depth stream stalls, repeat that tap.
 | Left | 30° left | 10–15° below |
 | Right | 30° right | 10–15° below |
 
-The target distance is 25 cm from the eye midpoint, with 2.5 cm tolerance.
+The target distance is 20 cm from the eye midpoint, with 2.5 cm tolerance.
 Yaw tolerance is 5°. Front elevation tolerance is 4°. The eye midpoint must
-stay within 13% of the preview width and height from its center.
+start within 13% of the preview width and height from its center.
+After the tap, the app allows 4 cm of distance variation from the target,
+9° of yaw error, 7.5° of front or 6° of side elevation error and 20% framing
+offset to accommodate hand movement.
 
 The live camera uses a sparse white overlay. Each stored frame retains all
 valid depth pixels at the delivered sensor resolution, including background

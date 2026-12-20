@@ -70,31 +70,38 @@ public sealed class FaceGuide : Button
         InvalidateRender();
     }
 
-    public static Rect GuideBounds(Rect preview, FacePose? pose, int step)
+    public static Rect GuideBounds(Rect preview, FacePose? pose, int step, bool capturing = false)
     {
         var target = FacePose.Target(step);
         var current = pose ?? target;
         var scale = Math.Clamp(FacePose.IdealMm / current.DistanceMm, .48f, 1.34f);
-        var width = preview.Width * .53f * scale;
-        var height = preview.Height * .67f * scale;
+        var width = preview.Width * .265f * scale;
+        var height = preview.Height * .335f * scale;
         // The angle error moves the guide as the phone orbits the face, even
         // when the user keeps the eyes perfectly centered in the image.
         // When the angle is good, guide the final framing without letting
         // camera aim cancel a large yaw or elevation error.
         var dx = (current.Yaw - target.Yaw) / 110;
         var dy = (target.Elevation - current.Elevation) / 95;
-        if (Math.Abs(current.Offset.X) > .13f && Math.Abs(dx) <= 5f / 110) dx = current.Offset.X;
-        if (Math.Abs(current.Offset.Y) > .13f && Math.Abs(dy) <= FacePose.ElevationTolerance(step) / 95) dy = current.Offset.Y;
-        var horizontal = (preview.Width - width) * .31f;
-        var vertical = (preview.Height - height) * .28f;
-        return new(preview.Center.X + NFloat.Clamp(dx * preview.Width, -horizontal, horizontal) - width / 2,
-            preview.Center.Y + NFloat.Clamp(dy * preview.Height, -vertical, vertical) - height / 2, width, height);
+        if (Math.Abs(current.Offset.X) > FacePose.FramingTolerance(capturing) && Math.Abs(dx) <= FacePose.YawTolerance(capturing) / 110)
+            dx = current.Offset.X;
+        if (Math.Abs(current.Offset.Y) > FacePose.FramingTolerance(capturing) && Math.Abs(dy) <= FacePose.ElevationTolerance(step, capturing) / 95)
+            dy = current.Offset.Y;
+        // Ease toward the edge so the guide keeps moving through the full
+        // front-to-side angle change. Leave room for the distance readout.
+        static NFloat Travel(NFloat delta, NFloat room) =>
+            room > 0 ? room * NFloat.Tanh(delta / room) : 0;
+        var horizontal = (preview.Width - width) * .43f;
+        var vertical = (preview.Height - height) * .43f;
+        if (dy > 0 && preview.Width >= 218) vertical = NFloat.Min(vertical, (preview.Height - height) / 2 - 42);
+        return new(preview.Center.X + Travel(dx * preview.Width, horizontal) - width / 2,
+            preview.Center.Y + Travel(dy * preview.Height, vertical) - height / 2, width, height);
     }
 
     protected override void RenderCore(IContext ctx)
     {
         int step = Math.Min(2, sequence.View);
-        bool ready = Pose?.Matches(step) == true;
+        bool ready = Pose?.Matches(step, sequence.Armed) == true;
         var rect = PreviewBounds;
         var x = Frame.Center.X;
         ctx.SetFill(Colors.White); ctx.FillRect(Frame);
@@ -120,9 +127,10 @@ public sealed class FaceGuide : Button
             y - 18, Frame.Width < 340 ? 17 : 20, Ink, true);
         Line(step == 0 ? "Look at the preview with the phone 10° up." : "Keep facing forward. Hold it 10–15° below.",
             y + 9, Frame.Width < 340 ? 12 : 14, Ink);
-        Line("Tap the screen when both frames turn green.", y + 29, Frame.Width < 340 ? 12 : 14, Ink);
-        string hint = sequence.Armed ? $"Hold still · {sequence.Progress} of 5" :
-            Pose?.Guidance(step) ?? (hasImage ? "Looking for face depth…" : "Starting front camera…");
+        Line(sequence.Armed ? $"Capturing · {sequence.Progress} of {FaceModel.PerView}" :
+            "Aim for 20 cm. Tap when both ovals turn green.", y + 29, Frame.Width < 350 ? 12 : 14, Ink);
+        string hint = Pose?.Guidance(step, sequence.Armed) ??
+            (sequence.Armed ? "Waiting for depth…" : hasImage ? "Looking for face depth…" : "Starting front camera…");
         Line(hint, y + 61, 16, ready ? Teal : Blue, true);
         if (rect.Width <= 0) return;
 
@@ -132,15 +140,15 @@ public sealed class FaceGuide : Button
         if (hasImage) ctx.DrawImage(image, rect);
         void Guide(Rect bounds, Color stroke, int width)
         {
-            ctx.BeginPath(); ctx.RoundRect(bounds, 14);
+            ctx.BeginPath(); ctx.Ellipse(bounds.Center, bounds.Width / 2, bounds.Height / 2, 0, 0, MathF.Tau);
             ctx.SetStroke(new Color(0x10233399)); ctx.LineWidth = width + 2; ctx.Stroke();
-            ctx.BeginPath(); ctx.RoundRect(bounds, 14);
+            ctx.BeginPath(); ctx.Ellipse(bounds.Center, bounds.Width / 2, bounds.Height / 2, 0, 0, MathF.Tau);
             ctx.SetStroke(stroke); ctx.LineWidth = width; ctx.Stroke();
         }
         Guide(GuideBounds(rect, null, step), ready ? Green : new Color(0xC2C8D0FF), 3);
         if (Pose is { } pose)
         {
-            Guide(GuideBounds(rect, pose, step), ready ? Green : new Color(0x58DEFFFF), 2);
+            Guide(GuideBounds(rect, pose, step, sequence.Armed), ready ? Green : new Color(0x58DEFFFF), 2);
             if (rect.Width >= 218)
             {
                 ctx.BeginPath(); ctx.RoundRect(new(x - 106, rect.Bottom - 38, 212, 26), 13);

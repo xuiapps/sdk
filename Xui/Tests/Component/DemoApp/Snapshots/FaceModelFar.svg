@@ -14,17 +14,17 @@
   <text x="287" y="98" fill="#727B8D" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" font-weight="600" xml:space="preserve">Right</text>
   <text x="195" y="133" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="20" font-family="Inter" font-weight="600" xml:space="preserve">Capture from slightly above</text>
   <text x="195" y="160" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" xml:space="preserve">Look at the preview with the phone 10° up.</text>
-  <text x="195" y="180" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" xml:space="preserve">Tap the screen when both frames turn green.</text>
+  <text x="195" y="180" fill="#252B3A" text-anchor="middle" dominant-baseline="central" font-size="14" font-family="Inter" xml:space="preserve">Aim for 20 cm. Tap when both ovals turn green.</text>
   <text x="195" y="212" fill="#5266DE" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="Inter" font-weight="600" xml:space="preserve">Move the phone closer</text>
   <g clip-path="url(#clip0)">
     <rect x="12" y="302" width="366" height="366" fill="#112434" />
     <svg x="12" y="302" width="366" height="366" viewBox="0 0 366 366" preserveAspectRatio="none" overflow="hidden" opacity="1">
       <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#image1" />
     </svg>
-    <path d="M 112.01 362.39 H 277.99 A 14 14 0 0 1 291.99 376.39 V 593.61 A 14 14 0 0 1 277.99 607.61 H 112.01 A 14 14 0 0 1 98.01 593.61 V 376.39 A 14 14 0 0 1 112.01 362.39 Z " fill="none" stroke="#102333" stroke-width="5" stroke-opacity="0.6" />
-    <path d="M 112.01 362.39 H 277.99 A 14 14 0 0 1 291.99 376.39 V 593.61 A 14 14 0 0 1 277.99 607.61 H 112.01 A 14 14 0 0 1 98.01 593.61 V 376.39 A 14 14 0 0 1 112.01 362.39 Z " fill="none" stroke="#C2C8D0" stroke-width="3" />
-    <path d="M 136.62 393.5 H 253.38 A 14 14 0 0 1 267.38 407.5 V 562.5 A 14 14 0 0 1 253.38 576.5 H 136.62 A 14 14 0 0 1 122.62 562.5 V 407.5 A 14 14 0 0 1 136.62 393.5 Z " fill="none" stroke="#102333" stroke-width="4" stroke-opacity="0.6" />
-    <path d="M 136.62 393.5 H 253.38 A 14 14 0 0 1 267.38 407.5 V 562.5 A 14 14 0 0 1 253.38 576.5 H 136.62 A 14 14 0 0 1 122.62 562.5 V 407.5 A 14 14 0 0 1 136.62 393.5 Z " fill="none" stroke="#58DEFF" stroke-width="2" />
+    <path d="M 243.49 485 A 48.49 61.31 0 0 1 146.51 485 A 48.49 61.31 0 0 1 243.49 485 " fill="none" stroke="#102333" stroke-width="5" stroke-opacity="0.6" />
+    <path d="M 243.49 485 A 48.49 61.31 0 0 1 146.51 485 A 48.49 61.31 0 0 1 243.49 485 " fill="none" stroke="#C2C8D0" stroke-width="3" />
+    <path d="M 223.95 485 A 28.95 36.6 0 0 1 166.05 485 A 28.95 36.6 0 0 1 223.95 485 " fill="none" stroke="#102333" stroke-width="4" stroke-opacity="0.6" />
+    <path d="M 223.95 485 A 28.95 36.6 0 0 1 166.05 485 A 28.95 36.6 0 0 1 223.95 485 " fill="none" stroke="#58DEFF" stroke-width="2" />
     <path d="M 102 630 H 288 A 13 13 0 0 1 301 643 V 643 A 13 13 0 0 1 288 656 H 102 A 13 13 0 0 1 89 643 V 643 A 13 13 0 0 1 102 630 Z " fill="#091C32" fill-rule="nonzero" fill-opacity="0.86" />
     <text x="195" y="643" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" font-size="13" font-family="Inter" xml:space="preserve">33,5 cm   ·   0°   ·   10° up</text>
   </g>
