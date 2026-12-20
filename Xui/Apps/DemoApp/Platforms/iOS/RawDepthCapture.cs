@@ -128,7 +128,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                             {
                                 var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
                                 if (model is { Samples.Length: > 0 } &&
-                                    (!sequence.RequireColor || ReadColor(frame, camera, null, cameraToHead, samples: model.Samples)))
+                                    (ReadColor(frame, camera, null, cameraToHead, samples: model.Samples) || !sequence.RequireColor))
                                 {
                                     sequence.Add(pose, model);
                                     return false;

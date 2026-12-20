@@ -111,26 +111,60 @@ public sealed class FaceMaskTest
         var plan = MaskContours.Build(FaceModelFile.Load(file));
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));
         Assert.All(plan.Outer.Marks, p => Assert.NotNull(p));
+        Assert.True(plan.Complete);
+        Assert.True(plan.Surface.Active.Count(i => plan.Surface.Colors![i].W > 0) > plan.Surface.Active.Length * .8);
     }
 
     [Fact]
     public void ReviewFusedSplinesAndInspectInProfile()
     {
-        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        var model = HeadFit.Phantom.Create();
+        // Paint a synthetic target with warm cheeks and a cool forehead.
+        // Leave the first frame uncolored to check that it cannot darken the blend.
+        foreach (var frame in model.Frames.Skip(1))
+        for (int i = 0; i < frame.Samples.Length; i++)
+        {
+            var point = frame.Samples[i];
+            uint color = point.Position.Y > 35 ? 0xFF5595CBu : 0xFFE2A076u;
+            frame.Samples[i] = point with { Color = color };
+        }
+        var plan = MaskContours.Build(model);
+        Assert.True(plan.Complete);
+        var colors = plan.Surface.Colors!;
+        Assert.Contains(colors, c => Vector4.Distance(c, new(226, 160, 118, 1)) < .01f);
+        Assert.Contains(colors, c => Vector4.Distance(c, new(85, 149, 203, 1)) < .01f);
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));
         Assert.All(plan.Outer.Marks, p => Assert.NotNull(p));
         Assert.NotEmpty(plan.Ridge);
         Assert.True(plan.Inner.Marks[0]!.Value.Y > plan.Outer.Marks[0]!.Value.Y);
         Assert.InRange(plan.Inner.Marks[0]!.Value.Y, -6, 8);
         Assert.InRange(plan.Outer.Marks[0]!.Value.Y, -30, -10);
-        foreach (int i in new[] { 2, 6 })
+        foreach (int i in new[] { 2, 5 })
             Assert.True(plan.Inner.Marks[i]!.Value.Z > plan.Outer.Marks[i]!.Value.Z);
         foreach (var rim in new[] { plan.Inner, plan.Outer })
         {
+            Assert.Equal(7, rim.Marks.Length);
             Assert.Equal(rim.Curve[0], rim.Curve[^1]);
             Assert.All(rim.Marks, p => Assert.Contains(p, rim.Curve));
             Assert.True(rim.Curve.Count(p => p.HasValue) > .9 * rim.Curve.Length);
         }
+        // The lower two bridge handles are shared with the outer rim.
+        Assert.Equal(42, plan.Handles.Length);
+        Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
+        foreach (var rim in new[] { plan.Outer, plan.Inner })
+            foreach (var anchor in rim.Marks)
+                Assert.True(plan.Handles.Count(h => h.Anchor == anchor) >= 2);
+        Assert.True(plan.Bridge.Vertices.Count(v => v) > 100);
+        foreach (var rail in new[] { plan.Bridge.Left, plan.Bridge.Right })
+        {
+            Assert.Contains(rail[0], plan.Inner.Marks);
+            Assert.Equal(plan.Outer.Marks[0], rail[^1]);
+            Assert.Contains(rail, p => p.HasValue && plan.Inner.Curve.Contains(p) && p != rail[0]);
+            var last = Vector3.Normalize(rail[^1]!.Value - rail[^2]!.Value);
+            Assert.True(Math.Abs(last.Y) < .15f);
+        }
+        Assert.Contains(plan.Outer.Curve, p => p is { } v &&
+            Math.Abs(v.X - plan.Outer.Marks[0]!.Value.X) < 9 && v.Y > plan.Outer.Marks[0]!.Value.Y + 2);
         var errors = plan.Surface.Active.Select(i => plan.Surface.Nodes[i].Point)
             .Where(p => Math.Abs(p.X) < 49 && Math.Abs(p.Y) < 53)
             .Select(p => Math.Abs(p.Z - HeadFit.Phantom.Z(p.X, p.Y))).Order().ToArray();
@@ -140,8 +174,16 @@ public sealed class FaceMaskTest
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 540), Content = view };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 540), FontUris = Xui.Core.Fonts.Inter.URIs };
         string front = Render(doc, "MaskFront");
-        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF" })
+        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96" })
             Assert.Contains(color, front);
+        var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskFront.png"), out _, out _);
+        int warm = 0, cool = 0;
+        for (int i = 0; i < rgba.Length; i += 4)
+        {
+            if (rgba[i] - rgba[i + 2] > 70) warm++;
+            if (rgba[i + 2] - rgba[i] > 80) cool++;
+        }
+        Assert.True(warm > 15000 && cool > 6000);
         var center = view.LocalToGlobal(view.Frame.Center);
         void Touch(int index, TouchPhase phase, int x)
         {
@@ -156,6 +198,8 @@ public sealed class FaceMaskTest
         Touch(1, TouchPhase.End, -15);
         Assert.Equal(60, (double)view.Yaw, 3);
         Assert.Equal(1.25, (double)view.Zoom, 3);
-        Assert.NotEqual(front, Render(doc, "MaskProfile"));
+        var profile = Render(doc, "MaskProfile");
+        Assert.NotEqual(front, profile);
+        Assert.Contains("#878D96", profile);
     }
 }

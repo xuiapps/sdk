@@ -6,12 +6,18 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 internal sealed class MaskContours
 {
-    internal record Rim(Vector3?[] Marks, Vector3?[] Curve);
+    internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Forehead,
+        Vector3? LeftCorner, Vector3? RightCorner);
+    internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
+    internal Handle[] Handles { get; }
+    internal record BridgePatch(Vector3?[] Left, Vector3?[] Right, bool[] Vertices);
+    internal BridgePatch Bridge { get; }
     internal HeadSurface Surface { get; }
     internal Rim Inner { get; }
     internal Rim Outer { get; }
     internal Vector3?[] Ridge { get; }
-    internal bool Complete => Inner.Marks.All(p => p.HasValue) && Outer.Marks.All(p => p.HasValue);
+    internal bool Complete => Inner.Marks.All(p => p.HasValue) && Outer.Marks.All(p => p.HasValue)
+        && Bridge.Vertices.Contains(true);
 
     internal static MaskContours Build(FaceModel model, CancellationToken token = default) =>
         new(RegisteredFrame.FuseBursts(model, token));
@@ -32,16 +38,16 @@ internal sealed class MaskContours
                 if (profile.Over(x, y + sign * d) is { } hit) return hit.Point;
             return null;
         }
-        // Keep the eye-plane stations from the first planner. Both rims visit
-        // the same anatomical features in the same order, starting at the nose.
-        Rim Trace(Vector3? nose, float cheek, float brow, Vector3? a, Vector3? b)
-        {
-            Vector3?[] marks = [nose, At(half, cheek), b, At(half, brow), At(0, brow + 4),
-                At(-half, brow), a, At(-half, cheek)];
-            return new(marks, Spline(marks));
-        }
-        Inner = Trace(bridge, -20, 25, left.Inner, right.Inner);
-        Outer = Trace(lower, -40, 60, left.Outer, right.Outer);
+        var curves = new SkinCurves(mesh, profile);
+        // Each rim has seven stations. The forehead is one uninterrupted
+        // span between the brows, with no midline control or crease.
+        Vector3?[] Marks(Vector3? nose, float cheek, float brow, Vector3? a, Vector3? b) =>
+            [nose, At(half, cheek), b, At(half, brow), At(-half, brow), a, At(-half, cheek)];
+
+        Outer = curves.Trace(Marks(lower, -40, 60, left.Outer, right.Outer), true);
+        Inner = curves.Trace(Marks(bridge, -20, 25, left.Inner, right.Inner), false);
+        Bridge = curves.Bridge(Inner, lower);
+        Handles = curves.Handles.Distinct().ToArray();
     }
 
     private (Vector3?, Vector3?) Nose(SurfaceProfile profile)
@@ -89,42 +95,5 @@ internal sealed class MaskContours
         }
         // A shorter observed temple can still provide two distinct anchors.
         return (inner, inner is { } start && last is { } end && start.Z - end.Z >= 8 ? end : null);
-    }
-
-    // Interpolate in the unwrapped skin chart so the cubic follows the bridge
-    // and wraps around the temples. A missing station or cell leaves an open gap.
-    private Vector3?[] Spline(Vector3?[] marks)
-    {
-        const int steps = 96;
-        var curve = new Vector3?[steps * marks.Length + 1];
-        Vector2? Knot(int i) => marks[(i + marks.Length) % marks.Length] is { } p ? new(Chart(p).U, p.Y) : null;
-        for (int i = 0; i < marks.Length; i++)
-        {
-            curve[i * steps] = marks[i];
-            if (Knot(i) is not { } a || Knot(i + 1) is not { } b) continue;
-            Vector2 s = (b - (Knot(i - 1) ?? a)) * .5f, e = ((Knot(i + 2) ?? b) - a) * .5f;
-            for (int j = 1; j < steps; j++)
-            {
-                float t = (float)j / steps, r = 1 - t;
-                var uv = Vector2.Lerp(a, b, t * t * (3 - 2 * t)) + t * r * (r * s - t * e);
-                curve[i * steps + j] = Sample(uv);
-            }
-        }
-        curve[^1] = curve[0];
-        return curve;
-    }
-
-    private Vector3? Sample(Vector2 uv)
-    {
-        int u = (int)MathF.Floor(uv.X), y = (int)MathF.Floor(uv.Y);
-        if (u < -HeadSurface.Half || u >= HeadSurface.Half || y < Bottom || y >= Top) return null;
-        int k = Id(u, y);
-        var a = Surface.Nodes[k];
-        var b = Surface.Nodes[k + 1];
-        var c = Surface.Nodes[k + Width];
-        var d = Surface.Nodes[k + Width + 1];
-        if (a.Frames * b.Frames * c.Frames * d.Frames == 0) return null;
-        float t = uv.X - u;
-        return Vector3.Lerp(Vector3.Lerp(a.Point, b.Point, t), Vector3.Lerp(c.Point, d.Point, t), uv.Y - y);
     }
 }

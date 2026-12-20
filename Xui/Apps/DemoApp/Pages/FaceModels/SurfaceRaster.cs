@@ -8,7 +8,7 @@ internal sealed class SurfaceRaster
     private readonly Vector3[] vertices = new Vector3[HeadSurface.Count], colors = new Vector3[HeadSurface.Count];
 
     internal void Draw(HeadSurface mesh, Matrix4x4 rot, Func<Vector3, Vector3> project,
-        int width, int height, byte[] pixels, float[] z)
+        int width, int height, byte[] pixels, float[] z, bool[]? highlight = null)
     {
         foreach (int k in mesh.Active)
         {
@@ -16,7 +16,11 @@ internal sealed class SurfaceRaster
             vertices[k] = project(node.Point);
             var n = Vector3.TransformNormal(node.Normal, rot);
             float light = Math.Max(0, Vector3.Dot(n, Vector3.Normalize(new Vector3(-.6f, .8f, 1))));
-            colors[k] = new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
+            colors[k] = mesh.Colors?[k] is { W: > 0 } rgb
+                ? new Vector3(rgb.X, rgb.Y, rgb.Z) * (.8f + .2f * light)
+                : new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
+            if (highlight?[k] == true)
+                colors[k] = Vector3.Lerp(colors[k], new Vector3(40, 235, 138), .16f);
         }
         foreach (var (i, j, k) in mesh.Faces)
         {

@@ -37,7 +37,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
-        raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
+        raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth, plan.Bridge.Vertices);
         image.LoadPixels(w, h, pixels);
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
@@ -66,18 +66,51 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Trace(plan.Outer.Curve, new Color(0x3FEAD6FF));
         Trace(plan.Inner.Curve, new Color(0xFAA8FFFF));
+        Trace(plan.Bridge.Left, Green);
+        Trace(plan.Bridge.Right, Green);
         Trace(plan.Ridge, Yellow);
+        Color AnchorColor(Vector3 anchor)
+        {
+            if (anchor == plan.Inner.Marks[0] || anchor == plan.Outer.Marks[0]) return Yellow;
+            if (anchor == plan.Inner.Marks[2] || anchor == plan.Inner.Marks[5] ||
+                anchor == plan.Outer.Marks[2] || anchor == plan.Outer.Marks[5] ||
+                anchor == plan.Inner.LeftCorner || anchor == plan.Inner.RightCorner) return Green;
+            if (anchor == plan.Outer.LeftCorner || anchor == plan.Outer.RightCorner) return new Color(0x3FEAD6FF);
+            return Blue;
+        }
+        void Marker(Point p, Color color, NFloat radius, NFloat stroke)
+        {
+            ctx.BeginPath(); ctx.Arc(p, radius, 0, MathF.Tau);
+            ctx.SetFill(color); ctx.Fill();
+            ctx.SetStroke(Ink); ctx.LineWidth = stroke; ctx.Stroke();
+        }
+
+        ctx.BeginPath();
+        foreach (var handle in plan.Handles)
+        {
+            if (Visible(handle.Anchor) is not { } a || Visible(handle.Control) is not { } b) continue;
+            ctx.MoveTo(a); ctx.LineTo(b);
+        }
+        ctx.SetStroke(new Color(0x878D96FF)); ctx.LineWidth = 1; ctx.Stroke();
+
         void Landmarks(MaskContours.Rim rim)
         {
-            for (int i = 0; i < rim.Marks.Length; i++)
+            void Anchor(Vector3? v, NFloat radius)
             {
-                if (Visible(rim.Marks[i]) is not { } p) continue;
-                ctx.BeginPath(); ctx.Arc(p, i == 0 ? 6 : 4.5f, 0, MathF.Tau);
-                ctx.SetFill(i switch { 0 => Yellow, 2 or 6 => Green, _ => Blue }); ctx.Fill();
-                ctx.SetStroke(Ink); ctx.LineWidth = 1.5f; ctx.Stroke();
+                if (v is { } anchor && Visible(anchor) is { } p)
+                    Marker(p, AnchorColor(anchor), radius, 1.35f);
             }
+            for (int i = 0; i < rim.Marks.Length; i++)
+                Anchor(rim.Marks[i], i == 0 ? 5 : 4.5f);
+            Anchor(rim.LeftCorner, 3.75f);
+            Anchor(rim.RightCorner, 3.75f);
         }
         Landmarks(plan.Inner); Landmarks(plan.Outer);
+        foreach (var handle in plan.Handles)
+        {
+            if (Visible(handle.Anchor) is null || Visible(handle.Control) is not { } point) continue;
+            Marker(point, AnchorColor(handle.Anchor), 2.3f, .85f);
+        }
         ctx.Restore();
     }
 }

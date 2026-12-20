@@ -8,7 +8,8 @@ internal sealed class HeadSurface
 {
     internal const int Half = 190, Bottom = -62, Top = 78, Width = 2 * Half + 1;
     internal const int Count = Width * (Top - Bottom + 1);
-    private const float Join = 50, Flat = 28, Axis = 62, Scale = 55;
+    internal const float Join = 50, Flat = 28;
+    private const float Axis = 62, Scale = 55;
     internal static int Id(int u, int y) => (y - Bottom) * Width + u + Half;
     internal static int U(int id) => id % Width - Half;
     internal static int Y(int id) => id / Width + Bottom;
@@ -49,6 +50,8 @@ internal sealed class HeadSurface
     internal Vertex[] Nodes { get; } = new Vertex[Count];
     internal List<Triangle> Faces { get; } = [];
     internal int[] Active { get; private set; } = [];
+    // RGB in camera byte units. W is zero when no accepted observation supplied color.
+    internal Vector4[]? Colors { get; private init; }
     internal float EyeHalfSpan { get; private init; }
 
     private struct Accumulator
@@ -65,7 +68,7 @@ internal sealed class HeadSurface
 
     // One vote per frame and node, independent of pixel density. The second pass
     // limits the effect of depth discontinuities at grazing angles.
-    private static Accumulator[] Raster(RegisteredFrame frame)
+    private static Accumulator[] Raster(RegisteredFrame frame, Vector4[]? colors)
     {
         var grid = new Accumulator[Count];
         foreach (ref readonly var sample in frame.Frame.Samples.AsSpan())
@@ -79,18 +82,26 @@ internal sealed class HeadSurface
             int x = (int)MathF.Floor(u), y = (int)MathF.Floor(p.Y);
             int k = Id(x, y);
             float a = u - x, b = p.Y - y;
-            grid[k].Add(radius, (1 - a) * (1 - b));
-            grid[k + 1].Add(radius, a * (1 - b));
-            grid[k + Width].Add(radius, (1 - a) * b);
-            grid[k + Width + 1].Add(radius, a * b);
+            float tl = (1 - a) * (1 - b), tr = a * (1 - b), bl = (1 - a) * b, br = a * b;
+            grid[k].Add(radius, tl);
+            grid[k + 1].Add(radius, tr);
+            grid[k + Width].Add(radius, bl);
+            grid[k + Width + 1].Add(radius, br);
+            if (colors is null || sample.Color == 0) continue;
+            uint rgb = sample.Color;
+            var color = new Vector4((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 1);
+            colors[k] += tl * color;
+            colors[k + 1] += tr * color;
+            colors[k + Width] += bl * color;
+            colors[k + Width + 1] += br * color;
         }
         return grid;
     }
 
-    private readonly record struct Vote(float R, float Weight, int View);
+    private readonly record struct Vote(float R, float Weight, int Frame);
 
     private static (float Radius, float Spread, int Frames, int Views) Fuse(
-        int k, RegisteredFrame[] frames, Accumulator[][] grids)
+        int k, RegisteredFrame[] frames, Accumulator[][] grids, Vector4[][]? colors, Vector4[]? result)
     {
         Span<Vote> votes = stackalloc Vote[frames.Length];
         int n = 0;
@@ -115,7 +126,7 @@ internal sealed class HeadSurface
                 votes[index] = votes[index - 1];
                 index--;
             }
-            votes[index] = new(radius, weight, frames[j].Index / 5);
+            votes[index] = new(radius, weight, j);
         }
         if (n < 2)
             return default;
@@ -128,6 +139,7 @@ internal sealed class HeadSurface
             { median = v.R; break; }
         float sum = 0, mass = 0, scatter = 0;
         int support = 0, views = 0;
+        Vector4 rgb = default;
         foreach (var v in votes[..n])
         {
             float d = v.R - median;
@@ -138,30 +150,43 @@ internal sealed class HeadSurface
             mass += w;
             scatter += w * d * d;
             support++;
-            views |= 1 << v.View;
+            views |= 1 << (frames[v.Frame].Index / FaceModel.PerView);
+            // Normalize per frame before blending so a dense view cannot
+            // dominate. A colorless depth return contributes no black pixels.
+            if (colors is not null)
+                rgb += colors[v.Frame][k] * (w / grids[v.Frame][k].Mass);
         }
         if (support < 2 || mass < .012f)
             return default;
+        if (result is not null && rgb.W > 0) result[k] = rgb / rgb.W;
         float offset = sum / mass;
         return (median + offset, MathF.Sqrt(Math.Max(0, scatter / mass - offset * offset)), support, views);
     }
 
-    internal static HeadSurface Build(RegisteredFrame[] frames)
+    internal static HeadSurface Build(RegisteredFrame[] frames, bool captureColor = false)
     {
         var anchor = frames[0].Frame;
-        var mesh = new HeadSurface { EyeHalfSpan = Vector3.Distance(anchor.LeftEye, anchor.RightEye) / 2 };
+        var mesh = new HeadSurface
+        {
+            EyeHalfSpan = Vector3.Distance(anchor.LeftEye, anchor.RightEye) / 2,
+            Colors = captureColor ? new Vector4[Count] : null
+        };
+        var colors = captureColor ? new Vector4[frames.Length][] : null;
         var grids = new Accumulator[frames.Length][];
         Parallel.For(0, frames.Length, j =>
         {
             if (frames[j].Fit.Accepted)
-                grids[j] = Raster(frames[j]);
+            {
+                if (colors is not null) colors[j] = new Vector4[Count];
+                grids[j] = Raster(frames[j], colors?[j]);
+            }
         });
         var raw = new float[Count];
         for (int y = Bottom + 1; y < Top; y++)
             for (int u = 1 - Half; u < Half; u++)
             {
                 int k = Id(u, y);
-                var v = Fuse(k, frames, grids);
+                var v = Fuse(k, frames, grids, colors, mesh.Colors);
                 if (v.Frames == 0)
                     continue;
                 raw[k] = v.Radius;

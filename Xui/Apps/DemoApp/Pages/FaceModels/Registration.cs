@@ -34,7 +34,7 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
                 frames[offset + f.Index] = f with { Index = offset + f.Index, ToLocal = f.ToLocal * correction };
         }
         token.ThrowIfCancellationRequested();
-        return HeadSurface.Build(frames);
+        return HeadSurface.Build(frames, captureColor: true);
     }
 
     private static bool OnRigidFace(Vector3 p) => Math.Abs(p.X) < 62 && p.Y is > -46 and < 51 &&
