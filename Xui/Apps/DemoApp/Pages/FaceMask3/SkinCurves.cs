@@ -81,17 +81,19 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var delta = sum / weight;
             smooth[i] = v + delta / Math.Max(1, delta.Length() / .8f);
         }
-        // The two projected spans can land on different triangles. Ease
-        // their first 2 mm onto the same tangent without moving the join.
+        // Ease the projected surface back in after leaving a shared tangent.
+        // At the ridge, keep lateral travel independent of the depth slope.
         void MatchTangent(int index, int direction, Vector3 anchor, Vector3 control)
         {
             var tangent = Vector3.Normalize(control - anchor);
+            float reach = Math.Clamp(Vector3.Distance(anchor, control) / 3, 2, 4);
             for (int j = index + direction; j > 0 && j < n && smooth[j] is { } point; j += direction)
             {
                 float distance = Vector3.Distance(point, anchor);
-                if (distance >= 2) break;
-                float u = distance / 2;
-                smooth[j] = Vector3.Lerp(anchor + tangent * distance, point, u * u * (3 - 2 * u));
+                if (distance >= reach) break;
+                float u = distance / reach;
+                var onTangent = anchor + tangent * Vector3.Dot(point - anchor, tangent);
+                smooth[j] = Vector3.Lerp(onTangent, point, u * u * (3 - 2 * u));
             }
         }
         if (startHandle is { } first) MatchTangent(0, 1, a, first);
@@ -116,10 +118,13 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var bottom = Bezier(cheek, Out(width * .64f), new(0, outer ? -27 : -15), temple);
             var top = Bezier(temple, new(0, outer ? 39 : 17), towardBrow * (width * .53f), brow);
             var rim = bottom.Concat(top.Skip(1)).ToArray();
+            // Both sides share the ridge height and depth, even on an asymmetric nose.
+            var lateral = Out(outer ? 12 : 3.8f);
+            var noseHandle = nose + new Vector3(lateral, 0);
             if (outer)
             {
                 // One uninterrupted span from the lower ridge to the cheek.
-                return new(Bezier(nose, Out(12), Out(-12), cheek), rim, []);
+                return new(Bezier(nose, lateral, Out(-12), cheek, startHandle: noseHandle), rim, []);
             }
 
             // One cubic crosses the bridge to the pad turn. The green rail
@@ -134,7 +139,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
                 float slope = above is { } hi && below is { } lo ? (hi.Z - lo.Z) / 2 : 0;
                 tangent = new Vector3(0, 5, 5 * slope);
             }
-            var cap = Bezier(nose, Out(3.8f), new(0, 5), corner, endHandle: corner + tangent);
+            var cap = Bezier(nose, lateral, new(0, 5), corner, startHandle: noseHandle, endHandle: corner + tangent);
             var edge = Bezier(corner, new(0, -5), Out(-15), cheek, startHandle: corner - tangent);
             int join = nose is { } root
                 ? Array.FindIndex(cap, v => v is { } p && sign * (p.X - root.X) >= 6.5f) : -1;

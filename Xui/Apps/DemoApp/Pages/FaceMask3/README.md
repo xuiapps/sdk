@@ -34,9 +34,11 @@ pinch to zoom.
   between the two brow landmarks. Horizontal cheek handles and vertical
   temple handles round the sides. Only the curves get extra smoothing.
 - Small dots show the Bézier handles. Each matches its anchor color and
-  connects to it with a thin gray line. Handles are defined in the unwrapped
-  surface chart. Outside measured coverage, only the handle guide uses
-  the anchor depth. Pinch to inspect the closely spaced nose handles.
+  connects to it with a thin gray line. The yellow handles extend sideways
+  at the ridge anchor's height and depth, 12 mm each way on the lower
+  outline and 3.8 mm on the upper pad. The curves leave the ridge
+  horizontally and blend back onto the measured face. Pinch to inspect
+  the handles and rotate to check their alignment in profile.
 - The purple nose pad crosses the upper yellow point. Opposing handles
   share a tangent where each side turns down toward the cheek. Each short
   green bridge curve ends on the pad about 6.5 mm from the ridge, with one

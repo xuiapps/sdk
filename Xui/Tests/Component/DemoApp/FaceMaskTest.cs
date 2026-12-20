@@ -191,6 +191,17 @@ public sealed class FaceMaskTest
         }
         Assert.Equal(36, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
+        foreach (var (rim, length) in new[] { (plan.Outer, 12f), (plan.Inner, 3.8f) })
+        {
+            var nose = rim.Marks[0]!.Value;
+            var controls = plan.Handles.Where(h => h.Anchor == nose).Select(h => h.Control).ToArray();
+            Assert.Equal(2, controls.Length);
+            Assert.Contains(nose - length * Vector3.UnitX, controls);
+            Assert.Contains(nose + length * Vector3.UnitX, controls);
+            // Check the actual projected curve on either side of the loop closure.
+            Assert.True(Vector3.Normalize(nose - rim.Curve[^2]!.Value).X > .999f);
+            Assert.True(Vector3.Normalize(rim.Curve[1]!.Value - nose).X > .999f);
+        }
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
                 Assert.True(plan.Handles.Count(h => h.Anchor == anchor) >= 2);
