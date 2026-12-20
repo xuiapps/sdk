@@ -41,8 +41,8 @@ internal sealed class MaskContours
                 if (profile.Over(x, y + sign * d) is { } hit) return hit.Point;
             return null;
         }
-        // Move both cheek anchors together if a hole interrupts either eye column.
-        (Vector3? Left, Vector3? Right) Cheeks(float y)
+        // Move paired anchors together if a hole interrupts either eye column.
+        (Vector3? Left, Vector3? Right) HorizontalPair(float y)
         {
             (Vector3? Left, Vector3? Right) partial = default;
             ReadOnlySpan<int> offsets = [0, -1, 1, -2, 2, -3, 3];
@@ -60,7 +60,7 @@ internal sealed class MaskContours
         var curves = new SkinCurves(mesh, profile);
         // Each rim has seven stations. The forehead is one uninterrupted
         // span between the brows, with no midline control or crease.
-        Vector3?[] Marks(Vector3? nose, float cheek, float brow, float radius)
+        Rim BuildRim(Vector3? nose, float cheek, float brow, float radius, bool outer)
         {
             var left = EyeCrossing(1, radius);
             var right = EyeCrossing(-1, radius);
@@ -74,12 +74,13 @@ internal sealed class MaskContours
                 left = AtDepth(1);
                 right = AtDepth(-1);
             }
-            var bottom = Cheeks(cheek);
-            return [nose, bottom.Left, left, At(half, brow), At(-half, brow), right, bottom.Right];
+            var bottom = HorizontalPair(cheek);
+            var top = outer ? (Left: At(half, brow), Right: At(-half, brow)) : HorizontalPair(brow);
+            return curves.Trace([nose, bottom.Left, left, top.Left, top.Right, right, bottom.Right], outer);
         }
 
-        Outer = curves.Trace(Marks(lower, -40, 60, 55), true);
-        Inner = curves.Trace(Marks(bridge, -20, 25, 35), false);
+        Outer = BuildRim(lower, -40, 60, 55, outer: true);
+        Inner = BuildRim(bridge, -20, 25, 35, outer: false);
         Handles = curves.Handles.Distinct().ToArray();
     }
 

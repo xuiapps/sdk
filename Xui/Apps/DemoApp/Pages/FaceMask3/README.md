@@ -57,6 +57,11 @@ move to avoid nearby points and text as the face rotates.
   to its section within 4 mm either side of the anchor. The outward handle
   covers two-thirds of the X gap to the temple. The inward handle measures
   one-third of the cheek-to-nose distance projected into the XZ plane.
+- **RTI** and **LTI** use the same tangent fit on a shared horizontal
+  section 25 mm above eye height. Each inward handle measures one-quarter
+  of the distance between the two anchors. Each outward handle covers
+  one-third of the X gap to its own inner temple (**RCI** or **LCI**).
+  **RTO** and **LTO** retain their slope in the unwrapped surface chart.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
@@ -78,7 +83,7 @@ move to avoid nearby points and text as the face rotates.
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
-tangents, vertical temple handles, rotation and zoom. Inspect the synthetic
+and inner brow tangents, vertical temple handles, rotation and zoom. Inspect the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

@@ -10,7 +10,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
 {
     internal List<MaskContours.Handle> Handles { get; } = [];
     private const float TempleScale = 1.25f, BrowSlope = -.14f;
-    private static Vector2 BrowTangent(int side) => new(side, BrowSlope);
+    private static Vector2 OuterBrowTangent(int side) => new(side, BrowSlope);
     private static Vector2 Unwrap(Vector3 p) => new(Math.Abs(p.X) <= Flat ? p.X :
         MathF.CopySign(Flat + (Math.Abs(Chart(p).U) - Join) * TempleScale, p.X), p.Y);
 
@@ -101,10 +101,15 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         return smooth;
     }
 
-    // Fit the horizontal mesh section locally through the cheek. The unit
-    // tangent points outward and carries both handles at exactly the same Y.
-    private Vector3 CheekTangent(Vector3 anchor, int side)
+    private readonly record struct HandlePair(Vector2 Inward, Vector2 Outward,
+        Vector3? InnerControl = null, Vector3? OuterControl = null);
+
+    // Both handles follow one tangent to the horizontal slice through the
+    // anchor. The two chart offsets use the same local derivative.
+    private HandlePair HorizontalHandles(int side, Vector3? point, Vector3? inner, Vector3? temple,
+        float innerFraction, float outerXFraction)
     {
+        if (point is not { } anchor) return default;
         float xz = 0, xx = 0;
         for (int dx = -4; dx <= 4; dx++)
         {
@@ -112,36 +117,46 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             xz += dx * (hit.Point.Z - anchor.Z);
             xx += dx * dx;
         }
-        return side * Vector3.Normalize(new Vector3(1, 0, xx > 0 ? xz / xx : 0));
+        var axis = side * Vector3.Normalize(new Vector3(1, 0, xx > 0 ? xz / xx : 0));
+        var direction = Unwrap(anchor + axis * .5f) - Unwrap(anchor - axis * .5f);
+        float inward = inner is { } n
+            ? new Vector2(n.X - anchor.X, n.Z - anchor.Z).Length() * innerFraction : 0;
+        float outward = temple is { } t ? (t.X - anchor.X) * outerXFraction / axis.X : 0;
+        return new(-direction * inward, direction * outward, anchor - axis * inward, anchor + axis * outward);
     }
 
     internal MaskContours.Rim Trace(Vector3?[] marks, bool outer)
     {
-        var forehead = Bezier(marks[3], -20 * BrowTangent(1), -20 * BrowTangent(-1), marks[4]);
-        Vector3?[] HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow)
+        HandlePair Brow(int side, Vector3? anchor, Vector3? opposite, Vector3? temple)
+        {
+            if (!outer) return HorizontalHandles(side, anchor, opposite, temple, .25f, 1f / 3);
+            float width = temple is { } t ? Math.Abs(Unwrap(t).X) - mesh.EyeHalfSpan : 0;
+            var tangent = OuterBrowTangent(side);
+            return new(-20 * tangent, tangent * (width * .53f));
+        }
+
+        var leftBrow = Brow(1, marks[3], marks[4], marks[2]);
+        var rightBrow = Brow(-1, marks[4], marks[3], marks[5]);
+        var forehead = Bezier(marks[3], leftBrow.Inward, rightBrow.Inward, marks[4],
+            leftBrow.InnerControl, rightBrow.InnerControl);
+        Vector3?[] HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
         {
             var nose = marks[0];
-            float width = temple is { } t ? Math.Abs(Unwrap(t).X) - mesh.EyeHalfSpan : 0;
             float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
             float down = LengthTo(cheek), up = LengthTo(brow);
 
-            var axis = cheek is { } point ? CheekTangent(point, sign) : sign * Vector3.UnitX;
-            var direction = cheek is { } p ? Unwrap(p + axis * .5f) - Unwrap(p - axis * .5f) : sign * Vector2.UnitX;
-            // Set the outward X displacement, then measure the inward length
-            // in the horizontal XZ projection. Both use the same tangent.
-            float outward = cheek is { } a && temple is { } b ? (b.X - a.X) / axis.X * (2f / 3) : 0;
-            float inward = cheek is { } e && nose is { } n ? new Vector2(n.X - e.X, n.Z - e.Z).Length() / 3 : 0;
-            var bottom = Bezier(cheek, direction * outward, new(0, down), temple,
-                startHandle: cheek + axis * outward, endHandle: temple + Vector3.UnitY * down);
-            var top = Bezier(temple, new(0, up), BrowTangent(sign) * (width * .53f), brow,
-                startHandle: temple + Vector3.UnitY * up);
+            var bottomHandles = HorizontalHandles(sign, cheek, nose, temple, 1f / 3, 2f / 3);
+            var bottom = Bezier(cheek, bottomHandles.Outward, new(0, down), temple,
+                bottomHandles.OuterControl, temple + Vector3.UnitY * down);
+            var top = Bezier(temple, new(0, up), topHandles.Outward, brow,
+                temple + Vector3.UnitY * up, topHandles.OuterControl);
             var lateral = new Vector2(sign * (outer ? 12 : .15f * (2 * mesh.EyeHalfSpan)), 0);
-            var lower = Bezier(nose, lateral, -direction * inward, cheek,
-                startHandle: nose + new Vector3(lateral, 0), endHandle: cheek - axis * inward);
+            var lower = Bezier(nose, lateral, bottomHandles.Inward, cheek,
+                nose + new Vector3(lateral, 0), bottomHandles.InnerControl);
             return [.. lower, .. bottom.Skip(1), .. top.Skip(1)];
         }
-        var left = HalfRim(1, marks[1], marks[2], marks[3]);
-        var right = HalfRim(-1, marks[6], marks[5], marks[4]);
+        var left = HalfRim(1, marks[1], marks[2], marks[3], leftBrow);
+        var right = HalfRim(-1, marks[6], marks[5], marks[4], rightBrow);
         return new(marks, [.. left, .. forehead.Skip(1), .. right.Reverse().Skip(1)]);
     }
 }

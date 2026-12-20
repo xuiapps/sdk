@@ -306,29 +306,33 @@ public sealed class FaceMaskTest
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
                 Assert.Equal(2, plan.Handles.Count(h => h.Anchor == anchor));
-        foreach (var rim in new[] { plan.Outer, plan.Inner })
+        foreach (var (rim, brow) in new[] { (plan.Outer, false), (plan.Inner, false), (plan.Inner, true) })
         {
-            Assert.Equal(rim.Marks[1]!.Value.Y, rim.Marks[6]!.Value.Y);
-            var nose = rim.Marks[0]!.Value;
+            var leftAnchor = rim.Marks[brow ? 3 : 1]!.Value;
+            var rightAnchor = rim.Marks[brow ? 4 : 6]!.Value;
+            Assert.Equal(leftAnchor.Y, rightAnchor.Y);
             foreach (int side in new[] { -1, 1 })
             {
-                var cheek = rim.Marks[side > 0 ? 1 : 6]!.Value;
+                var anchor = side > 0 ? leftAnchor : rightAnchor;
                 var temple = rim.Marks[side > 0 ? 2 : 5]!.Value;
-                var offsets = plan.Handles.Where(h => h.Anchor == cheek).Select(h => h.Control - cheek).ToArray();
+                var offsets = plan.Handles.Where(h => h.Anchor == anchor).Select(h => h.Control - anchor).ToArray();
                 var outward = Assert.Single(offsets, v => side * v.X > 0);
                 var inward = Assert.Single(offsets, v => side * v.X < 0);
                 Assert.Equal(0, outward.Y);
                 Assert.Equal(0, inward.Y);
-                Assert.Equal((temple.X - cheek.X) * 2 / 3, outward.X, 3);
-                Assert.Equal(new Vector2(nose.X - cheek.X, nose.Z - cheek.Z).Length() / 3, inward.Length(), 3);
+                Assert.Equal((temple.X - anchor.X) * (brow ? 1 : 2) / 3, outward.X, 3);
+                var nose = rim.Marks[0]!.Value;
+                float inwardLength = brow ? Vector3.Distance(leftAnchor, rightAnchor) / 4
+                    : new Vector2(nose.X - anchor.X, nose.Z - anchor.Z).Length() / 3;
+                Assert.Equal(inwardLength, inward.Length(), 3);
                 Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
-                float slope = (HeadFit.Phantom.Z(cheek.X + 3, cheek.Y) - HeadFit.Phantom.Z(cheek.X - 3, cheek.Y)) / 6;
+                float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y)) / 6;
                 Assert.InRange(Math.Abs(outward.Z / outward.X - slope), 0, .1f);
-                int i = Array.IndexOf(rim.Curve, cheek);
-                var incoming = Vector3.Normalize(cheek - rim.Curve[i - 1]!.Value);
-                var outgoing = Vector3.Normalize(rim.Curve[i + 1]!.Value - cheek);
+                int i = Array.IndexOf(rim.Curve, anchor);
+                var incoming = Vector3.Normalize(anchor - rim.Curve[i - 1]!.Value);
+                var outgoing = Vector3.Normalize(rim.Curve[i + 1]!.Value - anchor);
                 Assert.True(Vector3.Dot(incoming, outgoing) > .999f);
-                Assert.True(Vector3.Dot(incoming, Vector3.Normalize(outward)) * side > .999f);
+                Assert.True(Vector3.Dot(incoming, Vector3.Normalize(outward)) * (brow ? -side : side) > .999f);
             }
         }
         var lower = plan.Outer.Marks[0]!.Value;
