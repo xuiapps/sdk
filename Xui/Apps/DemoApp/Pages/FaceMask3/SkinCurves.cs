@@ -101,6 +101,21 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         return smooth;
     }
 
+    // Intersect the constant-Z plane through the temple with the side mesh.
+    // Fit X against Y through the anchor over a small neighborhood so a
+    // single noisy triangle cannot swing both handles.
+    private Vector3 TempleTangent(Vector3 anchor, int side)
+    {
+        float xy = 0, yy = 0;
+        for (int dy = -4; dy <= 4; dy++)
+        {
+            if (dy == 0 || profile.Over(anchor.Z, anchor.Y + dy, side) is not { } hit) continue;
+            xy += dy * (hit.Point.X - anchor.X);
+            yy += dy * dy;
+        }
+        return yy > 0 ? Vector3.Normalize(new(xy / yy, 1, 0)) : Vector3.UnitY;
+    }
+
     private record Side(Vector3?[] Nose, Vector3?[] Rim, Vector3?[] Pad);
 
     internal MaskContours.Rim Trace(Vector3?[] marks, bool outer)
@@ -113,10 +128,13 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             float width = temple is { } t ? Math.Abs(Unwrap(t).X) - mesh.EyeHalfSpan : 0;
             Vector2 Out(float x, float y = 0) => new(sign * x, y);
             var towardBrow = BrowTangent(sign);
-            // Long horizontal handles keep the underside level. Vertical
-            // temple handles carry both arcs farther back before turning.
-            var bottom = Bezier(cheek, Out(width * .64f), new(0, outer ? -27 : -15), temple);
-            var top = Bezier(temple, new(0, outer ? 39 : 17), towardBrow * (width * .53f), brow);
+            var axis = temple is { } center ? TempleTangent(center, sign) : Vector3.UnitY;
+            // Map the same 3D tangent into the unwrapped chart for both spans.
+            var direction = temple is { } p ? Unwrap(p + axis * .5f) - Unwrap(p - axis * .5f) : Vector2.UnitY;
+            float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
+            float down = LengthTo(cheek), up = LengthTo(brow);
+            var bottom = Bezier(cheek, Out(width * .64f), direction * down, temple, endHandle: temple + axis * down);
+            var top = Bezier(temple, direction * up, towardBrow * (width * .53f), brow, startHandle: temple + axis * up);
             var rim = bottom.Concat(top.Skip(1)).ToArray();
             // Both sides share the ridge height and depth, even on an asymmetric nose.
             var lateral = Out(outer ? 12 : 3.8f);
@@ -142,7 +160,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var cap = Bezier(nose, lateral, new(0, 5), corner, startHandle: noseHandle, endHandle: corner + tangent);
             var edge = Bezier(corner, new(0, -5), Out(-15), cheek, startHandle: corner - tangent);
             int join = nose is { } root
-                ? Array.FindIndex(cap, v => v is { } p && sign * (p.X - root.X) >= 6.5f) : -1;
+                ? Array.FindIndex(cap, v => v is { } sample && sign * (sample.X - root.X) >= 6.5f) : -1;
             return new(cap, [.. edge, .. rim.Skip(1)], join > 0 ? cap[..(join + 1)] : [nose, null]);
         }
         var right = HalfRim(1, marks[1], marks[2], marks[3]);

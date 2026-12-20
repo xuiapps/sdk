@@ -32,8 +32,6 @@ internal sealed class MaskContours
         var profile = new SurfaceProfile(mesh);
         Ridge = profile.Paths.FirstOrDefault(g => g.Name == "Ridge")?.Samples.Select(h => h?.Point).ToArray() ?? [];
         var (bridge, lower) = Nose(profile);
-        var left = Temple(-1);
-        var right = Temple(1);
         var half = mesh.EyeHalfSpan;
         // Registration places the eye midpoint at zero, with +X toward the
         // wearer's left eye. Slice the whole sheet, including the temples.
@@ -50,11 +48,25 @@ internal sealed class MaskContours
         var curves = new SkinCurves(mesh, profile);
         // Each rim has seven stations. The forehead is one uninterrupted
         // span between the brows, with no midline control or crease.
-        Vector3?[] Marks(Vector3? nose, float cheek, float brow, Vector3? a, Vector3? b) =>
-            [nose, At(half, cheek), b, At(half, brow), At(-half, brow), a, At(-half, cheek)];
+        Vector3?[] Marks(Vector3? nose, float cheek, float brow, float radius)
+        {
+            var left = EyeCrossing(1, radius);
+            var right = EyeCrossing(-1, radius);
+            if (left is { } l && right is { } r)
+            {
+                // Re-intersect at the mean depth. Keep the two X coordinates
+                // independent, even when the head is asymmetric.
+                float z = (l.Z + r.Z) / 2;
+                Vector3? AtDepth(int side) => profile.Over(z, 0, side) is { } hit
+                    ? new Vector3(hit.Point.X, 0, z) : null;
+                left = AtDepth(1);
+                right = AtDepth(-1);
+            }
+            return [nose, At(half, cheek), left, At(half, brow), At(-half, brow), right, At(-half, cheek)];
+        }
 
-        Outer = curves.Trace(Marks(lower, -40, 60, left.Outer, right.Outer), true);
-        Inner = curves.Trace(Marks(bridge, -20, 25, left.Inner, right.Inner), false);
+        Outer = curves.Trace(Marks(lower, -40, 60, 55), true);
+        Inner = curves.Trace(Marks(bridge, -20, 25, 35), false);
         Bridge = curves.Bridge(Inner);
         Handles = curves.Handles.Distinct().ToArray();
     }
@@ -124,25 +136,36 @@ internal sealed class MaskContours
         return (Along(.10f), Along(.60f));
     }
 
-    // Follow the measured eye-height row around the head, even where an
-    // almost vertical temple would collapse in a front projection.
-    private (Vector3? Inner, Vector3? Outer) Temple(int sign)
+    // First outward intersection of the measured eye-level section with
+    // a sphere about the eye. Solve on each edge, never across missing data.
+    internal Vector3? EyeCrossing(int side, float radius)
     {
-        var eye = new Vector3(sign * Surface.EyeHalfSpan, 0, 0);
-        Vector3? first = null, second = null, inner = null, last = null;
-        for (int i = (int)Math.Abs(Chart(eye).U); i < HeadSurface.Half; i++)
+        var eye = new Vector3(side * Surface.EyeHalfSpan, 0, 0);
+        Vector3? first = null;
+        float best = float.PositiveInfinity;
+        foreach (var (a, b) in EyeLevel)
         {
-            var v = Surface.Nodes[Id(i * sign, 0)];
-            if (v.Frames == 0) continue;
-            var p = v.Point;
-            if (first is null && Vector3.Distance(p, eye) >= 25) first = p;
-            if (first is not { } a) continue;
-            if (p.Z <= a.Z - 10) inner ??= p;
-            if (Vector3.Distance(p, a) >= 30) second ??= p;
-            if (second is { } b && p.Z <= b.Z - 5) return (inner, p);
-            last = p;
+            if (Math.Max(side * a.X, side * b.X) <= Surface.EyeHalfSpan) continue;
+            var d = b - a;
+            var v = a - eye;
+            float dd = d.LengthSquared(), dv = Vector3.Dot(d, v);
+            float det = dv * dv - dd * (v.LengthSquared() - radius * radius);
+            if (dd == 0 || det < 0) continue;
+            float root = MathF.Sqrt(det);
+            Check((-dv - root) / dd);
+            Check((-dv + root) / dd);
+
+            void Check(float t)
+            {
+                if (t < 0 || t > 1) return;
+                var point = a + t * d;
+                if (side * point.X <= Surface.EyeHalfSpan) return;
+                float u = side * Chart(point).U;
+                if (u >= best) return;
+                best = u;
+                first = point;
+            }
         }
-        // A shorter observed temple can still provide two distinct anchors.
-        return (inner, inner is { } start && last is { } end && start.Z - end.Z >= 8 ? end : null);
+        return first;
     }
 }

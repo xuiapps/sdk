@@ -43,15 +43,22 @@ mark the pad turns. **LG** and **RG** mark the green bridge joins.
 At 2× zoom, smaller handles get their anchor's name and a number, such as
 **NI1**. Labels move to avoid nearby points and text as the face rotates.
 
-- Blue points mark the brow, forehead and cheeks. Green points follow the
-  eye-height section back around the temples.
+- Blue points mark the brow, forehead and cheeks. Each green temple point
+  starts at the first outward crossing of the eye-height section at a
+  straight-line distance of 35 mm (inner) or 55 mm (outer) from its eye.
+  Each pair then shares its mean Z. The mesh supplies X independently on
+  each side at that depth, so final distances can differ on asymmetric faces.
+- The temple handles share a tangent to the constant-Z section. A local
+  line fit through the anchor uses samples up to 4 mm above and below it.
+  Each handle extends along that line by two-thirds of the vertical gap
+  to the corresponding brow or cheek.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
   anchor that has its own measured support.
 - The purple inner and teal outer Bézier curves span the forehead directly
-  between the two brow landmarks. Horizontal cheek handles and vertical
-  temple handles round the sides. Only the curves get extra smoothing.
+  between the two brow landmarks. Horizontal cheek handles round the
+  underside. Only the curves get extra smoothing.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth, 12 mm each way on the lower

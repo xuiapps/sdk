@@ -42,12 +42,12 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
         ctx.DrawImage(image, Frame);
-        Point? Visible(Vector3? point)
+        Point? Visible(Vector3? point, bool handle = false)
         {
             if (point is not { } p) return null;
             var q = Project(p);
             int x = (int)MathF.Round(q.X), y = (int)MathF.Round(q.Y);
-            if ((uint)x >= w || (uint)y >= h || depth[y * w + x] > q.Z + 2) return null;
+            if ((uint)x >= w || (uint)y >= h || (!handle && depth[y * w + x] > q.Z + 2)) return null;
             return new(Frame.Left + q.X, Frame.Top + q.Y);
         }
         void Section(MaskContours.Segment[] cuts)

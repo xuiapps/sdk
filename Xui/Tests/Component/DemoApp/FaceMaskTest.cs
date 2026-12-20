@@ -157,6 +157,53 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void TemplePairsShareDepthAndFollowSlopedSections()
+    {
+        var model = HeadFit.Phantom.Create();
+        // Make one temple wider and shear both so vertical handles would fail.
+        foreach (var frame in model.Frames)
+        foreach (ref var sample in frame.Samples.AsSpan())
+        {
+            var p = sample.Position;
+            p.X += Math.Clamp((Math.Abs(p.X) - 48) / 10, 0, 1) * (2 + .2f * Math.Clamp(p.Y, -15, 15));
+            sample = sample with { Position = p };
+        }
+        var plan = MaskContours.Build(model);
+        var profile = new SurfaceProfile(plan.Surface);
+        foreach (var (rim, radius) in new[] { (plan.Inner, 35f), (plan.Outer, 55f) })
+        {
+            var left = plan.EyeCrossing(1, radius)!.Value;
+            var right = plan.EyeCrossing(-1, radius)!.Value;
+            var eye = Vector3.UnitX * plan.Surface.EyeHalfSpan;
+            Assert.Equal(radius, Vector3.Distance(left, eye), 3);
+            Assert.Equal(radius, Vector3.Distance(right, -eye), 3);
+            Assert.True(Math.Abs(left.Z - right.Z) > 1);
+            Assert.True(Math.Abs(rim.Marks[2]!.Value.X + rim.Marks[5]!.Value.X) > 1);
+            foreach (int side in new[] { -1, 1 })
+            {
+                var anchor = rim.Marks[side > 0 ? 2 : 5]!.Value;
+                Assert.Equal(0, anchor.Y);
+                Assert.Equal((left.Z + right.Z) / 2, anchor.Z, 4);
+                Assert.Equal(profile.Over(anchor.Z, 0, side)!.Point.X, anchor.X, 3);
+                var controls = plan.Handles.Where(h => h.Anchor == anchor).Select(h => h.Control - anchor).ToArray();
+                var up = Assert.Single(controls, v => v.Y > 0);
+                var down = Assert.Single(controls, v => v.Y < 0);
+                Assert.Equal(0, up.Z);
+                Assert.Equal(0, down.Z);
+                Assert.True(up.X > .05f * up.Y);
+                Assert.True(Vector3.Dot(Vector3.Normalize(up), Vector3.Normalize(down)) < -.99999f);
+                Assert.Equal(rim.Marks[side > 0 ? 3 : 4]!.Value.Y * 2 / 3, up.Length(), 3);
+                Assert.Equal(-rim.Marks[side > 0 ? 1 : 6]!.Value.Y * 2 / 3, down.Length(), 3);
+                int i = Array.IndexOf(rim.Curve, anchor);
+                var incoming = Vector3.Normalize(anchor - rim.Curve[i - 1]!.Value);
+                var outgoing = Vector3.Normalize(rim.Curve[i + 1]!.Value - anchor);
+                Assert.True(Vector3.Dot(incoming, outgoing) > .999f);
+                Assert.True(Vector3.Dot(incoming, Vector3.Normalize(up)) * side > .999f);
+            }
+        }
+    }
+
+    [Fact]
     public void VisibleRidgeSurvivesShallowRootAndMissingRows()
     {
         var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
