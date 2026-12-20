@@ -74,7 +74,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if (anchor == plan.Inner.Marks[0] || anchor == plan.Outer.Marks[0]) return Yellow;
             if (anchor == plan.Inner.Marks[2] || anchor == plan.Inner.Marks[5] ||
                 anchor == plan.Outer.Marks[2] || anchor == plan.Outer.Marks[5] ||
-                anchor == plan.Inner.LeftCorner || anchor == plan.Inner.RightCorner) return Green;
+                anchor == plan.Inner.Pad[0] || anchor == plan.Inner.Pad[^1]) return Green;
+            if (anchor == plan.Inner.LeftCorner || anchor == plan.Inner.RightCorner) return new Color(0xFAA8FFFF);
             if (anchor == plan.Outer.LeftCorner || anchor == plan.Outer.RightCorner) return new Color(0x3FEAD6FF);
             return Blue;
         }
@@ -104,6 +105,11 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 Anchor(rim.Marks[i], i == 0 ? 5 : 4.5f);
             Anchor(rim.LeftCorner, 3.75f);
             Anchor(rim.RightCorner, 3.75f);
+            if (rim.Pad.Length > 0)
+            {
+                Anchor(rim.Pad[0], 3.5f);
+                Anchor(rim.Pad[^1], 3.5f);
+            }
         }
         Landmarks(plan.Inner); Landmarks(plan.Outer);
         foreach (var handle in plan.Handles)

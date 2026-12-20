@@ -27,16 +27,20 @@ pinch to zoom.
 - Blue points mark the brow, forehead and cheeks. Green points follow the
   eye-height section back around the temples.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
-- The pink inner and teal outer Bézier curves span the forehead directly
+  When there is no distinct dip, the ridge nearest the eye midpoint
+  supplies the root. A gap elsewhere on the ridge does not discard an
+  anchor that has its own measured support.
+- The purple inner and teal outer Bézier curves span the forehead directly
   between the two brow landmarks. Horizontal cheek handles and vertical
   temple handles round the sides. Only the curves get extra smoothing.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. Handles are defined in the unwrapped
   surface chart. Outside measured coverage, only the handle guide uses
   the anchor depth. Pinch to inspect the closely spaced nose handles.
-- The green bridge patch follows the inner brow, passes the pad turns
-  8 mm either side of the upper ridge anchor and meets the lower yellow
-  point tangent to the outer curve. The outer line rises
+- The continuous purple nose pad crosses the upper yellow point, turns
+  down each side of the nose and rounds into the cheeks. The short green
+  bridge ends on the pad 6 mm either side of the upper point. The teal
+  outline passes independently through the lower yellow point and rises
   2.5 mm beside the lower anchor to clear more of the tip. These are
   preview offsets. The scan does not measure tissue stiffness or pressure.
   Unsupported areas can interrupt the curves.

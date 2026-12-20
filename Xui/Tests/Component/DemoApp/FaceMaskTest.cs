@@ -116,6 +116,47 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void VisibleRidgeSurvivesShallowRootAndMissingRows()
+    {
+        var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
+        // A sloping bridge has no distinct minimum in depth near eye level.
+        foreach (int i in mesh.Active)
+        {
+            var node = mesh.Nodes[i];
+            var p = node.Point;
+            if (Math.Abs(p.X) > 16 || p.Y < -16) continue;
+            p.Z = 22 - p.Y * .2f - .04f * p.X * p.X;
+            mesh.Nodes[i] = node with { Point = p };
+        }
+        var measured = new SurfaceProfile(mesh);
+        Assert.False(measured.Marks.ContainsKey("NoseRoot"));
+        Assert.True(measured.Marks.ContainsKey("NoseTip"));
+        var plan = new MaskContours(mesh);
+        Assert.NotEmpty(plan.Ridge);
+        Assert.True(plan.Complete);
+        Assert.InRange(plan.Inner.Marks[0]!.Value.Y, -5, 5);
+        Assert.Contains(plan.Inner.Marks[0], plan.Inner.Pad);
+
+        // A gap farther down the ridge must not erase either supported station.
+        bool Missing(int i) => mesh.Nodes[i].Point is { X: > -5 and < 5, Y: >= -15 and <= -9 };
+        mesh.Faces.RemoveAll(t => Missing(t.A) || Missing(t.B) || Missing(t.C));
+        var broken = new MaskContours(mesh);
+        Assert.Contains(null, broken.Ridge);
+        Assert.True(broken.Complete);
+        Assert.NotNull(broken.Outer.Marks[0]);
+        Assert.NotNull(broken.Inner.Marks[0]);
+
+        // Missing lower coverage leaves the brow and upper pad independent.
+        bool AtLower(int i) => Math.Abs(mesh.Nodes[i].Point.Y - broken.Outer.Marks[0]!.Value.Y) < 3 &&
+            Math.Abs(mesh.Nodes[i].Point.X) < 7;
+        mesh.Faces.RemoveAll(t => AtLower(t.A) || AtLower(t.B) || AtLower(t.C));
+        var partial = new MaskContours(mesh);
+        Assert.Null(partial.Outer.Marks[0]);
+        Assert.NotNull(partial.Inner.Marks[0]);
+        Assert.Contains(true, partial.Bridge.Vertices);
+    }
+
+    [Fact]
     public void ReviewFusedSplinesAndInspectInProfile()
     {
         var model = HeadFit.Phantom.Create();
@@ -148,8 +189,7 @@ public sealed class FaceMaskTest
             Assert.All(rim.Marks, p => Assert.Contains(p, rim.Curve));
             Assert.True(rim.Curve.Count(p => p.HasValue) > .9 * rim.Curve.Length);
         }
-        // The lower two bridge handles are shared with the outer rim.
-        Assert.Equal(42, plan.Handles.Length);
+        Assert.Equal(44, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
@@ -158,10 +198,17 @@ public sealed class FaceMaskTest
         foreach (var rail in new[] { plan.Bridge.Left, plan.Bridge.Right })
         {
             Assert.Contains(rail[0], plan.Inner.Marks);
-            Assert.Equal(plan.Outer.Marks[0], rail[^1]);
-            Assert.Contains(rail, p => p.HasValue && plan.Inner.Curve.Contains(p) && p != rail[0]);
-            var last = Vector3.Normalize(rail[^1]!.Value - rail[^2]!.Value);
-            Assert.True(Math.Abs(last.Y) < .15f);
+            Assert.Contains(rail[^1], plan.Inner.Pad);
+            Assert.Contains(rail[^1], plan.Inner.Curve);
+            Assert.DoesNotContain(plan.Outer.Marks[0], rail);
+            Assert.All(rail, p => Assert.True(p!.Value.Y >= plan.Inner.Marks[0]!.Value.Y - 2));
+        }
+        Assert.NotEqual(plan.Bridge.Left[^1], plan.Bridge.Right[^1]);
+        Assert.Contains(plan.Inner.Marks[0], plan.Inner.Pad);
+        Assert.All(plan.Inner.Pad, p => Assert.Contains(p, plan.Inner.Curve));
+        foreach (var k in plan.Surface.Active.Where(k => plan.Bridge.Vertices[k]))
+        {
+            Assert.True(plan.Surface.Nodes[k].Point.Y >= plan.Inner.Marks[0]!.Value.Y - 2);
         }
         Assert.Contains(plan.Outer.Curve, p => p is { } v &&
             Math.Abs(v.X - plan.Outer.Marks[0]!.Value.X) < 9 && v.Y > plan.Outer.Marks[0]!.Value.Y + 2);
@@ -201,5 +248,17 @@ public sealed class FaceMaskTest
         var profile = Render(doc, "MaskProfile");
         Assert.NotEqual(front, profile);
         Assert.Contains("#878D96", profile);
+        // Inspect the short bridge and separate lower outline up close.
+        Touch(1, TouchPhase.Start, 51);
+        Touch(1, TouchPhase.Move, -40);
+        Touch(2, TouchPhase.Start, 40);
+        Touch(2, TouchPhase.Move, 120);
+        Touch(2, TouchPhase.End, 120);
+        Touch(1, TouchPhase.End, -40);
+        Assert.Equal(18, (double)view.Yaw, 3);
+        Assert.Equal(2.5, (double)view.Zoom, 3);
+        string pad = Render(doc, "MaskPad");
+        foreach (var color in new[] { "#FAA8FF", "#49F498", "#3FEAD6", "#FFDC48" })
+            Assert.Contains(color, pad);
     }
 }

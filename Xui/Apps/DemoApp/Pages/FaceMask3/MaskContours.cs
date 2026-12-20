@@ -7,7 +7,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskContours
 {
     internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Forehead,
-        Vector3? LeftCorner, Vector3? RightCorner);
+        Vector3? LeftCorner, Vector3? RightCorner, Vector3?[] Pad);
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
     internal record BridgePatch(Vector3?[] Left, Vector3?[] Right, bool[] Vertices);
@@ -22,7 +22,7 @@ internal sealed class MaskContours
     internal static MaskContours Build(FaceModel model, CancellationToken token = default) =>
         new(RegisteredFrame.FuseBursts(model, token));
 
-    private MaskContours(HeadSurface mesh)
+    internal MaskContours(HeadSurface mesh)
     {
         Surface = mesh;
         var profile = new SurfaceProfile(mesh);
@@ -46,31 +46,37 @@ internal sealed class MaskContours
 
         Outer = curves.Trace(Marks(lower, -40, 60, left.Outer, right.Outer), true);
         Inner = curves.Trace(Marks(bridge, -20, 25, left.Inner, right.Inner), false);
-        Bridge = curves.Bridge(Inner, lower);
+        Bridge = curves.Bridge(Inner);
         Handles = curves.Handles.Distinct().ToArray();
     }
 
     private (Vector3?, Vector3?) Nose(SurfaceProfile profile)
     {
-        if (!profile.Marks.TryGetValue("NoseRoot", out var root) ||
-            !profile.Marks.TryGetValue("NoseTip", out var tip)) return default;
-        var path = new List<Vector3> { root.Point };
+        if (!profile.Marks.TryGetValue("NoseTip", out var tip)) return default;
+        // A shallow bridge may have no strict local minimum in forward depth.
+        // On that shape use the observed ridge nearest the eye midpoint.
+        Vector3? root = profile.Marks.GetValueOrDefault("NoseRoot")?.Point ??
+            Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => p!.Value.LengthSquared());
+        if (root is not { } start || start.Y - tip.Point.Y < 10) return default;
+        var path = new List<Vector3> { start };
         foreach (var sample in Ridge.Reverse())
-            if (sample is { } p && p.Y < root.Point.Y && p.Y > tip.Point.Y) path.Add(p);
+            if (sample is { } p && p.Y < start.Y && p.Y > tip.Point.Y) path.Add(p);
         path.Add(tip.Point);
         var length = new float[path.Count];
         for (int i = 1; i < path.Count; i++)
-        {
-            float step = Vector3.Distance(path[i - 1], path[i]);
-            if (step > 6) return default;
-            length[i] = length[i - 1] + step;
-        }
+            length[i] = length[i - 1] + Vector3.Distance(path[i - 1], path[i]);
+
+        // Use the chord through a break only for estimating arc length.
+        // Each anchor needs its own measured support. Never fill the hole.
         Vector3? Along(float fraction)
         {
             float d = fraction * length[^1];
             int i = Array.FindIndex(length, s => s >= d);
             var point = Vector3.Lerp(path[i - 1], path[i], (d - length[i - 1]) / (length[i] - length[i - 1]));
-            return profile.Over(point.X, point.Y)?.Point;
+            if (profile.Over(point.X, point.Y) is { } hit && Vector3.DistanceSquared(hit.Point, point) <= 9)
+                return hit.Point;
+            if (d - length[i - 1] <= 2 && d - length[i - 1] < length[i] - d) return path[i - 1];
+            return length[i] - d <= 2 ? path[i] : null;
         }
         return (Along(.10f), Along(.60f));
     }

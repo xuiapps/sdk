@@ -83,7 +83,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         return smooth;
     }
 
-    private record Side(Vector3?[] Nose, Vector3?[] Rim);
+    private record Side(Vector3?[] Nose, Vector3?[] Rim, Vector3?[] Pad);
 
     internal MaskContours.Rim Trace(Vector3?[] marks, bool outer)
     {
@@ -105,42 +105,43 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             {
                 // Relieve the lower edge beside the ridge before dropping
                 // to the cheek. The upper edge turns onto a short upright pad.
-                var offset = outer ? Out(7, 2.5f) : Out(8, -4);
+                var offset = outer ? Out(7, 2.5f) : Out(11, -7);
                 corner = SurfaceAt(Unwrap(root) + offset);
             }
             if (outer)
             {
                 var lift = Bezier(nose, Out(3), Out(-3), corner);
                 var fall = Bezier(corner, Out(9), Out(-12), cheek);
-                return new(lift, [.. fall, .. rim.Skip(1)]);
+                return new(lift, [.. fall, .. rim.Skip(1)], []);
             }
 
-            var pad = Bezier(nose, Out(5), new(0, 3.5f), corner);
-            var edge = Bezier(corner, new(0, -13), Out(-15), cheek);
-            return new(pad, [.. edge, .. rim.Skip(1)]);
+            // The short bridge joins the top of the purple pad, before
+            // it turns down the nasal wall and rounds out onto the cheek.
+            var join = nose is { } upper ? SurfaceAt(Unwrap(upper) + Out(6, -1.5f)) : null;
+            var tangent = Out(2.5f, -1.5f);
+            var cap = Bezier(nose, Out(3), -tangent, join);
+            var turn = Bezier(join, tangent, new(0, 3.5f), corner);
+            float drop = corner is { } c && cheek is { } e ? Math.Clamp(c.Y - e.Y, 0, 16) : 0;
+            var edge = Bezier(corner, new(0, -.92f * drop), Out(-15), cheek);
+            return new([.. cap, .. turn.Skip(1)], [.. edge, .. rim.Skip(1)], cap);
         }
         var right = HalfRim(1, marks[1], marks[2], marks[3]);
         var left = HalfRim(-1, marks[6], marks[5], marks[4]);
         Vector3?[] loop = [.. right.Nose, .. right.Rim.Skip(1), .. forehead.Skip(1),
             .. left.Rim.Reverse().Skip(1), .. left.Nose.Reverse().Skip(1)];
-        return new(marks, loop, forehead, left.Nose[^1], right.Nose[^1]);
+        Vector3?[] pad = [.. left.Pad.Reverse(), .. right.Pad.Skip(1)];
+        return new(marks, loop, forehead, left.Nose[^1], right.Nose[^1], pad);
     }
 
-    internal MaskContours.BridgePatch Bridge(MaskContours.Rim inner, Vector3? lower)
+    internal MaskContours.BridgePatch Bridge(MaskContours.Rim inner)
     {
-        Vector3?[] Rail(int sign, Vector3? brow, Vector3? pad)
-        {
-            // Share the brow tangent and the vertical turn onto the pad.
-            // Both sides finish at the lower ridge station with the same
-            // horizontal tangent as the outer rim, including on an offset nose.
-            var upper = Bezier(brow, -16 * BrowTangent(sign), new(0, 17), pad);
-            float drop = pad is { } p && lower is { } n ? Math.Max(0, p.Y - n.Y) : 0;
-            var lowerPad = Bezier(pad, new(0, -.49f * drop), new(3 * sign, 0), lower);
-            return [.. upper, .. lowerPad.Skip(1)];
-        }
-        var left = Rail(-1, inner.Marks[4], inner.LeftCorner);
-        var right = Rail(1, inner.Marks[3], inner.RightCorner);
-        Vector3?[] boundary = [.. inner.Forehead, .. left, .. right.Reverse()];
+        // The patch shares its top and bottom boundaries with the inner rim.
+        // Its sides finish on the pad and never reference the outer nose point.
+        Vector3?[] Rail(int sign, Vector3? brow, Vector3? join) =>
+            Bezier(brow, -22 * BrowTangent(sign), new(-3 * sign, 10), join);
+        var left = Rail(-1, inner.Marks[4], inner.Pad[0]);
+        var right = Rail(1, inner.Marks[3], inner.Pad[^1]);
+        Vector3?[] boundary = [.. inner.Forehead, .. left, .. inner.Pad, .. right.Reverse()];
         return new(left, right, Interior(boundary));
     }
 
