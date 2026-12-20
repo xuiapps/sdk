@@ -16,6 +16,10 @@ internal sealed class MaskContours
     internal Rim Inner { get; }
     internal Rim Outer { get; }
     internal Vector3?[] Ridge { get; }
+    internal readonly record struct Segment(Vector3 A, Vector3 B);
+    internal Segment[] EyeLevel { get; }
+    internal Segment[] LeftEye { get; }
+    internal Segment[] RightEye { get; }
     internal bool Complete => Inner.Marks.All(p => p.HasValue) && Outer.Marks.All(p => p.HasValue)
         && Bridge.Vertices.Contains(true);
 
@@ -31,6 +35,11 @@ internal sealed class MaskContours
         var left = Temple(-1);
         var right = Temple(1);
         var half = mesh.EyeHalfSpan;
+        // Registration places the eye midpoint at zero, with +X toward the
+        // wearer's left eye. Slice the whole sheet, including the temples.
+        EyeLevel = Section(Vector3.UnitY, 0);
+        LeftEye = Section(Vector3.UnitX, half);
+        RightEye = Section(Vector3.UnitX, -half);
         Vector3? At(float x, float y)
         {
             for (int d = 0; d <= 3; d++)
@@ -48,6 +57,40 @@ internal sealed class MaskContours
         Inner = curves.Trace(Marks(bridge, -20, 25, left.Inner, right.Inner), false);
         Bridge = curves.Bridge(Inner);
         Handles = curves.Handles.Distinct().ToArray();
+    }
+
+    // Keep individual triangle cuts so a missing face leaves a visible gap.
+    private Segment[] Section(Vector3 normal, float offset)
+    {
+        var cuts = new List<Segment>();
+        var edges = new HashSet<(int, int)>();
+        foreach (var (i, j, k) in Surface.Faces)
+        {
+            var a = Surface.Nodes[i].Point;
+            var b = Surface.Nodes[j].Point;
+            var c = Surface.Nodes[k].Point;
+            float da = Vector3.Dot(a, normal) - offset;
+            float db = Vector3.Dot(b, normal) - offset;
+            float dc = Vector3.Dot(c, normal) - offset;
+            if (da == 0 && db == 0) Edge(i, j, a, b);
+            else if (db == 0 && dc == 0) Edge(j, k, b, c);
+            else if (dc == 0 && da == 0) Edge(k, i, c, a);
+            else if ((da < 0) != (db < 0)) Cut(a, b, c, da, db, dc);
+            else if ((db < 0) != (dc < 0)) Cut(b, c, a, db, dc, da);
+        }
+        return cuts.ToArray();
+
+        void Edge(int i, int j, Vector3 a, Vector3 b)
+        {
+            if (edges.Add(i < j ? (i, j) : (j, i))) cuts.Add(new(a, b));
+        }
+        void Cut(Vector3 a, Vector3 b, Vector3 c, float da, float db, float dc)
+        {
+            var p = Vector3.Lerp(a, b, da / (da - db));
+            var q = (da < 0) != (dc < 0) ? Vector3.Lerp(a, c, da / (da - dc))
+                : Vector3.Lerp(b, c, db / (db - dc));
+            if (Vector3.DistanceSquared(p, q) > 1e-10f) cuts.Add(new(p, q));
+        }
     }
 
     private (Vector3?, Vector3?) Nose(SurfaceProfile profile)

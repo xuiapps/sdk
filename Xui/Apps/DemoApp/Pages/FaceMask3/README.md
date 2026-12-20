@@ -24,6 +24,25 @@ the same accepted depth observations and viewing-angle weights. A missing
 color sample contributes only geometry. Drag to rotate the result and
 pinch to zoom.
 
+Thin light gray lines trace three sections through the measured mesh.
+One runs around the head at the average eye height. The other two run
+vertically through the eyes. The fourth gray line follows the existing
+asymmetric nose ridge. Missing triangles leave gaps in the sections.
+
+Labels use the wearer's left and right, so **L** appears on the right in
+the front view. The center row follows the section around the temples.
+
+| Landmark | Left inner / outer | Right inner / outer |
+| --- | --- | --- |
+| Top | LTI / LTO | RTI / RTO |
+| Center | LCI / LCO | RCI / RCO |
+| Bottom | LBI / LBO | RBI / RBO |
+
+**NI** and **NO** mark the inner and outer nose anchors. **LP** and **RP**
+mark the pad turns. **LG** and **RG** mark the green bridge joins.
+At 2× zoom, smaller handles get their anchor's name and a number, such as
+**NI1**. Labels move to avoid nearby points and text as the face rotates.
+
 - Blue points mark the brow, forehead and cheeks. Green points follow the
   eye-height section back around the temples.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.

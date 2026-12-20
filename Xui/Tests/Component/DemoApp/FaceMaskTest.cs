@@ -116,6 +116,47 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void EyeSectionsFollowMeasuredTrianglesAndLeaveHolesOpen()
+    {
+        var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
+        var plan = new MaskContours(mesh);
+        foreach (var (section, axis, offset) in new[]
+        {
+            (plan.EyeLevel, Vector3.UnitY, 0f),
+            (plan.LeftEye, Vector3.UnitX, plan.Surface.EyeHalfSpan),
+            (plan.RightEye, Vector3.UnitX, -plan.Surface.EyeHalfSpan)
+        })
+        {
+            Assert.NotEmpty(section);
+            Assert.All(section, cut =>
+            {
+                Assert.InRange(Math.Abs(Vector3.Dot(cut.A, axis) - offset), 0, .001f);
+                Assert.InRange(Math.Abs(Vector3.Dot(cut.B, axis) - offset), 0, .001f);
+                Assert.NotEqual(cut.A, cut.B);
+            });
+        }
+        Assert.Contains(plan.EyeLevel, s => s.A.X < -50);
+        Assert.Contains(plan.EyeLevel, s => s.A.X > 50);
+        foreach (var section in new[] { plan.LeftEye, plan.RightEye })
+        {
+            Assert.Contains(section, s => s.A.Y > 55);
+            Assert.Contains(section, s => s.A.Y < -35);
+        }
+
+        // Remove a patch around the left eye where both sections cross.
+        Assert.Contains(plan.EyeLevel, s => Math.Abs(s.A.X - mesh.EyeHalfSpan) < 3);
+        Assert.Contains(plan.LeftEye, s => Math.Abs(s.A.Y) < 3);
+        bool Missing(int i) => Math.Abs(mesh.Nodes[i].Point.X - mesh.EyeHalfSpan) < 5
+            && Math.Abs(mesh.Nodes[i].Point.Y) < 5;
+        mesh.Faces.RemoveAll(t => Missing(t.A) || Missing(t.B) || Missing(t.C));
+        var broken = new MaskContours(mesh);
+        Assert.DoesNotContain(broken.EyeLevel, s => Math.Min(s.A.X, s.B.X) < mesh.EyeHalfSpan + 3
+            && Math.Max(s.A.X, s.B.X) > mesh.EyeHalfSpan - 3);
+        Assert.DoesNotContain(broken.LeftEye, s => Math.Min(s.A.Y, s.B.Y) < 3 && Math.Max(s.A.Y, s.B.Y) > -3);
+        Assert.Equal(plan.RightEye, broken.RightEye);
+    }
+
+    [Fact]
     public void VisibleRidgeSurvivesShallowRootAndMissingRows()
     {
         var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
@@ -249,8 +290,18 @@ public sealed class FaceMaskTest
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 540), Content = view };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 540), FontUris = Xui.Core.Fonts.Inter.URIs };
         string front = Render(doc, "MaskFront");
-        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96" })
+        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96", "#DFE6EE" })
             Assert.Contains(color, front);
+        foreach (var name in new[] { "LTO", "LTI", "LCO", "LCI", "LBO", "LBI", "RTO", "RTI", "RCO", "RCI", "RBO", "RBI",
+            "LG", "RG", "LP", "RP", "NI", "NO" })
+            Assert.Contains($">{name}<", front);
+        Assert.DoesNotContain(">NI1<", front);
+        var textNodes = System.Xml.Linq.XDocument.Parse(front).Descendants().Where(n => n.Name.LocalName == "text");
+        foreach (var node in textNodes.Where(n => n.Value.StartsWith('L') || n.Value.StartsWith('R')))
+        {
+            double x = (double)node.Attribute("x")!;
+            Assert.True(node.Value.StartsWith('L') ? x > 195 : x < 195);
+        }
         var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskFront.png"), out _, out _);
         int warm = 0, cool = 0;
         for (int i = 0; i < rgba.Length; i += 4)
@@ -286,6 +337,8 @@ public sealed class FaceMaskTest
         Assert.Equal(18, (double)view.Yaw, 3);
         Assert.Equal(2.5, (double)view.Zoom, 3);
         string pad = Render(doc, "MaskPad");
+        Assert.Contains(">NI1<", pad);
+        Assert.Contains(">NO2<", pad);
         foreach (var color in new[] { "#FAA8FF", "#49F498", "#3FEAD6", "#FFDC48" })
             Assert.Contains(color, pad);
     }

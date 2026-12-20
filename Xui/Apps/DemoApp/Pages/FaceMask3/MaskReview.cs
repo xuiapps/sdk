@@ -13,8 +13,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private readonly SurfaceRaster raster = new();
     private float[] depth = [];
     private byte[] pixels = [];
-    private static readonly Color Yellow = new(0xFFDC48FF), Blue = new(0x63BCFFFF),
-        Green = new(0x49F498FF), Ink = new(0x0F1E2EFF);
+    private readonly MaskLabels labels = new(plan);
+    private static readonly Color Green = new(0x49F498FF), Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 420);
 
@@ -50,7 +50,21 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if ((uint)x >= w || (uint)y >= h || depth[y * w + x] > q.Z + 2) return null;
             return new(Frame.Left + q.X, Frame.Top + q.Y);
         }
-        void Trace(Vector3?[] curve, Color ink)
+        void Section(MaskContours.Segment[] cuts)
+        {
+            foreach (var (a, b) in cuts)
+            {
+                if (Visible(a) is not { } p || Visible(b) is not { } q) continue;
+                ctx.MoveTo(p); ctx.LineTo(q);
+            }
+        }
+        ctx.BeginPath();
+        Section(plan.EyeLevel);
+        Section(plan.LeftEye);
+        Section(plan.RightEye);
+        ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
+
+        void Trace(Vector3?[] curve, Color ink, bool guide = false)
         {
             ctx.BeginPath();
             Vector3? last = null;
@@ -61,61 +75,15 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 else ctx.LineTo(p);
                 last = sample;
             }
-            ctx.SetStroke(Ink); ctx.LineWidth = 4; ctx.Stroke();
-            ctx.SetStroke(ink); ctx.LineWidth = 2; ctx.Stroke();
+            if (!guide) { ctx.SetStroke(Ink); ctx.LineWidth = 4; ctx.Stroke(); }
+            ctx.SetStroke(ink); ctx.LineWidth = guide ? 1 : 2; ctx.Stroke();
         }
+        Trace(plan.Ridge, Guide, guide: true);
         Trace(plan.Outer.Curve, new Color(0x3FEAD6FF));
         Trace(plan.Inner.Curve, new Color(0xFAA8FFFF));
         Trace(plan.Bridge.Left, Green);
         Trace(plan.Bridge.Right, Green);
-        Trace(plan.Ridge, Yellow);
-        Color AnchorColor(Vector3 anchor)
-        {
-            if (anchor == plan.Inner.Marks[0] || anchor == plan.Outer.Marks[0]) return Yellow;
-            if (anchor == plan.Inner.Marks[2] || anchor == plan.Inner.Marks[5] ||
-                anchor == plan.Outer.Marks[2] || anchor == plan.Outer.Marks[5] ||
-                anchor == plan.Inner.Pad[0] || anchor == plan.Inner.Pad[^1]) return Green;
-            if (anchor == plan.Inner.LeftCorner || anchor == plan.Inner.RightCorner) return new Color(0xFAA8FFFF);
-            return Blue;
-        }
-        void Marker(Point p, Color color, NFloat radius, NFloat stroke)
-        {
-            ctx.BeginPath(); ctx.Arc(p, radius, 0, MathF.Tau);
-            ctx.SetFill(color); ctx.Fill();
-            ctx.SetStroke(Ink); ctx.LineWidth = stroke; ctx.Stroke();
-        }
-
-        ctx.BeginPath();
-        foreach (var handle in plan.Handles)
-        {
-            if (Visible(handle.Anchor) is not { } a || Visible(handle.Control) is not { } b) continue;
-            ctx.MoveTo(a); ctx.LineTo(b);
-        }
-        ctx.SetStroke(new Color(0x878D96FF)); ctx.LineWidth = 1; ctx.Stroke();
-
-        void Landmarks(MaskContours.Rim rim)
-        {
-            void Anchor(Vector3? v, NFloat radius)
-            {
-                if (v is { } anchor && Visible(anchor) is { } p)
-                    Marker(p, AnchorColor(anchor), radius, 1.35f);
-            }
-            for (int i = 0; i < rim.Marks.Length; i++)
-                Anchor(rim.Marks[i], i == 0 ? 5 : 4.5f);
-            Anchor(rim.LeftCorner, 3.75f);
-            Anchor(rim.RightCorner, 3.75f);
-            if (rim.Pad.Length > 0)
-            {
-                Anchor(rim.Pad[0], 3.5f);
-                Anchor(rim.Pad[^1], 3.5f);
-            }
-        }
-        Landmarks(plan.Inner); Landmarks(plan.Outer);
-        foreach (var handle in plan.Handles)
-        {
-            if (Visible(handle.Anchor) is null || Visible(handle.Control) is not { } point) continue;
-            Marker(point, AnchorColor(handle.Anchor), 2.3f, .85f);
-        }
+        labels.Draw(ctx, Frame, Zoom, Visible);
         ctx.Restore();
     }
 }
