@@ -180,7 +180,7 @@ internal sealed class HeadSurface
         ReadOnlySpan<int> steps = [1, Width, Width - 1, Width + 1];
         var current = (float[])raw.Clone();
         var next = new float[Count];
-        for (int pass = 0; pass < 4; pass++)
+        for (int pass = 0; pass < 3; pass++)
         {
             for (int k = Width + 1; k < Count - Width - 1; k++)
             {
@@ -210,6 +210,23 @@ internal sealed class HeadSurface
     // denser on the nasal walls, so a fixed grid kernel alone leaves streaks.
     private void Denoise()
     {
+        // Use the neighbourhood's measured scatter to control displacement.
+        // A single low-scatter cell at a depth edge need not be trustworthy.
+        var strength = new float[Count];
+        foreach (int k in Active)
+        {
+            float sum = 0;
+            int samples = 0;
+            for (int y = Math.Max(Bottom, Y(k) - 2); y <= Math.Min(Top, Y(k) + 2); y++)
+                for (int u = Math.Max(-Half, U(k) - 2); u <= Math.Min(Half, U(k) + 2); u++)
+                {
+                    var q = Nodes[Id(u, y)];
+                    if (q.Frames == 0) continue;
+                    sum += Math.Min(1, q.Spread);
+                    samples++;
+                }
+            strength[k] = Math.Clamp(2 * (sum / samples - .12f), .22f, .82f);
+        }
         for (int pass = 0; pass < 3; pass++)
         {
             var points = new Vector3[Count];
@@ -232,7 +249,7 @@ internal sealed class HeadSurface
                         sum += h * w;
                         mass += w;
                     }
-                points[k] = node.Point + Math.Clamp(.82f * sum / mass, -.2f, .2f) * node.Normal;
+                points[k] = node.Point + Math.Clamp(strength[k] * sum / mass, -.2f, .2f) * node.Normal;
             });
             var normals = new Vector3[Count];
             foreach (var (a, b, c) in Faces)

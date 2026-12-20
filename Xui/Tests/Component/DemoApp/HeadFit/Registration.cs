@@ -34,14 +34,26 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
             }
             return points.ToArray();
         }
-        var solver = new PointCloudAlignment(Patch(front), default);
+        // Match the reference lookup grid with robust cell centers. Taking
+        // the most anterior of dozens of returns biases every fit forward.
+        Vector3[] Reduced(FaceFrame source) => Patch(source).GroupBy(p => ((int)MathF.Floor(p.X / 3), (int)MathF.Floor(p.Y / 3)))
+            .Where(cell => cell.Count() >= 4)
+            .Select(cell =>
+            {
+                var depth = cell.OrderBy(p => p.Z).ToArray();
+                int trim = depth.Length / 4;
+                var center = Vector3.Zero;
+                for (int j = trim; j < depth.Length - trim; j++) center += depth[j];
+                return center / (depth.Length - 2 * trim);
+            }).ToArray();
+        var solver = new PointCloudAlignment(Reduced(front), default);
         var result = new RegisteredFrame[ids.Length];
         Parallel.For(0, ids.Length, i =>
         {
             int id = ids[i];
             var frame = model.Frames[id];
             var fit = id == anchor ? new CloudFit(Quaternion.Identity, default, 1, 0, true)
-                : solver.Align(Patch(frame));
+                : solver.Align(Reduced(frame));
             result[i] = new(frame, id, local * fit.At(1), fit);
         });
         return result;

@@ -4,7 +4,7 @@ namespace Xui.Tests.DemoApp.HeadFit;
 
 internal static class HeadExport
 {
-    internal static void Write(string dir, HeadSurface mesh, Anatomy plan, FitReport report, RegisteredFrame[] frames)
+    internal static void Write(string dir, HeadSurface mesh, Anatomy plan, FitReport report, RegisteredFrame[] frames, ViewAgreement agreement)
     {
         Directory.CreateDirectory(dir);
         string FileName(string name) => Path.Combine(dir, name);
@@ -20,13 +20,13 @@ internal static class HeadExport
         using (var csv = File.CreateText(FileName("Support.csv")))
         {
             obj.WriteLine("# Open measured surface in mm. Eye midpoint origin, +X left, +Y up, +Z forward.");
-            csv.WriteLine("vertex,u,v,frames,viewMask,scatterMm,smoothingMm,region,splitMm,signedMm,proudMm,action");
+            csv.WriteLine("vertex,u,v,frames,viewMask,scatterMm,smoothingMm,region,splitMm,signedMm,proudMm,action,angleRangeMm");
             foreach (int i in mesh.Active)
             {
                 var v = mesh.Nodes[i];
                 var m = report.Map[i]!;
                 obj.WriteLine(FormattableString.Invariant($"v {v.Point.X:F5} {v.Point.Y:F5} {v.Point.Z:F5}"));
-                csv.WriteLine(FormattableString.Invariant($"{ids[i]},{HeadSurface.U(i)},{HeadSurface.Y(i)},{v.Frames},{v.Views},{v.Spread:F4},{v.Smoothing:F4},{m.Region},{m.SplitMm:F4},{m.SignedMm:F4},{m.ProudMm:F4},{m.Action}"));
+                csv.WriteLine(FormattableString.Invariant($"{ids[i]},{HeadSurface.U(i)},{HeadSurface.Y(i)},{v.Frames},{v.Views},{v.Spread:F4},{v.Smoothing:F4},{m.Region},{m.SplitMm:F4},{m.SignedMm:F4},{m.ProudMm:F4},{m.Action},{agreement.Range[i]:F4}"));
             }
             foreach (int i in mesh.Active)
             {
@@ -44,7 +44,8 @@ internal static class HeadExport
         };
         var data = new
         {
-            Version = 1,
+            Version = 2,
+            ViewAgreement = new { agreement.Pairs, agreement.Paths, agreement.Samples },
             Units = "mm",
             Axes = "Eye midpoint / +X wearer left / +Y up / +Z forward",
             Vertices = mesh.Active.Length,
@@ -86,11 +87,13 @@ internal static class HeadExport
                 var p = v.Point;
                 var n = v.Normal;
                 float index = m.Action switch { "Exclude" => 1, "Relief" => 2, "Inspect" => 3, _ => 0 };
-                return new[] { p.X, p.Y, p.Z, n.X, n.Y, n.Z, m.SplitMm ?? -1, index, v.Frames, m.ProudMm ?? -99, m.SignedMm ?? -99 }
+                return new[] { p.X, p.Y, p.Z, n.X, n.Y, n.Z, m.SplitMm ?? -1, index, v.Frames, m.ProudMm ?? -99, m.SignedMm ?? -99, agreement.Range[i] ?? -1 }
                     .Select(x => MathF.Round(x, 3));
             }),
             faces = mesh.Faces.SelectMany(t => new[] { ids[t.A] - 1, ids[t.B] - 1, ids[t.C] - 1 }),
             marks = plan.Marks.ToDictionary(p => p.Key, p => p.Value.Point),
+            agreement.Paths,
+            agreement.Samples,
             paths = plan.Paths.ToDictionary(g => g.Name, g => g.Samples.Select(h => h?.Point)),
             plan.Sight,
             report.Drift,

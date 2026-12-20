@@ -42,7 +42,7 @@ internal sealed class FitReport
     }
 
     internal FitReport(HeadSurface mesh, Anatomy plan, HeadSurface even, HeadSurface odd,
-        IEnumerable<RegisteredFrame> heldOut)
+        IEnumerable<RegisteredFrame> heldOut, ViewAgreement agreement)
     {
         var a = new Anatomy(even);
         var b = new Anatomy(odd);
@@ -78,7 +78,7 @@ internal sealed class FitReport
                 }
             float? proud = samples >= 8 && quadrants == 15 ? sum / samples : null;
             string action = region == "Orbit" ? "Exclude"
-                : split is null or > 1 || proud is null || v.Spread > 1 || region == "Auricular" ? "Inspect"
+                : split is null or > 1 || agreement.Range[k] is null or > 1 || proud is null || v.Spread > 1 || region == "Auricular" ? "Inspect"
                 : region == "Nose" || proud > .45f ? "Relief" : "Compare";
             Map[k] = new(region, split, signed, proud, action);
         }

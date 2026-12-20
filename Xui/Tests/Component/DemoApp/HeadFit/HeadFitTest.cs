@@ -33,9 +33,18 @@ public class HeadFitTest(ITestOutputHelper log)
         var mesh = Build(frames);
         VerifySheet(mesh);
         var plan = new Anatomy(mesh);
+        var agreement = new ViewAgreement(mesh, plan, frames);
+        foreach (var row in agreement.Paths)
+            log.WriteLine($"GUIDE: {row}");
         var errors = mesh.Active.Select(k => mesh.Nodes[k].Point)
             .Where(p => Math.Abs(p.X) < 49 && Math.Abs(p.Y) < 53)
             .Select(p => Math.Abs(Phantom.Z(p.X, p.Y) - p.Z)).Order().ToArray();
+        foreach (var group in mesh.Active.Select(k => mesh.Nodes[k].Point).Where(p => Math.Abs(p.X)<49 && Math.Abs(p.Y)<53)
+            .GroupBy(p=>FitReport.Region(p,mesh.EyeHalfSpan)))
+        {
+            var diff = group.Select(p => p.Z - Phantom.Z(p.X,p.Y)).ToArray();
+            log.WriteLine($"PHANTOM: {group.Key} bias {diff.Average():F3} p95 {diff.Select(Math.Abs).Order().ElementAt((int)(.95 * diff.Length)):F3}");
+        }
         log.WriteLine($"PHANTOM: {errors.Length} points, p95 {errors[(int)(.95 * errors.Length)]}");
         foreach (var mark in plan.Marks)
             log.WriteLine($"LANDMARK: {mark.Key} {mark.Value.Point}");
@@ -58,16 +67,21 @@ public class HeadFitTest(ITestOutputHelper log)
         Assert.Contains("Audio estimate", svg);
         Assert.Contains("VR perimeter", svg);
         var heldOut = RegisteredFrame.Align(model, i => i % 5 % 2 == 1);
-        var report = new FitReport(mesh, plan, Build(RegisteredFrame.Align(model, i => i % 5 % 2 == 0)), Build(heldOut), heldOut);
+        var report = new FitReport(mesh, plan, Build(RegisteredFrame.Align(model, i => i % 5 % 2 == 0)), Build(heldOut), heldOut, agreement);
         Assert.True(report.SplitPatch is { Audit.P95NormalMm: < 1 });
         Assert.True(report.Drift["NoseRoot"] is < 1 && report.Drift["NoseTip"] is < 1);
         Assert.Contains(report.Map, m => m is { Action: "Exclude", Region: "Orbit" });
         Assert.Contains(report.Map, m => m is { Action: "Relief", Region: "Nose" });
         Assert.Contains(report.Map, m => m is { Action: "Inspect", SplitMm: null });
+        Assert.All(mesh.Active.Where(k => agreement.Range[k] is null or > 1),
+            k => Assert.True(report.Map[k]!.Action is "Inspect" or "Exclude"));
         if (Environment.GetEnvironmentVariable("XUI_SYNTHETIC_OUTPUT") is { Length: > 0 } dir)
-            HeadExport.Write(dir, mesh, plan, report, frames);
+            HeadExport.Write(dir, mesh, plan, report, frames, agreement);
         Assert.True(errors.Length > 11000);
-        Assert.InRange(errors[(int)(.95 * errors.Length)], 0, 1);
+        Assert.InRange(errors[(int)(.95 * errors.Length)], 0, .5f);
+        Assert.Contains(agreement.Paths, p => p.Name == "VR" && p.OnMesh < p.Samples && p.Compared > 400);
+        Assert.Contains(agreement.Paths, p => p.Name == "Ridge" && p.Compared > 60 && p.P95Mm < .5f);
+        Assert.Contains(agreement.Paths, p => p.Name.EndsWith("Audio") && p.Compared == 0 && p.PeakMm is null);
         Assert.Null(plan.Over(-19, 45));
         Assert.InRange(plan.Marks["NoseTip"].Point.X, 2, 4);
         Assert.InRange(plan.Marks["NoseTip"].Point.Y, -37, -32);
@@ -114,7 +128,10 @@ public class HeadFitTest(ITestOutputHelper log)
         var heldOut = RegisteredFrame.Align(model, i => i % 5 % 2 != 0);
         var odd = Build(heldOut);
         var plan = new Anatomy(mesh);
-        var report = new FitReport(mesh, plan, even, odd, heldOut);
+        var agreement = new ViewAgreement(mesh, plan, frames);
+        foreach (var row in agreement.Paths)
+            log.WriteLine($"GUIDE: {row}");
+        var report = new FitReport(mesh, plan, even, odd, heldOut, agreement);
         log.WriteLine($"INVERSE: {report.Patch?.Audit} split {report.SplitPatch?.Audit}");
         foreach (var mark in report.Drift)
             log.WriteLine($"MARK: {mark.Key} {mark.Value:F2}");
@@ -125,7 +142,7 @@ public class HeadFitTest(ITestOutputHelper log)
         if (Environment.GetEnvironmentVariable("XUI_HEAD_REVIEW") == "1")
         {
             var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "Review")).FullName;
-            HeadExport.Write(folder, mesh, plan, report, frames);
+            HeadExport.Write(folder, mesh, plan, report, frames, agreement);
         }
         if (Environment.GetEnvironmentVariable("XUI_HEAD_REPEAT") is { Length: > 0 } second)
         {
@@ -137,7 +154,7 @@ public class HeadFitTest(ITestOutputHelper log)
             VerifySheet(other);
             // Keep each capture anchored to its own tracked eyes. No fit
             // between captures can hide head-pose or eye reference drift.
-            var comparison = new FitReport(mesh, plan, mesh, other, registered);
+            var comparison = new FitReport(mesh, plan, mesh, other, registered, agreement);
             var values = new { comparison.Drift, Regions = comparison.Split, comparison.HeldOut, Inverse = comparison.SplitPatch?.Audit };
             string json = JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true });
             log.WriteLine(json);
