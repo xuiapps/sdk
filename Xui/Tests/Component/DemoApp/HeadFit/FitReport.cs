@@ -11,6 +11,7 @@ internal sealed class FitReport
     internal record Contact(string Region, float? SplitMm, float? SignedMm, float? ProudMm, string Action);
     internal InversePatch? Patch { get; }
     internal InversePatch? SplitPatch { get; }
+    internal SeatProbe Seating { get; }
     internal List<Stats> Split { get; } = [];
     internal List<Stats> HeldOut { get; } = [];
     internal Dictionary<string, float?> Drift { get; } = [];
@@ -46,6 +47,7 @@ internal sealed class FitReport
     {
         var a = new Anatomy(even);
         var b = new Anatomy(odd);
+        Seating = new SeatProbe(a, even, odd);
         Patch = InversePatch.Create(plan, b);
         SplitPatch = InversePatch.Create(a, b);
         foreach (var name in plan.Marks.Keys)

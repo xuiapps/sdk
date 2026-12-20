@@ -48,6 +48,16 @@ public class HeadFitTest(ITestOutputHelper log)
         log.WriteLine($"PHANTOM: {errors.Length} points, p95 {errors[(int)(.95 * errors.Length)]}");
         foreach (var mark in plan.Marks)
             log.WriteLine($"LANDMARK: {mark.Key} {mark.Value.Point}");
+        var index = new SeatProbe.TriangleIndex(mesh);
+        Assert.Null(index.Intersect(new Vector3(-19, 45, 10), Vector3.UnitZ));
+        foreach (var hit in plan.Marks.Values)
+        {
+            var (i, j, k) = hit.Face;
+            var normal = Vector3.Normalize(Vector3.Cross(mesh.Nodes[j].Point - mesh.Nodes[i].Point,
+                mesh.Nodes[k].Point - mesh.Nodes[i].Point));
+            foreach (float d in new[] { -1f, 0, 1f })
+                Assert.InRange(index.Intersect(hit.Point - d * normal, normal) ?? 10, d - .001f, d + .001f);
+        }
         var patch = Assert.IsType<InversePatch>(InversePatch.Create(plan, plan));
         var edges = new HashSet<(int, int)>();
         foreach (var (a, b, c) in patch.Faces)
@@ -69,6 +79,20 @@ public class HeadFitTest(ITestOutputHelper log)
         var heldOut = RegisteredFrame.Align(model, i => i % 5 % 2 == 1);
         var report = new FitReport(mesh, plan, Build(RegisteredFrame.Align(model, i => i % 5 % 2 == 0)), Build(heldOut), heldOut, agreement);
         Assert.True(report.SplitPatch is { Audit.P95NormalMm: < 1 });
+        var seating = JsonSerializer.SerializeToElement(report.Seating, new JsonSerializerOptions { IncludeFields = true });
+        Assert.Equal(13, seating.GetProperty("Trials").GetArrayLength());
+        Assert.True(seating.GetProperty("Trials")[0].GetProperty("Transform").GetProperty("M11").GetSingle() == 1);
+        Assert.True(seating.GetProperty("Reference").GetProperty("VR").EnumerateArray()
+            .Any(point => point.ValueKind == JsonValueKind.Object && point.TryGetProperty("X", out _)));
+        Assert.Equal(report.Seating.Reference["VR"].Length, seating.GetProperty("Reference").GetProperty("VR").GetArrayLength());
+        Assert.Equal(report.Seating.Reference["VR"].Length,
+            seating.GetProperty("Trials")[0].GetProperty("Depths").GetProperty("VR").GetArrayLength());
+        foreach (var name in new[] { "LeftGoggle", "RightGoggle", "VR" })
+        {
+            var depths = report.Seating.Trials.Single(t => t.Pose == "In 1 mm").Depths[name].OfType<float>().Order().ToArray();
+            Assert.True(depths.Length > 200 && depths[depths.Length / 2] > .5f);
+        }
+        Assert.Contains(report.Seating.Trials[0].Depths["VR"], d => d is null);
         Assert.True(report.Drift["NoseRoot"] is < 1 && report.Drift["NoseTip"] is < 1);
         Assert.Contains(report.Map, m => m is { Action: "Exclude", Region: "Orbit" });
         Assert.Contains(report.Map, m => m is { Action: "Relief", Region: "Nose" });
@@ -132,6 +156,11 @@ public class HeadFitTest(ITestOutputHelper log)
         foreach (var row in agreement.Paths)
             log.WriteLine($"GUIDE: {row}");
         var report = new FitReport(mesh, plan, even, odd, heldOut, agreement);
+        foreach (var trial in report.Seating.Trials)
+        {
+            var depths = trial.Depths["VR"].OfType<float>().Order().ToArray();
+            if (depths.Length > 0) log.WriteLine($"SEAT: {trial.Pose} {depths.Length} {depths[0]:F2} {depths[depths.Length/2]:F2} {depths[^1]:F2}");
+        }
         log.WriteLine($"INVERSE: {report.Patch?.Audit} split {report.SplitPatch?.Audit}");
         foreach (var mark in report.Drift)
             log.WriteLine($"MARK: {mark.Key} {mark.Value:F2}");
@@ -155,9 +184,9 @@ public class HeadFitTest(ITestOutputHelper log)
             // Keep each capture anchored to its own tracked eyes. No fit
             // between captures can hide head-pose or eye reference drift.
             var comparison = new FitReport(mesh, plan, mesh, other, registered, agreement);
-            var values = new { comparison.Drift, Regions = comparison.Split, comparison.HeldOut, Inverse = comparison.SplitPatch?.Audit };
-            string json = JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true });
-            log.WriteLine(json);
+            var values = new { comparison.Seating, comparison.Drift, Regions = comparison.Split, comparison.HeldOut, Inverse = comparison.SplitPatch?.Audit };
+            string json = JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true, IncludeFields = true });
+            log.WriteLine($"REPEAT: {comparison.SplitPatch?.Audit}");
             if (Environment.GetEnvironmentVariable("XUI_HEAD_REVIEW") == "1")
                 File.WriteAllText(Path.Combine(Path.GetDirectoryName(path)!, "Review", "Repeat.json"), json);
         }
