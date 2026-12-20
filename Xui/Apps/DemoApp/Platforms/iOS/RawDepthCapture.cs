@@ -22,6 +22,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal (Vector3 Left, Vector3 Right)? TrackedEyes { get; private set; }
     internal Matrix4x4 PreviewProjection { get; private set; }
     internal RawDepthShot? Preview { get; private set; }
+    internal FaceFrame? ModelPreview { get; private set; }
     internal uint[] Background { get; private set; } = [];
     internal FaceSequence? Sequence { get; init; }
     private CGSize previewSize;
@@ -108,40 +109,46 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             if (viewport.Width <= 0 || viewport.Height <= 0) return false;
             if (Angle is null) Burst.Reset();
             RawDepthShot? cloud = null;
+            FaceFrame? modelPreview = null;
             double depthTime = frame.CapturedDepthDataTimestamp;
             if (Angle is { } angle && timing.TakeDepth(frame.Timestamp, depthTime, requested || Sequence is { Armed: true }))
             {
                 using var depth = frame.CapturedDepthData;
                 if (depth is not null)
                 {
-                    if (Sequence is { Armed: true } sequence)
+                    if (Sequence is { } sequence)
                     {
                         var cameraTransform = Numerics(camera.Transform);
-                        var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
-                        var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
-                        if (pose.Matches(sequence.View, capturing: true))
+                        var metadata = new FaceFrame(frame.Timestamp, depthTime, cameraTransform, headPose, left, right, 0, 0, []);
+                        if (sequence.Armed)
                         {
-                            var metadata = new FaceFrame(frame.Timestamp, depthTime, cameraTransform, headPose, left, right, 0, 0, []);
-                            var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
-                            if (model is { Samples.Length: > 0 } && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
+                            var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
+                            var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
+                            if (pose.Matches(sequence.View, capturing: true))
                             {
-                                sequence.Add(pose, model);
-                                return false;
+                                var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
+                                if (model is { Samples.Length: > 0 } && ReadColor(frame, camera, null, cameraToHead, samples: model.Samples))
+                                {
+                                    sequence.Add(pose, model);
+                                    return false;
+                                }
                             }
                         }
-                        // Keep the accepted frames and show live corrections until tracking recovers.
+                        // Use the same uncropped reader during positioning and burst corrections.
+                        modelPreview = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime,
+                            metadata, preview: true).Model;
                     }
-                    if (requested)
+                    else if (requested)
                     {
                         shot = ReadPoints(depth, camera, cameraToHead, left, right, angle, Burst, depthTime).Shot;
                         if (shot is not null) ReadColor(frame, camera, shot, cameraToHead);
                         return false;
                     }
-                    cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime).Shot;
+                    else cloud = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime).Shot;
                 }
             }
             if (cloud is { Points.Length: 0 }) cloud = null;
-            if (!timing.ShowPreview(frame.Timestamp, cloud is not null)) return false;
+            if (!timing.ShowPreview(frame.Timestamp, cloud is not null || modelPreview is { Samples.Length: > 0 })) return false;
             var cameraPose = Numerics(camera.Transform);
             var worldToClip = Projection(camera, viewport);
             var cameraMmToClip = RawPointCloudView.LiveProjection(cameraPose, cameraPose, worldToClip);
@@ -149,6 +156,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             PreviewProjection = RawPointCloudView.LiveProjection(headPose, cameraPose, worldToClip);
             TrackedEyes = Angle.HasValue ? (left, right) : null;
             Preview = cloud;
+            ModelPreview = modelPreview;
             return true;
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
@@ -237,7 +245,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
 
     private static unsafe (RawDepthShot? Shot, FaceFrame? Model) ReadPoints(AVDepthData depth, ARCamera camera,
         Matrix4x4 cameraToHead, Vector3 left, Vector3 right, CaptureAngle angle, RawDepthBurst? burst,
-        double timestamp, FaceFrame? metadata = null)
+        double timestamp, FaceFrame? metadata = null, bool preview = false)
     {
         using var metric = depth.ConvertToDepthDataType(CVPixelFormatType.DepthFloat32);
         using var map = metric.DepthDataMap;
@@ -258,7 +266,7 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             if (metadata is not null)
             {
                 var samples = FaceFrame.ReadDepth(values, width, height, stride, reference, focal, principal,
-                    center, correction, cameraToHead);
+                    center, correction, cameraToHead, preview);
                 return (null, metadata with { Width = width, Height = height, Samples = samples });
             }
             if (burst is not null)

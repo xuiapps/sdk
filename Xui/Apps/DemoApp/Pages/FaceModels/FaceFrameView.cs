@@ -28,25 +28,49 @@ public sealed class FaceFrameView(IImage image, FaceFrame frame) : View
         if (w != width || h != height)
         {
             width = w; height = h;
-            var center = (current.LeftEye + current.RightEye) * .5f;
-            var forward = Vector3.Normalize(current.CameraMm - center);
-            var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, forward));
-            var up = Vector3.Cross(forward, across);
-            float scale = Math.Min(w, h) / 235f;
+            // Fit the measured rays from the actual camera, keeping the head upright.
+            // A fixed box around the eyes clips ears. Fitting world-space extents
+            // instead would let distant walls shrink the face to a few pixels.
+            Matrix4x4.Invert(current.HeadToWorld, out var worldToHead);
+            var cameraToHead = current.CameraToWorld * worldToHead;
+            var camera = cameraToHead.Translation * 1000;
+            var back = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, cameraToHead));
+            var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, back));
+            var up = Vector3.Cross(back, across);
+            Vector3 Project(Vector3 position)
+            {
+                var ray = position - camera;
+                float depth = -Vector3.Dot(ray, back);
+                if (!(depth > 0)) return default;
+                return new(Vector3.Dot(ray, across) / depth, -Vector3.Dot(ray, up) / depth, depth);
+            }
+            var min = new Vector2(float.PositiveInfinity);
+            var max = new Vector2(float.NegativeInfinity);
+            foreach (ref readonly var sample in current.Samples.AsSpan())
+            {
+                var p = Project(sample.Position);
+                if (p.Z <= 0) continue;
+                var xy = new Vector2(p.X, p.Y);
+                min = Vector2.Min(min, xy);
+                max = Vector2.Max(max, xy);
+            }
+            var center = (min + max) * .5f;
+            var extent = Vector2.Max(max - min, new Vector2(1e-6f));
+            float scale = .96f * Math.Min((w - 1) / extent.X, (h - 1) / extent.Y);
             var pixels = new uint[w * h];
             var depth = new float[pixels.Length];
             Array.Fill(pixels, 0xFF112434u);
-            Array.Fill(depth, float.NegativeInfinity);
+            Array.Fill(depth, float.PositiveInfinity);
             foreach (ref readonly var sample in current.Samples.AsSpan())
             {
-                var point = sample.Position - center;
-                int x = (int)(w * .5f + Vector3.Dot(point, across) * scale);
-                int y = (int)(h * .45f - Vector3.Dot(point, up) * scale);
+                var point = Project(sample.Position);
+                if (point.Z <= 0) continue;
+                int x = (int)(w * .5f + (point.X - center.X) * scale);
+                int y = (int)(h * .5f + (point.Y - center.Y) * scale);
                 if ((uint)x >= w || (uint)y >= h) continue;
-                float z = Vector3.Dot(point, forward);
                 int i = y * w + x;
-                if (depth[i] >= z) continue;
-                depth[i] = z;
+                if (depth[i] <= point.Z) continue;
+                depth[i] = point.Z;
                 pixels[i] = sample.Color == 0 ? 0xFFFFFFFF : sample.Color;
             }
             image.LoadPixels(w, h, MemoryMarshal.AsBytes(pixels.AsSpan()));

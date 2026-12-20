@@ -77,7 +77,7 @@ public sealed class FaceModelExample : Example, INavigationAware
         }
         var side = guide.PreviewBounds.Width;
         if (capture.UpdateModel(new(side, side)))
-            guide.Show(capture.Preview, capture.PreviewProjection, capture.Background);
+            guide.Show(capture.ModelPreview, capture.PreviewProjection, capture.Background);
         var state = (sequence.View, sequence.Progress, sequence.Armed);
         if (state != lastState) guide.InvalidateRender();
         lastState = state;

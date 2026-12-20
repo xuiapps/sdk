@@ -28,10 +28,12 @@ After the tap, the app allows 4 cm of distance variation from the target,
 9° of yaw error, 7.5° of front or 6° of side elevation error and 20% framing
 offset to accommodate hand movement.
 
-The live camera uses a sparse white overlay. Each stored frame retains all
-valid depth pixels at the delivered sensor resolution, including background
-surfaces. Review steps through the individual color point clouds. The viewer
-frames the face, so the file may include more than you see on screen.
+The live camera draws a sparse white overlay across the sensor, including
+ears and background surfaces. The 20 cm target guides phone positioning only.
+Each stored frame retains every valid depth pixel at the delivered sensor
+resolution. Review fits the measured camera rays into the viewer so you can
+inspect the edges of each side capture, even on previously saved models.
+Areas the camera could not measure remain gaps.
 
 ## Moving a private fixture to the Mac
 

@@ -23,16 +23,33 @@ public sealed record FaceFrame(double Timestamp, double DepthTimestamp, Matrix4x
     // confidence, temporal fusion or smoothing should constrain future experiments.
     public static FaceSample[] ReadDepth(ReadOnlySpan<float> depth, int width, int height, int stride,
         Vector2 reference, Vector2 focal, Vector2 principal, Vector2 center, ReadOnlySpan<float> correction,
-        Matrix4x4 cameraToHead)
+        Matrix4x4 cameraToHead, bool preview = false)
     {
         var scale = reference / new Vector2(width, height);
         float radius = Vector2.Max(center, reference - center).Length();
-        var result = new FaceSample[checked(width * height)];
+        // The live overlay keeps one valid return per tile across the sensor.
+        // Full captures visit every pixel, including the last row and column.
+        int step = preview ? Math.Max(3, (width + 159) / 160) : 1;
+        int columns = (width + step - 1) / step, rows = (height + step - 1) / step;
+        var result = new FaceSample[checked(columns * rows)];
         int count = 0;
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
+        for (int row = 0; row < height; row += step)
+        for (int col = 0; col < width; col += step)
         {
+            int x = col, y = row;
             float z = depth[y * stride + x];
+            // Thin features can fall between the regular preview samples.
+            if (preview && (!(z > 0) || !float.IsFinite(z)))
+            {
+                for (int i = 1; i < step * step; i++)
+                {
+                    x = col + i % step;
+                    y = row + i / step;
+                    if (x >= width || y >= height) continue;
+                    z = depth[y * stride + x];
+                    if (z > 0 && float.IsFinite(z)) break;
+                }
+            }
             if (!(z > 0) || !float.IsFinite(z)) continue;
             var p = RawDepthPoints.Deproject(x, y, z, scale, focal, principal, center, radius, correction);
             var position = Vector3.Transform(p, cameraToHead) * 1000;

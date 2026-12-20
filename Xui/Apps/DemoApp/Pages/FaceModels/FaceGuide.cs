@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Xui.Apps.DemoApp.Pages.FaceScan;
 using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
@@ -48,7 +47,7 @@ public sealed class FaceGuide : Button
         }
     }
 
-    public void Show(RawDepthShot? cloud, Matrix4x4 projection, ReadOnlySpan<uint> background)
+    public void Show(FaceFrame? cloud, Matrix4x4 projection, ReadOnlySpan<uint> background)
     {
         int side = (int)PreviewBounds.Width;
         hasImage = side > 0 && background.Length == side * side;
@@ -57,13 +56,13 @@ public sealed class FaceGuide : Button
         {
             if (pixels.Length != background.Length) pixels = new uint[background.Length];
             background.CopyTo(pixels);
-            if (cloud is { Points.Length: > 0 })
+            if (cloud is { Samples.Length: > 0 })
             {
-                Pose = FacePose.Measure(cloud.Camera, cloud.LeftEye, cloud.RightEye, projection);
-                Roll = MeasureRoll(cloud.Center, projection, Roll);
-                foreach (var point in cloud.Points)
+                Pose = FacePose.Measure(cloud.CameraMm, cloud.LeftEye, cloud.RightEye, projection);
+                Roll = MeasureRoll((cloud.LeftEye + cloud.RightEye) * .5f, projection, Roll);
+                foreach (ref readonly var sample in cloud.Samples.AsSpan())
                 {
-                    var p = Vector4.Transform(new Vector4(point, 1), projection);
+                    var p = Vector4.Transform(new Vector4(sample.Position, 1), projection);
                     if (p.W <= 0) continue;
                     int x = (int)((.5f + .5f * p.X / p.W) * side);
                     int y = (int)((.5f - .5f * p.Y / p.W) * side);
