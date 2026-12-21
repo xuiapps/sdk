@@ -80,8 +80,8 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         // A missing cheek still leaves the horizontal span between eye columns known.
         float cheekSpan = marks[1] is { } leftCheek && marks[6] is { } rightCheek
             ? Vector3.Distance(leftCheek, rightCheek) : 2 * mesh.EyeHalfSpan;
-        float cheekInward = cheekSpan / 4;
-        var noseHandle = Vector3.UnitX * (cheekSpan / (outer ? 6 : 8));
+        float cheekInward = cheekSpan * (2f / 5);
+        var noseHandle = Vector3.UnitX * (cheekSpan / (outer ? 5 : 6));
         Vector3?[] HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
         {
             var nose = marks[0];

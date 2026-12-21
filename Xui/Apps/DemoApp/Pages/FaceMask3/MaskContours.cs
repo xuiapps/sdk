@@ -27,7 +27,6 @@ internal sealed class MaskContours
         Surface = mesh;
         var profile = new SurfaceProfile(mesh);
         Ridge = profile.Paths.FirstOrDefault(g => g.Name == "Ridge")?.Samples.Select(h => h?.Point).ToArray() ?? [];
-        var (bridge, lower) = Nose(profile);
         var half = mesh.EyeHalfSpan;
         // Registration places the eye midpoint at zero, with +X toward the
         // wearer's left eye. Slice the whole sheet, including the temples.
@@ -60,7 +59,7 @@ internal sealed class MaskContours
         var curves = new SkinCurves(mesh, profile);
         // Each rim has seven stations. The forehead is one uninterrupted
         // span between the brows, with no midline control or crease.
-        Rim BuildRim(Vector3? nose, float cheek, float brow, float radius, Rim? inner = null)
+        Rim BuildRim(Vector3? nose, (Vector3? Left, Vector3? Right) bottom, float brow, float radius, Rim? inner = null)
         {
             bool outer = inner is not null;
             var left = EyeCrossing(1, radius);
@@ -75,7 +74,6 @@ internal sealed class MaskContours
                 left = AtDepth(1);
                 right = AtDepth(-1);
             }
-            var bottom = HorizontalPair(cheek);
             var top = outer ? (Left: At(half, brow), Right: At(-half, brow)) : HorizontalPair(brow);
             if (outer && top.Left is { } lt && top.Right is { } rt)
             {
@@ -88,8 +86,14 @@ internal sealed class MaskContours
             return curves.Trace([nose, bottom.Left, left, top.Left, top.Right, right, bottom.Right], inner);
         }
 
-        Inner = BuildRim(bridge, -20, 25, 35);
-        Outer = BuildRim(lower, -40, 60, 55, Inner);
+        const float innerY = -25, outerY = -45;
+        var innerCheeks = HorizontalPair(innerY);
+        var outerCheeks = HorizontalPair(outerY);
+        float innerRow = innerCheeks.Left?.Y ?? innerCheeks.Right?.Y ?? innerY;
+        float outerRow = outerCheeks.Left?.Y ?? outerCheeks.Right?.Y ?? outerY;
+        var (bridge, lower) = Nose(profile, innerRow - outerRow);
+        Inner = BuildRim(bridge, innerCheeks, 25, 35);
+        Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
         Handles = curves.Handles.Distinct().ToArray();
     }
 
@@ -127,14 +131,14 @@ internal sealed class MaskContours
         }
     }
 
-    private (Vector3?, Vector3?) Nose(SurfaceProfile profile)
+    private (Vector3?, Vector3?) Nose(SurfaceProfile profile, float cheekSpacing)
     {
         if (!profile.Marks.TryGetValue("NoseTip", out var tip)) return default;
         // A shallow bridge may have no strict local minimum in forward depth.
         // On that shape use the observed ridge nearest the eye midpoint.
         Vector3? root = profile.Marks.GetValueOrDefault("NoseRoot")?.Point ??
             Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => p!.Value.LengthSquared());
-        if (root is not { } start || start.Y - tip.Point.Y < 10) return default;
+        if (root is not { } start || start.Y <= tip.Point.Y) return default;
         var path = new List<Vector3> { start };
         foreach (var sample in Ridge.Reverse())
             if (sample is { } p && p.Y < start.Y && p.Y > tip.Point.Y) path.Add(p);
@@ -145,17 +149,18 @@ internal sealed class MaskContours
 
         // Use the chord through a break only for estimating arc length.
         // Each anchor needs its own measured support. Never fill the hole.
-        Vector3? Along(float fraction)
+        Vector3? Along(float d)
         {
-            float d = fraction * length[^1];
             int i = Array.FindIndex(length, s => s >= d);
+            if (i < 1) return null;
             var point = Vector3.Lerp(path[i - 1], path[i], (d - length[i - 1]) / (length[i] - length[i - 1]));
             if (profile.Over(point.X, point.Y) is { } hit && Vector3.DistanceSquared(hit.Point, point) <= 9)
                 return hit.Point;
             if (d - length[i - 1] <= 2 && d - length[i - 1] < length[i] - d) return path[i - 1];
             return length[i] - d <= 2 ? path[i] : null;
         }
-        return (Along(.10f), Along(.60f));
+        const float innerOffset = 5;
+        return (Along(innerOffset), Along(innerOffset + cheekSpacing + 10));
     }
 
     // First outward intersection of the measured eye-level section with

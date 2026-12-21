@@ -51,12 +51,12 @@ move to avoid nearby points and text as the face rotates.
   each side at that depth, so final distances can differ on asymmetric faces.
 - Temple handles point straight up and down along Y. Each extends
   two-thirds of the vertical gap to its brow or cheek.
-- The inner cheeks share a horizontal section 20 mm below eye height and
-  the outer cheeks share one 40 mm below. A pair can move together by up
+- The inner cheeks share a horizontal section 25 mm below eye height and
+  the outer cheeks share one 45 mm below. A pair can move together by up
   to 3 mm to find coverage. Each cheek's handles share the tangent fitted
   to its section within 4 mm either side of the anchor. The outward handle
   covers two-thirds of the X gap to the temple. The inward handle measures
-  one-quarter of the 3D distance between the two cheeks on that oval.
+  two-fifths of the 3D distance between the two cheeks on that oval.
 - **RTI** and **LTI** share a horizontal plane 25 mm above eye height.
   At each anchor both handles lie along the intersection of this plane
   and the face tangent plane, using the interpolated mesh normal.
@@ -71,7 +71,10 @@ move to avoid nearby points and text as the face rotates.
   length is one-quarter of the distance between **RTO** and **LTO**.
   The outward length is half the distance to the matching outer temple
   (**RCO** or **LCO**) projected into XZ.
-- Yellow points sit 10% and 60% along the measured root-to-tip ridge.
+- Follow the measured ridge from the dip toward the tip for 5 mm to **NI**.
+  Continue to **NO** by the vertical gap between cheek rows plus 10 mm.
+  At the usual heights this puts **NO** 30 mm past **NI**. If the ridge
+  ends before an anchor, leave that anchor unplaced.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
   anchor that has its own measured support.
@@ -87,8 +90,8 @@ move to avoid nearby points and text as the face rotates.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth. Each **NI** handle measures
-  one-eighth of the **RBI**–**LBI** span. Each **NO** handle measures
-  one-sixth of the **RBO**–**LBO** span. If one cheek is missing, the remaining
+  one-sixth of the **RBI**–**LBI** span. Each **NO** handle measures
+  one-fifth of the **RBO**–**LBO** span. If one cheek is missing, the remaining
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 

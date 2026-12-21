@@ -158,14 +158,15 @@ public sealed class FaceMaskTest
         // A missing left cheek row moves its partner to the same measured
         // height. The outer pair is independent of that choice.
         bool AtCheek(int i) => Math.Abs(mesh.Nodes[i].Point.X - mesh.EyeHalfSpan) < 3
-            && HeadSurface.Y(i) == -20;
+            && HeadSurface.Y(i) == -25;
         Assert.True(mesh.Faces.RemoveAll(t => AtCheek(t.A) || AtCheek(t.B) || AtCheek(t.C)) > 0);
-        Assert.Null(new SurfaceProfile(mesh).Over(mesh.EyeHalfSpan, -20));
+        Assert.Null(new SurfaceProfile(mesh).Over(mesh.EyeHalfSpan, -25));
         var shifted = new MaskContours(mesh);
-        Assert.NotEqual(-20, shifted.Inner.Marks[1]!.Value.Y);
+        Assert.NotEqual(-25, shifted.Inner.Marks[1]!.Value.Y);
         Assert.Equal(shifted.Inner.Marks[1]!.Value.Y, shifted.Inner.Marks[6]!.Value.Y);
-        Assert.Equal(-40, shifted.Outer.Marks[1]!.Value.Y);
-        Assert.Equal(-40, shifted.Outer.Marks[6]!.Value.Y);
+        Assert.Equal(-45, shifted.Outer.Marks[1]!.Value.Y);
+        Assert.Equal(-45, shifted.Outer.Marks[6]!.Value.Y);
+        AssertRidgeOffsets(shifted, shifted.Inner.Marks[1]!.Value.Y + 45);
 
         // Force just one outer brow to move off its nominal row. The
         // common height must be the mean of the two independent hits.
@@ -271,6 +272,28 @@ public sealed class FaceMaskTest
         Assert.Contains(partial.Inner.Marks[0], partial.Inner.Curve);
     }
 
+    private static void AssertRidgeOffsets(MaskContours plan, float cheekSpacing)
+    {
+        var root = new SurfaceProfile(plan.Surface).Marks["NoseRoot"].Point;
+        float DistanceTo(Vector3 anchor)
+        {
+            var previous = root;
+            float distance = 0;
+            foreach (var sample in plan.Ridge.Reverse())
+            {
+                if (sample is not { } p || p.Y >= root.Y) continue;
+                if (p.Y <= anchor.Y) break;
+                distance += Vector3.Distance(previous, p);
+                previous = p;
+            }
+            return distance + Vector3.Distance(previous, anchor);
+        }
+        float inner = DistanceTo(plan.Inner.Marks[0]!.Value);
+        float outer = DistanceTo(plan.Outer.Marks[0]!.Value);
+        Assert.InRange(Math.Abs(inner - 5), 0, .1f);
+        Assert.InRange(Math.Abs(outer - inner - cheekSpacing - 10), 0, .1f);
+    }
+
     [Fact]
     public void ReviewFusedSplinesAndInspectInProfile()
     {
@@ -292,6 +315,12 @@ public sealed class FaceMaskTest
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));
         Assert.All(plan.Outer.Marks, p => Assert.NotNull(p));
         Assert.NotEmpty(plan.Ridge);
+        foreach (int i in new[] { 1, 6 })
+        {
+            Assert.Equal(-25, plan.Inner.Marks[i]!.Value.Y);
+            Assert.Equal(-45, plan.Outer.Marks[i]!.Value.Y);
+        }
+        AssertRidgeOffsets(plan, 20);
         Assert.True(plan.Inner.Marks[0]!.Value.Y > plan.Outer.Marks[0]!.Value.Y);
         Assert.InRange(plan.Inner.Marks[0]!.Value.Y, -6, 8);
         Assert.InRange(plan.Outer.Marks[0]!.Value.Y, -30, -10);
@@ -323,7 +352,7 @@ public sealed class FaceMaskTest
         }
         Assert.Equal(28, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
-        foreach (var (rim, divisor) in new[] { (plan.Outer, 6), (plan.Inner, 8) })
+        foreach (var (rim, divisor) in new[] { (plan.Outer, 5), (plan.Inner, 6) })
         {
             float length = Vector3.Distance(rim.Marks[1]!.Value, rim.Marks[6]!.Value) / divisor;
             var nose = rim.Marks[0]!.Value;
@@ -367,7 +396,8 @@ public sealed class FaceMaskTest
                 }
                 else
                     Assert.Equal((temple.X - anchor.X) * 2 / 3, outward.X, 3);
-                Assert.Equal(Vector3.Distance(leftAnchor, rightAnchor) / 4, inward.Length(), 3);
+                float span = Vector3.Distance(leftAnchor, rightAnchor);
+                Assert.Equal(brow ? span / 4 : 2 * span / 5, inward.Length(), 3);
                 Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
                 float dy = 3 * outward.Y / outward.X;
                 float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y + dy) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y - dy)) / 6;
