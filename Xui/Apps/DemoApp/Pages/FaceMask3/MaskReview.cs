@@ -64,6 +64,19 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Section(plan.RightEye);
         ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
 
+        // A free span and its junction can dip below the skin. Hide the far
+        // side only when both the sample and its projection are occluded.
+        Point? OnCurve(Vector3? sample, Vector3? snapped) =>
+            Visible(sample) ?? (snapped is null || Visible(snapped) is not null ? Visible(sample, true) : null);
+
+        Point? LabelPosition(Vector3? point, bool handle)
+        {
+            if (!handle)
+                foreach (var eye in plan.Eyes)
+                    if (point == eye.Junction) return OnCurve(point, eye.Snapped[0]);
+            return Visible(point, handle);
+        }
+
         void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null, Range? range = null)
         {
             ctx.BeginPath();
@@ -72,12 +85,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             for (int i = offset; i < offset + count; i++)
             {
                 var sample = curve[i];
-                // Show a free span even if it dips beneath the visible skin.
-                // Hide the far side when both it and its projection are occluded.
-                var screen = Visible(sample);
-                if (screen is null && reference is not null &&
-                    (reference[i] is null || Visible(reference[i]) is not null))
-                    screen = Visible(sample, true);
+                var screen = reference is null ? Visible(sample) : OnCurve(sample, reference[i]);
                 if (screen is not { } p) { last = null; continue; }
                 if (last is null || Vector3.Distance(last.Value, sample!.Value) > 5) ctx.MoveTo(p);
                 else ctx.LineTo(p);
@@ -97,7 +105,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             Trace(eye.Loop, new Color(0xFAA8FFFF), 2, eye.Snapped);
         foreach (var crossing in plan.Inner.Crossings)
             Trace(plan.Inner.Curve, new Color(0x939DAAFF), 3.5f, plan.Inner.Snapped, crossing);
-        labels.Draw(ctx, Frame, Zoom, Visible);
+        labels.Draw(ctx, Frame, Zoom, LabelPosition);
         ctx.Restore();
     }
 }

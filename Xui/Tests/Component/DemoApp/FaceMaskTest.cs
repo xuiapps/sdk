@@ -369,7 +369,7 @@ public sealed class FaceMaskTest
                 h.Anchor == point && (h.Control.X - point.X) * sign > 0).Control;
             var fromCheek = Toward(cheek, -eye.Side);
             var fromNose = Toward(nose, eye.Side);
-            var expected = (cheek + 15 * fromCheek + 75 * fromNose + 125 * nose) / 216;
+            var expected = (cheek + 6 * fromCheek + 12 * fromNose + 8 * nose) / 27;
             Assert.InRange(Vector3.Distance(expected, junction), 0, .001f);
             Assert.Contains(junction, plan.Inner.Curve);
             Assert.Equal(junction, eye.Loop[0]);
@@ -378,10 +378,21 @@ public sealed class FaceMaskTest
             Assert.DoesNotContain(nose, eye.Loop);
             Assert.Contains(cheek, eye.Loop);
             Assert.Contains(brow, eye.Loop);
-            var towardNI = Toward(junction, -eye.Side);
-            Assert.InRange(Vector3.Distance((fromCheek + 10 * fromNose + 25 * nose) / 36, towardNI), 0, .001f);
+            // The retained cheek span traverses 2/3 of the original cubic
+            // in one unit of time. Compare its derivative to the new link.
+            var incoming = (2f / 9) * ((fromCheek - cheek) + 4 * (fromNose - fromCheek) + 4 * (nose - fromNose));
+            var outgoing = 3 * (Toward(junction, -eye.Side) - junction);
+            Assert.InRange(Vector3.Distance(incoming, outgoing), 0, .001f);
             int index = Array.IndexOf(eye.Loop, brow);
             var browHandle = Toward(brow, -eye.Side);
+            // The eye return must use the same handle as the forehead,
+            // including its length. Verify an interior sample of that cubic.
+            int steps = eye.Loop.Length - 1 - index;
+            int sample = steps / 3;
+            float t = (float)sample / steps, u = 1 - t;
+            var onLink = u * u * u * brow + 3 * u * u * t * browHandle
+                + 3 * u * t * t * Toward(junction, -eye.Side) + t * t * t * junction;
+            Assert.InRange(Vector3.Distance(onLink, eye.Loop[index + sample]!.Value), 0, .001f);
             Assert.True(Vector3.Dot(Vector3.Normalize(eye.Loop[index + 1]!.Value - brow),
                 Vector3.Normalize(browHandle - brow)) > .999f);
         }
@@ -431,7 +442,7 @@ public sealed class FaceMaskTest
                 else
                     Assert.Equal((temple.X - anchor.X) * 2 / 3, outward.X, 3);
                 float span = Vector3.Distance(leftAnchor, rightAnchor);
-                Assert.Equal(brow ? span / 4 : 2 * span / 5, inward.Length(), 3);
+                Assert.Equal(brow ? span / (tilted ? 4 : 3) : 2 * span / 5, inward.Length(), 3);
                 Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
                 float dy = 3 * outward.Y / outward.X;
                 float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y + dy) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y - dy)) / 6;

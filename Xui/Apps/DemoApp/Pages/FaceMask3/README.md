@@ -60,8 +60,8 @@ move to avoid nearby points and text as the face rotates.
 - **RTI** and **LTI** share a horizontal plane 25 mm above eye height.
   At each anchor both handles lie along the intersection of this plane
   and the face tangent plane, using the interpolated mesh normal.
-  Each inward handle measures one-quarter
-  of the distance between the two anchors. **RTI2** and **LTI2** extend
+  **RTI1** and **LTI1** each measure one-third of the distance between
+  the two anchors. **RTI2** and **LTI2** extend
   along their tangents by one-third of the distance to the corresponding
   inner temple (**RCI** or **LCI**) projected onto the horizontal XZ plane.
 - **RTO** and **LTO** share the average height of their two independent
@@ -81,12 +81,13 @@ move to avoid nearby points and text as the face rotates.
 - The teal outer oval surrounds two eye openings. Thick gray highlights
   the original inner oval across **RTI–LTI** and **RBI–NI–LBI**.
   The purple curves around the temples belong to both layouts.
-- **RJ** and **LJ** mark the junctions at Bézier parameter 5/6 from each
+- **RJ** and **LJ** mark the junctions at Bézier parameter 2/3 from each
   inner cheek toward **NI**. Each eye loop follows the original oval from
   its junction through the cheek and temple to the brow. The purple return
-  curve reuses the inward brow handle and the tangent handle from splitting
-  the cheek curve on the **NI** side. This keeps both layouts tangent
-  continuous without moving the original oval.
+  curve reuses the inward brow handle. At the junction, reflect the
+  retained cheek segment's last de Casteljau handle across the junction.
+  This matches direction and speed between the cheek segment and the
+  new link when both run from 0 to 1. The original oval stays intact.
 - Thin gray outlines project the same samples onto the mesh,
   along Z at the front and radially around the temples. Missing triangles
   leave gaps in gray. The colored curves can span these gaps when their

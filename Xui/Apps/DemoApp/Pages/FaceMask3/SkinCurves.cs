@@ -74,7 +74,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var planeNormal = inner?.Marks[index] is { } below
                 ? Vector3.Normalize(anchor - below) : Vector3.UnitY;
             var axis = side * BrowTangent(anchor, planeNormal);
-            float inward = marks[opposite] is { } other ? Vector3.Distance(anchor, other) / 4 : 0;
+            float inward = marks[opposite] is { } other ? Vector3.Distance(anchor, other) / (outer ? 4 : 3) : 0;
             float outward = marks[temple] is { } t ? HorizontalDistance(anchor, t) / (outer ? 2 : 3) : 0;
             return new(anchor - axis * inward, anchor + axis * outward);
         }
@@ -99,27 +99,30 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var top = Bezier(temple, temple + Vector3.UnitY * up, topHandles.Outward, brow);
             var fromNose = nose + sign * noseHandle;
             var fromCheek = cheek - axis * cheekInward;
-            var lower = Bezier(nose, fromNose, fromCheek, cheek, outer ? 1 : 6);
-            Vector3?[] path = [.. lower, .. bottom.Skip(1), .. top.Skip(1)];
+            var lower = Bezier(nose, fromNose, fromCheek, cheek, outer ? 1 : 3);
             if (!outer)
             {
-                // This span runs from NI to the cheek. Its first sixth is
-                // the last sixth when approached from the cheek.
-                int split = Math.Max(1, (lower.Length - 1) / 6);
-                Vector3? junction = null, towardNose = null;
-                if (nose is { } a && fromNose is { } b && fromCheek is { } c)
+                // Samples run from NI to the cheek, opposite the split direction.
+                int split = Math.Max(1, (lower.Length - 1) / 3);
+                Vector3? junction = null, exit = null;
+                if (cheek is { } p0 && fromCheek is { } p1 && fromNose is { } p2 && nose is { } p3)
                 {
-                    const float t = 1f / 6;
-                    junction = lower[split];
-                    // The de Casteljau handle on the NI side shares the
-                    // tangent of the original cheek curve at the junction.
-                    towardNose = Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t);
+                    const float t = 2f / 3;
+                    var a = Vector3.Lerp(p0, p1, t);
+                    var b = Vector3.Lerp(p1, p2, t);
+                    var c = Vector3.Lerp(p2, p3, t);
+                    var incoming = Vector3.Lerp(a, b, t);
+                    var outgoing = Vector3.Lerp(b, c, t);
+                    junction = lower[split] = Vector3.Lerp(incoming, outgoing, t);
+                    // Reflect the retained subcurve's last handle so both
+                    // unit-parameter cubics have the same derivative here.
+                    exit = 2 * junction - incoming;
                 }
-                var link = Bezier(junction, towardNose, topHandles.Inward, brow);
-                Vector3?[] loop = [.. path.Skip(split), .. link.Reverse().Skip(1)];
+                var link = Bezier(junction, exit, topHandles.Inward, brow);
+                Vector3?[] loop = [.. lower.Skip(split), .. bottom.Skip(1), .. top.Skip(1), .. link.Reverse().Skip(1)];
                 Eyes.Add(new(sign, junction, loop, Snap(loop)));
             }
-            return (path, lower.Length - 1);
+            return ([.. lower, .. bottom.Skip(1), .. top.Skip(1)], lower.Length - 1);
         }
         var left = HalfRim(1, marks[1], marks[2], marks[3], leftBrow);
         var right = HalfRim(-1, marks[6], marks[5], marks[4], rightBrow);
