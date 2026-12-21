@@ -291,7 +291,7 @@ public sealed class FaceMaskTest
         float inner = DistanceTo(plan.Inner.Marks[0]!.Value);
         float outer = DistanceTo(plan.Outer.Marks[0]!.Value);
         Assert.InRange(Math.Abs(inner - 5), 0, .1f);
-        Assert.InRange(Math.Abs(outer - inner - cheekSpacing - 10), 0, .1f);
+        Assert.InRange(Math.Abs(outer - inner - cheekSpacing - 5), 0, .1f);
     }
 
     [Fact]
@@ -350,7 +350,41 @@ public sealed class FaceMaskTest
             var expected = Vector3.Lerp(Vector3.Lerp(ab, bc, t), Vector3.Lerp(bc, cd, t), t);
             Assert.InRange(Vector3.Distance(expected, rim.Curve[begin + mid]!.Value), 0, .001f);
         }
-        Assert.Equal(28, plan.Handles.Length);
+        Assert.Equal(30, plan.Handles.Length);
+        var spans = plan.Inner.Crossings.Select(range => plan.Inner.Curve[range]).ToArray();
+        Assert.Equal(3, spans.Length);
+        foreach (var (span, first, last) in new[] { (spans[0], 0, 1), (spans[1], 3, 4), (spans[2], 6, 0) })
+        {
+            Assert.Equal(plan.Inner.Marks[first], span[0]);
+            Assert.Equal(plan.Inner.Marks[last], span[^1]);
+        }
+        Assert.Equal(2, plan.Eyes.Length);
+        foreach (var eye in plan.Eyes)
+        {
+            var cheek = plan.Inner.Marks[eye.Side > 0 ? 1 : 6]!.Value;
+            var brow = plan.Inner.Marks[eye.Side > 0 ? 3 : 4]!.Value;
+            var nose = plan.Inner.Marks[0]!.Value;
+            var junction = eye.Junction!.Value;
+            Vector3 Toward(Vector3 point, int sign) => plan.Handles.Single(h =>
+                h.Anchor == point && (h.Control.X - point.X) * sign > 0).Control;
+            var fromCheek = Toward(cheek, -eye.Side);
+            var fromNose = Toward(nose, eye.Side);
+            var expected = (cheek + 15 * fromCheek + 75 * fromNose + 125 * nose) / 216;
+            Assert.InRange(Vector3.Distance(expected, junction), 0, .001f);
+            Assert.Contains(junction, plan.Inner.Curve);
+            Assert.Equal(junction, eye.Loop[0]);
+            Assert.Equal(junction, eye.Loop[^1]);
+            Assert.DoesNotContain(null, eye.Loop);
+            Assert.DoesNotContain(nose, eye.Loop);
+            Assert.Contains(cheek, eye.Loop);
+            Assert.Contains(brow, eye.Loop);
+            var towardNI = Toward(junction, -eye.Side);
+            Assert.InRange(Vector3.Distance((fromCheek + 10 * fromNose + 25 * nose) / 36, towardNI), 0, .001f);
+            int index = Array.IndexOf(eye.Loop, brow);
+            var browHandle = Toward(brow, -eye.Side);
+            Assert.True(Vector3.Dot(Vector3.Normalize(eye.Loop[index + 1]!.Value - brow),
+                Vector3.Normalize(browHandle - brow)) > .999f);
+        }
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
         foreach (var (rim, divisor) in new[] { (plan.Outer, 5), (plan.Inner, 6) })
         {
@@ -425,8 +459,9 @@ public sealed class FaceMaskTest
         foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96", "#DFE6EE", "#B8BCC3" })
             Assert.Contains(color, front);
         foreach (var name in new[] { "LTO", "LTI", "LCO", "LCI", "LBO", "LBI", "RTO", "RTI", "RCO", "RCI", "RBO", "RBI",
-            "NI", "NO" })
+            "NI", "NO", "RJ", "LJ" })
             Assert.Contains($">{name}<", front);
+        Assert.Contains("#939DAA", front);
         foreach (var removed in new[] { "LG", "RG", "LP", "RP" })
             Assert.DoesNotContain($">{removed}<", front);
         Assert.DoesNotContain(">NIL<", front);
@@ -478,6 +513,8 @@ public sealed class FaceMaskTest
         double LabelX(string name) => (double)noseLabels.Single(n => n.Value == name).Attribute("x")!;
         Assert.True(LabelX("NIR") < LabelX("NI"));
         Assert.True(LabelX("NI") < LabelX("NIL"));
+        Assert.Contains(">LJ1<", noseView);
+        Assert.Contains(">RJ1<", noseView);
         Assert.Contains(">NO2<", noseView);
         foreach (var color in new[] { "#FAA8FF", "#3FEAD6", "#FFDC48" })
             Assert.Contains(color, noseView);

@@ -72,17 +72,22 @@ move to avoid nearby points and text as the face rotates.
   The outward length is half the distance to the matching outer temple
   (**RCO** or **LCO**) projected into XZ.
 - Follow the measured ridge from the dip toward the tip for 5 mm to **NI**.
-  Continue to **NO** by the vertical gap between cheek rows plus 10 mm.
-  At the usual heights this puts **NO** 30 mm past **NI**. If the ridge
+  Continue to **NO** by the vertical gap between cheek rows plus 5 mm.
+  At the usual heights this puts **NO** 25 mm past **NI**. If the ridge
   ends before an anchor, leave that anchor unplaced.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
   anchor that has its own measured support.
-- The purple inner and teal outer curves are cubic Béziers in 3D. Each
-  spans the forehead directly between the two brow landmarks. At each
-  complete join the handles point in opposite directions on one line.
-  Their lengths can differ.
-- The darker gray outlines project those same samples onto the mesh,
+- The teal outer oval surrounds two eye openings. Thick gray highlights
+  the original inner oval across **RTI–LTI** and **RBI–NI–LBI**.
+  The purple curves around the temples belong to both layouts.
+- **RJ** and **LJ** mark the junctions at Bézier parameter 5/6 from each
+  inner cheek toward **NI**. Each eye loop follows the original oval from
+  its junction through the cheek and temple to the brow. The purple return
+  curve reuses the inward brow handle and the tangent handle from splitting
+  the cheek curve on the **NI** side. This keeps both layouts tangent
+  continuous without moving the original oval.
+- Thin gray outlines project the same samples onto the mesh,
   along Z at the front and radially around the temples. Missing triangles
   leave gaps in gray. The colored curves can span these gaps when their
   anchors are available. Rotate into profile to see depth differences
@@ -100,7 +105,8 @@ move to avoid nearby points and text as the face rotates.
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
-and brow tangents, vertical temple handles, free cubic geometry, gaps
+and brow tangents, vertical temple handles, eye loop closure and tangents,
+free cubic geometry, gaps
 in the projected outline, rotation and zoom. Inspect the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`

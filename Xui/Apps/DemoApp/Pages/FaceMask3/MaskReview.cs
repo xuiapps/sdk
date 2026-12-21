@@ -64,11 +64,12 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Section(plan.RightEye);
         ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
 
-        void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null)
+        void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null, Range? range = null)
         {
             ctx.BeginPath();
             Vector3? last = null;
-            for (int i = 0; i < curve.Length; i++)
+            var (offset, count) = (range ?? Range.All).GetOffsetAndLength(curve.Length);
+            for (int i = offset; i < offset + count; i++)
             {
                 var sample = curve[i];
                 // Show a free span even if it dips beneath the visible skin.
@@ -87,9 +88,15 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Trace(plan.Ridge, Guide, 1);
         Trace(plan.Outer.Snapped, Snapped, 1.5f);
-        Trace(plan.Inner.Snapped, Snapped, 1.5f);
+        foreach (var eye in plan.Eyes)
+            Trace(eye.Snapped, Snapped, 1.5f);
+        foreach (var crossing in plan.Inner.Crossings)
+            Trace(plan.Inner.Snapped, Snapped, 1.5f, range: crossing);
         Trace(plan.Outer.Curve, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
-        Trace(plan.Inner.Curve, new Color(0xFAA8FFFF), 2, plan.Inner.Snapped);
+        foreach (var eye in plan.Eyes)
+            Trace(eye.Loop, new Color(0xFAA8FFFF), 2, eye.Snapped);
+        foreach (var crossing in plan.Inner.Crossings)
+            Trace(plan.Inner.Curve, new Color(0x939DAAFF), 3.5f, plan.Inner.Snapped, crossing);
         labels.Draw(ctx, Frame, Zoom, Visible);
         ctx.Restore();
     }

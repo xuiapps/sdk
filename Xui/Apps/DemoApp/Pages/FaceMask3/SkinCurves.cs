@@ -8,8 +8,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
 {
     internal List<MaskContours.Handle> Handles { get; } = [];
+    internal List<MaskContours.EyeOpening> Eyes { get; } = [];
 
-    private Vector3?[] Bezier(Vector3? start, Vector3? first, Vector3? last, Vector3? end)
+    private Vector3?[] Bezier(Vector3? start, Vector3? first, Vector3? last, Vector3? end, int divisions = 1)
     {
         if (start is not { } a || first is not { } b || last is not { } c || end is not { } d)
             return [start, null, end];
@@ -17,6 +18,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         Handles.Add(new(d, c));
         float length = Vector3.Distance(a, b) + Vector3.Distance(b, c) + Vector3.Distance(c, d);
         int n = Math.Max(12, (int)MathF.Ceiling(3 * length));
+        n = (n + divisions - 1) / divisions * divisions;
         var samples = new Vector3?[n + 1];
         for (int i = 0; i <= n; i++)
         {
@@ -60,6 +62,9 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
     private static float HorizontalDistance(Vector3 a, Vector3 b) =>
         new Vector2(a.X - b.X, a.Z - b.Z).Length();
 
+    private Vector3?[] Snap(Vector3?[] samples) =>
+        samples.Select(p => p is { } v ? profile.Snap(v) : null).ToArray();
+
     internal MaskContours.Rim Trace(Vector3?[] marks, MaskContours.Rim? inner)
     {
         bool outer = inner is not null;
@@ -82,21 +87,46 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             ? Vector3.Distance(leftCheek, rightCheek) : 2 * mesh.EyeHalfSpan;
         float cheekInward = cheekSpan * (2f / 5);
         var noseHandle = Vector3.UnitX * (cheekSpan / (outer ? 5 : 6));
-        Vector3?[] HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
+        (Vector3?[] Path, int Cheek) HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
         {
             var nose = marks[0];
             float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
             float down = LengthTo(cheek), up = LengthTo(brow);
             var axis = cheek is { } p ? sign * CheekTangent(p) : sign * Vector3.UnitX;
-            float outward = cheek is { } b && temple is { } t ? (t.X - b.X) * (2f / 3) / axis.X : 0;
+            float outward = cheek is { } bottomPoint && temple is { } sidePoint
+                ? (sidePoint.X - bottomPoint.X) * (2f / 3) / axis.X : 0;
             var bottom = Bezier(cheek, cheek + axis * outward, temple + Vector3.UnitY * down, temple);
             var top = Bezier(temple, temple + Vector3.UnitY * up, topHandles.Outward, brow);
-            var lower = Bezier(nose, nose + sign * noseHandle, cheek - axis * cheekInward, cheek);
-            return [.. lower, .. bottom.Skip(1), .. top.Skip(1)];
+            var fromNose = nose + sign * noseHandle;
+            var fromCheek = cheek - axis * cheekInward;
+            var lower = Bezier(nose, fromNose, fromCheek, cheek, outer ? 1 : 6);
+            Vector3?[] path = [.. lower, .. bottom.Skip(1), .. top.Skip(1)];
+            if (!outer)
+            {
+                // This span runs from NI to the cheek. Its first sixth is
+                // the last sixth when approached from the cheek.
+                int split = Math.Max(1, (lower.Length - 1) / 6);
+                Vector3? junction = null, towardNose = null;
+                if (nose is { } a && fromNose is { } b && fromCheek is { } c)
+                {
+                    const float t = 1f / 6;
+                    junction = lower[split];
+                    // The de Casteljau handle on the NI side shares the
+                    // tangent of the original cheek curve at the junction.
+                    towardNose = Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t);
+                }
+                var link = Bezier(junction, towardNose, topHandles.Inward, brow);
+                Vector3?[] loop = [.. path.Skip(split), .. link.Reverse().Skip(1)];
+                Eyes.Add(new(sign, junction, loop, Snap(loop)));
+            }
+            return (path, lower.Length - 1);
         }
         var left = HalfRim(1, marks[1], marks[2], marks[3], leftBrow);
         var right = HalfRim(-1, marks[6], marks[5], marks[4], rightBrow);
-        Vector3?[] curve = [.. left, .. forehead.Skip(1), .. right.Reverse().Skip(1)];
-        return new(marks, curve, curve.Select(p => p is { } v ? profile.Snap(v) : null).ToArray());
+        Vector3?[] curve = [.. left.Path, .. forehead.Skip(1), .. right.Path.Reverse().Skip(1)];
+        int browStart = left.Path.Length - 1;
+        Range[] crossings = outer ? [] : [0..(left.Cheek + 1), browStart..(browStart + forehead.Length),
+            (curve.Length - 1 - right.Cheek)..];
+        return new(marks, curve, Snap(curve), crossings);
     }
 }

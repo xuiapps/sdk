@@ -6,7 +6,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 internal sealed class MaskContours
 {
-    internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Snapped);
+    internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Snapped, Range[] Crossings);
+    internal record EyeOpening(int Side, Vector3? Junction, Vector3?[] Loop, Vector3?[] Snapped);
+    internal EyeOpening[] Eyes { get; }
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
     internal HeadSurface Surface { get; }
@@ -94,6 +96,7 @@ internal sealed class MaskContours
         var (bridge, lower) = Nose(profile, innerRow - outerRow);
         Inner = BuildRim(bridge, innerCheeks, 25, 35);
         Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
+        Eyes = curves.Eyes.ToArray();
         Handles = curves.Handles.Distinct().ToArray();
     }
 
@@ -160,7 +163,7 @@ internal sealed class MaskContours
             return length[i] - d <= 2 ? path[i] : null;
         }
         const float innerOffset = 5;
-        return (Along(innerOffset), Along(innerOffset + cheekSpacing + 10));
+        return (Along(innerOffset), Along(innerOffset + cheekSpacing + 5));
     }
 
     // First outward intersection of the measured eye-level section with

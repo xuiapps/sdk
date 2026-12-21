@@ -36,6 +36,9 @@ internal sealed class MaskLabels
         }
         Rim(plan.Inner, "I", -1);
         Rim(plan.Outer, "O", 1);
+        // Give the junction labels room inside the openings, clear of the bridge.
+        foreach (var eye in plan.Eyes)
+            Add(eye.Side > 0 ? "LJ" : "RJ", eye.Junction, Green, 4.5f, 2 * eye.Side, 1);
         int anchors = marks.Count;
         for (int i = 0; i < anchors; i++)
         {
