@@ -14,7 +14,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private float[] depth = [];
     private byte[] pixels = [];
     private readonly MaskLabels labels = new(plan);
-    private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
+    private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF), Snapped = new(0xB8BCC3FF);
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 420);
 
@@ -64,23 +64,32 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Section(plan.RightEye);
         ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
 
-        void Trace(Vector3?[] curve, Color ink, bool guide = false)
+        void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null)
         {
             ctx.BeginPath();
             Vector3? last = null;
-            foreach (var sample in curve)
+            for (int i = 0; i < curve.Length; i++)
             {
-                if (Visible(sample) is not { } p) { last = null; continue; }
+                var sample = curve[i];
+                // Show a free span even if it dips beneath the visible skin.
+                // Hide the far side when both it and its projection are occluded.
+                var screen = Visible(sample);
+                if (screen is null && reference is not null &&
+                    (reference[i] is null || Visible(reference[i]) is not null))
+                    screen = Visible(sample, true);
+                if (screen is not { } p) { last = null; continue; }
                 if (last is null || Vector3.Distance(last.Value, sample!.Value) > 5) ctx.MoveTo(p);
                 else ctx.LineTo(p);
                 last = sample;
             }
-            if (!guide) { ctx.SetStroke(Ink); ctx.LineWidth = 4; ctx.Stroke(); }
-            ctx.SetStroke(ink); ctx.LineWidth = guide ? 1 : 2; ctx.Stroke();
+            if (width > 1) { ctx.SetStroke(Ink); ctx.LineWidth = width + 1.5f; ctx.Stroke(); }
+            ctx.SetStroke(ink); ctx.LineWidth = width; ctx.Stroke();
         }
-        Trace(plan.Ridge, Guide, guide: true);
-        Trace(plan.Outer.Curve, new Color(0x3FEAD6FF));
-        Trace(plan.Inner.Curve, new Color(0xFAA8FFFF));
+        Trace(plan.Ridge, Guide, 1);
+        Trace(plan.Outer.Snapped, Snapped, 1.5f);
+        Trace(plan.Inner.Snapped, Snapped, 1.5f);
+        Trace(plan.Outer.Curve, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
+        Trace(plan.Inner.Curve, new Color(0xFAA8FFFF), 2, plan.Inner.Snapped);
         labels.Draw(ctx, Frame, Zoom, Visible);
         ctx.Restore();
     }

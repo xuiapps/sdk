@@ -10,6 +10,8 @@ internal sealed class HeadSurface
     internal const int Count = Width * (Top - Bottom + 1);
     internal const float Join = 50, Flat = 28;
     private const float Axis = 62, Scale = 55;
+    // Project forward over the central face and radially around each temple.
+    internal static Vector3 ProjectionOrigin(Vector3 p) => new(Math.Clamp(p.X, -Flat, Flat), p.Y, -Axis);
     internal static int Id(int u, int y) => (y - Bottom) * Width + u + Half;
     internal static int U(int id) => id % Width - Half;
     internal static int Y(int id) => id / Width + Bottom;

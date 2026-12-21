@@ -6,7 +6,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 internal sealed class MaskContours
 {
-    internal record Rim(Vector3?[] Marks, Vector3?[] Curve);
+    internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Snapped);
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
     internal HeadSurface Surface { get; }
@@ -60,8 +60,9 @@ internal sealed class MaskContours
         var curves = new SkinCurves(mesh, profile);
         // Each rim has seven stations. The forehead is one uninterrupted
         // span between the brows, with no midline control or crease.
-        Rim BuildRim(Vector3? nose, float cheek, float brow, float radius, bool outer)
+        Rim BuildRim(Vector3? nose, float cheek, float brow, float radius, Rim? inner = null)
         {
+            bool outer = inner is not null;
             var left = EyeCrossing(1, radius);
             var right = EyeCrossing(-1, radius);
             if (left is { } l && right is { } r)
@@ -76,11 +77,19 @@ internal sealed class MaskContours
             }
             var bottom = HorizontalPair(cheek);
             var top = outer ? (Left: At(half, brow), Right: At(-half, brow)) : HorizontalPair(brow);
-            return curves.Trace([nose, bottom.Left, left, top.Left, top.Right, right, bottom.Right], outer);
+            if (outer && top.Left is { } lt && top.Right is { } rt)
+            {
+                float y = (lt.Y + rt.Y) / 2;
+                // Keep the mean height even if a small coverage gap prevents
+                // resampling one side at that exact row.
+                Vector3 Level(Vector3 p) => new(p.X, y, profile.Over(p.X, y)?.Point.Z ?? p.Z);
+                top = (Level(lt), Level(rt));
+            }
+            return curves.Trace([nose, bottom.Left, left, top.Left, top.Right, right, bottom.Right], inner);
         }
 
-        Outer = BuildRim(lower, -40, 60, 55, outer: true);
-        Inner = BuildRim(bridge, -20, 25, 35, outer: false);
+        Inner = BuildRim(bridge, -20, 25, 35);
+        Outer = BuildRim(lower, -40, 60, 55, Inner);
         Handles = curves.Handles.Distinct().ToArray();
     }
 

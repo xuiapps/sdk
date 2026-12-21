@@ -166,6 +166,20 @@ public sealed class FaceMaskTest
         Assert.Equal(shifted.Inner.Marks[1]!.Value.Y, shifted.Inner.Marks[6]!.Value.Y);
         Assert.Equal(-40, shifted.Outer.Marks[1]!.Value.Y);
         Assert.Equal(-40, shifted.Outer.Marks[6]!.Value.Y);
+
+        // Force just one outer brow to move off its nominal row. The
+        // common height must be the mean of the two independent hits.
+        bool AtBrow(int i) => Math.Abs(mesh.Nodes[i].Point.X - mesh.EyeHalfSpan) < 3
+            && HeadSurface.Y(i) == 60;
+        mesh.Faces.RemoveAll(t => AtBrow(t.A) || AtBrow(t.B) || AtBrow(t.C));
+        var profile = new SurfaceProfile(mesh);
+        Assert.Null(profile.Over(mesh.EyeHalfSpan, 60));
+        var first = new[] { 59, 61, 58, 62, 57, 63 }.First(y => profile.Over(mesh.EyeHalfSpan, y) != null);
+        var leveled = new MaskContours(mesh);
+        foreach (int i in new[] { 3, 4 })
+            Assert.Equal((first + 60) / 2f, leveled.Outer.Marks[i]!.Value.Y, 3);
+        Assert.Contains(null, leveled.Outer.Snapped);
+        Assert.DoesNotContain(null, leveled.Outer.Curve);
     }
 
     [Fact]
@@ -288,7 +302,24 @@ public sealed class FaceMaskTest
             Assert.Equal(7, rim.Marks.Length);
             Assert.Equal(rim.Curve[0], rim.Curve[^1]);
             Assert.All(rim.Marks, p => Assert.Contains(p, rim.Curve));
-            Assert.True(rim.Curve.Count(p => p.HasValue) > .9 * rim.Curve.Length);
+            Assert.DoesNotContain(null, rim.Curve);
+            Assert.Equal(rim.Curve.Length, rim.Snapped.Length);
+            Assert.True(rim.Snapped.Count(p => p.HasValue) > .9 * rim.Snapped.Length);
+            Assert.Contains(rim.Curve.Zip(rim.Snapped), pair => pair.Second is { } skin &&
+                Vector3.Distance(pair.First!.Value, skin) > 2);
+            // Verify a free span against its four 3D control points.
+            var start = rim.Marks[3]!.Value;
+            var end = rim.Marks[4]!.Value;
+            var b = plan.Handles.Single(h => h.Anchor == start && h.Control.X < start.X).Control;
+            var c = plan.Handles.Single(h => h.Anchor == end && h.Control.X > end.X).Control;
+            int begin = Array.IndexOf(rim.Curve, start), count = Array.IndexOf(rim.Curve, end) - begin;
+            int mid = count / 2;
+            float t = (float)mid / count;
+            var ab = Vector3.Lerp(start, b, t);
+            var bc = Vector3.Lerp(b, c, t);
+            var cd = Vector3.Lerp(c, end, t);
+            var expected = Vector3.Lerp(Vector3.Lerp(ab, bc, t), Vector3.Lerp(bc, cd, t), t);
+            Assert.InRange(Vector3.Distance(expected, rim.Curve[begin + mid]!.Value), 0, .001f);
         }
         Assert.Equal(28, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
@@ -299,7 +330,7 @@ public sealed class FaceMaskTest
             Assert.Equal(2, controls.Length);
             Assert.Contains(nose - length * Vector3.UnitX, controls);
             Assert.Contains(nose + length * Vector3.UnitX, controls);
-            // Check the actual projected curve on either side of the loop closure.
+            // Check the free curve on either side of the loop closure.
             Assert.True(Vector3.Normalize(nose - rim.Curve[^2]!.Value).X > .999f);
             Assert.True(Vector3.Normalize(rim.Curve[1]!.Value - nose).X > .999f);
         }
@@ -307,7 +338,7 @@ public sealed class FaceMaskTest
             foreach (var anchor in rim.Marks)
                 Assert.Equal(2, plan.Handles.Count(h => h.Anchor == anchor));
         var surfaceProfile = new SurfaceProfile(plan.Surface);
-        foreach (var (rim, brow) in new[] { (plan.Outer, false), (plan.Inner, false), (plan.Inner, true) })
+        foreach (var (rim, brow) in new[] { (plan.Outer, false), (plan.Inner, false), (plan.Inner, true), (plan.Outer, true) })
         {
             var leftAnchor = rim.Marks[brow ? 3 : 1]!.Value;
             var rightAnchor = rim.Marks[brow ? 4 : 6]!.Value;
@@ -319,12 +350,13 @@ public sealed class FaceMaskTest
                 var offsets = plan.Handles.Where(h => h.Anchor == anchor).Select(h => h.Control - anchor).ToArray();
                 var outward = Assert.Single(offsets, v => side * v.X > 0);
                 var inward = Assert.Single(offsets, v => side * v.X < 0);
-                Assert.Equal(0, outward.Y);
-                Assert.Equal(0, inward.Y);
+                bool tilted = brow && rim == plan.Outer;
+                var plane = tilted ? Vector3.Normalize(anchor - plan.Inner.Marks[side > 0 ? 3 : 4]!.Value) : Vector3.UnitY;
+                Assert.All(offsets, v => Assert.InRange(Math.Abs(Vector3.Dot(plane, v)), 0, .0001f));
                 if (brow)
                 {
                     var projectedTemple = temple with { Y = anchor.Y };
-                    Assert.Equal(Vector3.Distance(anchor, projectedTemple) / 3, outward.Length(), 3);
+                    Assert.Equal(Vector3.Distance(anchor, projectedTemple) / (tilted ? 2 : 3), outward.Length(), 3);
                     var hit = surfaceProfile.Over(anchor.X, anchor.Y)!;
                     var (a, b, c) = hit.Face;
                     var w = hit.Barycentric;
@@ -339,7 +371,8 @@ public sealed class FaceMaskTest
                     : new Vector2(nose.X - anchor.X, nose.Z - anchor.Z).Length() / 3;
                 Assert.Equal(inwardLength, inward.Length(), 3);
                 Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
-                float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y)) / 6;
+                float dy = 3 * outward.Y / outward.X;
+                float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y + dy) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y - dy)) / 6;
                 Assert.InRange(Math.Abs(outward.Z / outward.X - slope), 0, .1f);
                 int i = Array.IndexOf(rim.Curve, anchor);
                 var incoming = Vector3.Normalize(anchor - rim.Curve[i - 1]!.Value);
@@ -361,7 +394,7 @@ public sealed class FaceMaskTest
         using var window = new Window(services) { DisplayArea = new(0, 0, 390, 540), Content = view };
         var doc = new SVGDocument { Content = window.RootView, Size = (390, 540), FontUris = Xui.Core.Fonts.Inter.URIs };
         string front = Render(doc, "MaskFront");
-        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96", "#DFE6EE" })
+        foreach (var color in new[] { "#FFDC48", "#63BCFF", "#49F498", "#3FEAD6", "#FAA8FF", "#878D96", "#DFE6EE", "#B8BCC3" })
             Assert.Contains(color, front);
         foreach (var name in new[] { "LTO", "LTI", "LCO", "LCI", "LBO", "LBI", "RTO", "RTI", "RCO", "RCI", "RBO", "RBI",
             "NI", "NO" })

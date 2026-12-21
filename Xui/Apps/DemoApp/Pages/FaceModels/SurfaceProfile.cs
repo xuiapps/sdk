@@ -30,13 +30,27 @@ internal class SurfaceProfile
 
     // Exact triangle intersection in either XY (front) or ZY (profile).
     // No nearest-point fallback across unsupported areas.
-    internal Hit? Over(float x, float y, int side = 0)
+    internal Hit? Over(float x, float y, int side = 0) => side == 0
+        ? Intersect(x, y, Vector3.UnitX, Vector3.UnitZ, float.NegativeInfinity)
+        : Intersect(x, y, Vector3.UnitZ, side * Vector3.UnitX, 45);
+
+    // Follow the same projection around the temples as the reconstruction.
+    // Only return a point if the ray intersects a measured triangle.
+    internal Vector3? Snap(Vector3 point)
+    {
+        var origin = ProjectionOrigin(point);
+        var direction = Math.Abs(point.X) <= Flat ? Vector3.UnitZ : Vector3.Normalize(point - origin);
+        var across = Vector3.Cross(Vector3.UnitY, direction);
+        return Intersect(Vector3.Dot(point, across), point.Y, across, direction, Vector3.Dot(origin, direction))?.Point;
+    }
+
+    private Hit? Intersect(float x, float y, Vector3 across, Vector3 forward, float minimum)
     {
         if (y < Bottom || y >= Top)
             return null;
         Hit? hit = null;
         float best = float.NegativeInfinity;
-        float X(Vector3 p) => side == 0 ? p.X : p.Z;
+        float X(Vector3 p) => Vector3.Dot(p, across);
         foreach (var t in rows[(int)MathF.Floor(y) - Bottom])
         {
             var a = P(t.A);
@@ -53,8 +67,8 @@ internal class SurfaceProfile
             if (u < -1e-5f || v < -1e-5f || u + v > 1.00001f)
                 continue;
             var p = a + u * b + v * c;
-            float depth = side == 0 ? p.Z : side * p.X;
-            if (depth <= best || side != 0 && depth < 45)
+            float depth = Vector3.Dot(p, forward);
+            if (depth <= best || depth < minimum)
                 continue;
             best = depth;
             hit = new(p, t, new(1 - u - v, u, v));

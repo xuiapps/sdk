@@ -64,29 +64,39 @@ move to avoid nearby points and text as the face rotates.
   of the distance between the two anchors. **RTI2** and **LTI2** extend
   along their tangents by one-third of the distance to the corresponding
   inner temple (**RCI** or **LCI**) projected onto the horizontal XZ plane.
-  **RTO** and **LTO** retain their slope in the unwrapped surface chart.
+- **RTO** and **LTO** share the average height of their two independent
+  hits near 60 mm above eye height. Each has its own section plane,
+  perpendicular to the line from that anchor to its inner brow. Both
+  handles follow the tangent where the plane cuts the face. The inward
+  length is one-quarter of the distance between **RTO** and **LTO**.
+  The outward length is half the distance to the matching outer temple
+  (**RCO** or **LCO**) projected into XZ.
 - Yellow points sit 10% and 60% along the measured root-to-tip ridge.
   When there is no distinct dip, the ridge nearest the eye midpoint
   supplies the root. A gap elsewhere on the ridge does not discard an
   anchor that has its own measured support.
-- The purple inner and teal outer Bézier curves span the forehead directly
-  between the two brow landmarks. Horizontal cheek handles round the
-  underside. Only the curves get extra smoothing.
+- The purple inner and teal outer curves are cubic Béziers in 3D. Each
+  spans the forehead directly between the two brow landmarks. At each
+  complete join the handles point in opposite directions on one line.
+  Their lengths can differ.
+- The darker gray outlines project those same samples onto the mesh,
+  along Z at the front and radially around the temples. Missing triangles
+  leave gaps in gray. The colored curves can span these gaps when their
+  anchors are available. Rotate into profile to see depth differences
+  that overlap in the front view.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth, 12 mm each way at **NO** and
-  15% of the measured eye separation each way at **NI**. The curves leave the ridge
-  horizontally and blend back onto the measured face. Pinch to inspect
-  the handles and rotate to check their alignment in profile.
-- Unsupported areas can interrupt the curves. The scan does not measure
-  tissue stiffness or pressure.
+  15% of the measured eye separation each way at **NI**. Pinch to inspect
+  the handles. The scan does not measure tissue stiffness or pressure.
 
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
-and inner brow tangents, vertical temple handles, rotation and zoom. Inspect the synthetic
+and brow tangents, vertical temple handles, free cubic geometry, gaps
+in the projected outline, rotation and zoom. Inspect the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability
