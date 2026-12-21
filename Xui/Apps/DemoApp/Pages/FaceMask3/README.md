@@ -56,7 +56,7 @@ move to avoid nearby points and text as the face rotates.
   to 3 mm to find coverage. Each cheek's handles share the tangent fitted
   to its section within 4 mm either side of the anchor. The outward handle
   covers two-thirds of the X gap to the temple. The inward handle measures
-  one-third of the cheek-to-nose distance projected into the XZ plane.
+  half the cheek-to-nose distance projected into the XZ plane.
 - **RTI** and **LTI** share a horizontal plane 25 mm above eye height.
   At each anchor both handles lie along the intersection of this plane
   and the face tangent plane, using the interpolated mesh normal.
@@ -86,8 +86,10 @@ move to avoid nearby points and text as the face rotates.
   that overlap in the front view.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
-  at the ridge anchor's height and depth, 12 mm each way at **NO** and
-  15% of the measured eye separation each way at **NI**. Pinch to inspect
+  at the ridge anchor's height and depth. Each handle measures one-third
+  of the 3D distance between **RBI** and **LBI** at **NI**, or between
+  **RBO** and **LBO** at **NO**. If one cheek is missing, the remaining
+  side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
 ## Verification

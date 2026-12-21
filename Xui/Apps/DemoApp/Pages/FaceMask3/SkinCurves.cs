@@ -77,18 +77,21 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
         var leftBrow = Brow(1, 3, 4, 2);
         var rightBrow = Brow(-1, 4, 3, 5);
         var forehead = Bezier(marks[3], leftBrow.Inward, rightBrow.Inward, marks[4]);
+        // A missing cheek still leaves the horizontal span between eye columns known.
+        float cheekSpan = marks[1] is { } leftCheek && marks[6] is { } rightCheek
+            ? Vector3.Distance(leftCheek, rightCheek) : 2 * mesh.EyeHalfSpan;
+        var noseHandle = Vector3.UnitX * (cheekSpan / 3);
         Vector3?[] HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
         {
             var nose = marks[0];
             float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
             float down = LengthTo(cheek), up = LengthTo(brow);
             var axis = cheek is { } p ? sign * CheekTangent(p) : sign * Vector3.UnitX;
-            float inward = cheek is { } a && nose is { } n ? HorizontalDistance(a, n) / 3 : 0;
+            float inward = cheek is { } a && nose is { } n ? HorizontalDistance(a, n) / 2 : 0;
             float outward = cheek is { } b && temple is { } t ? (t.X - b.X) * (2f / 3) / axis.X : 0;
             var bottom = Bezier(cheek, cheek + axis * outward, temple + Vector3.UnitY * down, temple);
             var top = Bezier(temple, temple + Vector3.UnitY * up, topHandles.Outward, brow);
-            var lateral = Vector3.UnitX * (sign * (outer ? 12 : .15f * (2 * mesh.EyeHalfSpan)));
-            var lower = Bezier(nose, nose + lateral, cheek - axis * inward, cheek);
+            var lower = Bezier(nose, nose + sign * noseHandle, cheek - axis * inward, cheek);
             return [.. lower, .. bottom.Skip(1), .. top.Skip(1)];
         }
         var left = HalfRim(1, marks[1], marks[2], marks[3], leftBrow);
