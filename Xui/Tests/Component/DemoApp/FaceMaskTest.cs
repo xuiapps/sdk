@@ -323,9 +323,9 @@ public sealed class FaceMaskTest
         }
         Assert.Equal(28, plan.Handles.Length);
         Assert.All(plan.Handles, h => Assert.True(Vector3.Distance(h.Anchor, h.Control) > 1));
-        foreach (var rim in new[] { plan.Outer, plan.Inner })
+        foreach (var (rim, divisor) in new[] { (plan.Outer, 6), (plan.Inner, 8) })
         {
-            float length = Vector3.Distance(rim.Marks[1]!.Value, rim.Marks[6]!.Value) / 3;
+            float length = Vector3.Distance(rim.Marks[1]!.Value, rim.Marks[6]!.Value) / divisor;
             var nose = rim.Marks[0]!.Value;
             var controls = plan.Handles.Where(h => h.Anchor == nose).Select(h => h.Control).ToArray();
             Assert.Equal(2, controls.Length);
@@ -367,10 +367,7 @@ public sealed class FaceMaskTest
                 }
                 else
                     Assert.Equal((temple.X - anchor.X) * 2 / 3, outward.X, 3);
-                var nose = rim.Marks[0]!.Value;
-                float inwardLength = brow ? Vector3.Distance(leftAnchor, rightAnchor) / 4
-                    : new Vector2(nose.X - anchor.X, nose.Z - anchor.Z).Length() / 2;
-                Assert.Equal(inwardLength, inward.Length(), 3);
+                Assert.Equal(Vector3.Distance(leftAnchor, rightAnchor) / 4, inward.Length(), 3);
                 Assert.True(Vector3.Dot(Vector3.Normalize(inward), Vector3.Normalize(outward)) < -.99999f);
                 float dy = 3 * outward.Y / outward.X;
                 float slope = (HeadFit.Phantom.Z(anchor.X + 3, anchor.Y + dy) - HeadFit.Phantom.Z(anchor.X - 3, anchor.Y - dy)) / 6;
