@@ -41,8 +41,10 @@ internal sealed class MaskBands
             List<Vector3>[] rows = halves[i] = [new(), new(), new()];
             var guideSeam = new List<Vector3>();
             var eye = new List<Vector3>();
+            int brow = 0;
             for (int part = 0; part < 4; part++)
             {
+                if (part == 3) brow = eye.Count - 1;
                 var a = inner[part];
                 var b = outer[part];
                 var purple = loop[indices[part]..(indices[part + 1] + 1)].Select(p => p!.Value).ToArray();
@@ -73,10 +75,8 @@ internal sealed class MaskBands
             }
 
             EnterJoin(rows[0], joins[1].Branches[i].Curve, spine.Nose, 0, 1);
-            EnterJoin(rows[0], top, spine.Forehead, eye.Count - 1, -1);
             EnterJoin(guideSeam, bottom, spine.Nose, 0, 1);
-            EnterJoin(guideSeam, top, spine.Forehead, eye.Count - 1, -1);
-            for (int k = 0; k < eye.Count; k++)
+            for (int k = 0; k <= brow; k++)
                 eye[k] = (guideSeam[k] + eye[k]) / 2;
 
             // Close the eye loop up the bridge. Pair the inside edge of
@@ -88,7 +88,10 @@ internal sealed class MaskBands
                 eye.Add((inside[k]!.Value + Sample(ridge, (float)k / (inside.Length - 1))) / 2);
             eye[0] = bottom.Split(.5f).Left.D;
             eye[bridge] = top.Split(.5f).Left.D;
-            RoundTurn(eye, bridge, top);
+            // Give the green divider its own sweep into the junction.
+            // The purple brow can then follow the opening all the way in.
+            BrowArc(rows[0], brow, bridge, -JoinDirection(top, spine.Forehead), .40f, .34f);
+            RoundTurn(eye, bridge, top, brow);
             RoundTurn(eye, 0, bottom);
             AroundEyes[i] = spine.Trace([.. eye, eye[0]]);
         }
@@ -118,13 +121,29 @@ internal sealed class MaskBands
         return Vector3.Lerp(curve[i], curve[i + 1], s - i);
     }
 
-    // At a red junction each half leaves between its own red arm and the
-    // outward yellow stem. Only the position is shared with the other half.
+    // At each red junction the two halves share only the position.
+    private static Vector3 JoinDirection(MaskTrim.Cubic arm, Vector3 rim) =>
+        Vector3.Normalize(Vector3.Normalize(rim - arm.A) + Vector3.Normalize(arm.B - arm.A));
+
+    // One cubic from above the eye to the red branch. Carry the temple
+    // tangent inward before turning down, with no intermediate seam samples.
+    private static void BrowArc(List<Vector3> loop, int start, int end, Vector3 tangent,
+        float browReach, float endReach)
+    {
+        var a = loop[start];
+        var d = loop[end];
+        float length = Vector3.Distance(a, d);
+        var curve = new MaskTrim.Cubic(a, a + length * browReach * Vector3.Normalize(a - loop[start - 1]),
+            d - length * endReach * tangent, d);
+        for (int k = start + 1; k < end; k++)
+            loop[k] = curve.Split((float)(k - start) / (end - start)).Left.D;
+    }
+
     private static void EnterJoin(List<Vector3> seam,
         MaskTrim.Cubic arm, Vector3 rim, int start, int step)
     {
         var stem = rim - arm.A;
-        var direction = Vector3.Normalize(Vector3.Normalize(stem) + Vector3.Normalize(arm.B - arm.A));
+        var direction = JoinDirection(arm, rim);
         // Ease back into the previous flow before reaching the cheek or brow.
         // Shorten the blend on a narrow nose to clear the next green band.
         float reach = Math.Min(24, 2 * stem.Length());
@@ -149,10 +168,10 @@ internal sealed class MaskBands
         }
     }
 
-    // Two short cubics cross the red arm with a common tangent.
+    // The cubics crossing the red arm share a tangent.
     // Use millimeters along the loop so the corner radius doesn't depend
     // on how densely the two adjoining spans happened to be sampled.
-    private static void RoundTurn(List<Vector3> loop, int center, MaskTrim.Cubic arm)
+    private static void RoundTurn(List<Vector3> loop, int center, MaskTrim.Cubic arm, int? brow = null)
     {
         int n = loop.Count;
         int Index(int offset) => (center + offset + n) % n;
@@ -185,7 +204,10 @@ internal sealed class MaskBands
             for (int k = sign; k != end; k += sign)
                 loop[Index(k)] = curve.Split((float)k / end).Left.D;
         }
-        Blend(before);
+        if (brow is { } start)
+            BrowArc(loop, start, center, tangent, .46f, .25f);
+        else
+            Blend(before);
         Blend(after);
     }
 }

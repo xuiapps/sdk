@@ -154,8 +154,14 @@ cutout and the shape at 0% nose pads. It passes through the Bézier
 midpoints of the red branches at that setting and returns along the
 bridge on its side of the yellow ridge. Moving the pad slider changes
 the opening and can move the lower red junction while this ring stays
-fixed. The bands follow the free curves in
-3D, so the scan only determines which parts are visible.
+fixed.
+
+Above each eye, a single cubic carries the second purple ring from
+the brow to the upper red branch. Its first handle reaches 46% of
+the straight distance between those points, keeping the brow flatter
+before the turn toward the bridge. The nearest green divider has its
+own arc into the red dot. The bands follow the free curves in 3D,
+so the scan only determines which parts are visible.
 
 Drag to rotate and pinch to zoom. **Edit curves** returns to the
 slider settings. When the side anchors are available but the nose

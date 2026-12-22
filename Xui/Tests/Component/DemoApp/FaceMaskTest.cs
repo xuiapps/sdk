@@ -574,9 +574,27 @@ public sealed class FaceMaskTest
                 Assert.True(Vector3.Dot(incoming, outgoing) > .98f);
                 Assert.InRange(Math.Abs(Vector3.Dot(incoming, Vector3.Normalize(last.B - first.C))), 0, .15f);
             }
+            // The first sample estimates the cubic's incoming handle at the brow.
+            int side = plan.Eyes[i].Side;
+            int brow = side > 0 ? 3 : 4;
+            var browPoint = Vector3.Lerp(plan.Inner.Marks[brow]!.Value, plan.Outer.Marks[brow]!.Value, .2f);
+            int start = Array.FindIndex(eye, p => Vector3.Distance(p!.Value, browPoint) < .001f);
+            int end = Array.IndexOf(eye, joins[0].Branches[i].Curve.Split(.5f).Left.D);
+            Assert.InRange(start, 1, end - 2);
+            var across = eye[end]!.Value - browPoint;
+            var direction = Vector3.Normalize(browPoint - eye[start - 1]!.Value);
+            var handle = (eye[start + 1]!.Value - browPoint) * ((end - start) / 3f);
+            Assert.True(Vector3.Dot(direction, Vector3.Normalize(handle)) > .995f);
+            Assert.InRange(handle.Length() / across.Length(), .43f, .49f);
+            // Each eye has a clear path under the green forehead divider.
+            int pole = Array.IndexOf(seam, joins[0].Point);
+            for (int k = start + 1; k < end; k++)
+            {
+                var green = seam[pole - side * (end - k)]!.Value;
+                Assert.True(green.Y > eye[k]!.Value.Y);
+            }
             // In front view each bridge divider must stay between the
             // ridge and its eye opening, including at the narrowest cut.
-            int side = plan.Eyes[i].Side;
             for (int step = 2; step <= 8; step++)
             {
                 float y = float.Lerp(joins[1].Point.Y, joins[0].Point.Y, step / 10f);
