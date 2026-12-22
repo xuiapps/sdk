@@ -18,6 +18,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     private bool preview;
     private MaskSpine.Join[] joins = [];
+    private MaskBands? bands;
     private MaskTrim? trim;
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
@@ -28,6 +29,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         this.preview = preview;
         trim = curves;
         joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
+        bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
         projections = mesh is not null ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
         strips = mesh;
@@ -185,6 +187,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (trim is not null)
         {
+            if (bands is not null)
+            {
+                foreach (var line in bands.AroundMask)
+                    Trace(line.Curve, new Color(0x3FEAD6FF), 1.15f, line.Reference);
+                foreach (var line in bands.AroundEyes)
+                    Trace(line.Curve, new Color(0xFAA8FFFF), 1.15f, line.Reference);
+            }
             if (plan.Spine is { } spine)
                 Trace(spine.Ridge.Curve, MaskLabels.Yellow, 1.8f, spine.Ridge.Reference);
             foreach (var join in joins)

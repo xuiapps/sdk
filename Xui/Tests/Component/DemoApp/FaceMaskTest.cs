@@ -494,6 +494,7 @@ public sealed class FaceMaskTest
             var trim = MaskTrim.Create(plan, cut, pad);
             var joins = spine.Fit(trim);
             Assert.Equal(2, joins.Length);
+            CheckBands(plan, trim, joins);
             for (int j = 0; j < joins.Length; j++)
             {
                 var join = joins[j];
@@ -516,6 +517,69 @@ public sealed class FaceMaskTest
                     directions.Add(c.B - c.A);
                     Assert.All(arm.Path.Curve, p => Assert.True(float.IsFinite(p!.Value.LengthSquared())));
                 }
+            }
+        }
+    }
+
+    private static void CheckBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
+    {
+        var bands = new MaskBands(plan, trim, joins);
+        Assert.Equal(3, bands.AroundMask.Length);
+        Assert.Equal(2, bands.AroundEyes.Length);
+        foreach (var line in bands.AroundMask.Concat(bands.AroundEyes))
+        {
+            Assert.Equal(line.Curve[0], line.Curve[^1]);
+            Assert.Equal(line.Curve.Length, line.Reference.Length);
+            for (int k = 1; k < line.Curve.Length; k++)
+                Assert.InRange(Vector3.Distance(line.Curve[k - 1]!.Value, line.Curve[k]!.Value), 0, 3);
+        }
+
+        foreach (var join in joins)
+            Assert.Contains(join.Point, bands.AroundMask[0].Curve);
+        for (int i = 0; i < 2; i++)
+        {
+            var eye = bands.AroundEyes[i].Curve;
+            foreach (var join in joins)
+            {
+                var (first, last) = join.Branches[i].Curve.Split(.5f);
+                int k = Array.IndexOf(eye, first.D);
+                Assert.True(k >= 0);
+                var incoming = Vector3.Normalize(first.D - eye[k == 0 ? ^2 : k - 1]!.Value);
+                var outgoing = Vector3.Normalize(eye[k + 1]!.Value - first.D);
+                Assert.True(Vector3.Dot(incoming, outgoing) > .98f);
+                Assert.InRange(Math.Abs(Vector3.Dot(incoming, Vector3.Normalize(last.B - first.C))), 0, .15f);
+            }
+            // In front view each bridge divider must stay between the
+            // ridge and its eye opening, including at the narrowest cut.
+            int side = plan.Eyes[i].Side;
+            for (int step = 2; step <= 8; step++)
+            {
+                float y = float.Lerp(joins[1].Point.Y, joins[0].Point.Y, step / 10f);
+                float Nearest(Vector3?[] line)
+                {
+                    float nearest = float.PositiveInfinity;
+                    for (int k = 1; k < line.Length; k++)
+                    {
+                        var a = line[k - 1]!.Value;
+                        var b = line[k]!.Value;
+                        if ((a.Y < y) == (b.Y < y)) continue;
+                        float x = float.Lerp(a.X, b.X, (y - a.Y) / (b.Y - a.Y));
+                        nearest = Math.Min(nearest, x * side);
+                    }
+                    return nearest;
+                }
+                float mid = Nearest(eye);
+                Assert.True(Nearest(plan.Spine!.Ridge.Curve) < mid && mid < Nearest(trim.Eyes[i]),
+                    $"Bridge crossing on side {side} at step {step}");
+            }
+            int temple = plan.Eyes[i].Side > 0 ? 2 : 5;
+            var a = plan.Inner.Marks[temple]!.Value;
+            var b = plan.Outer.Marks[temple]!.Value;
+            for (int j = 1; j < 5; j++)
+            {
+                var line = j == 1 ? eye : bands.AroundMask[j - 2].Curve;
+                var station = Vector3.Lerp(a, b, j / 5f);
+                Assert.Contains(line, p => Vector3.Distance(station, p!.Value) < .001f);
             }
         }
     }
@@ -561,7 +625,7 @@ public sealed class FaceMaskTest
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
         string raw = Render(doc, "MaskOutlines");
-        Assert.Contains("Mask outline · 2 eye openings", raw);
+        Assert.Contains("3 bands around the mask · 2 per eye", raw);
         Assert.DoesNotContain("quads", raw);
         Assert.Contains("<image", raw);
         foreach (string mark in new[] { "RTI", "RTO", "LTI", "LTO", "RJ", "LJ" })
@@ -577,8 +641,8 @@ public sealed class FaceMaskTest
         }
         AssertOutlinesAndCenterline(raw);
         // Each closed outline is stroked once in its own color.
-        Assert.Equal(1, raw.AsSpan().Count("#3FEAD6"));
-        Assert.Equal(2, raw.AsSpan().Count("#FAA8FF"));
+        Assert.Equal(4, raw.AsSpan().Count("#3FEAD6"));
+        Assert.Equal(4, raw.AsSpan().Count("#FAA8FF"));
         // A yellow spine and two nose anchors, four red arms and two joins.
         Assert.Equal(3, raw.AsSpan().Count("#FFDC48"));
         Assert.Equal(6, raw.AsSpan().Count("#FF414B"));
@@ -598,7 +662,7 @@ public sealed class FaceMaskTest
         string side = Render(doc, "MaskOutlinesSide");
         Assert.NotEqual(raw, side);
         AssertOutlinesAndCenterline(side);
-        Assert.Contains("Mask outline", side);
+        Assert.Contains("3 bands around the mask", side);
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
 

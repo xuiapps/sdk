@@ -45,7 +45,7 @@ internal sealed class MaskSpine
         }
     }
 
-    private Path Trace(Vector3?[] samples) =>
+    internal Path Trace(Vector3?[] samples) =>
         new(samples, samples.Select(p => plan.Profile.Snap(p!.Value)).ToArray());
 
     // Intersect the actual brow span with the eye midplane, accounting

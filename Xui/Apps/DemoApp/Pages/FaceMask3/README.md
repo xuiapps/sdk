@@ -143,6 +143,14 @@ outlines at right angles. These angles are measured in head space
 and can look different when projected onto the screen. The gray
 oval connections remain on the landmark screen.
 
+Five bands run around each temple. The divider two fifths of the way
+out from each eye passes through both red junctions. The three outer
+bands continue around the whole mask. The two inner bands turn around
+each purple opening. Their middle curve crosses the red branches at
+their Bézier midpoints and returns along the bridge, one curve on
+each side of the yellow ridge. The bands follow the free curves in
+3D, so the scan only determines which parts are visible.
+
 Drag to rotate and pinch to zoom. **Edit curves** returns to the
 slider settings. When the side anchors are available but the nose
 anchors are missing, **Next** skips trimming and shows the two open

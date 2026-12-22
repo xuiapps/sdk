@@ -88,7 +88,7 @@ internal sealed class MaskStages : FlexBox
         else viewer.Show(curves, preview: true);
         controls.Clear();
         controls.Add(Text(curves is null ? "Temple strips · missing nose depth" :
-            "Mask outline · 2 eye openings", 15));
+            "3 bands around the mask · 2 per eye", 15));
         controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
         if (curves is null) Actions("Landmarks", Landmarks);
         else Actions("Edit curves", Trim);
