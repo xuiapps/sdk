@@ -17,17 +17,23 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
     private MaskTrim? trim;
-    private ContactMesh? contact;
-    private bool wire;
+    private TempleMesh? strips;
+    private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
 
-    internal void Show(MaskTrim? curves = null, ContactMesh? mesh = null, bool wireframe = false)
+    internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null)
     {
         trim = curves;
-        projections = curves?.Eyes.Select(loop => loop.Select(p =>
+        projections = mesh is not null ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
-        contact = mesh;
-        wire = wireframe;
+        strips = mesh;
+        displayTriangles.Clear();
+        if (mesh is not null)
+        foreach (var (a, b, c, d) in mesh.Quads)
+        {
+            displayTriangles.Add(new(a, b, c));
+            displayTriangles.Add(new(c, d, a));
+        }
         InvalidateRender();
     }
 
@@ -37,8 +43,9 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
-        // Render fine rim highlights at two pixels per point on the preview.
-        if (contact is not null && w * h < 450000) { w *= 2; h *= 2; }
+        int density = strips is not null && w * h < 450000 ? 2 : 1;
+        w *= density;
+        h *= density;
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
             Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
         float scale = (float)Zoom * Math.Min(w / 185f, h / 180f);
@@ -54,21 +61,20 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
-        if (contact is not null)
-            raster.DrawSurface(contact.Points, contact.Normals, contact.Faces, rotation, Project, w, h, pixels, depth, wire);
+        if (strips is not null)
+            raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project, w, h, pixels, depth, quadEdges: true);
         else raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         image.LoadPixels(w, h, pixels);
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
         ctx.DrawImage(image, Frame);
-        if (contact is not null) { ctx.Restore(); return; }
         Point? Visible(Vector3? point, bool handle = false)
         {
             if (point is not { } p) return null;
             var q = Project(p);
             int x = (int)MathF.Round(q.X), y = (int)MathF.Round(q.Y);
             if ((uint)x >= w || (uint)y >= h || (!handle && depth[y * w + x] > q.Z + 2)) return null;
-            return new(Frame.Left + q.X, Frame.Top + q.Y);
+            return new(Frame.Left + q.X / density, Frame.Top + q.Y / density);
         }
         // A free span and its junction can dip below the skin. Hide the far
         // side only when both the sample and its projection are occluded.
@@ -103,6 +109,34 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             }
             if (width > 1) { ctx.SetStroke(Ink); ctx.LineWidth = width + 1.5f; ctx.Stroke(); }
             ctx.SetStroke(ink); ctx.LineWidth = width; ctx.Stroke();
+        }
+        if (strips is not null)
+        {
+            var gray = new Color(0x939DAAFF);
+            void Guides(MaskContours.Rim rim)
+            {
+                int Index(int mark) => Array.IndexOf(rim.Curve, rim.Marks[mark]);
+                Trace(rim.Curve, gray, 1.5f, range: Index(3)..(Index(4) + 1));
+                Trace(rim.Curve, gray, 1.5f, range: ..(Index(1) + 1));
+                Trace(rim.Curve, gray, 1.5f, range: Index(6)..);
+            }
+            Guides(plan.Outer);
+            Guides(plan.Inner);
+            Trace(plan.Ridge, Guide, 1);
+            // Keep the selected bridge and pad curves as references only.
+            if (trim is not null)
+            for (int i = 0; i < trim.Eyes.Length; i++)
+            {
+                var loop = trim.Eyes[i];
+                bool left = plan.Eyes[i].Side > 0;
+                int brow = Array.IndexOf(loop, plan.Inner.Marks[left ? 3 : 4]);
+                int cheek = Array.IndexOf(loop, plan.Inner.Marks[left ? 1 : 6]);
+                Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: brow..);
+                Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: ..(cheek + 1));
+            }
+            labels.Draw(ctx, Frame, Zoom, LabelPosition, majorOnly: true);
+            ctx.Restore();
+            return;
         }
         foreach (var circle in plan.EyeCircles)
             Trace(circle, new Color(0xFFFFFFFF), 1.4f);

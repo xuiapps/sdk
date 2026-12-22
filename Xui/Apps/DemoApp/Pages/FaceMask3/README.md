@@ -104,7 +104,7 @@ move to avoid nearby points and text as the face rotates.
   Search between 1/3 and 2/3 of each trace for a shared distance close
   to the average of the two halfway measurements. If the ranges do not
   overlap, shorten the longer offset toward its closest purple point.
-  This can lift the guide off the skin until the fitting step. If either
+  This can lift the guide off the skin. If either
   trace is missing, omit both pads. The landmark screen shows both
   distances in mm. Zoom to 2× for guide names and 3× for handles.
 - Small dots show the Bézier handles. Each matches its anchor color and
@@ -115,7 +115,7 @@ move to avoid nearby points and text as the face rotates.
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
-## From curves to a contact surface
+## Open temple strips
 
 Tap **Next** to see only the outer oval, both eye openings and the white
 eye outlines on the scan. Both sliders start at 50%. The bridge slider
@@ -125,29 +125,26 @@ Each original cubic is split to match the guide's two spans. Blending
 their corresponding handles keeps the joins tangent throughout the range.
 At 0% the purple shape is unchanged. At 100% the opening follows the guide.
 
-Tap **Next** to inspect **Raw topology**. Drag to rotate and pinch
-to zoom. The viewer shows all visible triangle edges and the number
-of triangles. The 2.4 mm grid wraps around the temples. Shared edges
-are clipped at all three boundaries. Interior vertices relax along their
-tangent planes and project back to the scan. The fitted sheet estimates
-missing depths from adjacent vertices, leaving the measured scan intact.
-The viewer reports the fraction of vertices that required interpolation.
+Tap **Next** to inspect the two open strips. Each starts with the
+straight edge from the inner brow to the outer brow. Sweep around
+the side of the eye through the paired temple points and stop at
+the straight edge between the cheek points.
 
-Tap **Next** for **Mesh smoothing**. The slider starts at 50%. Moving it
-recalculates the vertices from the original fitted mesh. Zero restores
-the exact raw positions and 100% runs six smoothing passes. Each rim
-uses its own two neighbors to keep the surface from shrinking into the
-eye openings. Use **Raw topology** to compare the original polygons.
+| Side | First row | Shared temple row | Last row |
+| --- | --- | --- | --- |
+| Wearer's right | RTI–RTO | RCI–RCO | RBI–RBO |
+| Wearer's left | LTI–LTO | LCI–LCO | LBI–LBO |
 
-Tap **Next** again to subdivide each triangle twice and round the rims
-on a copy of the smoothed surface. **Edit smoothing** restores the
-previous setting without accumulating the rim offsets.
+Each rail follows the original Bézier curves. Divide the upper and lower
+spans separately into eight equal arc lengths, then connect corresponding
+samples with straight rows three quads wide. Each side has 48 quads and
+shares its temple row between the two spans. The two sides are independent.
 
-The outer roll spans 5 mm, narrowing to 2 mm at **NO**. Each eye roll
-spans 3 mm and narrows to 2 mm at the nose. In cross-section a quadratic
-Bézier leaves the skin tangentially at the inset, uses the original edge
-as its control and ends half the inset width outward along the normal.
-This is an open contact surface for inspection, with no solid backing.
+Gray curves across the forehead and bridge are references. Purple shows
+the selected cutout and pad curves. There are no center faces, poles,
+smoothing or rounded rims. When the side anchors are available but the
+nose anchors are missing, **Next** skips trimming and opens the strips.
+Drag to rotate and pinch to zoom.
 
 ## Verification
 
@@ -156,9 +153,8 @@ They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,
 free cubic geometry, gaps in the projected outline, pad balance,
-slider endpoints, three closed boundary loops, rotation and zoom.
-The synthetic forehead gap has a 0.5 mm maximum depth error check
-at 0%, 50% and 100% trim. Inspect the synthetic
+slider endpoints, strip boundaries, shared temple rows, rotation and zoom.
+Inspect the synthetic `MaskTopology.png` and `MaskTempleSide.png` among the
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

@@ -24,7 +24,7 @@ internal sealed class SurfaceRaster
     }
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
-        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, bool wireframe = false)
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, bool quadEdges = false)
     {
         if (vertices.Length < points.Length)
         {
@@ -43,10 +43,10 @@ internal sealed class SurfaceRaster
             colors[i] = new Vector3(34, 65, 81) + diffuse * new Vector3(138, 147, 143)
                 + specular * new Vector3(62, 42, 30);
         }
-        DrawTriangles(faces, width, height, pixels, z, wireframe);
+        DrawTriangles(faces, width, height, pixels, z, quadEdges);
     }
 
-    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z, bool wireframe = false)
+    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z, bool quadEdges = false)
     {
         foreach (var (i, j, k) in faces)
         {
@@ -58,11 +58,13 @@ internal sealed class SurfaceRaster
                 continue;
             // A barycentric coordinate times the corresponding altitude
             // is the screen-space distance to the opposite edge.
-            Vector3 heights = default;
-            if (wireframe)
+            // Quad halves are submitted as ABC and CDA. Their shared
+            // diagonal is always CA, so only outline AB and BC.
+            Vector2 heights = default;
+            if (quadEdges)
             {
                 float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
-                heights = new(Height(c - a), Height(b - a), Height(c - b));
+                heights = new(Height(b - a), Height(c - b));
             }
             for (int y = Math.Max(0, (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y <= MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) && y < height; y++)
                 for (int x = Math.Max(0, (int)MathF.Min(a.X, MathF.Min(b.X, c.X))); x <= MathF.Max(a.X, MathF.Max(b.X, c.X)) && x < width; x++)
@@ -77,10 +79,10 @@ internal sealed class SurfaceRaster
                         continue;
                     z[id] = depth;
                     var color = w * colors[i] + u * colors[j] + v * colors[k];
-                    if (wireframe)
+                    if (quadEdges)
                     {
-                        float edge = Math.Min(u * heights.X, Math.Min(v * heights.Y, w * heights.Z));
-                        color = Vector3.Lerp(color, new Vector3(7, 28, 48), Math.Clamp(1.2f - edge, 0, .85f));
+                        float edge = Math.Min(v * heights.X, w * heights.Y);
+                        color = Vector3.Lerp(color, new Vector3(7, 28, 48), Math.Clamp(1.65f - edge, 0, .85f));
                     }
                     pixels[4 * id] = (byte)color.Z;
                     pixels[4 * id + 1] = (byte)color.Y;

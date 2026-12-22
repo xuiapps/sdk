@@ -17,17 +17,13 @@ internal sealed class MaskStages : FlexBox
     private readonly MaskReview viewer;
     private readonly MaskContours plan;
     private readonly Action again;
-    private readonly Action<Action> post;
-    private readonly CancellationToken token;
     private readonly FlexBox controls = new() { FlexDirection = Direction.Column, RowGap = 8 };
-    private int cut = 50, pad = 50, smoothing = 50;
+    private int cut = 50, pad = 50;
 
-    internal MaskStages(IImage image, MaskContours plan, Action again, Action<Action> post, CancellationToken token)
+    internal MaskStages(IImage image, MaskContours plan, Action again)
     {
         this.plan = plan;
         this.again = again;
-        this.post = post;
-        this.token = token;
         FlexDirection = Direction.Column;
         RowGap = 12;
         Margin = 12;
@@ -72,7 +68,8 @@ internal sealed class MaskStages : FlexBox
             controls.Add(Text("To purple · " + string.Join(" · ", labels), 14));
         }
         if (!plan.Complete) controls.Add(Text("Some landmarks lack depth coverage.", 14, color: Muted));
-        Actions("Scan again", again, plan.Complete ? Trim : null);
+        bool sides = plan.Inner.Marks.Skip(1).Concat(plan.Outer.Marks.Skip(1)).All(p => p.HasValue);
+        Actions("Scan again", again, !sides ? null : plan.Complete ? Trim : () => Topology(null));
     }
 
     private void Trim()
@@ -90,63 +87,17 @@ internal sealed class MaskStages : FlexBox
             controls.Add(Text("Missing guide sections stay purple.", 14, color: Muted));
         controls.Add(new TrimSlider("Bridge cutout · red", cut, v => { cut = v; Change(); }));
         controls.Add(new TrimSlider("Nose pads · green", pad, v => { pad = v; Change(); }));
-        Actions("Landmarks", Landmarks, () => _ = Build("Fitting the contact surface…",
-            () => new ContactMesh(plan.Profile, curves, token), Topology, Trim));
+        Actions("Landmarks", Landmarks, () => Topology(curves));
     }
 
-    private void Topology(ContactMesh mesh)
+    private void Topology(MaskTrim? curves)
     {
-        mesh.SetSmoothing(0);
-        viewer.Show(mesh: mesh, wireframe: true);
+        var mesh = new TempleMesh(plan);
+        viewer.Show(curves, mesh);
         controls.Clear();
-        controls.Add(Text($"Raw topology · {mesh.Faces.Count:N0} triangles · {MaskGrid.Step:F1} mm grid", 15));
-        controls.Add(Text("Drag to rotate · pinch to inspect polygons", 14, color: Muted));
-        if (mesh.Estimated > 0)
-            controls.Add(Text($"Interpolated {100f * mesh.Estimated / mesh.Points.Length:F1}% across depth gaps", 14, color: Muted));
-        Actions("Edit curves", Trim, () => Smooth(mesh));
-    }
-
-    private void Smooth(ContactMesh mesh)
-    {
-        void Apply(int value)
-        {
-            smoothing = value;
-            mesh.SetSmoothing(value);
-            viewer.Show(mesh: mesh);
-        }
-        Apply(smoothing);
-        controls.Clear();
-        controls.Add(Text("Smooth the surface before rounding the rims", 14));
-        controls.Add(new TrimSlider("Mesh smoothing", smoothing, Apply));
-        Actions("Raw topology", () => Topology(mesh), () => _ = Build("Rounding the rims…",
-            mesh.WithRims, detailed =>
-            {
-                viewer.Show(mesh: detailed);
-                controls.Clear();
-                controls.Add(Text("Rounded contact surface · Drag and pinch", 14));
-                Actions("Edit smoothing", () => Smooth(mesh));
-            }, () => Smooth(mesh)));
-    }
-
-    private async Task Build(string status, Func<ContactMesh> build, Action<ContactMesh> show, Action back)
-    {
-        controls.Clear();
-        controls.Add(Text(status, 15));
-        try
-        {
-            var mesh = await Task.Run(build, token).ConfigureAwait(false);
-            post(() => { if (!token.IsCancellationRequested) show(mesh); });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception e)
-        {
-            post(() =>
-            {
-                if (token.IsCancellationRequested) return;
-                controls.Clear();
-                controls.Add(Text(e is InvalidDataException ? e.Message : "Couldn’t fit the contact surface.", 14));
-                Actions("Back", back);
-            });
-        }
+        controls.Add(Text($"Temple strips · {mesh.Quads.Count} quads", 15));
+        controls.Add(Text("Gray curves are guides · Drag to rotate · Pinch to zoom", 13, color: Muted));
+        if (curves is null) Actions("Landmarks", Landmarks);
+        else Actions("Edit curves", Trim);
     }
 }

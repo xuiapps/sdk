@@ -301,7 +301,6 @@ public sealed class FaceMaskTest
         var widths = new List<float>();
         var original = MaskTrim.Create(plan, 0, 0);
         var full = MaskTrim.Create(plan, 1, 1);
-        var half = MaskTrim.Create(plan, .5f, .5f);
         foreach (var circle in plan.EyeCircles)
         {
             Assert.Equal(circle[0], circle[^1]);
@@ -350,51 +349,54 @@ public sealed class FaceMaskTest
             Assert.Contains(center, MaskTrim.Create(plan, 0, 1).Eyes[i]);
         }
         Assert.InRange(Math.Abs(widths[0] - widths[1]), 0, .00001f);
-        foreach (var trim in new[] { original, half, full })
+    }
+
+    [Fact]
+    public void OpenTempleStripsShareTheCenterRowAndStopAtEachCheek()
+    {
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        var mesh = new TempleMesh(plan);
+        const int columns = TempleMesh.Columns, rows = TempleMesh.Rows, count = rows * columns;
+        Assert.Equal(2 * count, mesh.Points.Length);
+        Assert.Equal(2 * (rows - 1) * (columns - 1), mesh.Quads.Count);
+        var edges = new Dictionary<(int, int), int>();
+        void Edge(int i, int j)
         {
-            var grid = new MaskGrid(trim);
-            var next = grid.Rim.ToDictionary(e => e.A, e => e.B);
-            int rings = 0;
-            while (next.Count > 0)
-            {
-                int first = next.Keys.First(), current = first;
-                do
-                {
-                    Assert.True(next.Remove(current, out int successor));
-                    current = successor;
-                } while (current != first);
-                rings++;
-            }
-            Assert.Equal(3, rings);
-            Assert.InRange(grid.RimWidth.Values.Min(), 2, 2.01f);
-            Assert.Equal(5, grid.RimWidth.Values.Max());
-            var mesh = new ContactMesh(plan.Profile, trim);
-            Assert.True(mesh.Faces.Count < 8000);
-            var raw = mesh.Points.ToArray();
-            mesh.SetSmoothing(60);
-            var smooth = mesh.Points.ToArray();
-            Assert.True(raw.Zip(smooth).Max(p => Vector3.Distance(p.First, p.Second)) > .1f);
-            mesh.SetSmoothing(0);
-            Assert.Equal(raw, mesh.Points);
-            mesh.SetSmoothing(60);
-            Assert.Equal(smooth, mesh.Points);
-            var detailed = mesh.WithRims();
-            Assert.Equal(smooth, mesh.Points);
-            Assert.Equal(16 * mesh.Faces.Count, detailed.Faces.Count);
-            foreach (var (index, width) in grid.RimWidth)
-                Assert.Equal(width * .5f, Vector3.Distance(smooth[index], detailed.Points[index]), 3);
-            // The phantom has an unsupported patch here and stray returns
-            // on its lip. They must not seed a bump in the interpolated fit.
-            float error = mesh.Points.Where(p => p.X is > -24 and < -13 && p.Y is > 40 and < 51)
-                .Max(p => Math.Abs(p.Z - HeadFit.Phantom.Z(p.X, p.Y)));
-            Assert.InRange(error, 0, .5f);
-            Assert.True(mesh.Estimated > 0);
-            Assert.All(mesh.Normals, n => Assert.Equal(1, n.Length(), 4));
-            Assert.All(mesh.Points, p => Assert.True(float.IsFinite(p.Length())));
-            Assert.Equal(grid.Faces.Count, mesh.Faces.Count);
-            // Euler characteristic of one connected sheet with two holes.
-            Assert.Equal(-1, mesh.Points.Length - (mesh.Faces.Count + grid.Rim.Count) / 2);
+            var key = (Math.Min(i, j), Math.Max(i, j));
+            edges[key] = edges.GetValueOrDefault(key) + 1;
         }
+        foreach (var (a, b, c, d) in mesh.Quads)
+        {
+            Assert.Equal(a / count, b / count);
+            Assert.Equal(a / count, c / count);
+            Assert.Equal(a / count, d / count);
+            Edge(a, b); Edge(b, c); Edge(c, d); Edge(d, a);
+            Assert.True(Vector3.Cross(mesh.Points[b] - mesh.Points[a], mesh.Points[d] - mesh.Points[a]).Length() > .1f);
+        }
+        Assert.All(edges.Values, n => Assert.InRange(n, 1, 2));
+        Assert.Equal(4 * (columns + rows - 2), edges.Values.Count(n => n == 1));
+        foreach (var (offset, top, middle, bottom) in new[] { (0, 3, 2, 1), (count, 4, 5, 6) })
+        {
+            for (int row = 0; row < rows; row++)
+            {
+                int i = offset + row * columns;
+                if (row % TempleMesh.Steps == 0)
+                {
+                    int mark = row == 0 ? top : row == rows - 1 ? bottom : middle;
+                    Assert.Equal(plan.Inner.Marks[mark], mesh.Points[i]);
+                    Assert.Equal(plan.Outer.Marks[mark], mesh.Points[i + columns - 1]);
+                }
+                for (int j = 0; j < columns - 1; j++)
+                {
+                    Assert.Equal(row == 0 || row == rows - 1 ? 1 : 2, edges[(i + j, i + j + 1)]);
+                    var point = Vector3.Lerp(mesh.Points[i], mesh.Points[i + columns - 1], (float)j / (columns - 1));
+                    Assert.Equal(point, mesh.Points[i + j]);
+                }
+            }
+        }
+        // Neither the upper nor the lower nose control is a dependency.
+        plan.Inner.Marks[0] = plan.Outer.Marks[0] = null;
+        Assert.Equal(mesh.Points, new TempleMesh(plan).Points);
     }
 
     [Fact]
@@ -422,12 +424,10 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
-    public async Task TrimAndInspectContactSurface()
+    public void TrimAndInspectOpenTempleStrips()
     {
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
-        var ready = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), plan, () => { },
-            action => ready.SetResult(action), default);
+        var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), plan, () => { });
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
         using var window = new Window(services) { DisplayArea = new(0, 0, 430, 680),
@@ -460,35 +460,21 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.End, 407, y);
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
-        (await ready.Task.WaitAsync(TimeSpan.FromSeconds(60)))();
         string raw = Render(doc, "MaskTopology");
-        Assert.Contains("Raw topology", raw);
-        Assert.Contains("triangles", raw);
+        Assert.Contains("96 quads", raw);
+        Assert.Contains("#939DAA", raw);
         Assert.DoesNotContain("Mesh smoothing", raw);
-        Assert.DoesNotContain("Rounded contact", raw);
-        Click(1);
-        Assert.Contains("Mesh smoothing", doc.ToSVG());
-        y = (int)stages[1][1].LocalToGlobal(stages[1][1].Frame.Center).Y;
-        Touch(TouchPhase.Start, 215, y);
-        Touch(TouchPhase.Move, 310, y);
-        Touch(TouchPhase.End, 310, y);
-        string smooth = Render(doc, "MaskSmooth");
-        Assert.Contains("75%", smooth);
-        ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Click(1);
-        (await ready.Task.WaitAsync(TimeSpan.FromSeconds(60)))();
-        string result = Render(doc, "MaskContact");
-        Assert.Contains("Edit smoothing", result);
-        Assert.Contains("Rounded contact", result);
-        Assert.DoesNotContain("#FAA8FF", result);
+        Assert.DoesNotContain("Next", raw);
+        foreach (string mark in new[] { "RTI", "RTO", "RCI", "RCO", "RBI", "RBO",
+            "LTI", "LTO", "LCI", "LCO", "LBI", "LBO", "NI", "NO", "RJ", "LJ" })
+            Assert.Contains($">{mark}<", raw);
+        Assert.DoesNotContain(">RTI1<", raw);
         Touch(TouchPhase.Start, 140, 250);
-        Touch(TouchPhase.Move, 255, 305);
-        Touch(TouchPhase.End, 255, 305);
-        Assert.NotEqual(result, Render(doc, "MaskContactSide"));
-        Click(0);
-        Assert.Contains("75%", doc.ToSVG());
-        Click(0);
-        Assert.Contains("Raw topology", doc.ToSVG());
+        Touch(TouchPhase.Move, 245, 285);
+        Touch(TouchPhase.End, 245, 285);
+        string side = Render(doc, "MaskTempleSide");
+        Assert.NotEqual(raw, side);
+        Assert.Contains("96 quads", side);
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
     }

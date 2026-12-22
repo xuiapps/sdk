@@ -64,7 +64,7 @@ internal sealed class MaskLabels
         }
     }
 
-    internal void Draw(IContext ctx, Rect frame, NFloat zoom, Func<Vector3?, bool, Point?> project)
+    internal void Draw(IContext ctx, Rect frame, NFloat zoom, Func<Vector3?, bool, Point?> project, bool majorOnly = false)
     {
         visible.Clear();
         occupied.Clear();
@@ -72,6 +72,7 @@ internal sealed class MaskLabels
         ctx.BeginPath();
         foreach (var mark in marks)
         {
+            if (majorOnly && (mark.Parent.HasValue || mark.Detail)) continue;
             if (mark.Detail && mark.Parent.HasValue && zoom < 2) continue;
             // A tangent handle can lie under the skin. Use its anchor for occlusion.
             if (project(mark.Position, mark.Parent.HasValue) is not { } p) continue;

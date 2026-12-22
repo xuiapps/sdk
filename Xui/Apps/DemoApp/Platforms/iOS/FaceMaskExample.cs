@@ -77,8 +77,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested || GetService(typeof(IImage)) is not IImage image) return;
-                body.Content = new MaskStages(image, plan, Start,
-                    action => DispatchQueue.MainQueue.DispatchAsync(action), token);
+                body.Content = new MaskStages(image, plan, Start);
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
