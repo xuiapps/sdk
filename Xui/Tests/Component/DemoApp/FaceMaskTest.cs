@@ -372,13 +372,15 @@ public sealed class FaceMaskTest
             Assert.Equal(brow, cut.Curve[0]);
             Assert.Equal(junction, cut.Curve[^1]);
             var top = plan.Ridge.Single(p => p is { } v && v.Y == brow.Y)!.Value;
-            var virtualPoint = (top + nose) / 2;
+            var virtualPoint = (top + 2 * nose) / 3;
             Assert.InRange(Vector3.Distance(cut.Center, virtualPoint + 3 * eye.Side * Vector3.UnitX), 0, .001f);
             var along = Vector3.Normalize(top - nose);
-            Assert.InRange(Vector3.Distance(cut.FirstHandle, cut.Center + 3 * along), 0, .001f);
+            Assert.InRange(Vector3.Distance(cut.FirstHandle, cut.Center + 6 * along), 0, .001f);
             Assert.InRange(Vector3.Distance(cut.SecondHandle, cut.Center - 3 * along), 0, .001f);
             var pad = plan.NoseGuides.Single(g => g.Side == eye.Side && g.IsPad);
             Assert.True(eye.Side * (pad.Center.X - junction.X) > 0);
+            float fraction = (pad.Center.X - junction.X) / (eye.Side * plan.Surface.EyeHalfSpan - junction.X);
+            Assert.Equal(junction.Y * (1 - fraction) - 5, pad.Center.Y, 3);
             Assert.InRange(Vector3.Distance(pad.Center, surfaceProfile.Snap(pad.Center)!.Value), 0, .1f);
             static float Length(Vector3?[] path, int last) =>
                 path.Take(last).Select((v, i) => Vector3.Distance(v!.Value, path[i + 1]!.Value)).Sum();
@@ -388,9 +390,12 @@ public sealed class FaceMaskTest
                 Assert.InRange(Vector3.Distance(path[i]!.Value, point), 0, .4f);
                 return Length(path, i);
             }
-            Assert.InRange(DistanceAlong(eye.Loop.Reverse().ToArray(), pad.Curve[0]!.Value), 4.6f, 5.4f);
-            float halfway = Length(eye.Loop, Array.IndexOf(eye.Loop, cheek)) / 2;
-            Assert.InRange(Math.Abs(DistanceAlong(eye.Loop, pad.Curve[^1]!.Value) - halfway), 0, .4f);
+            Assert.Equal(cut.Curve[^1], pad.Curve[0]);
+            var redEnd = Vector3.Normalize(junction - cut.Curve[^2]!.Value);
+            var greenStart = Vector3.Normalize(pad.Curve[1]!.Value - junction);
+            Assert.True(Vector3.Dot(redEnd, greenStart) > .99f);
+            float rejoin = Length(eye.Loop, Array.IndexOf(eye.Loop, cheek)) * 2 / 3;
+            Assert.InRange(Math.Abs(DistanceAlong(eye.Loop, pad.Curve[^1]!.Value) - rejoin), 0, .4f);
             Vector3 Toward(Vector3 point, int sign) => plan.Handles.Single(h =>
                 h.Anchor == point && (h.Control.X - point.X) * sign > 0).Control;
             var fromCheek = Toward(cheek, -eye.Side);

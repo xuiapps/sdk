@@ -7,34 +7,36 @@ internal sealed partial class SkinCurves
     internal List<MaskContours.NoseGuide> NoseGuides { get; } = [];
 
     private void AddNoseGuides(int side, Vector3 bridge, Vector3 junction, Vector3 exit,
-        Vector3 brow, Vector3 browHandle, Vector3?[] toBrow, Vector3?[] toCheek)
+        Vector3 brow, Vector3 browHandle, Vector3?[] toCheek)
     {
-        void Guide(bool pad, Vector3 start, Vector3 first, Vector3 middle, Vector3 tangent,
-            Vector3 last, Vector3 end)
+        void Guide(bool pad, Vector3 start, Vector3 first, Vector3 middle, Vector3 incoming,
+            Vector3 outgoing, Vector3 last, Vector3 end)
         {
-            var upper = SampleCubic(start, first, middle - tangent, middle);
-            var lower = SampleCubic(middle, middle + tangent, last, end);
+            var upper = SampleCubic(start, first, incoming, middle);
+            var lower = SampleCubic(middle, outgoing, last, end);
             Vector3?[] curve = [.. upper, .. lower.Skip(1)];
-            NoseGuides.Add(new(side, pad, curve, Snap(curve), upper.Length - 1, middle - tangent, middle + tangent));
+            NoseGuides.Add(new(side, pad, curve, Snap(curve), upper.Length - 1, incoming, outgoing));
         }
 
         // The brow span is level and the measured ridge follows X = 0 here.
-        // The midpoint is only a construction point, never a new ridge anchor.
+        // The centerline reference is only a construction point.
         if (profile.Over(0, brow.Y) is { } top && top.Point.Y > bridge.Y)
         {
-            var cut = (bridge + top.Point) / 2 + side * 3 * Vector3.UnitX;
-            var down = Vector3.Normalize(bridge - top.Point);
-            Guide(false, brow, browHandle, cut, 3 * down, exit, junction);
+            var cut = Vector3.Lerp(bridge, top.Point, 1f / 3) + side * 3 * Vector3.UnitX;
+            var up = Vector3.Normalize(top.Point - bridge);
+            Guide(false, brow, browHandle, cut, cut + 6 * up, cut - 3 * up, exit, junction);
         }
 
-        // Both sampled arcs start at the junction. Reverse the first tangent
-        // to travel down from the brow and continue toward the cheek.
-        if (Along(toBrow, 5) is not { } upper || Along(toCheek, Length(toCheek) / 2) is not { } lower ||
+        // Leave RJ/LJ on the red curve's incoming tangent, then merge
+        // back into the pink curve two-thirds of the way to the cheek.
+        if (Along(toCheek, Length(toCheek) * (2f / 3)) is not { } lower ||
             PadCenter(side, junction) is not { } pad) return;
-        float a = Vector3.Distance(upper.Point, pad), b = Vector3.Distance(pad, lower.Point);
-        if (Math.Min(a, b) < 1 || Vector3.DistanceSquared(upper.Point, lower.Point) < 1) return;
-        var tangent = Vector3.Normalize(lower.Point - upper.Point) * (Math.Min(a, b) / 2);
-        Guide(true, upper.Point, upper.Point - upper.Direction * (a / 3), pad, tangent,
+        float a = Vector3.Distance(junction, pad), b = Vector3.Distance(pad, lower.Point);
+        if (Math.Min(a, b) < 1 || Vector3.DistanceSquared(junction, lower.Point) < 1 ||
+            Vector3.DistanceSquared(junction, exit) < 1e-6f) return;
+        var tangent = Vector3.Normalize(lower.Point - junction) * (Math.Min(a, b) / 2);
+        var first = junction + Vector3.Normalize(junction - exit) * (a / 3);
+        Guide(true, junction, first, pad, pad - tangent, pad + tangent,
             lower.Point - lower.Direction * (b / 3), lower.Point);
     }
 
@@ -56,7 +58,9 @@ internal sealed partial class SkinCurves
             if (profile.Over(p.X, p.Y) is not { } hit) return null;
             path[i] = hit.Point;
         }
-        return Along(path, Length(path) / 2)?.Point;
+        if (Along(path, Length(path) / 2) is not { } middle) return null;
+        // Lower the old midpoint vertically, then recover depth from the skin.
+        return profile.Over(middle.Point.X, middle.Point.Y - 5)?.Point;
     }
 
     private static float Length(Vector3?[] path)

@@ -129,7 +129,7 @@ internal sealed partial class SkinCurves(HeadSurface mesh, SurfaceProfile profil
                 Eyes.Add(new(sign, junction, loop, Snap(loop)));
                 if (junction is { } join && exit is { } control && brow is { } topPoint &&
                     topHandles.Inward is { } browHandle && nose is { } bridge)
-                    AddNoseGuides(sign, bridge, join, control, topPoint, browHandle, link, lower[split..]);
+                    AddNoseGuides(sign, bridge, join, control, topPoint, browHandle, lower[split..]);
             }
             return ([.. lower, .. bottom.Skip(1), .. top.Skip(1)], split);
         }

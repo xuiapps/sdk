@@ -114,15 +114,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             var color = guide.IsPad ? MaskLabels.Pad : MaskLabels.Cut;
             Trace(guide.Curve, color, 2, guide.Snapped);
             if (!guide.IsPad) continue;
-            void Endpoint(int i)
-            {
-                if (OnCurve(guide.Curve[i], guide.Snapped[i]) is not { } p) return;
-                ctx.BeginPath(); ctx.Arc(p, 2.5f, 0, MathF.Tau);
-                ctx.SetFill(color); ctx.Fill();
-                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
-            }
-            Endpoint(0);
-            Endpoint(guide.Curve.Length - 1);
+            if (OnCurve(guide.Curve[^1], guide.Snapped[^1]) is not { } p) continue;
+            ctx.BeginPath(); ctx.Arc(p, 2.5f, 0, MathF.Tau);
+            ctx.SetFill(color); ctx.Fill();
+            ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
         }
         labels.Draw(ctx, Frame, Zoom, LabelPosition);
         ctx.Restore();

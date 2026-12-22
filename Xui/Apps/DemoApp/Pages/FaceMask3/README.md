@@ -89,14 +89,17 @@ move to avoid nearby points and text as the face rotates.
   This matches direction and speed between the cheek segment and the
   new link when both run from 0 to 1. The original oval stays intact.
 - Red shows an alternative cutout between the brows and the junctions.
-  Halfway from **NI** to the ridge at inner brow height, offset 3 mm to
-  either side along X for **RX** and **LX**. Their two handles extend
-  3 mm along the slope of that line. The midpoint itself stays hidden.
-- Green outlines possible nose pads. Leave the pink curve 5 mm before
-  **RJ** or **LJ** and return halfway along the junction-to-cheek arc.
+  One-third of the way from **NI** to the ridge at inner brow height,
+  offset 3 mm to either side along X for **RX** and **LX**. Their upper
+  handles extend 6 mm toward the brow and their lower handles extend
+  3 mm toward the nose, parallel to the slope of that line.
+- Green outlines possible nose pads. Start at **RJ** or **LJ** on the
+  red curve's tangent and rejoin the pink curve two-thirds of the way
+  along the junction-to-cheek arc.
   From the junction, follow the measured surface toward the near edge of
-  the assumed 24 mm eye circle in front view. **RNP** and **LNP** mark
-  half the surface distance along those traces. Missing depth on a trace
+  the assumed 24 mm eye circle in front view. Place **RNP** and **LNP**
+  5 mm vertically below the midpoint of each surface trace, sampling the
+  depth again at the lower position. Missing depth on a trace
   omits that pad. These guides do not change the underlying eye openings.
   Zoom to 2× for guide names and 3× for their handle names.
 - Thin gray outlines project the same samples onto the mesh,
