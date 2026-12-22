@@ -177,6 +177,28 @@ settings. When the side anchors are available but the nose
 anchors are missing, **Next** skips trimming and shows the two open
 temple strips.
 
+## Refine the mesh
+
+Use **Next** from the raw mesh to step through three more views. All
+three share the same 372 quads. The back buttons preserve rotation,
+zoom and slider values.
+
+1. **Relax quads** fixes the outer rim and both eye openings. Each
+   quad proposes a square with the same center, using equal perpendicular
+   diagonals. Interior vertices average the proposals from adjacent quads
+   and move along their tangent planes, up to 3 mm from the original mesh.
+   The slider defaults to 100%. At 0% the raw positions are unchanged.
+2. **Face fit** projects every vertex, including the outlines, onto the
+   scan. Rays follow the reconstruction around the temples. When a ray
+   misses, the solver tries nearby rays up to 2 mm away. The view reports
+   how many vertices reached a measured triangle. Unmatched vertices keep
+   their relaxed positions. Interior vertices slide on the scan while
+   springs along the edges and diagonals resist changes in length.
+3. **Mesh smooth** keeps the fitted outlines fixed. Five passes move
+   interior vertices toward their neighbors and project them back onto
+   the scan. Use the slider to blend from the fitted positions to the
+   smoothed result. The initial setting is 75%.
+
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
@@ -187,7 +209,8 @@ free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At sixteen
 slider combinations check the two poles, winding, three boundary loops,
 yellow ridge, both red junctions and all four attachments.
-Inspect `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
+Inspect `MaskRelax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
+`MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
 alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
 `MaskOutlinesNose.png` among the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.

@@ -18,7 +18,7 @@ internal sealed class MaskStages : FlexBox
     private readonly MaskContours plan;
     private readonly Action again;
     private readonly FlexBox controls = new() { FlexDirection = Direction.Column, RowGap = 8 };
-    private int cut = 50, pad = 50;
+    private int cut = 50, pad = 50, relaxation = 100, smoothing = 75;
 
     internal MaskStages(IImage image, MaskContours plan, Action again)
     {
@@ -103,6 +103,50 @@ internal sealed class MaskStages : FlexBox
         controls.Clear();
         controls.Add(Text($"Mask surface · {mesh.Quads.Count} quads", 15));
         controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
-        Actions("Back to bands", () => Topology(curves));
+        Actions("Back to bands", () => Topology(curves), () =>
+            Relax(new MaskRefinement(mesh, plan.Profile), () => Polygons(curves, bands)));
+    }
+
+    private void Relax(MaskRefinement solver, Action back)
+    {
+        var mesh = solver.Relax(relaxation / 100f);
+        viewer.Show(mesh: mesh);
+        controls.Clear();
+        controls.Add(Text("Outer rim and both eye openings locked", 14));
+        controls.Add(new TrimSlider("Relax quads", relaxation, value =>
+        {
+            relaxation = value;
+            mesh = solver.Relax(value / 100f);
+            viewer.Show(mesh: mesh);
+        }));
+        Actions("Raw mesh", back, () =>
+        {
+            var fitted = solver.Fit(mesh, out int missing);
+            Fit(solver, fitted, missing, () => Relax(solver, back));
+        });
+    }
+
+    private void Fit(MaskRefinement solver, TempleMesh fitted, int missing, Action back)
+    {
+        viewer.Show(mesh: fitted);
+        controls.Clear();
+        controls.Add(Text($"Face fit · {fitted.Points.Length - missing} of {fitted.Points.Length} vertices on scan", 15));
+        controls.Add(Text(missing == 0 ? "Drag to rotate · Pinch to zoom" :
+            "Unmeasured vertices retain their relaxed positions.", 13, color: Muted));
+        Actions("Relax quads", back, () =>
+            Smooth(solver, fitted, () => Fit(solver, fitted, missing, back)));
+    }
+
+    private void Smooth(MaskRefinement solver, TempleMesh fitted, Action back)
+    {
+        viewer.Show(mesh: solver.Smooth(fitted, smoothing / 100f));
+        controls.Clear();
+        controls.Add(Text("Smooth along the face · Fitted outlines locked", 14));
+        controls.Add(new TrimSlider("Mesh smooth", smoothing, value =>
+        {
+            smoothing = value;
+            viewer.Show(mesh: solver.Smooth(fitted, value / 100f));
+        }));
+        Actions("Face fit", back);
     }
 }

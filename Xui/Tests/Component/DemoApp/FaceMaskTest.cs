@@ -464,6 +464,90 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void RefineMaskOnScan()
+    {
+        CheckRefinement(MaskContours.Build(HeadFit.Phantom.Create()));
+        if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is { Length: > 0 } file)
+            CheckRefinement(MaskContours.Build(FaceModelFile.Load(file)));
+    }
+
+    private static void CheckRefinement(MaskContours plan)
+    {
+        foreach (var (cut, pad) in new[] { (.5f, .5f), (.98f, .76f), (0f, 0f), (1f, 1f) })
+        {
+            var trim = MaskTrim.Create(plan, cut, pad);
+            var bands = new MaskBands(plan, trim, plan.Spine!.Fit(trim));
+            var raw = new TempleMesh(plan, trim, bands);
+            var solver = new MaskRefinement(raw, plan.Profile);
+            var edges = new HashSet<(int A, int B)>();
+            foreach (var (a, b, c, d) in raw.Quads)
+            {
+                edges.Add((a, b)); edges.Add((b, c)); edges.Add((c, d)); edges.Add((d, a));
+            }
+            var boundary = edges.Where(e => !edges.Contains((e.B, e.A))).Select(e => e.A).ToHashSet();
+            // The diagonal error is zero for equal-length perpendicular diagonals.
+            float Shape(TempleMesh mesh)
+            {
+                var p = mesh.Points;
+                float sum = 0;
+                foreach (var (a, b, c, d) in mesh.Quads)
+                {
+                    var x = p[c] - p[a];
+                    var y = p[d] - p[b];
+                    sum += 1 - 2 * Vector3.Cross(x, y).Length() / (x.LengthSquared() + y.LengthSquared());
+                }
+                return sum / mesh.Quads.Count;
+            }
+            float Roughness(TempleMesh mesh)
+            {
+                var sum = new Vector3[mesh.Points.Length];
+                foreach (var (a, b) in edges)
+                    if (!boundary.Contains(a)) sum[a] += mesh.Points[b] - mesh.Points[a];
+                return sum.Sum(v => v.LengthSquared());
+            }
+            void CheckMesh(TempleMesh mesh)
+            {
+                Assert.Same(raw.Quads, mesh.Quads);
+                var p = mesh.Points;
+                foreach (var (a, b, c, d) in mesh.Quads)
+                {
+                    var u = Vector3.Cross(p[b] - p[a], p[c] - p[a]);
+                    var v = Vector3.Cross(p[c] - p[a], p[d] - p[a]);
+                    Assert.True(Vector3.Dot(u, v) > 0, $"Fold at {a}, {b}, {c}, {d} with {cut}, {pad}");
+                }
+            }
+
+            Assert.Same(raw, solver.Relax(0));
+            foreach (var strength in new[] { 1f, .6f, 0f })
+            {
+                var relaxed = solver.Relax(strength);
+                var fitted = solver.Fit(relaxed, out int missing);
+                Assert.Same(fitted, solver.Smooth(fitted, 0));
+                var smooth = solver.Smooth(fitted, .75f);
+                CheckMesh(relaxed);
+                CheckMesh(fitted);
+                CheckMesh(smooth);
+                CheckMesh(solver.Smooth(fitted, 1));
+                float Error(TempleMesh mesh) => edges.Average(e => Math.Abs(
+                    Vector3.Distance(mesh.Points[e.A], mesh.Points[e.B]) -
+                    Vector3.Distance(relaxed.Points[e.A], relaxed.Points[e.B])));
+                var projected = new TempleMesh(raw, relaxed.Points.Select(p => plan.Profile.Snap(p) ?? p).ToArray());
+                Console.WriteLine($"cut={cut} pad={pad} relax={strength} missing={missing}, shape={Shape(raw):F3} -> {Shape(relaxed):F3}, stretch={Error(projected):F3} -> {Error(fitted):F3}, roughness={Roughness(fitted):F1} -> {Roughness(smooth):F1}");
+                foreach (int i in boundary)
+                {
+                    Assert.Equal(raw.Points[i], relaxed.Points[i]);
+                    Assert.Equal(fitted.Points[i], smooth.Points[i]);
+                }
+                if (strength > 0) Assert.True(Shape(relaxed) < Shape(raw));
+                Assert.True(Error(fitted) < Error(projected));
+                Assert.True(Roughness(smooth) < Roughness(fitted));
+                foreach (var mesh in new[] { fitted, smooth })
+                    Assert.Equal(missing, mesh.Points.Count(p => plan.Profile.Snap(p) is not { } hit || Vector3.Distance(p, hit) > .01f));
+            }
+        }
+    }
+
+    [Fact]
     public void PadGuidesStopAtMissingDepth()
     {
         var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
@@ -717,6 +801,26 @@ public sealed class FaceMaskTest
         Assert.Contains("<image", polygons);
         Assert.DoesNotContain("#3FEAD6", polygons);
         Assert.DoesNotContain("#FAA8FF", polygons);
+        Click(1);
+        var relaxed = Render(doc, "MaskRelax");
+        Assert.Contains("Relax quads", relaxed);
+        Assert.Contains("100%", relaxed);
+        SetSlider(1, 60);
+        Assert.Contains("60%", doc.ToSVG());
+        Click(1);
+        Assert.Contains("vertices on scan", Render(doc, "MaskFit"));
+        Click(1);
+        var smooth = Render(doc, "MaskSmooth");
+        Assert.Contains("Mesh smooth", smooth);
+        Assert.Contains("75%", smooth);
+        SetSlider(1, 0);
+        Assert.Contains("0%", doc.ToSVG());
+        Click(0);
+        Assert.Contains("vertices on scan", doc.ToSVG());
+        Click(0);
+        Assert.Contains("60%", doc.ToSVG());
+        Click(0);
+        Assert.Contains("372 quads", doc.ToSVG());
         Touch(TouchPhase.Start, cx - 40, cy);
         Touch(TouchPhase.Start, cx + 40, cy, 2);
         Touch(TouchPhase.Move, cx + 120, cy, 2);
@@ -768,6 +872,14 @@ public sealed class FaceMaskTest
         Assert.DoesNotContain(">NI<", detail);
         Click(1);
         Assert.Contains("372 quads", Render(doc, "MaskQuadsNose"));
+        Click(1);
+        Assert.Contains("60%", doc.ToSVG());
+        Click(1);
+        Assert.Contains("vertices on scan", Render(doc, "MaskFitNose"));
+        Click(0);
+        doc.ToSVG();
+        Click(0);
+        doc.ToSVG();
         Click(0);
         AssertOutlinesAndCenterline(doc.ToSVG());
         Click(0);

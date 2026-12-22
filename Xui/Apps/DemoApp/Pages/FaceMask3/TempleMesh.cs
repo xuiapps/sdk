@@ -27,17 +27,7 @@ internal sealed class TempleMesh
             Sweep(4, 5, 6, true);
         }
         Points = points.ToArray();
-        Normals = new Vector3[Points.Length];
-        foreach (var (a, b, c, d) in Quads)
-        {
-            var normal = Vector3.Cross(Points[c] - Points[a], Points[d] - Points[b]);
-            Normals[a] += normal;
-            Normals[b] += normal;
-            Normals[c] += normal;
-            Normals[d] += normal;
-        }
-        for (int i = 0; i < Normals.Length; i++)
-            Normals[i] = Normals[i].LengthSquared() > 1e-10f ? Vector3.Normalize(Normals[i]) : Vector3.UnitZ;
+        Normals = ComputeNormals(Points);
 
         void Sweep(int brow, int temple, int cheek, bool reverse)
         {
@@ -51,6 +41,31 @@ internal sealed class TempleMesh
                 if (row > 0 && col > 0) Join(i - Columns - 1, i - 1, i, i - Columns, reverse);
             }
         }
+    }
+
+    internal TempleMesh(TempleMesh source, Vector3[] points)
+    {
+        Points = points;
+        Quads = source.Quads;
+        NosePole = source.NosePole;
+        ForeheadPole = source.ForeheadPole;
+        Normals = ComputeNormals(points);
+    }
+
+    private Vector3[] ComputeNormals(Vector3[] points)
+    {
+        var normals = new Vector3[points.Length];
+        foreach (var (a, b, c, d) in Quads)
+        {
+            var normal = Vector3.Cross(points[c] - points[a], points[d] - points[b]);
+            normals[a] += normal;
+            normals[b] += normal;
+            normals[c] += normal;
+            normals[d] += normal;
+        }
+        for (int i = 0; i < normals.Length; i++)
+            normals[i] = normals[i].LengthSquared() > 1e-10f ? Vector3.Normalize(normals[i]) : Vector3.UnitZ;
+        return normals;
     }
 
     private void Join(int a, int b, int c, int d, bool reverse)
