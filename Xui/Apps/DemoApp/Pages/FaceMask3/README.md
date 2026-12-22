@@ -125,21 +125,23 @@ At 0% the purple shape is unchanged. At 100% the opening follows the guide.
 The pad vertex travels linearly along the white segment, so 50% means
 5 mm of travel in 3D.
 
-Tap **Next** to see the complete curve layout on the colored face.
-The outer rim and both eye openings follow the selected trims. Each
-temple connects three mint outer bands and two pink eye bands. Thin
-gray lines show the caps and the divisions between the bands. The
-red dots mark the forehead and nose junctions. Labels and Bézier
-handles remain on the landmark screen.
+The yellow ridge joins the centers of the outer and inner forehead
+curves with a straight segment. A cubic Bézier connects the inner
+forehead to **NI**, then a straight segment continues to **NO**.
+The two handles follow those straight segments and each measures
+a quarter of the distance from the inner forehead to **NI**.
+The scan controls visibility during rotation. The free curve keeps
+its shape through the depression between the eyes.
 
-Each junction has three long boundaries joined by three short caps.
-The forehead uses **RTO–RTI**, **LTO–LTI** and **RJ–LJ**. The nose
-uses **RBO–RBI**, **LBO–LBI** and the same **RJ–LJ** cap. Three pairs
-of cubic Bézier spans meet at each junction. The opposing handles
-give the same first derivative at the join. The connecting curves
-share tangent directions at the cap ends and pass vertically through
-their temple stations. The curves are free in 3D. A reference on the
-scanned face helps hide curves on the far side during rotation.
+Tap **Next** to see two red junctions on this ridge. The upper one
+connects to the purple brow curves and the lower one to the nose pad
+curves. Each search considers both eyes together. It favors short
+connections whose chords already approach the desired angles.
+At each junction the two red tangents and the yellow tangent toward
+the green rim are 120° apart. The red curves meet the sampled purple
+outlines at right angles. These angles are measured in head space
+and can look different when projected onto the screen. The gray
+oval connections remain on the landmark screen.
 
 Drag to rotate and pinch to zoom. **Edit curves** returns to the
 slider settings. When the side anchors are available but the nose
@@ -155,9 +157,10 @@ and brow tangents, vertical temple handles, eye loop closure and tangents,
 free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At nine
 slider combinations check the two poles, winding and three boundary loops.
-Check the forehead curve joins and eye clearance at five cutout settings.
-Inspect `MaskBands.png`, `MaskBandsSide.png`, `MaskPadTrail.png` and
-`MaskBandsNose.png` among the synthetic
+Check the yellow ridge, both red junctions and all four attachments
+at sixteen slider combinations.
+Inspect `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
+`MaskOutlinesNose.png` among the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

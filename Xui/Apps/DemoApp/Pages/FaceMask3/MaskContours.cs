@@ -25,6 +25,7 @@ internal sealed class MaskContours
     internal Rim Inner { get; }
     internal Rim Outer { get; }
     internal Vector3?[] Ridge { get; }
+    internal MaskSpine? Spine { get; }
     internal readonly record struct Segment(Vector3 A, Vector3 B);
     internal Segment[] EyeLevel { get; }
     internal Segment[] LeftEye { get; }
@@ -111,6 +112,7 @@ internal sealed class MaskContours
         var (bridge, lower) = Nose(profile, innerRow - outerRow);
         Inner = BuildRim(bridge, innerCheeks, 25, 35);
         Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
+        if (Complete) Spine = new(this);
         Eyes = curves.Eyes.ToArray();
         NoseGuides = curves.NoseGuides.ToArray();
         Handles = curves.Handles.Distinct().ToArray();

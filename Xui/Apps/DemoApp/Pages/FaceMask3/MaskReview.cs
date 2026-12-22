@@ -16,7 +16,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private readonly MaskLabels labels = new(plan);
     private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
-    private MaskBands? bands;
+    private bool preview;
+    private MaskSpine.Join[] joins = [];
     private MaskTrim? trim;
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
@@ -24,9 +25,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false)
     {
-        bands = curves is not null && mesh is null && preview ? new(plan, curves) : null;
+        this.preview = preview;
         trim = curves;
-        projections = mesh is not null || preview ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
+        joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
+        projections = mesh is not null ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
         strips = mesh;
         displayTriangles.Clear();
@@ -106,8 +108,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 var screen = reference is null ? Visible(sample) : OnCurve(sample, reference[i]);
                 if (screen is not { } p) { last = null; continue; }
                 // Test visibility at full resolution, but avoid sending
-                // subpixel segments of every band to the canvas.
-                if (bands is not null && last is { } previous && i + 1 < offset + count &&
+                // subpixel segments of the outlines to the canvas.
+                if (preview && last is { } previous && i + 1 < offset + count &&
                     Vector3.DistanceSquared(previous, sample!.Value) < Math.Min(4, 2.25f / (scale * scale))) continue;
                 if (last is null || Vector3.Distance(last.Value, sample!.Value) > 5) ctx.MoveTo(p);
                 else ctx.LineTo(p);
@@ -115,6 +117,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             }
             if (width > 1) { ctx.SetStroke(Ink); ctx.LineWidth = width + 1.5f; ctx.Stroke(); }
             ctx.SetStroke(ink); ctx.LineWidth = width; ctx.Stroke();
+        }
+        void NoseAnchor(MaskContours.Rim rim)
+        {
+            if (OnCurve(rim.Marks[0], rim.Snapped[0]) is not { } p) return;
+            ctx.BeginPath(); ctx.Arc(p, 5, 0, MathF.Tau);
+            ctx.SetFill(MaskLabels.Yellow); ctx.Fill();
+            ctx.SetStroke(Ink); ctx.LineWidth = 1.35f; ctx.Stroke();
         }
         void PadLines(float amount)
         {
@@ -169,44 +178,34 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             ctx.Restore();
             return;
         }
-        if (bands is not null)
+        if (!preview)
         {
-            foreach (var line in bands.Lines)
-            {
-                var color = line.Kind switch
-                {
-                    MaskBands.Kind.Guide => Guide,
-                    MaskBands.Kind.Outer or MaskBands.Kind.Rim => new Color(0x3FEAD6FF),
-                    _ => new Color(0xFAA8FFFF)
-                };
-                NFloat width = line.Kind switch
-                {
-                    MaskBands.Kind.Guide => 1.05f,
-                    MaskBands.Kind.Rim or MaskBands.Kind.Opening => 1.9f,
-                    _ => 1.25f
-                };
-                Trace(line.Path, color, width, line.Reference);
-            }
-            void Pole(MaskJunction junction)
-            {
-                if (OnCurve(junction.Pole, junction.PoleReference) is not { } p) return;
-                ctx.BeginPath(); ctx.Arc(p, 3.5f, 0, MathF.Tau);
-                ctx.SetFill(MaskLabels.Cut); ctx.Fill();
-                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
-            }
-            Pole(bands.Brow);
-            Pole(bands.Nose);
-            ctx.Restore();
-            return;
+            foreach (var circle in plan.EyeCircles)
+                Trace(circle, new Color(0xFFFFFFFF), 1.4f);
         }
-        foreach (var circle in plan.EyeCircles)
-            Trace(circle, new Color(0xFFFFFFFF), 1.4f);
         if (trim is not null)
         {
+            if (plan.Spine is { } spine)
+                Trace(spine.Ridge.Curve, MaskLabels.Yellow, 1.8f, spine.Ridge.Reference);
+            foreach (var join in joins)
+            foreach (var arm in join.Branches)
+                Trace(arm.Path.Curve, MaskLabels.Cut, 1.8f, arm.Path.Reference);
             Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
             for (int i = 0; i < trim.Eyes.Length; i++)
                 Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i]);
-            PadLines(trim.PadAmount);
+            if (preview)
+            {
+                NoseAnchor(plan.Inner);
+                NoseAnchor(plan.Outer);
+                foreach (var join in joins)
+                {
+                    if (join.Branches.Length == 0 || OnCurve(join.Point, join.Reference) is not { } p) continue;
+                    ctx.BeginPath(); ctx.Arc(p, 4.5f, 0, MathF.Tau);
+                    ctx.SetFill(MaskLabels.Cut); ctx.Fill();
+                    ctx.SetStroke(Ink); ctx.LineWidth = 1.35f; ctx.Stroke();
+                }
+            }
+            else PadLines(trim.PadAmount);
             ctx.Restore();
             return;
         }

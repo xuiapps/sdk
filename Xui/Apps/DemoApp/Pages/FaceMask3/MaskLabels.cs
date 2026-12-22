@@ -9,7 +9,8 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskLabels
 {
     internal static readonly Color Pad = new(0x39F37CFF), Cut = new(0xFF414BFF);
-    private static readonly Color Yellow = new(0xFFDC48FF), Blue = new(0x63BCFFFF),
+    internal static readonly Color Yellow = new(0xFFDC48FF);
+    private static readonly Color Blue = new(0x63BCFFFF),
         Green = new(0x49F498FF), Ink = new(0x0F1E2EFF);
     private readonly record struct Mark(string Name, Vector3 Position, Color Color, NFloat Radius,
         int Side, int Row, Vector3? Parent = null, bool Detail = false);
