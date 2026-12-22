@@ -112,7 +112,7 @@ move to avoid nearby points and text as the face rotates.
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
-## Quad topology
+## Forehead curves
 
 Tap **Next** to see only the outer oval, both eye openings and the white
 eye outlines on the scan. Both sliders start at 50%. The bridge slider
@@ -122,35 +122,29 @@ Each original cubic is split to match the guide's two spans. Blending
 their corresponding handles keeps the joins tangent throughout the range.
 At 0% the purple shape is unchanged. At 100% the opening follows the guide.
 The pad vertex travels linearly along the white segment, so 50% means
-5 mm of travel in 3D. The mesh keeps this vertex on the eye boundary.
+5 mm of travel in 3D.
 
-Tap **Next** to inspect the raw mesh. Each temple strip starts with the
-straight edge from the inner brow to the outer brow. Sweep around
-the side of the eye through the paired temple points and stop at
-the straight edge between the cheek points.
+Tap **Next** to inspect the six-sided forehead opening in isolation.
+The long edges are the outer forehead and the two trimmed eyebrow
+returns. Three short caps join **RTO–RTI**, **LTO–LTI** and **RJ–LJ**.
+Each temple cap splits 40% of the way from the inner brow to the
+outer brow. Three bands run across the forehead in mint and two
+pink bands on each side turn into the bridge.
 
-| Side | First row | Shared temple row | Last row |
-| --- | --- | --- | --- |
-| Wearer's right | RTI–RTO | RCI–RCO | RBI–RBO |
-| Wearer's left | LTI–LTO | LCI–LCO | LBI–LBO |
+The red dot is a single six-way junction 22% of the way from the
+inner brow midpoint to the outer forehead midpoint. Each gray axis
+is a pair of cubic Bézier spans with equal derivatives at the dot.
+The two diagonal axes end 45% along the selected eyebrow returns
+by arc length. Their midpoints on the lower spans guide the pink
+turns. Those turns and the mint curves use matching tangent handles
+at their joins. This preview draws only the curves, without face
+projection, filled polygons or subdivision.
 
-Each rail follows the original Bézier curves. Divide the upper and lower
-spans separately into eight equal arc lengths, then connect corresponding
-samples with straight rows three quads wide. Each side has 48 quads and
-shares its temple row between the two spans.
-
-Two bands continue around the outer oval. The third bends around each
-eye at two shared six-way poles, shown in red. The forehead pole is
-the ridge sample nearest 20% of the rise from the inner brow to the
-outer rim. The nose pole is nearest 17% of the drop from the mean
-junction height to **NO**. Four edges connect them along the ridge.
-Each half adds four rows across the forehead, five around the nose
-and four quads along the bridge, bringing the total to 158 quads.
-
-Gray curves across the forehead and bridge are references. There is
-no smoothing or rim rounding. When the side anchors are available but
-the nose anchors are missing, **Next** skips trimming and shows the
-two open strips. Drag to rotate and pinch to zoom.
+Drag to rotate and pinch to zoom. **Edit curves** returns to the
+slider settings. Only the bridge cutout affects this region. The
+pad adjustment begins below **RJ–LJ**. When the side anchors are
+available but the nose anchors are missing, **Next** skips trimming
+and shows the two open temple strips.
 
 ## Verification
 
@@ -161,7 +155,8 @@ and brow tangents, vertical temple handles, eye loop closure and tangents,
 free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At nine
 slider combinations check the two poles, winding and three boundary loops.
-Inspect the synthetic `MaskTopology.png` and `MaskTempleSide.png` among the
+Check the forehead curve joins and eye clearance at five cutout settings.
+Inspect the synthetic `MaskForehead.png` and `MaskForeheadSide.png` among the
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

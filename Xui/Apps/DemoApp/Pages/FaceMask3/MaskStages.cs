@@ -84,12 +84,12 @@ internal sealed class MaskStages : FlexBox
 
     private void Topology(MaskTrim? curves)
     {
-        var mesh = new TempleMesh(plan, curves);
-        viewer.Show(curves, mesh);
+        if (curves is null) viewer.Show(mesh: new TempleMesh(plan));
+        else viewer.Show(curves, preview: true);
         controls.Clear();
         controls.Add(Text(curves is null ? "Temple strips · missing nose depth" :
-            $"Mask topology · {mesh.Quads.Count} quads · 2 poles", 15));
-        controls.Add(Text("Gray curves are guides · Drag to rotate · Pinch to zoom", 13, color: Muted));
+            "Forehead · 3 bands across · 2 per eye", 15));
+        controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
         if (curves is null) Actions("Landmarks", Landmarks);
         else Actions("Edit curves", Trim);
     }

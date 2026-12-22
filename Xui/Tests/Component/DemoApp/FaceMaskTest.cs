@@ -447,7 +447,55 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
-    public void TrimAndInspectJoinedMask()
+    public void ForeheadCurvesShareDerivativesAndStayInsideTheReturns()
+    {
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        foreach (float cut in new[] { 0f, .25f, .5f, .75f, 1f })
+        {
+            var curves = new ForeheadCurves(plan, MaskTrim.Create(plan, cut, .5f));
+            Assert.Equal(3, curves.Axes.Length);
+            Assert.Equal(2, curves.Across.Length);
+            Assert.Equal(2, curves.Turns.Length);
+            Assert.All(curves.Axes, pair => Assert.Equal(curves.Pole, pair.First.D));
+            foreach (var (a, b) in curves.Axes.Concat(curves.Across).Concat(curves.Turns))
+            {
+                Assert.Equal(a.D, b.A);
+                Assert.InRange(Vector3.Distance(a.D - a.C, b.B - b.A), 0, .00002f);
+                Assert.True(Vector3.Distance(a.D, a.C) > .1f);
+            }
+
+            var c = curves.Corners;
+            for (int i = 0; i < 2; i++)
+            {
+                var (a, b) = curves.Turns[i];
+                Assert.InRange(Vector3.Distance(a.A, Vector3.Lerp(c[i + 2], c[i], .2f)), 0, .0001f);
+                Assert.Equal((c[i + 4] + (c[4] + c[5]) / 2) / 2, b.D);
+                // In front view a turn must stay between the brow outline
+                // and the centerline, even at the narrowest bridge setting.
+                var edge = curves.Boundaries[i + 1];
+                var mid = curves.Axes[0].Second;
+                var centerline = SkinCurves.SampleCubic(mid.A, mid.B, mid.C, mid.D);
+                foreach (var span in new[] { a, b })
+                foreach (var p in SkinCurves.SampleCubic(span.A, span.B, span.C, span.D).OfType<Vector3>())
+                {
+                    int sign = i == 0 ? -1 : 1;
+                    var center = centerline.MinBy(q => Math.Abs(q!.Value.Y - p.Y))!.Value;
+                    Assert.True(sign * (p.X - center.X) > 0, $"Center crossing at {cut}: {p}");
+                    for (int j = 1; j < edge.Length; j++)
+                    {
+                        var q = edge[j - 1]!.Value;
+                        var r = edge[j]!.Value;
+                        if (q.Y == r.Y || p.Y > Math.Max(q.Y, r.Y) || p.Y < Math.Min(q.Y, r.Y)) continue;
+                        var hit = Vector3.Lerp(q, r, (p.Y - q.Y) / (r.Y - q.Y));
+                        Assert.True(sign * (hit.X - p.X) > 0, $"Eye crossing at {cut}: {p} vs {hit}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void TrimAndInspectForeheadCurves()
     {
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), plan, () => { });
@@ -472,9 +520,9 @@ public sealed class FaceMaskTest
         Assert.Contains("50%", trim);
         Assert.DoesNotContain(">NI<", trim);
         Assert.DoesNotContain("#B8BCC3", trim);
-        void Touch(TouchPhase phase, int x, int y)
+        void Touch(TouchPhase phase, int x, int y, int id = 1)
         {
-            var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = new(x, y) }]);
+            var touch = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = new(x, y) }]);
             window.OnTouch(ref touch);
         }
         int y = (int)stages[1][1].LocalToGlobal(stages[1][1].Frame.Center).Y;
@@ -483,21 +531,29 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.End, 407, y);
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
-        string raw = Render(doc, "MaskTopology");
-        Assert.Contains("158 quads", raw);
-        Assert.Contains("#939DAA", raw);
-        Assert.DoesNotContain("Mesh smoothing", raw);
-        Assert.DoesNotContain("Next", raw);
-        foreach (string mark in new[] { "RTI", "RTO", "RCI", "RCO", "RBI", "RBO",
-            "LTI", "LTO", "LCI", "LCO", "LBI", "LBO", "NI", "NO", "RJ", "LJ" })
+        string raw = Render(doc, "MaskForehead");
+        Assert.Contains("3 bands across · 2 per eye", raw);
+        Assert.DoesNotContain("quads", raw);
+        Assert.DoesNotContain("<image", raw);
+        foreach (string mark in new[] { "RTI", "RTO", "LTI", "LTO", "RJ", "LJ" })
             Assert.Contains($">{mark}<", raw);
-        Assert.DoesNotContain(">RTI1<", raw);
-        Touch(TouchPhase.Start, 140, 250);
-        Touch(TouchPhase.Move, 245, 285);
-        Touch(TouchPhase.End, 245, 285);
-        string side = Render(doc, "MaskTempleSide");
+        Assert.Contains("#FF414B", raw);
+        var viewer = Assert.IsType<MaskReview>(stages[0]);
+        var center = viewer.LocalToGlobal(viewer.Frame.Center);
+        int cx = (int)center.X, cy = (int)center.Y;
+        Touch(TouchPhase.Start, cx - 40, cy);
+        Touch(TouchPhase.Start, cx + 40, cy, 2);
+        Touch(TouchPhase.Move, cx + 120, cy, 2);
+        Assert.Equal(2, (double)viewer.Zoom, 3);
+        Touch(TouchPhase.Move, cx + 40, cy, 2);
+        Touch(TouchPhase.End, cx + 40, cy, 2);
+        Touch(TouchPhase.End, cx - 40, cy);
+        Touch(TouchPhase.Start, cx - 50, cy);
+        Touch(TouchPhase.Move, cx + 55, cy + 35);
+        Touch(TouchPhase.End, cx + 55, cy + 35);
+        string side = Render(doc, "MaskForeheadSide");
         Assert.NotEqual(raw, side);
-        Assert.Contains("158 quads", side);
+        Assert.Contains("3 bands across", side);
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
     }
