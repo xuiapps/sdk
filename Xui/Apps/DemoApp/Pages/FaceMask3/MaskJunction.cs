@@ -3,45 +3,54 @@ using static Xui.Apps.DemoApp.Pages.FaceMask3.MaskTrim;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
-/// <summary>Free curves across the six-sided forehead opening, in head space (mm).</summary>
-internal sealed class ForeheadCurves
+/// <summary>Free curves across a six-sided forehead or nose region, in head space (mm).</summary>
+internal sealed class MaskJunction
 {
     internal readonly record struct Pair(Cubic First, Cubic Second);
 
     internal Vector3 Pole { get; }
+    internal Vector3? PoleReference { get; }
     internal Vector3[] Corners { get; }
     internal Vector3?[][] Boundaries { get; }
     internal Pair[] Axes { get; }
     internal Pair[] Across { get; }
     internal Pair[] Turns { get; }
 
-    internal ForeheadCurves(MaskContours plan, MaskTrim trim)
+    internal MaskJunction(MaskContours plan, MaskTrim trim, bool lower = false)
     {
         Vector3 Inner(int i) => plan.Inner.Marks[i]!.Value;
         Vector3 Outer(int i) => plan.Outer.Marks[i]!.Value;
+        int ri = lower ? 6 : 4, li = lower ? 1 : 3;
         Vector3?[] Return(int side, int anchor)
         {
             var loop = trim.Eyes[Array.FindIndex(plan.Eyes, e => e.Side == side)];
-            return loop[Array.IndexOf(loop, Inner(anchor))..];
+            int i = Array.IndexOf(loop, Inner(anchor));
+            if (!lower) return loop[i..];
+            var pad = loop[..(i + 1)];
+            Array.Reverse(pad);
+            return pad;
         }
 
-        var right = Return(-1, 4);
-        var left = Return(1, 3);
-        var top = trim.Outer[Array.IndexOf(trim.Outer, Outer(3))..(Array.IndexOf(trim.Outer, Outer(4)) + 1)];
-        Array.Reverse(top);
+        var right = Return(-1, ri);
+        var left = Return(1, li);
+        int start = Array.IndexOf(trim.Outer, Outer(li)), end = Array.IndexOf(trim.Outer, Outer(ri));
+        Vector3?[] top = lower ? [.. trim.Outer[end..], .. trim.Outer[1..(start + 1)]]
+            : trim.Outer[start..(end + 1)];
+        if (!lower) Array.Reverse(top);
         Boundaries = [top, right, left];
         var rj = right[^1]!.Value;
         var lj = left[^1]!.Value;
-        Corners = [Outer(4), Outer(3), Inner(4), Inner(3), rj, lj];
+        Corners = [Outer(ri), Outer(li), Inner(ri), Inner(li), rj, lj];
 
         // Two fifths of each temple cap turn into the nose. The other
         // three fifths cross the forehead. Split the lower cap equally.
-        var r = Vector3.Lerp(Inner(4), Outer(4), .4f);
-        var l = Vector3.Lerp(Inner(3), Outer(3), .4f);
+        var r = Vector3.Lerp(Inner(ri), Outer(ri), .4f);
+        var l = Vector3.Lerp(Inner(li), Outer(li), .4f);
         var foot = (rj + lj) / 2;
-        var crown = At(top, .5f);
-        var brow = At(plan.Inner.Curve[plan.Inner.Crossings[1]], .5f);
-        var pole = Pole = Vector3.Lerp(brow, crown, .22f);
+        var crown = lower ? Outer(0) : At(top, .5f);
+        var brow = lower ? foot : At(plan.Inner.Curve[plan.Inner.Crossings[1]], .5f);
+        var pole = Pole = Vector3.Lerp(brow, crown, lower ? .35f : .22f);
+        PoleReference = plan.Profile.Snap(pole);
         var x = Vector3.Normalize(l - r);
         var up = Vector3.Normalize(crown - brow - Vector3.Dot(crown - brow, x) * x);
 
@@ -58,7 +67,14 @@ internal sealed class ForeheadCurves
 
         var rightIn = Vector3.Normalize(Vector3.Lerp(Tangent(right, 0), Tangent(top, 0), .4f));
         var leftIn = Vector3.Normalize(Vector3.Lerp(Tangent(left, 0), -Tangent(top, 1), .4f));
-        var down = Vector3.Normalize(Vector3.Lerp(Tangent(right, 1), Tangent(left, 1), .5f));
+        // The pad and brow meet at the same cap. Use the exact junction
+        // handles on both sides, independent of trim sampling density.
+        Vector3 Exit(Vector3 point)
+        {
+            var handle = plan.Handles.Single(h => h.Anchor == point).Control;
+            return Vector3.Normalize(lower ? handle - point : point - handle);
+        }
+        var down = Vector3.Normalize(Exit(rj) + Exit(lj));
         Vector3 CrossEye(Vector3?[] edge, float sign)
         {
             var tangent = Tangent(edge, .45f);
@@ -80,16 +96,26 @@ internal sealed class ForeheadCurves
             return Through(a, start, mid, hint - Vector3.Dot(hint, axis) * axis, d, finish);
         }
 
-        Pair Horizontal(float t) => Rail(Vector3.Lerp(Outer(4), r, t),
+        Pair Horizontal(float t) => Rail(Vector3.Lerp(Outer(ri), r, t),
             Vector3.Lerp(Tangent(top, 0), rightIn, t), vertical.First, t, x,
-            Vector3.Lerp(Outer(3), l, t), Vector3.Lerp(Tangent(top, 1), -leftIn, t));
+            Vector3.Lerp(Outer(li), l, t), Vector3.Lerp(Tangent(top, 1), -leftIn, t));
         Across = [Horizontal(1f / 3), Horizontal(2f / 3)];
 
         Pair Turn(Vector3?[] edge, Vector3 cap, Cubic spoke, Vector3 inward) =>
             Rail((edge[0]!.Value + cap) / 2, Tangent(edge, 0) + inward,
-                spoke, .5f, Tangent(edge, .45f), (edge[^1]!.Value + foot) / 2, Tangent(edge, 1) + down);
+                spoke, .5f, Tangent(edge, .45f), (edge[^1]!.Value + foot) / 2, Exit(edge[^1]!.Value) + down);
         Turns = [Turn(right, r, fromLeft.Second, rightIn),
                  Turn(left, l, fromRight.Second, leftIn)];
+    }
+
+    // Cubics oriented from the cap into this junction, in order from
+    // the eye to the outside of the mask.
+    internal Cubic[] Cap(int side)
+    {
+        static Cubic Reverse(Cubic c) => new(c.D, c.C, c.B, c.A);
+        return side < 0
+            ? [Turns[0].First, Axes[1].First, Across[1].First, Across[0].First]
+            : [Turns[1].First, Axes[2].First, Reverse(Across[1].Second), Reverse(Across[0].Second)];
     }
 
     // Work in arc length so subdivision of the red trim does not

@@ -330,6 +330,19 @@ public sealed class FaceMaskTest
             Assert.Contains(center, full.Eyes[i]);
             Assert.Contains(cut.Center, full.Eyes[i]);
             Assert.Equal(full.Eyes[i][0], full.Eyes[i][^1]);
+            var cheek = plan.Inner.Marks[eye.Side > 0 ? 1 : 6]!.Value;
+            foreach (float amount in new[] { .76f, 1f })
+            {
+                var loop = MaskTrim.Create(plan, .98f, amount).Eyes[i];
+                int crest = Array.IndexOf(loop, Vector3.Lerp(origin, center, amount));
+                int end = Array.IndexOf(loop, cheek);
+                float Arc(int start, int stop) => Enumerable.Range(start, stop - start)
+                    .Sum(k => Vector3.Distance(loop[k]!.Value, loop[k + 1]!.Value));
+                float entry = Arc(0, crest), trail = Arc(crest, end);
+                Console.WriteLine($"Pad {eye.Side} at {amount:P0}: {entry:F2} mm entry, {trail:F2} mm trail, ratio {trail / entry:F2}");
+                // Full travel lengthens the S while the cheek stays fixed.
+                Assert.InRange(trail / entry, amount == 1 ? 1.5f : 1.8f, 2.2f);
+            }
             foreach (var p in original.Eyes[i])
                 Assert.Contains(eye.Loop, q => Vector3.DistanceSquared(p!.Value, q!.Value) < .05f);
             Assert.Contains(MaskTrim.Create(plan, 1, 0).Eyes[i], p => p == cut.Center);
@@ -452,7 +465,7 @@ public sealed class FaceMaskTest
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         foreach (float cut in new[] { 0f, .25f, .5f, .75f, 1f })
         {
-            var curves = new ForeheadCurves(plan, MaskTrim.Create(plan, cut, .5f));
+            var curves = new MaskJunction(plan, MaskTrim.Create(plan, cut, .5f));
             Assert.Equal(3, curves.Axes.Length);
             Assert.Equal(2, curves.Across.Length);
             Assert.Equal(2, curves.Turns.Length);
@@ -495,9 +508,53 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
-    public void TrimAndInspectForeheadCurves()
+    public void MaskBandsMeetAtBothCapsAndRunThroughTheTemples()
     {
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        static void Aligned(Vector3 a, Vector3 b) =>
+            Assert.True(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)) > .9999f);
+
+        foreach (float cut in new[] { 0f, .5f, 1f })
+        foreach (float pad in new[] { 0f, .76f, 1f })
+        {
+            var trim = MaskTrim.Create(plan, cut, pad);
+            var bands = new MaskBands(plan, trim);
+            Assert.Equal(8, bands.Temples.Count);
+            Assert.Equal(2, bands.Lines.Count(l => l.Kind == MaskBands.Kind.Opening));
+            Assert.Contains(bands.Lines, l => l.Path == trim.Outer);
+            Assert.All(trim.Eyes, eye => Assert.Contains(bands.Lines, l => l.Path == eye));
+            Assert.All(bands.Lines, line =>
+            {
+                Assert.Equal(line.Path.Length, line.Reference.Length);
+                Assert.All(line.Path, p => Assert.True(p.HasValue && float.IsFinite(p.Value.LengthSquared())));
+            });
+            for (int i = 0; i < plan.Eyes.Length; i++)
+            {
+                int side = plan.Eyes[i].Side;
+                var top = bands.Brow.Cap(side);
+                var bottom = bands.Nose.Cap(side);
+                for (int j = 0; j < 4; j++)
+                {
+                    var (a, b) = bands.Temples[4 * i + j];
+                    Assert.Equal(top[j].A, a.A);
+                    Assert.Equal(bottom[j].A, b.D);
+                    Assert.Equal(a.D, b.A);
+                    Aligned(top[j].A - top[j].B, a.B - a.A);
+                    Aligned(a.D - a.C, b.B - b.A);
+                    Aligned(b.D - b.C, bottom[j].B - bottom[j].A);
+                }
+                var upper = bands.Brow.Turns[i].Second;
+                var lower = bands.Nose.Turns[i].Second;
+                Assert.Equal(upper.D, lower.D);
+                Aligned(upper.D - upper.C, lower.C - lower.D);
+            }
+        }
+    }
+
+    [Fact]
+    public void TrimAndInspectMaskBands()
+    {
+        var plan = ColoredPhantom();
         var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), plan, () => { });
         using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
             .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
@@ -531,12 +588,12 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.End, 407, y);
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
-        string raw = Render(doc, "MaskForehead");
-        Assert.Contains("3 bands across · 2 per eye", raw);
+        string raw = Render(doc, "MaskBands");
+        Assert.Contains("3 outer bands · 2 per eye", raw);
         Assert.DoesNotContain("quads", raw);
-        Assert.DoesNotContain("<image", raw);
+        Assert.Contains("<image", raw);
         foreach (string mark in new[] { "RTI", "RTO", "LTI", "LTO", "RJ", "LJ" })
-            Assert.Contains($">{mark}<", raw);
+            Assert.DoesNotContain($">{mark}<", raw);
         Assert.Contains("#FF414B", raw);
         var viewer = Assert.IsType<MaskReview>(stages[0]);
         var center = viewer.LocalToGlobal(viewer.Frame.Center);
@@ -551,15 +608,44 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.Start, cx - 50, cy);
         Touch(TouchPhase.Move, cx + 55, cy + 35);
         Touch(TouchPhase.End, cx + 55, cy + 35);
-        string side = Render(doc, "MaskForeheadSide");
+        string side = Render(doc, "MaskBandsSide");
         Assert.NotEqual(raw, side);
-        Assert.Contains("3 bands across", side);
+        Assert.Contains("3 outer bands", side);
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
+
+        // Inspect the long pad return at the settings from device review.
+        void SetSlider(int index, int percent)
+        {
+            var slider = stages[1][index];
+            var middle = slider.LocalToGlobal(slider.Frame.Center);
+            int x = (int)Math.Round((double)(middle.X + (slider.Frame.Width - 24) * (percent - 50) / 100));
+            Touch(TouchPhase.Start, (int)middle.X, (int)middle.Y);
+            Touch(TouchPhase.Move, x, (int)middle.Y);
+            Touch(TouchPhase.End, x, (int)middle.Y);
+        }
+        SetSlider(1, 98);
+        SetSlider(2, 76);
+        // Undo the previous orbit and turn toward the wearer's left pad.
+        Touch(TouchPhase.Start, cx + 80, cy);
+        Touch(TouchPhase.Move, cx - 80, cy - 85);
+        Touch(TouchPhase.End, cx - 80, cy - 85);
+        Touch(TouchPhase.Start, cx - 40, cy);
+        Touch(TouchPhase.Start, cx + 40, cy, 2);
+        Touch(TouchPhase.Move, cx + 160, cy, 2);
+        Touch(TouchPhase.End, cx + 160, cy, 2);
+        Touch(TouchPhase.End, cx - 40, cy);
+        var pads = Render(doc, "MaskPadTrail");
+        Assert.Contains("98%", pads);
+        Assert.Contains("76%", pads);
+        Assert.Contains("#39F37C", pads);
+        Click(1);
+        var detail = Render(doc, "MaskBandsNose");
+        Assert.Contains("#FAA8FF", detail);
+        Assert.DoesNotContain(">NI<", detail);
     }
 
-    [Fact]
-    public void ReviewFusedSplinesAndInspectInProfile()
+    private static MaskContours ColoredPhantom()
     {
         var model = HeadFit.Phantom.Create();
         // Paint a synthetic target with warm cheeks and a cool forehead.
@@ -571,7 +657,13 @@ public sealed class FaceMaskTest
             uint color = point.Position.Y > 35 ? 0xFF5595CBu : 0xFFE2A076u;
             frame.Samples[i] = point with { Color = color };
         }
-        var plan = MaskContours.Build(model);
+        return MaskContours.Build(model);
+    }
+
+    [Fact]
+    public void ReviewFusedSplinesAndInspectInProfile()
+    {
+        var plan = ColoredPhantom();
         Assert.True(plan.Complete);
         var colors = plan.Surface.Colors!;
         Assert.Contains(colors, c => Vector4.Distance(c, new(226, 160, 118, 1)) < .01f);
@@ -645,20 +737,17 @@ public sealed class FaceMaskTest
             Assert.True(eye.Side * (pad.Center.X - junction.X) > 0);
             Assert.Equal(10, Vector3.Distance(pad.Center, pad.Origin!.Value), 4);
             Assert.InRange(Vector3.Distance(pad.Center, surfaceProfile.Snap(pad.Center)!.Value), 0, .1f);
-            static float Length(Vector3?[] path, int last) =>
-                path.Take(last).Select((v, i) => Vector3.Distance(v!.Value, path[i + 1]!.Value)).Sum();
-            static float DistanceAlong(Vector3?[] path, Vector3 point)
-            {
-                int i = Enumerable.Range(0, path.Length).MinBy(k => Vector3.DistanceSquared(path[k]!.Value, point));
-                Assert.InRange(Vector3.Distance(path[i]!.Value, point), 0, .4f);
-                return Length(path, i);
-            }
             Assert.Equal(cut.Curve[^1], pad.Curve[0]);
             var redEnd = Vector3.Normalize(junction - cut.Curve[^2]!.Value);
             var greenStart = Vector3.Normalize(pad.Curve[1]!.Value - junction);
             Assert.True(Vector3.Dot(redEnd, greenStart) > .99f);
-            float rejoin = Length(eye.Loop, Array.IndexOf(eye.Loop, cheek)) * 2 / 3;
-            Assert.InRange(Math.Abs(DistanceAlong(eye.Loop, pad.Curve[^1]!.Value) - rejoin), 0, .4f);
+            Assert.Equal(cheek, pad.Curve[^1]);
+            var incomingPad = Vector3.Normalize(pad.Center - pad.FirstHandle);
+            var outgoingPad = Vector3.Normalize(pad.SecondHandle - pad.Center);
+            Assert.True(Vector3.Dot(incomingPad, outgoingPad) > .9999f);
+            var cheekIn = Vector3.Normalize(cheek - pad.EndHandle);
+            var cheekOut = Vector3.Normalize(eye.Loop[Array.IndexOf(eye.Loop, cheek) + 1]!.Value - cheek);
+            Assert.True(Vector3.Dot(cheekIn, cheekOut) > .999f);
             Vector3 Toward(Vector3 point, int sign) => plan.Handles.Single(h =>
                 h.Anchor == point && (h.Control.X - point.X) * sign > 0).Control;
             var fromCheek = Toward(cheek, -eye.Side);

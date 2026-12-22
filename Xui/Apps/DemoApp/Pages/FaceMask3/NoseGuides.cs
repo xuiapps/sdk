@@ -27,24 +27,26 @@ internal sealed partial class SkinCurves
             Guide(side, false, brow, browHandle, cut, cut + 6 * up, cut - 3 * up, exit, junction);
         }
 
-        if (Along(toCheek, Length(toCheek) * (2f / 3)) is not { } lower ||
-            toCheek[^1] is not { } cheek) return;
+        if (toCheek[^1] is not { } cheek) return;
 
-        // Use the very same split as the adjustable purple curve. The
-        // derivative here is the normal of the pad construction plane.
+        // Reserve the first third for the S into the pad. The longer
+        // return runs uninterrupted to the under-eye anchor.
         var cubic = MaskTrim.Lower(Handles, junction, cheek, side);
-        var part = cubic.Split(MaskTrim.Parameter(toCheek, toCheek.Length - 1, lower.Point)).Left;
-        var half = part.Split(.5f).Left;
-        var origin = half.D;
-        var tangent = Vector3.Normalize(origin - half.C);
+        var first = cubic.Split(PadSplit).Left;
+        var origin = first.D;
+        var tangent = Vector3.Normalize(origin - first.C);
         if (PadTarget(side, origin, tangent) is not { } center) return;
-        float a = Vector3.Distance(junction, center), b = Vector3.Distance(center, part.D);
-        var handle = tangent * (Math.Min(a, b) / 2);
-        Guide(side, true, junction, junction + Vector3.Normalize(junction - exit) * (a / 3),
-            center, center - handle, center + handle, part.D - Vector3.Normalize(part.D - part.C) * (b / 3),
-            part.D, origin, tangent);
+
+        float a = Vector3.Distance(junction, center), b = Vector3.Distance(center, cheek);
+        // Give the junction more leverage than the crest. Opposed crest
+        // handles share a tangent, with separate lengths for each span.
+        var start = junction + Vector3.Normalize(junction - exit) * (.46f * a);
+        var end = cheek + Vector3.Normalize(cubic.C - cheek) * (.46f * b);
+        Guide(side, true, junction, start, center, center - tangent * (.38f * a),
+            center + tangent * (.32f * b), end, cheek, origin, tangent);
     }
 
+    internal const float PadSplit = 1f / 3;
     internal const float PadLength = 10;
 
     private Vector3? PadTarget(int side, Vector3 origin, Vector3 tangent)
@@ -92,29 +94,5 @@ internal sealed partial class SkinCurves
             previous = gap;
         }
         return best;
-    }
-
-    private static float Length(Vector3?[] path)
-    {
-        float length = 0;
-        for (int i = 1; i < path.Length; i++)
-        {
-            if (path[i - 1] is not { } a || path[i] is not { } b) return float.NaN;
-            length += Vector3.Distance(a, b);
-        }
-        return length;
-    }
-
-    private static (Vector3 Point, Vector3 Direction)? Along(Vector3?[] path, float distance)
-    {
-        for (int i = 1; i < path.Length; i++)
-        {
-            if (path[i - 1] is not { } a || path[i] is not { } b) return null;
-            float length = Vector3.Distance(a, b);
-            if (length > 0 && distance <= length)
-                return (Vector3.Lerp(a, b, distance / length), (b - a) / length);
-            distance -= length;
-        }
-        return null;
     }
 }

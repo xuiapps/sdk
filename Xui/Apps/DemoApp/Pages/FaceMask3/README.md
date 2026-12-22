@@ -94,9 +94,10 @@ move to avoid nearby points and text as the face rotates.
   handles extend 6 mm toward the brow and their lower handles extend
   3 mm toward the nose, parallel to the slope of that line.
 - Green outlines possible nose pads. Start at **RJ** or **LJ** on the
-  red curve's tangent and rejoin the pink curve two-thirds of the way
-  along the junction-to-cheek arc.
-  Split that purple segment at its Bézier parameter midpoint. The
+  red curve's tangent. The short S bends into the pad and a longer
+  return rejoins the pink curve at **RBI** or **LBI**. The two
+  handles at the pad share a tangent but have different lengths.
+  Split the original cubic at one third of its parameter range. The
   tangent there is the normal of the pad construction plane. Intersect
   a circle of radius 10 mm in that plane with the measured face and
   choose the hit most closely aligned with the corresponding eye.
@@ -112,7 +113,7 @@ move to avoid nearby points and text as the face rotates.
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
-## Forehead curves
+## Mask curves
 
 Tap **Next** to see only the outer oval, both eye openings and the white
 eye outlines on the scan. Both sliders start at 50%. The bridge slider
@@ -124,27 +125,26 @@ At 0% the purple shape is unchanged. At 100% the opening follows the guide.
 The pad vertex travels linearly along the white segment, so 50% means
 5 mm of travel in 3D.
 
-Tap **Next** to inspect the six-sided forehead opening in isolation.
-The long edges are the outer forehead and the two trimmed eyebrow
-returns. Three short caps join **RTO–RTI**, **LTO–LTI** and **RJ–LJ**.
-Each temple cap splits 40% of the way from the inner brow to the
-outer brow. Three bands run across the forehead in mint and two
-pink bands on each side turn into the bridge.
+Tap **Next** to see the complete curve layout on the colored face.
+The outer rim and both eye openings follow the selected trims. Each
+temple connects three mint outer bands and two pink eye bands. Thin
+gray lines show the caps and the divisions between the bands. The
+red dots mark the forehead and nose junctions. Labels and Bézier
+handles remain on the landmark screen.
 
-The red dot is a single six-way junction 22% of the way from the
-inner brow midpoint to the outer forehead midpoint. Each gray axis
-is a pair of cubic Bézier spans with equal derivatives at the dot.
-The two diagonal axes end 45% along the selected eyebrow returns
-by arc length. Their midpoints on the lower spans guide the pink
-turns. Those turns and the mint curves use matching tangent handles
-at their joins. This preview draws only the curves, without face
-projection, filled polygons or subdivision.
+Each junction has three long boundaries joined by three short caps.
+The forehead uses **RTO–RTI**, **LTO–LTI** and **RJ–LJ**. The nose
+uses **RBO–RBI**, **LBO–LBI** and the same **RJ–LJ** cap. Three pairs
+of cubic Bézier spans meet at each junction. The opposing handles
+give the same first derivative at the join. The connecting curves
+share tangent directions at the cap ends and pass vertically through
+their temple stations. The curves are free in 3D. A reference on the
+scanned face helps hide curves on the far side during rotation.
 
 Drag to rotate and pinch to zoom. **Edit curves** returns to the
-slider settings. Only the bridge cutout affects this region. The
-pad adjustment begins below **RJ–LJ**. When the side anchors are
-available but the nose anchors are missing, **Next** skips trimming
-and shows the two open temple strips.
+slider settings. When the side anchors are available but the nose
+anchors are missing, **Next** skips trimming and shows the two open
+temple strips.
 
 ## Verification
 
@@ -156,7 +156,8 @@ free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At nine
 slider combinations check the two poles, winding and three boundary loops.
 Check the forehead curve joins and eye clearance at five cutout settings.
-Inspect the synthetic `MaskForehead.png` and `MaskForeheadSide.png` among the
+Inspect `MaskBands.png`, `MaskBandsSide.png`, `MaskPadTrail.png` and
+`MaskBandsNose.png` among the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

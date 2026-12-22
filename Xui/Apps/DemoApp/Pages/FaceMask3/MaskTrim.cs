@@ -25,7 +25,7 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAm
         {
             // Split the original cubic exactly, so both alternatives have two
             // spans. Interpolating corresponding handles preserves the tangents.
-            var (first, last) = Split(.5f);
+            var (first, last) = Split(guide.IsPad ? SkinCurves.PadSplit : .5f);
             var center = Vector3.Lerp(guide.Origin ?? first.D, guide.Center, amount);
             new Cubic(A, Vector3.Lerp(first.B, guide.StartHandle, amount),
                 Vector3.Lerp(first.C, guide.FirstHandle, amount), center).Append(points);
@@ -57,10 +57,7 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAm
             int start = 1;
             if (green is not null)
             {
-                var lower = Lower(plan.Handles, junction, cheek, side);
-                var (before, after) = lower.Split(Parameter(loop, bottom, green.Curve[^1]!.Value));
-                before.Blend(points, green, pad);
-                after.Append(points);
+                Lower(plan.Handles, junction, cheek, side).Blend(points, green, pad);
                 start = bottom + 1;
             }
             for (int i = start; i <= top; i++) points.Add(loop[i]);
@@ -70,21 +67,5 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAm
             return points.ToArray();
         }
         return new(plan.Outer.Curve, plan.Eyes.Select(Loop).ToArray(), pad);
-    }
-
-    // The green rejoin is specified by arc length. Recover its original
-    // Bézier parameter from the uniformly sampled junction-to-cheek span.
-    internal static float Parameter(Vector3?[] loop, int end, Vector3 target)
-    {
-        float best = float.MaxValue, parameter = 0;
-        for (int i = 0; i < end; i++)
-        {
-            var a = loop[i]!.Value;
-            var delta = loop[i + 1]!.Value - a;
-            float t = Math.Clamp(Vector3.Dot(target - a, delta) / delta.LengthSquared(), 0, 1);
-            float d = Vector3.DistanceSquared(a + t * delta, target);
-            if (d < best) (best, parameter) = (d, (i + t) / end);
-        }
-        return parameter;
     }
 }

@@ -16,7 +16,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private readonly MaskLabels labels = new(plan);
     private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
-    private ForeheadCurves? forehead;
+    private MaskBands? bands;
     private MaskTrim? trim;
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
@@ -24,7 +24,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false)
     {
-        forehead = curves is not null && mesh is null && preview ? new(plan, curves) : null;
+        bands = curves is not null && mesh is null && preview ? new(plan, curves) : null;
         trim = curves;
         projections = mesh is not null || preview ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
@@ -50,11 +50,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         h *= density;
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
             Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
-        if (forehead is not null)
-        {
-            DrawForehead(ctx, forehead, rotation);
-            return;
-        }
         float scale = (float)Zoom * Math.Min(w / 185f, h / 180f);
         Vector3 Project(Vector3 point)
         {
@@ -110,6 +105,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 var sample = curve[i];
                 var screen = reference is null ? Visible(sample) : OnCurve(sample, reference[i]);
                 if (screen is not { } p) { last = null; continue; }
+                // Test visibility at full resolution, but avoid sending
+                // subpixel segments of every band to the canvas.
+                if (bands is not null && last is { } previous && i + 1 < offset + count &&
+                    Vector3.DistanceSquared(previous, sample!.Value) < Math.Min(4, 2.25f / (scale * scale))) continue;
                 if (last is null || Vector3.Distance(last.Value, sample!.Value) > 5) ctx.MoveTo(p);
                 else ctx.LineTo(p);
                 last = sample;
@@ -170,6 +169,36 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             ctx.Restore();
             return;
         }
+        if (bands is not null)
+        {
+            foreach (var line in bands.Lines)
+            {
+                var color = line.Kind switch
+                {
+                    MaskBands.Kind.Guide => Guide,
+                    MaskBands.Kind.Outer or MaskBands.Kind.Rim => new Color(0x3FEAD6FF),
+                    _ => new Color(0xFAA8FFFF)
+                };
+                NFloat width = line.Kind switch
+                {
+                    MaskBands.Kind.Guide => 1.05f,
+                    MaskBands.Kind.Rim or MaskBands.Kind.Opening => 1.9f,
+                    _ => 1.25f
+                };
+                Trace(line.Path, color, width, line.Reference);
+            }
+            void Pole(MaskJunction junction)
+            {
+                if (OnCurve(junction.Pole, junction.PoleReference) is not { } p) return;
+                ctx.BeginPath(); ctx.Arc(p, 3.5f, 0, MathF.Tau);
+                ctx.SetFill(MaskLabels.Cut); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+            }
+            Pole(bands.Brow);
+            Pole(bands.Nose);
+            ctx.Restore();
+            return;
+        }
         foreach (var circle in plan.EyeCircles)
             Trace(circle, new Color(0xFFFFFFFF), 1.4f);
         if (trim is not null)
@@ -212,62 +241,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         PadLines(1);
         labels.Draw(ctx, Frame, Zoom, LabelPosition);
-        ctx.Restore();
-    }
-
-    private void DrawForehead(IContext ctx, ForeheadCurves curves, Matrix4x4 rotation)
-    {
-        var c = curves.Corners;
-        var center = (c[0] + c[1] + c[4] + c[5]) / 4;
-        float scale = (float)Zoom * Math.Min((float)Frame.Width / 94, (float)Frame.Height / 100);
-        Point Project(Vector3 v)
-        {
-            var p = Vector3.Transform(v - center, rotation);
-            return new(Frame.Center.X + scale * p.X, Frame.Center.Y - scale * p.Y);
-        }
-        ctx.Save();
-        ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
-        ctx.SetFill(Ink); ctx.FillRect(Frame);
-        var mint = new Color(0x3FEAD6FF);
-        var pink = new Color(0xFAA8FFFF);
-        void Stroke(Color color, NFloat width)
-        {
-            ctx.SetStroke(color); ctx.LineWidth = width; ctx.Stroke();
-        }
-        void Draw(ForeheadCurves.Pair pair, Color color, NFloat width)
-        {
-            var (a, b) = pair;
-            ctx.BeginPath(); ctx.MoveTo(Project(a.A));
-            ctx.CurveTo(Project(a.B), Project(a.C), Project(a.D));
-            ctx.CurveTo(Project(b.B), Project(b.C), Project(b.D));
-            Stroke(color, width);
-        }
-        ctx.BeginPath();
-        void Cap(int a, int b) { ctx.MoveTo(Project(c[a])); ctx.LineTo(Project(c[b])); }
-        Cap(0, 2); Cap(1, 3); Cap(4, 5);
-        Stroke(Guide, 1.4f);
-        foreach (var edge in curves.Boundaries)
-        {
-            ctx.BeginPath(); ctx.MoveTo(Project(edge[0]!.Value));
-            for (int i = 1; i < edge.Length; i++) ctx.LineTo(Project(edge[i]!.Value));
-            Stroke(edge == curves.Boundaries[0] ? mint : pink, 2.2f);
-        }
-        foreach (var line in curves.Axes) Draw(line, Guide, 1.1f);
-        foreach (var line in curves.Across) Draw(line, mint, 1.45f);
-        foreach (var line in curves.Turns) Draw(line, pink, 1.45f);
-        ctx.TextBaseline = TextBaseline.Middle;
-        ctx.TextAlign = TextAlign.Center;
-        ctx.SetFont(new Font(11, "Inter", FontWeight.SemiBold));
-        string[] names = ["RTO", "LTO", "RTI", "LTI", "RJ", "LJ"];
-        for (int i = 0; i < c.Length; i++)
-        {
-            var p = Project(c[i]);
-            ctx.SetFill(i < 4 ? new Color(0x63BCFFFF) : MaskLabels.Pad);
-            ctx.BeginPath(); ctx.Arc(p, 3.8f, 0, MathF.Tau); ctx.Fill();
-            ctx.FillText(names[i], new(p.X + (i % 2 == 0 ? -18 : 18), p.Y + (i < 2 ? -10 : 10)));
-        }
-        ctx.BeginPath(); ctx.Arc(Project(curves.Pole), 4, 0, MathF.Tau);
-        ctx.SetFill(MaskLabels.Cut); ctx.Fill(); Stroke(Ink, 1);
         ctx.Restore();
     }
 }
