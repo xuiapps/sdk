@@ -17,6 +17,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
 
     private bool preview;
+    internal enum FaceDisplay { Hidden, Overlay, DepthTest }
+    private FaceDisplay faceDisplay;
     private MaskSpine.Join[] joins = [];
     internal MaskBands? Bands { get; private set; }
     private MaskTrim? trim;
@@ -24,9 +26,11 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
 
-    internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false)
+    internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
+        FaceDisplay face = FaceDisplay.Hidden)
     {
         this.preview = preview;
+        faceDisplay = face;
         trim = curves;
         joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
         Bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
@@ -67,9 +71,16 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
+        if (strips is null || faceDisplay != FaceDisplay.Hidden)
+            raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         if (strips is not null)
-            raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project, w, h, pixels, depth, quadEdges: true);
-        else raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
+        {
+            // The overlay shares the camera but has its own depth pass. To
+            // inspect intersections, keep the scan depth instead.
+            if (faceDisplay == FaceDisplay.Overlay) Array.Fill(depth, float.NegativeInfinity);
+            raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
+                w, h, pixels, depth, quadEdges: faceDisplay == FaceDisplay.Hidden);
+        }
         image.LoadPixels(w, h, pixels);
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();

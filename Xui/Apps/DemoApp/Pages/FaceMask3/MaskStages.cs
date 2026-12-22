@@ -25,7 +25,7 @@ internal sealed class MaskStages : FlexBox
     private readonly MaskContours plan;
     private readonly Action again;
     private readonly FlexBox controls = new() { FlexDirection = Direction.Column, RowGap = 8 };
-    private int cut = 50, pad = 50, relaxTenths = 30, smoothing = 75;
+    private int cut = 50, pad = 75, relaxTenths = 30, smoothing = 75;
 
     internal MaskStages(IImage image, MaskContours plan, Action again)
     {
@@ -42,7 +42,7 @@ internal sealed class MaskStages : FlexBox
         Landmarks();
     }
 
-    private void Actions(string label, Action action, Action? next = null)
+    private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")
     {
         var buttons = new FlexBox { ColumnGap = 10, MinimumHeight = 46 };
         void AddButton(string title, Action click)
@@ -54,7 +54,7 @@ internal sealed class MaskStages : FlexBox
             buttons.Add(button);
         }
         AddButton(label, action);
-        if (next is not null) AddButton("Next", next);
+        if (next is not null) AddButton(nextLabel, next);
         controls.Add(buttons);
     }
 
@@ -137,19 +137,31 @@ internal sealed class MaskStages : FlexBox
         controls.Add(Text($"Face fit · {total - fit.Outside} of {total} within 0.5 mm", 15));
         controls.Add(Text("Up to 3 mm travel · Edge lengths within 12%", 13, color: Muted));
         Actions("Relax quads", back, () =>
-            Smooth(solver, fit, () => Fit(solver, fit, back)));
+            Smooth(solver, fit, () => Fit(solver, fit, back)), "Smooth mesh");
     }
 
     private void Smooth(MaskRefinement solver, MaskRefinement.FaceFit fitted, Action back)
     {
-        viewer.Show(mesh: solver.Smooth(fitted, smoothing / 100f));
+        var mesh = solver.Smooth(fitted, smoothing / 100f);
+        viewer.Show(mesh: mesh);
         controls.Clear();
         controls.Add(Text("Mesh smoothing · Fitted outlines locked", 14));
         controls.Add(new TrimSlider("Mesh smooth", smoothing, value =>
         {
             smoothing = value;
-            viewer.Show(mesh: solver.Smooth(fitted, value / 100f));
+            mesh = solver.Smooth(fitted, value / 100f);
+            viewer.Show(mesh: mesh);
         }));
-        Actions("Face fit", back);
+        Actions("Back to fit", back, () => Preview(mesh, () => Smooth(solver, fitted, back)), "Preview on face");
+    }
+
+    private void Preview(TempleMesh mesh, Action back, bool clip = false)
+    {
+        viewer.Show(mesh: mesh, face: clip ? MaskReview.FaceDisplay.DepthTest : MaskReview.FaceDisplay.Overlay);
+        controls.Clear();
+        controls.Add(Text($"Mask on scan · {smoothing}% smoothing", 15));
+        controls.Add(Text(clip ? "Skin hides parts of the mask behind it" :
+            "Full overlay · Drag to rotate · Pinch to zoom", 13, color: Muted));
+        Actions("Edit smoothing", back, () => Preview(mesh, back, !clip), clip ? "Full overlay" : "Show clipping");
     }
 }

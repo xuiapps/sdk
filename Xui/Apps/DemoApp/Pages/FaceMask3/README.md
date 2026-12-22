@@ -116,9 +116,10 @@ move to avoid nearby points and text as the face rotates.
 ## Mask curves
 
 Tap **Next** to see only the outer oval, both eye openings and the white
-eye outlines on the scan. Both sliders start at 50%. The bridge slider
-blends the purple brow return toward red. The pad slider blends the
-junction-to-cheek section toward green, leaving the rest unchanged.
+eye outlines on the scan. Bridge cutout starts at 50% and nose pads
+at 75%. The bridge slider blends the purple brow return toward red.
+The pad slider blends the junction-to-cheek section toward green,
+leaving the rest unchanged.
 Each original cubic is split to match the guide's two spans. Blending
 their corresponding handles keeps the joins tangent throughout the range.
 At 0% the purple shape is unchanged. At 100% the opening follows the guide.
@@ -179,8 +180,8 @@ temple strips.
 
 ## Refine the mesh
 
-Use **Next** from the raw mesh to step through three more views. All
-three share the same 372 quads. The back buttons preserve rotation,
+Use **Next** from the raw mesh to start refinement. All four views
+share the same 372 quads. The back buttons preserve rotation,
 zoom and slider values.
 
 1. **Relax quads** fixes the outer rim and both eye openings. Each
@@ -199,6 +200,12 @@ zoom and slider values.
    interior vertices toward their neighbors along the tangent plane,
    using nearby scan samples within 0.35 mm. The same travel and length
    limits apply throughout smoothing. The initial setting is 75%.
+4. **Preview on face** shows the shaded mask on the color scan without
+   the quad lines. Drag or pinch to inspect the fit. **Edit smoothing**
+   returns to the last slider setting. **Full overlay** draws the complete
+   mask over the scan, including any parts behind the skin. **Show clipping**
+   shares the depth buffer with the scan so those parts disappear.
+   Neither view changes the mesh.
 
 ## Verification
 
@@ -214,7 +221,8 @@ The refinement test runs four bridge and pad combinations at 0, 3 and
 6 mm of relaxation. It checks every vertex, edge and diagonal after
 fitting and at 75% and 100% smoothing, including on the optional local
 replay. A single spike fails the test even if average stretch is low.
-Inspect `MaskRelax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
+Inspect `MaskOnFace.png`, `MaskOnFaceNose.png`, `MaskOnFaceClipped.png`,
+`MaskRelax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
 `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
 alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
 `MaskOutlinesNose.png` among the synthetic

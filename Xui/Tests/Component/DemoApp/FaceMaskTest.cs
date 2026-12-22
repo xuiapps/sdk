@@ -473,7 +473,7 @@ public sealed class FaceMaskTest
 
     private static void CheckRefinement(MaskContours plan)
     {
-        foreach (var (cut, pad) in new[] { (.5f, .5f), (.98f, .76f), (0f, 0f), (1f, 1f) })
+        foreach (var (cut, pad) in new[] { (.5f, .75f), (.98f, .76f), (0f, 0f), (1f, 1f) })
         {
             var trim = MaskTrim.Create(plan, cut, pad);
             var bands = new MaskBands(plan, trim, plan.Spine!.Fit(trim));
@@ -770,6 +770,7 @@ public sealed class FaceMaskTest
         Assert.Contains("Bridge cutout", trim);
         Assert.Contains("Nose pads", trim);
         Assert.Contains("50%", trim);
+        Assert.Contains("75%", trim);
         Assert.DoesNotContain(">NI<", trim);
         Assert.DoesNotContain("#939DAA", trim);
         Assert.Equal(1, trim.AsSpan().Count("#FFDC48"));
@@ -829,13 +830,50 @@ public sealed class FaceMaskTest
         Assert.Contains("6 mm", doc.ToSVG());
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFit"));
-        Click(1);
+        void TapButton(string label)
+        {
+            var controls = stages[1];
+            var row = controls[controls.Count - 1];
+            var button = Enumerable.Range(0, row.Count).Select(i => (Xui.ToolKit.UI.Widgets.Button)row[i])
+                .Single(b => b.Text == label);
+            var p = button.LocalToGlobal(button.Frame.Center);
+            Touch(TouchPhase.Start, (int)p.X, (int)p.Y);
+            Touch(TouchPhase.End, (int)p.X, (int)p.Y);
+        }
+        TapButton("Smooth mesh");
         var smooth = Render(doc, "MaskSmooth");
         Assert.Contains("Mesh smooth", smooth);
         Assert.Contains("75%", smooth);
+        TapButton("Preview on face");
+        var preview = Render(doc, "MaskOnFace");
+        Assert.Contains("Mask on scan · 75% smoothing", preview);
+        Assert.DoesNotContain("Back to fit", preview);
+        var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskOnFace.png"), out int width, out _);
+        int skin = 0, mask = 0;
+        for (int i = 4 * width * 100; i < 4 * width * 450; i += 4)
+        {
+            if (rgba[i] - rgba[i + 2] > 70) skin++;
+            if (rgba[i] > 110 && rgba[i + 1] > rgba[i] + 15 && rgba[i + 2] > rgba[i + 1]) mask++;
+        }
+        Assert.True(skin > 5000 && mask > 5000, $"Expected both skin ({skin}) and shaded mask ({mask}).");
+        // The middle of the synthetic forehead sits ahead of the fitted brow.
+        int brow = 4 * (210 * width + width / 2);
+        Assert.True(rgba[brow] > 110 && rgba[brow + 2] > rgba[brow]);
+        TapButton("Show clipping");
+        Assert.Contains("Skin hides parts", Render(doc, "MaskOnFaceClipped"));
+        var clipped = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskOnFaceClipped.png"), out _, out _);
+        Assert.True(clipped[brow + 2] - clipped[brow] > 80);
+        TapButton("Full overlay");
+        Assert.Contains("Show clipping", doc.ToSVG());
+        TapButton("Edit smoothing");
+        Assert.Contains("75%", doc.ToSVG());
         SetSlider(1, 0);
         Assert.Contains("0%", doc.ToSVG());
-        Click(0);
+        TapButton("Preview on face");
+        Assert.Contains("Mask on scan · 0% smoothing", doc.ToSVG());
+        TapButton("Edit smoothing");
+        Assert.Contains("0%", doc.ToSVG());
+        TapButton("Back to fit");
         Assert.Contains("within 0.5 mm", doc.ToSVG());
         Click(0);
         Assert.Contains("6 mm", doc.ToSVG());
@@ -896,6 +934,18 @@ public sealed class FaceMaskTest
         Assert.Contains("6 mm", doc.ToSVG());
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFitNose"));
+        TapButton("Smooth mesh");
+        doc.ToSVG();
+        SetSlider(1, 75);
+        doc.ToSVG();
+        var orbit = (viewer.Yaw, viewer.Pitch, viewer.Zoom);
+        TapButton("Preview on face");
+        Assert.Contains("Mask on scan · 75% smoothing", Render(doc, "MaskOnFaceNose"));
+        Assert.Equal(orbit, (viewer.Yaw, viewer.Pitch, viewer.Zoom));
+        TapButton("Edit smoothing");
+        doc.ToSVG();
+        TapButton("Back to fit");
+        doc.ToSVG();
         Click(0);
         doc.ToSVG();
         Click(0);
