@@ -46,8 +46,8 @@ internal sealed class MaskBands
                     float t = (float)k / count;
                     var rim = Sample(b, t);
                     var seam = Vector3.Lerp(Sample(a, t), rim, .4f);
-                    // Ease the 2/5 boundary into the fitted red points.
-                    // Zero endpoint slopes preserve the adjacent tangents.
+                    // This smooth guide sets the spacing of the two outer
+                    // dividers. Only the innermost green touches the joins.
                     if (part is 0 or 3)
                     {
                         bool nose = part == 0;
@@ -62,6 +62,9 @@ internal sealed class MaskBands
                     eye.Add((seam + Sample(purple, t)) / 2);
                 }
             }
+
+            EnterJoin(rows[0], eye, bottom, spine.Nose, 0, 1);
+            EnterJoin(rows[0], eye, top, spine.Forehead, eye.Count - 1, -1);
 
             // Close the eye loop up the bridge. Pair the inside edge of
             // this eye with the yellow spine, including the free cubic in
@@ -100,6 +103,38 @@ internal sealed class MaskBands
         float s = t * (curve.Length - 1);
         int i = Math.Min((int)s, curve.Length - 2);
         return Vector3.Lerp(curve[i], curve[i + 1], s - i);
+    }
+
+    // At a red junction each half leaves between its own red arm and the
+    // outward yellow stem. Only the position is shared with the other half.
+    private static void EnterJoin(List<Vector3> seam, List<Vector3> eye,
+        MaskTrim.Cubic arm, Vector3 rim, int start, int step)
+    {
+        var stem = rim - arm.A;
+        var direction = Vector3.Normalize(Vector3.Normalize(stem) + Vector3.Normalize(arm.B - arm.A));
+        // Ease back into the previous flow before reaching the cheek or brow.
+        // Shorten the blend on a narrow nose to clear the next green band.
+        float reach = Math.Min(24, 2 * stem.Length());
+        int end = start;
+        float length = 0;
+        while (length < reach && Math.Abs(end - start) < seam.Count / 4)
+        {
+            length += Vector3.Distance(seam[end], seam[end + step]);
+            end += step;
+        }
+        var chord = seam[end] - arm.A;
+        var outgoing = Vector3.Normalize(seam[end + step] - seam[end]);
+        float handle = chord.Length() / 3;
+        var span = new MaskTrim.Cubic(arm.A, arm.A + direction * handle, seam[end] - outgoing * handle, seam[end]);
+        float distance = 0;
+        var previous = arm.A;
+        for (int k = start + step; k != end; k += step)
+        {
+            distance += Vector3.Distance(previous, seam[k]);
+            previous = seam[k];
+            seam[k] = span.Split(distance / length).Left.D;
+            eye[k] += (seam[k] - previous) / 2;
+        }
     }
 
     // Two short cubics cross the red arm with a common tangent.

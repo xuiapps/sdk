@@ -144,8 +144,11 @@ and can look different when projected onto the screen. The gray
 oval connections remain on the landmark screen.
 
 Five bands run around each temple. The divider two fifths of the way
-out from each eye passes through both red junctions. The three outer
-bands continue around the whole mask. The two inner bands turn around
+out from each eye meets both red junctions. At each dot the left and
+right halves share a position. Each has its own tangent halfway between
+the red arm on that side and the yellow segment toward the outer rim.
+The other two green dividers stay smooth across the ridge. The three
+outer bands continue around the whole mask. The two inner bands turn around
 each purple opening. Their middle curve crosses the red branches at
 their Bézier midpoints and returns along the bridge, one curve on
 each side of the yellow ridge. The bands follow the free curves in

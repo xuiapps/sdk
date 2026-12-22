@@ -534,8 +534,26 @@ public sealed class FaceMaskTest
                 Assert.InRange(Vector3.Distance(line.Curve[k - 1]!.Value, line.Curve[k]!.Value), 0, 3);
         }
 
-        foreach (var join in joins)
-            Assert.Contains(join.Point, bands.AroundMask[0].Curve);
+        var seam = bands.AroundMask[0].Curve;
+        for (int j = 0; j < joins.Length; j++)
+        {
+            var join = joins[j];
+            int k = Array.IndexOf(seam, join.Point);
+            Assert.True(k >= 0);
+            var rim = j == 0 ? plan.Spine!.Forehead : plan.Spine!.Nose;
+            var stem = Vector3.Normalize(rim - join.Point);
+            var before = Vector3.Normalize(seam[k == 0 ? ^2 : k - 1]!.Value - join.Point);
+            var after = Vector3.Normalize(seam[k + 1]!.Value - join.Point);
+            // Both sides point toward the rim, not through the dot.
+            Assert.InRange(Vector3.Dot(before, after), -.60f, -.40f);
+            for (int side = 0; side < 2; side++)
+            {
+                var arm = join.Branches[side].Curve;
+                var bisector = Vector3.Normalize(stem + Vector3.Normalize(arm.B - arm.A));
+                var outward = side == j ? before : after;
+                Assert.True(Vector3.Dot(bisector, outward) > .995f);
+            }
+        }
         for (int i = 0; i < 2; i++)
         {
             var eye = bands.AroundEyes[i].Curve;
