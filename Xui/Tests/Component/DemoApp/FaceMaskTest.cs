@@ -317,28 +317,16 @@ public sealed class FaceMaskTest
             var cut = plan.NoseGuides.Single(g => g.Side == eye.Side && !g.IsPad);
             var junction = eye.Junction!.Value;
             var center = pad.Center;
-            // Independent closest point on every purple 3D segment.
-            widths.Add(eye.Loop.Zip(eye.Loop.Skip(1), (a, b) =>
-            {
-                var d = b!.Value - a!.Value;
-                var unit = Vector3.Normalize(d);
-                var along = Math.Clamp(Vector3.Dot(center - a.Value, unit), 0, d.Length());
-                return Vector3.Distance(center, a.Value + along * unit);
-            }).Min());
-            var start = new Vector2(junction.X, junction.Y);
-            var end = new Vector2(eye.Side * plan.Surface.EyeHalfSpan, 0);
-            end -= 12 * Vector2.Normalize(end - start);
-            float length = 0, position = 0;
-            Vector3? last = null;
-            for (int j = 0; j <= 200; j++)
-            {
-                var p = Vector2.Lerp(start, end, j / 200f);
-                var hit = plan.Profile.Over(p.X, p.Y)!.Point;
-                if (last.HasValue) length += Vector3.Distance(last.Value, hit);
-                if (eye.Side * (hit.X - center.X) <= 0) position = length;
-                last = hit;
-            }
-            Assert.InRange(position / length, .32f, .68f);
+            var origin = pad.Origin!.Value;
+            var displacement = center - origin;
+            widths.Add(displacement.Length());
+            Assert.Equal(10, displacement.Length(), 4);
+            Assert.InRange(Math.Abs(Vector3.Dot(displacement, pad.Tangent!.Value)), 0, .0001f);
+            Assert.True(eye.Side * displacement.X > 0);
+            Assert.True(Vector3.Dot(displacement, Vector3.UnitX * eye.Side * plan.Surface.EyeHalfSpan - origin) > 0);
+            Assert.Contains(original.Eyes[i], q => Vector3.Distance(q!.Value, origin) < .2f);
+            foreach (float amount in new[] { .25f, .5f, .75f })
+                Assert.Contains(Vector3.Lerp(origin, center, amount), MaskTrim.Create(plan, 0, amount).Eyes[i]);
             Assert.Contains(center, full.Eyes[i]);
             Assert.Contains(cut.Center, full.Eyes[i]);
             Assert.Equal(full.Eyes[i][0], full.Eyes[i][^1]);
@@ -400,31 +388,66 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
-    public void UnequalReachStillGivesEqualPadLengths()
+    public void OvalAndBridgeShareTwoSixWayPoles()
     {
-        var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
-        // Force one pad outside the other side's attainable depth range,
-        // without changing the purple control points or the nose ridge.
-        foreach (int i in mesh.Active)
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        foreach (float cut in new[] { 0f, .5f, 1f })
+        foreach (float pad in new[] { 0f, .5f, 1f })
         {
-            var node = mesh.Nodes[i];
-            var p = node.Point;
-            if (p.X is < 7 or > 23 || p.Y is < -20 or > -3) continue;
-            mesh.Nodes[i] = node with { Point = p + Vector3.UnitZ * 22 };
+            var trim = MaskTrim.Create(plan, cut, pad);
+            var mesh = new TempleMesh(plan, trim);
+            foreach (var guide in plan.NoseGuides.Where(g => g.IsPad))
+                Assert.Contains(Vector3.Lerp(guide.Origin!.Value, guide.Center, pad), mesh.Points);
+            var edges = new HashSet<(int A, int B)>();
+            var degree = new int[mesh.Points.Length];
+            foreach (var (a, b, c, d) in mesh.Quads)
+            {
+                Assert.True(edges.Add((a, b)) && edges.Add((b, c)) && edges.Add((c, d)) && edges.Add((d, a)));
+                var u = Vector3.Cross(mesh.Points[b] - mesh.Points[a], mesh.Points[c] - mesh.Points[a]);
+                var v = Vector3.Cross(mesh.Points[c] - mesh.Points[a], mesh.Points[d] - mesh.Points[a]);
+                Assert.True(u.Length() > .1f && v.Length() > .1f);
+                Assert.True(Vector3.Dot(u, v) > 0, $"Fold at {a}, {b}, {c}, {d} with {cut}, {pad}");
+            }
+            var boundary = new Dictionary<int, int>();
+            foreach (var (a, b) in edges)
+            {
+                degree[a]++;
+                if (!edges.Contains((b, a))) { boundary.Add(a, b); degree[b]++; }
+            }
+            Assert.Equal(6, degree[mesh.ForeheadPole]);
+            Assert.Equal(6, degree[mesh.NosePole]);
+            for (int i = 0; i < degree.Length; i++)
+                if (i != mesh.ForeheadPole && i != mesh.NosePole)
+                    Assert.Equal(boundary.ContainsKey(i) ? 3 : 4, degree[i]);
+            int loops = 0;
+            while (boundary.Count > 0)
+            {
+                int first = boundary.Keys.First(), current = first;
+                do
+                {
+                    Assert.True(boundary.Remove(current, out int next));
+                    current = next;
+                } while (current != first);
+                loops++;
+            }
+            Assert.Equal(3, loops);
         }
-        var plan = new MaskContours(mesh);
-        var lengths = new List<float>();
-        foreach (var eye in plan.Eyes)
-        {
-            var center = plan.NoseGuides.Single(g => g.IsPad && g.Side == eye.Side).Center;
-            lengths.Add(Vector3.Distance(center, SkinCurves.Closest(center, eye.Loop)));
-        }
-        Assert.True(lengths[0] > 0);
-        Assert.InRange(Math.Abs(lengths[0] - lengths[1]), 0, .00001f);
     }
 
     [Fact]
-    public void TrimAndInspectOpenTempleStrips()
+    public void PadGuidesStopAtMissingDepth()
+    {
+        var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
+        var plan = new MaskContours(mesh);
+        var tip = plan.NoseGuides.Single(g => g.IsPad && g.Side == 1).Center;
+        bool Missing(int i) => Vector3.Distance(mesh.Nodes[i].Point, tip) < 3;
+        mesh.Faces.RemoveAll(t => Missing(t.A) || Missing(t.B) || Missing(t.C));
+        var broken = new MaskContours(mesh);
+        Assert.DoesNotContain(broken.NoseGuides, g => g.IsPad && g.Side == 1 && Vector3.Distance(g.Center, tip) < 2);
+    }
+
+    [Fact]
+    public void TrimAndInspectJoinedMask()
     {
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), plan, () => { });
@@ -440,7 +463,7 @@ public sealed class FaceMaskTest
             Assert.True(button.Frame.Width > 50);
             button.Clicked!();
         }
-        Assert.Contains("To purple", doc.ToSVG());
+        Assert.Contains("10 mm toward the eyes", doc.ToSVG());
         Assert.Contains("Next", doc.ToSVG());
         Click(1);
         string trim = Render(doc, "MaskTrim");
@@ -461,7 +484,7 @@ public sealed class FaceMaskTest
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
         string raw = Render(doc, "MaskTopology");
-        Assert.Contains("96 quads", raw);
+        Assert.Contains("158 quads", raw);
         Assert.Contains("#939DAA", raw);
         Assert.DoesNotContain("Mesh smoothing", raw);
         Assert.DoesNotContain("Next", raw);
@@ -474,7 +497,7 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.End, 245, 285);
         string side = Render(doc, "MaskTempleSide");
         Assert.NotEqual(raw, side);
-        Assert.Contains("96 quads", side);
+        Assert.Contains("158 quads", side);
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
     }
@@ -564,8 +587,7 @@ public sealed class FaceMaskTest
             Assert.InRange(Vector3.Distance(cut.SecondHandle, cut.Center - 3 * along), 0, .001f);
             var pad = plan.NoseGuides.Single(g => g.Side == eye.Side && g.IsPad);
             Assert.True(eye.Side * (pad.Center.X - junction.X) > 0);
-            float fraction = (pad.Center.X - junction.X) / (eye.Side * plan.Surface.EyeHalfSpan - junction.X);
-            Assert.Equal(junction.Y * (1 - fraction) - 5, pad.Center.Y, 3);
+            Assert.Equal(10, Vector3.Distance(pad.Center, pad.Origin!.Value), 4);
             Assert.InRange(Vector3.Distance(pad.Center, surfaceProfile.Snap(pad.Center)!.Value), 0, .1f);
             static float Length(Vector3?[] path, int last) =>
                 path.Take(last).Select((v, i) => Vector3.Distance(v!.Value, path[i + 1]!.Value)).Sum();

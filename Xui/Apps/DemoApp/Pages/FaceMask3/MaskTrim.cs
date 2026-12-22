@@ -3,9 +3,9 @@ using System.Numerics;
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 /// <summary>One outer boundary and two closed eye holes. Amounts are in [0,1].</summary>
-internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes)
+internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAmount)
 {
-    private readonly record struct Cubic(Vector3 A, Vector3 B, Vector3 C, Vector3 D)
+    internal readonly record struct Cubic(Vector3 A, Vector3 B, Vector3 C, Vector3 D)
     {
         internal (Cubic Left, Cubic Right) Split(float t)
         {
@@ -26,12 +26,19 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes)
             // Split the original cubic exactly, so both alternatives have two
             // spans. Interpolating corresponding handles preserves the tangents.
             var (first, last) = Split(.5f);
-            var center = Vector3.Lerp(first.D, guide.Center, amount);
+            var center = Vector3.Lerp(guide.Origin ?? first.D, guide.Center, amount);
             new Cubic(A, Vector3.Lerp(first.B, guide.StartHandle, amount),
                 Vector3.Lerp(first.C, guide.FirstHandle, amount), center).Append(points);
             new Cubic(center, Vector3.Lerp(last.B, guide.SecondHandle, amount),
                 Vector3.Lerp(last.C, guide.EndHandle, amount), D).Append(points);
         }
+    }
+
+    internal static Cubic Lower(IEnumerable<MaskContours.Handle> handles, Vector3 junction, Vector3 cheek, int side)
+    {
+        var handle = handles.Single(h => h.Anchor == cheek && (h.Control.X - cheek.X) * side < 0);
+        var exit = handles.Single(h => h.Anchor == junction).Control;
+        return new(junction, 2 * junction - exit, Vector3.Lerp(cheek, handle.Control, 2f / 3), cheek);
     }
 
     internal static MaskTrim Create(MaskContours plan, float cut, float pad)
@@ -48,12 +55,9 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes)
             var green = plan.NoseGuides.FirstOrDefault(g => g.Side == side && g.IsPad);
             var points = new List<Vector3?> { junction };
             int start = 1;
-            if (green is not null && pad > 0)
+            if (green is not null)
             {
-                var handle = plan.Handles.Single(h => h.Anchor == cheek && (h.Control.X - cheek.X) * side < 0);
-                var exit = plan.Handles.Single(h => h.Anchor == junction).Control;
-                var lower = new Cubic(junction, 2 * junction - exit,
-                    Vector3.Lerp(cheek, handle.Control, 2f / 3), cheek);
+                var lower = Lower(plan.Handles, junction, cheek, side);
                 var (before, after) = lower.Split(Parameter(loop, bottom, green.Curve[^1]!.Value));
                 before.Blend(points, green, pad);
                 after.Append(points);
@@ -65,12 +69,12 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes)
             else points.AddRange(loop.Skip(top + 1));
             return points.ToArray();
         }
-        return new(plan.Outer.Curve, plan.Eyes.Select(Loop).ToArray());
+        return new(plan.Outer.Curve, plan.Eyes.Select(Loop).ToArray(), pad);
     }
 
     // The green rejoin is specified by arc length. Recover its original
     // Bézier parameter from the uniformly sampled junction-to-cheek span.
-    private static float Parameter(Vector3?[] loop, int end, Vector3 target)
+    internal static float Parameter(Vector3?[] loop, int end, Vector3 target)
     {
         float best = float.MaxValue, parameter = 0;
         for (int i = 0; i < end; i++)

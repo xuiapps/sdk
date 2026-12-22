@@ -96,6 +96,8 @@ internal sealed class MaskLabels
             // The pad lies just outside the junction at close range.
             var placement = zoom >= 2 && mark.Name is "RJ" or "LJ"
                 ? mark with { Side = -mark.Side / 2, Row = 2 } : mark;
+            // Leave the central seam and the lower pole visible.
+            if (majorOnly && mark.Name == "NI") placement = mark with { Side = -2, Row = -1 };
             if (Place(placement, p, frame) is not { } box) continue;
             occupied.Add(box.Expand(1));
             labels.Add((mark, box));

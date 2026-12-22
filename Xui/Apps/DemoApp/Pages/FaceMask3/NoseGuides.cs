@@ -7,12 +7,12 @@ internal sealed partial class SkinCurves
     internal List<MaskContours.NoseGuide> NoseGuides { get; } = [];
 
     private void Guide(int side, bool pad, Vector3 start, Vector3 first, Vector3 middle, Vector3 incoming,
-        Vector3 outgoing, Vector3 last, Vector3 end)
+        Vector3 outgoing, Vector3 last, Vector3 end, Vector3? origin = null, Vector3? tangent = null)
     {
         var upper = SampleCubic(start, first, incoming, middle);
         var lower = SampleCubic(middle, outgoing, last, end);
         Vector3?[] curve = [.. upper, .. lower.Skip(1)];
-        NoseGuides.Add(new(side, pad, curve, Snap(curve), upper.Length - 1, incoming, outgoing, first, last));
+        NoseGuides.Add(new(side, pad, curve, Snap(curve), upper.Length - 1, incoming, outgoing, first, last, origin, tangent));
     }
 
     private void AddNoseGuides(int side, Vector3 bridge, Vector3 junction, Vector3 exit,
@@ -28,119 +28,70 @@ internal sealed partial class SkinCurves
         }
 
         if (Along(toCheek, Length(toCheek) * (2f / 3)) is not { } lower ||
-            EyePath(side, junction) is not { } path) return;
-        pads.Add(new(side, junction, exit, lower.Point, lower.Direction, path, Eyes.Single(e => e.Side == side).Loop));
+            toCheek[^1] is not { } cheek) return;
+
+        // Use the very same split as the adjustable purple curve. The
+        // derivative here is the normal of the pad construction plane.
+        var cubic = MaskTrim.Lower(Handles, junction, cheek, side);
+        var part = cubic.Split(MaskTrim.Parameter(toCheek, toCheek.Length - 1, lower.Point)).Left;
+        var half = part.Split(.5f).Left;
+        var origin = half.D;
+        var tangent = Vector3.Normalize(origin - half.C);
+        if (PadTarget(side, origin, tangent) is not { } center) return;
+        float a = Vector3.Distance(junction, center), b = Vector3.Distance(center, part.D);
+        var handle = tangent * (Math.Min(a, b) / 2);
+        Guide(side, true, junction, junction + Vector3.Normalize(junction - exit) * (a / 3),
+            center, center - handle, center + handle, part.D - Vector3.Normalize(part.D - part.C) * (b / 3),
+            part.D, origin, tangent);
     }
 
-    private record Pad(int Side, Vector3 Start, Vector3 Exit, Vector3 End, Vector3 Direction,
-        Vector3?[] Path, Vector3?[] Purple);
+    internal const float PadLength = 10;
 
-    private readonly List<Pad> pads = [];
-
-    // Use the finite 3D segments actually drawn, including depth, rather
-    // than comparing horizontal displacements in the front view.
-    internal static Vector3 Closest(Vector3 point, Vector3?[] path)
+    private Vector3? PadTarget(int side, Vector3 origin, Vector3 tangent)
     {
-        float best = float.PositiveInfinity;
-        Vector3 foot = default;
-        for (int i = 1; i < path.Length; i++)
+        // Intersect the normal plane's 10 mm circle with the measured
+        // sheet. Choose the root on the eye side, never across the bridge.
+        var eye = new Vector3(side * mesh.EyeHalfSpan, 0, 0);
+        var toward = eye - origin;
+        var axis = Vector3.Normalize(toward - tangent * Vector3.Dot(toward, tangent));
+        var across = Vector3.Normalize(Vector3.Cross(tangent, axis));
+        Vector3 Point(float angle) => origin + PadLength * (MathF.Cos(angle) * axis + MathF.Sin(angle) * across);
+        float Gap(float angle)
         {
-            if (path[i - 1] is not { } a || path[i] is not { } b) continue;
-            var d = b - a;
-            float t = Math.Clamp(Vector3.Dot(point - a, d) / Math.Max(d.LengthSquared(), 1e-12f), 0, 1);
-            var q = a + d * t;
-            float distance = Vector3.DistanceSquared(point, q);
-            if (distance < best) (best, foot) = (distance, q);
-        }
-        return foot;
-    }
-
-    private readonly record struct Candidate(float Fraction, Vector3 Center, Vector3 Foot)
-    {
-        internal float Distance => Vector3.Distance(Center, Foot);
-    }
-
-    internal void BalancePads()
-    {
-        if (pads.Count != 2) return;
-        Candidate? Sample(Pad p, float fraction)
-        {
-            if (Along(p.Path, Length(p.Path) * fraction) is not { } middle ||
-                profile.Over(middle.Point.X, middle.Point.Y - 5) is not { } hit) return null;
-            return new(fraction, hit.Point, Closest(hit.Point, p.Purple));
+            var p = Point(angle);
+            return profile.Over(p.X, p.Y) is { } hit ? p.Z - hit.Point.Z : float.NaN;
         }
 
-        // Find the overlap of attainable lengths without assuming the
-        // distance grows monotonically across an asymmetric nose.
-        var samples = pads.Select(p => Enumerable.Range(-40, 81)
-            .Select(i => Sample(p, .5f + i / 240f)).OfType<Candidate>().ToArray()).ToArray();
-        if (samples.Any(s => s.Length == 0)) return;
-        float min = samples.Max(s => s.Min(c => c.Distance));
-        float max = samples.Min(s => s.Max(c => c.Distance));
-        float preferred = samples.Average(s => s.MinBy(c => Math.Abs(c.Fraction - .5f)).Distance);
-        float target = Math.Min(max, Math.Max(min, preferred));
-        if (target < 1e-4f) return;
-
-        Vector3 Fit(Pad p, Candidate[] choices)
+        Vector3? best = null;
+        float score = 0;
+        float previous = float.NaN;
+        const float step = MathF.PI / 90;
+        for (int i = -45; i <= 45; i++)
         {
-            var upper = choices.Where(c => c.Distance >= target).MinBy(c => c.Distance);
-            for (int i = 1; i < choices.Length; i++)
+            float angle = i * step;
+            float gap = Gap(angle);
+            if (previous * gap <= 0)
             {
-                var a = choices[i - 1];
-                var b = choices[i];
-                if (b.Fraction - a.Fraction > .005f) continue;
-                if (a.Distance > b.Distance) (a, b) = (b, a);
-                if (a.Distance > target || b.Distance < target) continue;
-                for (int j = 0; j < 20; j++)
+                float lo = angle - step, hi = angle;
+                for (int j = 0; j < 16; j++)
                 {
-                    if (Sample(p, (a.Fraction + b.Fraction) / 2) is not { } mid) break;
-                    if (mid.Distance < target) a = mid;
-                    else b = mid;
+                    float mid = (lo + hi) / 2;
+                    float g = Gap(mid);
+                    if (!float.IsFinite(g)) break;
+                    if (previous * g <= 0) hi = mid;
+                    else lo = mid;
                 }
-                if (b.Distance < upper.Distance) upper = b;
+                float root = (lo + hi) / 2;
+                var point = Point(root);
+                var delta = point - origin;
+                float alignment = Vector3.Dot(delta, toward);
+                if (alignment > score && side * delta.X > 0 &&
+                    delta.X * toward.X + delta.Y * toward.Y > 0 && Math.Abs(Gap(root)) < .01f)
+                    (best, score) = (point, alignment);
             }
-            // With disjoint ranges, shorten the longer offset along the
-            // segment to its closest point. That point stays closest along
-            // the entire segment. The final mesh is projected onto the scan.
-            return upper.Foot + (upper.Center - upper.Foot) * (target / upper.Distance);
+            previous = gap;
         }
-
-        var left = Fit(pads[0], samples[0]);
-        var right = Fit(pads[1], samples[1]);
-        if (!Valid(pads[0], left) || !Valid(pads[1], right)) return;
-        AddPad(pads[0], left);
-        AddPad(pads[1], right);
-    }
-
-    private static bool Valid(Pad p, Vector3 center) =>
-        Vector3.DistanceSquared(p.Start, center) >= 1 && Vector3.DistanceSquared(center, p.End) >= 1 &&
-        Vector3.DistanceSquared(p.Start, p.End) >= 1 && Vector3.DistanceSquared(p.Start, p.Exit) >= 1e-6f;
-
-    private void AddPad(Pad p, Vector3 center)
-    {
-        float a = Vector3.Distance(p.Start, center), b = Vector3.Distance(center, p.End);
-        var tangent = Vector3.Normalize(p.End - p.Start) * (Math.Min(a, b) / 2);
-        var first = p.Start + Vector3.Normalize(p.Start - p.Exit) * (a / 3);
-        Guide(p.Side, true, p.Start, first, center, center - tangent, center + tangent,
-            p.End - p.Direction * (b / 3), p.End);
-    }
-
-    private Vector3?[]? EyePath(int side, Vector3 junction)
-    {
-        var from = new Vector2(junction.X, junction.Y);
-        var eye = new Vector2(side * mesh.EyeHalfSpan, 0);
-        float distance = Vector2.Distance(from, eye);
-        if (distance <= MaskContours.EyeRadius) return null;
-        var edge = Vector2.Lerp(from, eye, 1 - MaskContours.EyeRadius / distance);
-        int steps = (int)MathF.Ceiling((distance - MaskContours.EyeRadius) * 4);
-        var path = new Vector3?[steps + 1];
-        for (int i = 0; i <= steps; i++)
-        {
-            var p = Vector2.Lerp(from, edge, (float)i / steps);
-            if (profile.Over(p.X, p.Y) is not { } hit) return null;
-            path[i] = hit.Point;
-        }
-        return path;
+        return best;
     }
 
     private static float Length(Vector3?[] path)

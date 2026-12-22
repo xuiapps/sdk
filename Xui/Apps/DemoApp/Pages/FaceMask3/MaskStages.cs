@@ -57,16 +57,8 @@ internal sealed class MaskStages : FlexBox
         controls.Clear();
         controls.Add(Text("Red = bridge cutout · Green = nose pads", 14));
         controls.Add(Text("White = assumed 24 mm eye · Pinch for labels", 14));
-        if (plan.NoseGuides.Count(g => g.IsPad) == 2)
-        {
-            var labels = plan.Eyes.OrderBy(e => e.Side).Select(eye =>
-            {
-                var point = plan.NoseGuides.Single(g => g.IsPad && g.Side == eye.Side).Center;
-                float length = System.Numerics.Vector3.Distance(point, SkinCurves.Closest(point, eye.Loop));
-                return $"{(eye.Side < 0 ? "RNP" : "LNP")} {length:F2} mm";
-            });
-            controls.Add(Text("To purple · " + string.Join(" · ", labels), 14));
-        }
+        if (plan.NoseGuides.Any(g => g.IsPad))
+            controls.Add(Text("White lines · 10 mm toward the eyes", 14));
         if (!plan.Complete) controls.Add(Text("Some landmarks lack depth coverage.", 14, color: Muted));
         bool sides = plan.Inner.Marks.Skip(1).Concat(plan.Outer.Marks.Skip(1)).All(p => p.HasValue);
         Actions("Scan again", again, !sides ? null : plan.Complete ? Trim : () => Topology(null));
@@ -92,10 +84,11 @@ internal sealed class MaskStages : FlexBox
 
     private void Topology(MaskTrim? curves)
     {
-        var mesh = new TempleMesh(plan);
+        var mesh = new TempleMesh(plan, curves);
         viewer.Show(curves, mesh);
         controls.Clear();
-        controls.Add(Text($"Temple strips · {mesh.Quads.Count} quads", 15));
+        controls.Add(Text(curves is null ? "Temple strips · missing nose depth" :
+            $"Mask topology · {mesh.Quads.Count} quads · 2 poles", 15));
         controls.Add(Text("Gray curves are guides · Drag to rotate · Pinch to zoom", 13, color: Muted));
         if (curves is null) Actions("Landmarks", Landmarks);
         else Actions("Edit curves", Trim);

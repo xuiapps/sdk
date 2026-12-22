@@ -110,6 +110,24 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if (width > 1) { ctx.SetStroke(Ink); ctx.LineWidth = width + 1.5f; ctx.Stroke(); }
             ctx.SetStroke(ink); ctx.LineWidth = width; ctx.Stroke();
         }
+        void PadLines(float amount)
+        {
+            foreach (var guide in plan.NoseGuides)
+            {
+                if (guide.Origin is not { } origin || Visible(guide.Center) is not { } end ||
+                    Visible(origin, true) is not { } start) continue;
+                ctx.BeginPath(); ctx.MoveTo(start); ctx.LineTo(end);
+                ctx.SetStroke(Ink); ctx.LineWidth = 2.4f; ctx.Stroke();
+                ctx.SetStroke(new Color(0xFFFFFFFF)); ctx.LineWidth = 1.2f; ctx.Stroke();
+                ctx.BeginPath(); ctx.Arc(start, 2, 0, MathF.Tau);
+                ctx.SetFill(new Color(0xFFFFFFFF)); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+                if (Visible(Vector3.Lerp(origin, guide.Center, amount), true) is not { } marker) continue;
+                ctx.BeginPath(); ctx.Arc(marker, 3, 0, MathF.Tau);
+                ctx.SetFill(MaskLabels.Pad); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+            }
+        }
         if (strips is not null)
         {
             var gray = new Color(0x939DAAFF);
@@ -123,7 +141,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             Guides(plan.Outer);
             Guides(plan.Inner);
             Trace(plan.Ridge, Guide, 1);
-            // Keep the selected bridge and pad curves as references only.
+            // The chosen eye curves bound the innermost band.
             if (trim is not null)
             for (int i = 0; i < trim.Eyes.Length; i++)
             {
@@ -133,6 +151,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 int cheek = Array.IndexOf(loop, plan.Inner.Marks[left ? 1 : 6]);
                 Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: brow..);
                 Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: ..(cheek + 1));
+            }
+            foreach (int pole in new[] { strips.ForeheadPole, strips.NosePole })
+            {
+                if (pole < 0 || Visible(strips.Points[pole]) is not { } p) continue;
+                ctx.BeginPath(); ctx.Arc(p, 3.5f, 0, MathF.Tau);
+                ctx.SetFill(MaskLabels.Cut); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
             }
             labels.Draw(ctx, Frame, Zoom, LabelPosition, majorOnly: true);
             ctx.Restore();
@@ -145,6 +170,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
             for (int i = 0; i < trim.Eyes.Length; i++)
                 Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i]);
+            PadLines(trim.PadAmount);
             ctx.Restore();
             return;
         }
@@ -177,6 +203,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             ctx.SetFill(color); ctx.Fill();
             ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
         }
+        PadLines(1);
         labels.Draw(ctx, Frame, Zoom, LabelPosition);
         ctx.Restore();
     }

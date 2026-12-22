@@ -12,7 +12,8 @@ internal sealed class MaskContours
     internal Vector3?[][] EyeCircles { get; }
     internal EyeOpening[] Eyes { get; }
     internal record NoseGuide(int Side, bool IsPad, Vector3?[] Curve, Vector3?[] Snapped,
-        int CenterIndex, Vector3 FirstHandle, Vector3 SecondHandle, Vector3 StartHandle, Vector3 EndHandle)
+        int CenterIndex, Vector3 FirstHandle, Vector3 SecondHandle, Vector3 StartHandle, Vector3 EndHandle,
+        Vector3? Origin = null, Vector3? Tangent = null)
     {
         internal Vector3 Center => Curve[CenterIndex]!.Value;
     }
@@ -110,7 +111,6 @@ internal sealed class MaskContours
         var (bridge, lower) = Nose(profile, innerRow - outerRow);
         Inner = BuildRim(bridge, innerCheeks, 25, 35);
         Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
-        curves.BalancePads();
         Eyes = curves.Eyes.ToArray();
         NoseGuides = curves.NoseGuides.ToArray();
         Handles = curves.Handles.Distinct().ToArray();

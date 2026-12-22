@@ -96,17 +96,14 @@ move to avoid nearby points and text as the face rotates.
 - Green outlines possible nose pads. Start at **RJ** or **LJ** on the
   red curve's tangent and rejoin the pink curve two-thirds of the way
   along the junction-to-cheek arc.
-  From the junction, follow the measured surface toward the near edge of
-  the assumed 24 mm eye circle, shown in white on the face. Each pad
-  starts at half of that surface distance, lowered 5 mm and resampled
-  on the skin. Measure the shortest 3D distance from each pad point to
-  the corresponding purple eye loop. The two distances must match.
-  Search between 1/3 and 2/3 of each trace for a shared distance close
-  to the average of the two halfway measurements. If the ranges do not
-  overlap, shorten the longer offset toward its closest purple point.
-  This can lift the guide off the skin. If either
-  trace is missing, omit both pads. The landmark screen shows both
-  distances in mm. Zoom to 2× for guide names and 3× for handles.
+  Split that purple segment at its Bézier parameter midpoint. The
+  tangent there is the normal of the pad construction plane. Intersect
+  a circle of radius 10 mm in that plane with the measured face and
+  choose the hit most closely aligned with the corresponding eye.
+  A thin white line connects the split point to **RNP** or **LNP**.
+  The white eye circles show the assumed 24 mm diameter. If a side has
+  no valid eye-facing hit, its curve stays purple. Zoom to 2× for
+  guide names and 3× for handles.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth. Each **NI** handle measures
@@ -115,7 +112,7 @@ move to avoid nearby points and text as the face rotates.
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
-## Open temple strips
+## Quad topology
 
 Tap **Next** to see only the outer oval, both eye openings and the white
 eye outlines on the scan. Both sliders start at 50%. The bridge slider
@@ -124,8 +121,10 @@ junction-to-cheek section toward green, leaving the rest unchanged.
 Each original cubic is split to match the guide's two spans. Blending
 their corresponding handles keeps the joins tangent throughout the range.
 At 0% the purple shape is unchanged. At 100% the opening follows the guide.
+The pad vertex travels linearly along the white segment, so 50% means
+5 mm of travel in 3D. The mesh keeps this vertex on the eye boundary.
 
-Tap **Next** to inspect the two open strips. Each starts with the
+Tap **Next** to inspect the raw mesh. Each temple strip starts with the
 straight edge from the inner brow to the outer brow. Sweep around
 the side of the eye through the paired temple points and stop at
 the straight edge between the cheek points.
@@ -138,13 +137,20 @@ the straight edge between the cheek points.
 Each rail follows the original Bézier curves. Divide the upper and lower
 spans separately into eight equal arc lengths, then connect corresponding
 samples with straight rows three quads wide. Each side has 48 quads and
-shares its temple row between the two spans. The two sides are independent.
+shares its temple row between the two spans.
 
-Gray curves across the forehead and bridge are references. Purple shows
-the selected cutout and pad curves. There are no center faces, poles,
-smoothing or rounded rims. When the side anchors are available but the
-nose anchors are missing, **Next** skips trimming and opens the strips.
-Drag to rotate and pinch to zoom.
+Two bands continue around the outer oval. The third bends around each
+eye at two shared six-way poles, shown in red. The forehead pole is
+the ridge sample nearest 20% of the rise from the inner brow to the
+outer rim. The nose pole is nearest 17% of the drop from the mean
+junction height to **NO**. Four edges connect them along the ridge.
+Each half adds four rows across the forehead, five around the nose
+and four quads along the bridge, bringing the total to 158 quads.
+
+Gray curves across the forehead and bridge are references. There is
+no smoothing or rim rounding. When the side anchors are available but
+the nose anchors are missing, **Next** skips trimming and shows the
+two open strips. Drag to rotate and pinch to zoom.
 
 ## Verification
 
@@ -152,8 +158,9 @@ Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,
-free cubic geometry, gaps in the projected outline, pad balance,
-slider endpoints, strip boundaries, shared temple rows, rotation and zoom.
+free cubic geometry, gaps in the projected outline, perpendicular pad
+guides, slider travel, shared temple rows, rotation and zoom. At nine
+slider combinations check the two poles, winding and three boundary loops.
 Inspect the synthetic `MaskTopology.png` and `MaskTempleSide.png` among the
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
