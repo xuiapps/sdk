@@ -133,8 +133,9 @@ a quarter of the distance from the inner forehead to **NI**.
 The scan controls visibility during rotation. The free curve keeps
 its shape through the depression between the eyes.
 
-Tap **Next** to see two red junctions on this ridge. The upper one
-connects to the purple brow curves and the lower one to the nose pad
+Tap **Next** to see the bands as thin colored lines without outlines
+or point markers. Two pairs of red branches meet the yellow ridge. The upper pair
+connects to the purple brow curves and the lower pair to the nose pad
 curves. Each search considers both eyes together. It favors short
 connections whose chords already approach the desired angles.
 At each junction the two red tangents and the yellow tangent toward
@@ -144,7 +145,7 @@ and can look different when projected onto the screen. The gray
 oval connections remain on the landmark screen.
 
 Five bands run around each temple. The divider two fifths of the way
-out from each eye meets both red junctions. At each dot the left and
+out from each eye meets both red junctions. At each junction the left and
 right halves share a position. Each has its own tangent halfway between
 the red arm on that side and the yellow segment toward the outer rim.
 The other two green dividers stay smooth across the ridge. The three
@@ -160,7 +161,7 @@ Above each eye, a single cubic carries the second purple ring from
 the brow to the upper red branch. Its first handle reaches 46% of
 the straight distance between those points, keeping the brow flatter
 before the turn toward the bridge. The nearest green divider has its
-own arc into the red dot. The bands follow the free curves in 3D,
+own arc into the red junction. The bands follow the free curves in 3D,
 so the scan only determines which parts are visible.
 
 Drag to rotate and pinch to zoom. **Edit curves** returns to the

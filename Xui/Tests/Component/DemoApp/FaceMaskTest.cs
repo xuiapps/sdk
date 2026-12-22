@@ -676,20 +676,23 @@ public sealed class FaceMaskTest
             Assert.DoesNotContain($">{mark}<", raw);
         static void AssertOutlinesAndCenterline(string svg)
         {
-            Assert.Contains("#3FEAD6", svg);
-            Assert.Contains("#FAA8FF", svg);
+            Assert.DoesNotContain("stroke=\"#0F1E2E\"", svg);
+            Assert.Contains("stroke=\"#3FEAD6\" stroke-width=\"0.8\"", svg);
+            Assert.Contains("stroke=\"#FAA8FF\" stroke-width=\"0.8\"", svg);
             Assert.DoesNotContain("#DFE6EE", svg);
             Assert.DoesNotContain("#939DAA", svg);
-            Assert.Contains("#FF414B", svg);
-            Assert.Contains("#FFDC48", svg);
+            Assert.Contains("stroke=\"#FF414B\"", svg);
+            Assert.Contains("stroke=\"#FFDC48\"", svg);
+            Assert.DoesNotContain("fill=\"#FF414B\"", svg);
+            Assert.DoesNotContain("fill=\"#FFDC48\"", svg);
         }
         AssertOutlinesAndCenterline(raw);
         // Each closed outline is stroked once in its own color.
         Assert.Equal(4, raw.AsSpan().Count("#3FEAD6"));
         Assert.Equal(4, raw.AsSpan().Count("#FAA8FF"));
-        // A yellow spine and two nose anchors, four red arms and two joins.
-        Assert.Equal(3, raw.AsSpan().Count("#FFDC48"));
-        Assert.Equal(6, raw.AsSpan().Count("#FF414B"));
+        // Only the yellow spine and four red arms remain.
+        Assert.Equal(1, raw.AsSpan().Count("#FFDC48"));
+        Assert.Equal(4, raw.AsSpan().Count("#FF414B"));
         var viewer = Assert.IsType<MaskReview>(stages[0]);
         var center = viewer.LocalToGlobal(viewer.Frame.Center);
         int cx = (int)center.X, cy = (int)center.Y;

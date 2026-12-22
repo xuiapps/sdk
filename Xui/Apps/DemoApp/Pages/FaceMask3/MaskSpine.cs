@@ -8,7 +8,7 @@ internal sealed class MaskSpine
 {
     internal sealed record Path(Vector3?[] Curve, Vector3?[] Reference);
     internal sealed record Branch(Cubic Curve, Path Path);
-    internal sealed record Join(Vector3 Point, Vector3? Reference, Branch[] Branches);
+    internal sealed record Join(Vector3 Point, Branch[] Branches);
 
     internal Vector3 Forehead { get; }
     internal Vector3 Brow { get; }
@@ -123,7 +123,7 @@ internal sealed class MaskSpine
             if (score < minimum) (minimum, point) = (score, p);
         }
 
-        if (!float.IsFinite(minimum)) return new(point, null, []);
+        if (!float.IsFinite(minimum)) return new(point, []);
 
         Branch Arm(int i)
         {
@@ -136,6 +136,6 @@ internal sealed class MaskSpine
                 target.Point - handle * Vector3.Normalize(normal), target.Point);
             return new(c, Trace(SkinCurves.SampleCubic(c.A, c.B, c.C, c.D)));
         }
-        return new(point, plan.Profile.Snap(point), [Arm(0), Arm(1)]);
+        return new(point, [Arm(0), Arm(1)]);
     }
 }
