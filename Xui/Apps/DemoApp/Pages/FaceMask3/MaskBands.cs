@@ -7,10 +7,16 @@ internal sealed class MaskBands
 {
     internal MaskSpine.Path[] AroundMask { get; }
     internal MaskSpine.Path[] AroundEyes { get; }
+    internal MaskSpine.Join[] Joins { get; }
+    // Per half, the pole, cheek, temple, brow and other pole have
+    // matching sample indices on the dividers and outer boundary.
+    internal int[][] Stations { get; } = new int[2][];
+    internal Vector3?[][] Outer { get; } = new Vector3?[2][];
 
     internal MaskBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
     {
         var spine = plan.Spine!;
+        Joins = joins;
         var upper = joins[0];
         // The pad only reshapes the edge of the opening. Use the same
         // bridge cut with the pad off for the entire second purple ring,
@@ -41,10 +47,10 @@ internal sealed class MaskBands
             List<Vector3>[] rows = halves[i] = [new(), new(), new()];
             var guideSeam = new List<Vector3>();
             var eye = new List<Vector3>();
-            int brow = 0;
+            var landmarks = Stations[i] = new int[5];
+            var rimSamples = new List<Vector3?>();
             for (int part = 0; part < 4; part++)
             {
-                if (part == 3) brow = eye.Count - 1;
                 var a = inner[part];
                 var b = outer[part];
                 var purple = loop[indices[part]..(indices[part + 1] + 1)].Select(p => p!.Value).ToArray();
@@ -53,6 +59,7 @@ internal sealed class MaskBands
                 {
                     float t = (float)k / count;
                     var rim = Sample(b, t);
+                    rimSamples.Add(rim);
                     var baseline = Vector3.Lerp(Sample(a, t), rim, .4f);
                     // This smooth guide sets the spacing of the two outer
                     // dividers. Only the innermost green touches the joins.
@@ -72,7 +79,10 @@ internal sealed class MaskBands
                     guideSeam.Add(Seam(lower.Point));
                     eye.Add(Sample(purple, t));
                 }
+                landmarks[part + 1] = eye.Count - 1;
             }
+            Outer[i] = rimSamples.ToArray();
+            int brow = landmarks[3];
 
             EnterJoin(rows[0], joins[1].Branches[i].Curve, spine.Nose, 0, 1);
             EnterJoin(guideSeam, bottom, spine.Nose, 0, 1);

@@ -91,6 +91,18 @@ internal sealed class MaskStages : FlexBox
             "3 bands around the mask · 2 per eye", 15));
         controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
         if (curves is null) Actions("Landmarks", Landmarks);
+        else if (viewer.Bands is { } bands)
+            Actions("Edit curves", Trim, () => Polygons(curves, bands));
         else Actions("Edit curves", Trim);
+    }
+
+    private void Polygons(MaskTrim curves, MaskBands bands)
+    {
+        var mesh = new TempleMesh(plan, curves, bands);
+        viewer.Show(mesh: mesh);
+        controls.Clear();
+        controls.Add(Text($"Mask surface · {mesh.Quads.Count} quads", 15));
+        controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
+        Actions("Back to bands", () => Topology(curves));
     }
 }

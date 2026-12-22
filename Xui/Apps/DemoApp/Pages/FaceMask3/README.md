@@ -164,8 +164,16 @@ before the turn toward the bridge. The nearest green divider has its
 own arc into the red junction. The bands follow the free curves in 3D,
 so the scan only determines which parts are visible.
 
-Drag to rotate and pinch to zoom. **Edit curves** returns to the
-slider settings. When the side anchors are available but the nose
+Tap **Next** again to inspect the mask by itself. The 372 quads follow
+the five bands on each side. The three outer bands meet across the
+forehead and nose. Two bands per eye continue down the yellow ridge,
+sharing vertices with the opposite side along the centerline. The
+forehead and nose junctions each have six edges. The outer rim and
+the two eye openings remain open.
+
+Drag to rotate and pinch to zoom. **Back to bands** shows the curves
+at the same angle and zoom. **Edit curves** returns to the slider
+settings. When the side anchors are available but the nose
 anchors are missing, **Next** skips trimming and shows the two open
 temple strips.
 
@@ -176,11 +184,11 @@ They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,
 free cubic geometry, gaps in the projected outline, perpendicular pad
-guides, slider travel, shared temple rows, rotation and zoom. At nine
-slider combinations check the two poles, winding and three boundary loops.
-Check the yellow ridge, both red junctions and all four attachments
-at sixteen slider combinations.
-Inspect `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
+guides, slider travel, shared temple rows, rotation and zoom. At sixteen
+slider combinations check the two poles, winding, three boundary loops,
+yellow ridge, both red junctions and all four attachments.
+Inspect `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
+alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
 `MaskOutlinesNose.png` among the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`

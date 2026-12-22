@@ -2,13 +2,13 @@ using System.Numerics;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
-/// <summary>Three quads across each temple. Two bands close around the oval,
-/// and the inner band returns along each side of the nose.</summary>
+/// <summary>Indexed quad strips along the fitted mask bands, with open
+/// temple strips as a fallback for incomplete landmark coverage.</summary>
 internal sealed class TempleMesh
 {
     internal const int Steps = 8, Across = 3;
     internal const int Rows = 2 * Steps + 1, Columns = Across + 1;
-    private const int Upper = 4, Lower = 5, Bridge = 4;
+    private const int Bridge = 8;
     internal readonly record struct Quad(int A, int B, int C, int D);
     internal Vector3[] Points { get; }
     internal Vector3[] Normals { get; }
@@ -16,12 +16,16 @@ internal sealed class TempleMesh
     internal int ForeheadPole { get; private set; } = -1;
     internal int NosePole { get; private set; } = -1;
 
-    internal TempleMesh(MaskContours plan, MaskTrim? trim = null)
+    internal TempleMesh(MaskContours plan, MaskTrim? trim = null, MaskBands? bands = null)
     {
         var points = new List<Vector3>();
-        Sweep(3, 2, 1, false);
-        Sweep(4, 5, 6, true);
-        if (trim is not null) Connect(plan, trim, points);
+        if (trim is not null && bands is not null)
+            Connect(plan, trim, bands, points);
+        else
+        {
+            Sweep(3, 2, 1, false);
+            Sweep(4, 5, 6, true);
+        }
         Points = points.ToArray();
         Normals = new Vector3[Points.Length];
         foreach (var (a, b, c, d) in Quads)
@@ -52,94 +56,96 @@ internal sealed class TempleMesh
     private void Join(int a, int b, int c, int d, bool reverse)
         => Quads.Add(reverse ? new(a, d, c, b) : new(a, b, c, d));
 
-    private void Connect(MaskContours plan, MaskTrim trim, List<Vector3> points)
+    private void Connect(MaskContours plan, MaskTrim trim, MaskBands bands, List<Vector3> points)
     {
         int Add(Vector3 p) { points.Add(p); return points.Count - 1; }
-        var top = plan.Outer.Curve;
-        int Start(int mark) => Array.IndexOf(top, plan.Outer.Marks[mark]);
-        var crown = Sample(top, Start(3), Start(4), 2 * Upper);
-        var nose = plan.Outer.Marks[0]!.Value;
-        var ni = plan.Inner.Marks[0]!.Value;
-        float browY = plan.Inner.Marks[3]!.Value.Y;
-        var junction = (trim.Eyes[0][0]!.Value + trim.Eyes[1][0]!.Value) / 2;
+        var upper = bands.Joins[0];
+        var lower = bands.Joins[1];
+        // The ridge and the three bands above and below it have one set
+        // of indices shared by both halves. Each pole has six incident edges.
+        var ridge = plan.Spine!.Ridge.Curve;
+        Vector3?[] center = [upper.Point,
+            .. ridge.Where(p => p!.Value.Y < upper.Point.Y && p.Value.Y > lower.Point.Y),
+            lower.Point];
+        var spine = Sample(center, 0, center.Length - 1, Bridge).Select(Add).ToArray();
+        ForeheadPole = spine[0];
+        NosePole = spine[^1];
+        int[] Cap(int pole, int index) => [pole,
+            Add(bands.AroundMask[1].Curve[index]!.Value),
+            Add(bands.AroundMask[2].Curve[index]!.Value),
+            Add(bands.Outer[0][index]!.Value)];
+        var bottom = Cap(NosePole, 0);
+        var top = Cap(ForeheadPole, bands.Stations[0][4]);
 
-        // Both halves reuse these vertices. At each pole, one edge runs
-        // out to the oval, two around it, two to the eyes and one along
-        // the bridge. No duplicated or collapsed vertices at the turns.
-        Vector3 Ridge(float y)
+        for (int side = 0; side < 2; side++)
         {
-            var sample = plan.Ridge.Where(p => p.HasValue).MinBy(p => Math.Abs(p!.Value.Y - y));
-            return sample ?? Vector3.Lerp(ni, nose, Math.Clamp((ni.Y - y) / (ni.Y - nose.Y), 0, 1));
-        }
-        var spine = new int[Bridge + 1];
-        spine[0] = ForeheadPole = Add(Ridge(float.Lerp(browY, crown[Upper].Y, .2f)));
-        spine[Bridge] = NosePole = Add(Ridge(float.Lerp(junction.Y, nose.Y, .17f)));
-        for (int i = 1; i < Bridge; i++)
-            spine[i] = Add(Ridge(float.Lerp(points[ForeheadPole].Y, points[NosePole].Y, (float)i / Bridge)));
-
-        int[] Center(int pole, Vector3 edge) =>
-            [pole, Add(Ridge((points[pole].Y + edge.Y) / 2)), Add(edge)];
-        var upper = Center(ForeheadPole, crown[Upper]);
-        var lower = Center(NosePole, nose);
-
-        for (int side = 0; side < plan.Eyes.Length; side++)
-        {
-            bool left = plan.Eyes[side].Side > 0;
-            int first = left ? 0 : Rows * Columns;
-            int last = first + (Rows - 1) * Columns;
+            int sign = plan.Eyes[side].Side;
+            var stations = bands.Stations[side];
             var loop = trim.Eyes[side];
-            int brow = Array.IndexOf(loop, plan.Inner.Marks[left ? 3 : 4]);
-            int cheek = Array.IndexOf(loop, plan.Inner.Marks[left ? 1 : 6]);
-            var eyeTop = Sample(loop, brow, loop.Length - 1, Upper + Bridge);
-            // The moving pad vertex must stay on the white guide at every
-            // slider value. Sample the two sides of that vertex separately.
-            var pad = plan.NoseGuides.FirstOrDefault(g => g.Side == plan.Eyes[side].Side && g.IsPad);
-            int padIndex = pad?.Origin is { } origin
-                ? Array.IndexOf(loop, Vector3.Lerp(origin, pad.Center, trim.PadAmount)) : -1;
-            Vector3[] eyeBottom = padIndex <= 0 ? Sample(loop, cheek, 0, Lower) :
-                [.. Sample(loop, cheek, padIndex, Lower - 2), .. Sample(loop, padIndex, 0, 2).Skip(1)];
-            var outerBottom = Sample(top, Start(left ? 1 : 6), left ? 0 : top.Length - 1, Lower);
-            var browLine = left ? crown[..(Upper + 1)] : crown.Reverse().Take(Upper + 1).ToArray();
+            var divider = bands.AroundEyes[side].Curve;
+            int[] opening = [Array.IndexOf(loop, lower.Branches[side].Curve.D),
+                Array.IndexOf(loop, plan.Inner.Marks[sign > 0 ? 1 : 6]),
+                Array.IndexOf(loop, plan.Inner.Marks[sign > 0 ? 2 : 5]),
+                Array.IndexOf(loop, plan.Inner.Marks[sign > 0 ? 3 : 4]),
+                Array.IndexOf(loop, upper.Branches[side].Curve.D)];
 
-            int Cap(bool above, int edge, Vector3[] outside, Vector3[] inside, int[] center)
+            // Walk from the nose around the temple to the forehead. Each
+            // span uses equal arc lengths on each rail and shares its last
+            // cross-section with the next span.
+            int[] start = [Add(loop[opening[0]]!.Value), Add(divider[0]!.Value), .. bottom];
+            int[] previous = start;
+            void Stitch(int[] row)
             {
-                int n = outside.Length - 1;
-                int[] previous = [edge, edge + 1, edge + 2, edge + 3];
-                for (int i = 1; i <= n; i++)
+                for (int col = 1; col < row.Length; col++)
+                    Join(previous[col - 1], previous[col], row[col], row[col - 1], sign < 0);
+                previous = row;
+            }
+
+            ReadOnlySpan<int> counts = [8, 9, 11, 6];
+            for (int part = 0; part < counts.Length; part++)
+            {
+                int n = counts[part];
+                int a = stations[part], b = stations[part + 1];
+                var edge = Sample(loop, opening[part], opening[part + 1], n);
+                if (part == 0 && plan.NoseGuides.FirstOrDefault(g => g.Side == sign && g.IsPad) is { Origin: { } origin } pad)
                 {
-                    int[] row = new int[Columns];
-                    row[0] = Add(inside[i]);
-                    if (i == n) center.CopyTo(row, 1);
+                    // Preserve the pad apex even when it falls between stations.
+                    var apex = Vector3.Lerp(origin, pad.Center, trim.PadAmount);
+                    int at = Array.IndexOf(loop, apex);
+                    if (at > opening[0] && at < opening[1])
+                    {
+                        int k = Enumerable.Range(1, n - 1).MinBy(j => Vector3.DistanceSquared(edge[j], apex));
+                        edge = [.. Sample(loop, opening[0], at, k), .. Sample(loop, at, opening[1], n - k).Skip(1)];
+                    }
+                }
+                var eye = Sample(divider, a, b, n);
+                var rim = Sample(bands.Outer[side], a, b, n);
+                var rails = bands.AroundMask.Select(path => side == 0
+                    ? Sample(path.Curve, a, b, n)
+                    : Sample(path.Curve, path.Curve.Length - 1 - a, path.Curve.Length - 1 - b, n)).ToArray();
+                for (int j = 1; j <= n; j++)
+                {
+                    int[] row = new int[6];
+                    row[0] = Add(edge[j]);
+                    row[1] = Add(eye[j]);
+                    if (part == 3 && j == n) top.CopyTo(row, 2);
                     else
                     {
-                        float t = (float)i / n;
-                        // Fade the first interior rail into the pole. Keep
-                        // the second halfway between that rail and the rim.
-                        var rail = Vector3.Lerp(points[edge + 1], points[center[0]], t);
-                        if (!above)
-                        {
-                            var chord = Vector3.Lerp(outside[0], outside[n], t);
-                            rail += (outside[i] - chord) * .55f;
-                        }
-                        row[1] = Add(rail);
-                        row[2] = Add((rail + outside[i]) * .5f);
-                        row[3] = Add(outside[i]);
+                        for (int r = 0; r < 3; r++) row[r + 2] = Add(rails[r][j]);
+                        row[5] = Add(rim[j]);
                     }
-                    for (int j = 0; j < Across; j++)
-                        Join(previous[j], row[j], row[j + 1], previous[j + 1], above == left);
-                    previous = row;
+                    Stitch(row);
                 }
-                return previous[0];
             }
 
-            int hole = Cap(true, first, browLine, eyeTop, upper);
-            int end = Cap(false, last, outerBottom, eyeBottom, lower);
-            for (int i = 1; i <= Bridge; i++)
-            {
-                int next = i == Bridge ? end : Add(eyeTop[Upper + i]);
-                Join(hole, next, spine[i], spine[i - 1], left);
-                hole = next;
-            }
+            // Only the two eye bands continue down the bridge. The first
+            // and last rows lie on the two red branches.
+            Vector3?[] inside = [.. loop[opening[4]..], .. loop[1..(opening[0] + 1)]];
+            var inner = Sample(inside, 0, inside.Length - 1, Bridge);
+            var middle = Sample(divider, stations[4], divider.Length - 1, Bridge);
+            for (int j = 1; j < Bridge; j++)
+                Stitch([Add(inner[j]), Add(middle[j]), spine[j]]);
+            Stitch(start[..3]);
         }
     }
 

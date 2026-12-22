@@ -110,6 +110,7 @@ public sealed class FaceMaskTest
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
         CheckSpine(plan);
+        CheckQuads(plan);
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));
         Assert.All(plan.Outer.Marks, p => Assert.NotNull(p));
         Assert.True(plan.Complete);
@@ -406,11 +407,24 @@ public sealed class FaceMaskTest
     public void OvalAndBridgeShareTwoSixWayPoles()
     {
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
-        foreach (float cut in new[] { 0f, .5f, 1f })
-        foreach (float pad in new[] { 0f, .5f, 1f })
+        CheckQuads(plan);
+    }
+
+    private static void CheckQuads(MaskContours plan)
+    {
+        foreach (float cut in new[] { 0f, .5f, .98f, 1f })
+        foreach (float pad in new[] { 0f, .5f, .76f, 1f })
         {
             var trim = MaskTrim.Create(plan, cut, pad);
-            var mesh = new TempleMesh(plan, trim);
+            var joins = plan.Spine!.Fit(trim);
+            var bands = new MaskBands(plan, trim, joins);
+            var mesh = new TempleMesh(plan, trim, bands);
+            Assert.Equal(372, mesh.Quads.Count);
+            Assert.Equal(joins[0].Point, mesh.Points[mesh.ForeheadPole]);
+            Assert.Equal(joins[1].Point, mesh.Points[mesh.NosePole]);
+            Assert.All(mesh.Normals, normal => Assert.InRange(normal.Length(), .999f, 1.001f));
+            foreach (var mark in plan.Inner.Marks.Skip(1).Concat(plan.Outer.Marks.Skip(1)))
+                Assert.Contains(mesh.Points, p => Vector3.Distance(p, mark!.Value) < .001f);
             foreach (var guide in plan.NoseGuides.Where(g => g.IsPad))
                 Assert.Contains(Vector3.Lerp(guide.Origin!.Value, guide.Center, pad), mesh.Points);
             var edges = new HashSet<(int A, int B)>();
@@ -696,6 +710,13 @@ public sealed class FaceMaskTest
         var viewer = Assert.IsType<MaskReview>(stages[0]);
         var center = viewer.LocalToGlobal(viewer.Frame.Center);
         int cx = (int)center.X, cy = (int)center.Y;
+        Click(1);
+        var polygons = Render(doc, "MaskQuads");
+        Assert.Contains("Mask surface · 372 quads", polygons);
+        Assert.Contains("Back to bands", polygons);
+        Assert.Contains("<image", polygons);
+        Assert.DoesNotContain("#3FEAD6", polygons);
+        Assert.DoesNotContain("#FAA8FF", polygons);
         Touch(TouchPhase.Start, cx - 40, cy);
         Touch(TouchPhase.Start, cx + 40, cy, 2);
         Touch(TouchPhase.Move, cx + 120, cy, 2);
@@ -706,6 +727,9 @@ public sealed class FaceMaskTest
         Touch(TouchPhase.Start, cx - 50, cy);
         Touch(TouchPhase.Move, cx + 55, cy + 35);
         Touch(TouchPhase.End, cx + 55, cy + 35);
+        string rotated = Render(doc, "MaskQuadsSide");
+        Assert.NotEqual(polygons, rotated);
+        Click(0);
         string side = Render(doc, "MaskOutlinesSide");
         Assert.NotEqual(raw, side);
         AssertOutlinesAndCenterline(side);
@@ -742,6 +766,10 @@ public sealed class FaceMaskTest
         var detail = Render(doc, "MaskOutlinesNose");
         AssertOutlinesAndCenterline(detail);
         Assert.DoesNotContain(">NI<", detail);
+        Click(1);
+        Assert.Contains("372 quads", Render(doc, "MaskQuadsNose"));
+        Click(0);
+        AssertOutlinesAndCenterline(doc.ToSVG());
         Click(0);
         doc.ToSVG();
         SetSlider(2, 0);

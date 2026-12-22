@@ -18,7 +18,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     private bool preview;
     private MaskSpine.Join[] joins = [];
-    private MaskBands? bands;
+    internal MaskBands? Bands { get; private set; }
     private MaskTrim? trim;
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
@@ -29,7 +29,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         this.preview = preview;
         trim = curves;
         joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
-        bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
+        Bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
         projections = mesh is not null ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
         strips = mesh;
@@ -140,6 +140,11 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (strips is not null)
         {
+            if (strips.ForeheadPole >= 0)
+            {
+                ctx.Restore();
+                return;
+            }
             var gray = new Color(0x939DAAFF);
             void Guides(MaskContours.Rim rim)
             {
@@ -151,24 +156,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             Guides(plan.Outer);
             Guides(plan.Inner);
             Trace(plan.Ridge, Guide, 1);
-            // The chosen eye curves bound the innermost band.
-            if (trim is not null)
-            for (int i = 0; i < trim.Eyes.Length; i++)
-            {
-                var loop = trim.Eyes[i];
-                bool left = plan.Eyes[i].Side > 0;
-                int brow = Array.IndexOf(loop, plan.Inner.Marks[left ? 3 : 4]);
-                int cheek = Array.IndexOf(loop, plan.Inner.Marks[left ? 1 : 6]);
-                Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: brow..);
-                Trace(loop, new Color(0xFAA8FFFF), 1.25f, range: ..(cheek + 1));
-            }
-            foreach (int pole in new[] { strips.ForeheadPole, strips.NosePole })
-            {
-                if (pole < 0 || Visible(strips.Points[pole]) is not { } p) continue;
-                ctx.BeginPath(); ctx.Arc(p, 3.5f, 0, MathF.Tau);
-                ctx.SetFill(MaskLabels.Cut); ctx.Fill();
-                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
-            }
             labels.Draw(ctx, Frame, Zoom, LabelPosition, majorOnly: true);
             ctx.Restore();
             return;
@@ -180,7 +167,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (trim is not null)
         {
-            if (bands is not null)
+            if (Bands is { } bands)
             {
                 foreach (var line in bands.AroundMask)
                     Trace(line.Curve, new Color(0x3FEAD6FF), .8f, line.Reference);
