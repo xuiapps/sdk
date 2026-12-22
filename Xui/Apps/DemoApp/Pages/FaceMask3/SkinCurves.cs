@@ -5,7 +5,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 /// <summary>Free cubic rims in head-local millimeters, plus a separate
 /// surface projection of each sample for comparison.</summary>
-internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
+internal sealed partial class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
 {
     internal List<MaskContours.Handle> Handles { get; } = [];
     internal List<MaskContours.EyeOpening> Eyes { get; } = [];
@@ -16,6 +16,11 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             return [start, null, end];
         Handles.Add(new(a, b));
         Handles.Add(new(d, c));
+        return SampleCubic(a, b, c, d, divisions);
+    }
+
+    private static Vector3?[] SampleCubic(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int divisions = 1)
+    {
         float length = Vector3.Distance(a, b) + Vector3.Distance(b, c) + Vector3.Distance(c, d);
         int n = Math.Max(12, (int)MathF.Ceiling(3 * length));
         n = (n + divisions - 1) / divisions * divisions;
@@ -75,7 +80,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
                 ? Vector3.Normalize(anchor - below) : Vector3.UnitY;
             var axis = side * BrowTangent(anchor, planeNormal);
             float inward = marks[opposite] is { } other ? Vector3.Distance(anchor, other) / (outer ? 4 : 3) : 0;
-            float outward = marks[temple] is { } t ? HorizontalDistance(anchor, t) / (outer ? 2 : 3) : 0;
+            float outward = marks[temple] is { } t ? HorizontalDistance(anchor, t) / 2 : 0;
             return new(anchor - axis * inward, anchor + axis * outward);
         }
 
@@ -87,7 +92,7 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             ? Vector3.Distance(leftCheek, rightCheek) : 2 * mesh.EyeHalfSpan;
         float cheekInward = cheekSpan * (2f / 5);
         var noseHandle = Vector3.UnitX * (cheekSpan / (outer ? 5 : 6));
-        (Vector3?[] Path, int Cheek) HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
+        (Vector3?[] Path, int Junction) HalfRim(int sign, Vector3? cheek, Vector3? temple, Vector3? brow, HandlePair topHandles)
         {
             var nose = marks[0];
             float LengthTo(Vector3? target) => target is { } v && temple is { } c ? (v.Y - c.Y) * (2f / 3) : 0;
@@ -100,10 +105,11 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
             var fromNose = nose + sign * noseHandle;
             var fromCheek = cheek - axis * cheekInward;
             var lower = Bezier(nose, fromNose, fromCheek, cheek, outer ? 1 : 3);
+            int split = 0;
             if (!outer)
             {
                 // Samples run from NI to the cheek, opposite the split direction.
-                int split = Math.Max(1, (lower.Length - 1) / 3);
+                split = Math.Max(1, (lower.Length - 1) / 3);
                 Vector3? junction = null, exit = null;
                 if (cheek is { } p0 && fromCheek is { } p1 && fromNose is { } p2 && nose is { } p3)
                 {
@@ -121,15 +127,18 @@ internal sealed class SkinCurves(HeadSurface mesh, SurfaceProfile profile)
                 var link = Bezier(junction, exit, topHandles.Inward, brow);
                 Vector3?[] loop = [.. lower.Skip(split), .. bottom.Skip(1), .. top.Skip(1), .. link.Reverse().Skip(1)];
                 Eyes.Add(new(sign, junction, loop, Snap(loop)));
+                if (junction is { } join && exit is { } control && brow is { } topPoint &&
+                    topHandles.Inward is { } browHandle && nose is { } bridge)
+                    AddNoseGuides(sign, bridge, join, control, topPoint, browHandle, link, lower[split..]);
             }
-            return ([.. lower, .. bottom.Skip(1), .. top.Skip(1)], lower.Length - 1);
+            return ([.. lower, .. bottom.Skip(1), .. top.Skip(1)], split);
         }
         var left = HalfRim(1, marks[1], marks[2], marks[3], leftBrow);
         var right = HalfRim(-1, marks[6], marks[5], marks[4], rightBrow);
         Vector3?[] curve = [.. left.Path, .. forehead.Skip(1), .. right.Path.Reverse().Skip(1)];
         int browStart = left.Path.Length - 1;
-        Range[] crossings = outer ? [] : [0..(left.Cheek + 1), browStart..(browStart + forehead.Length),
-            (curve.Length - 1 - right.Cheek)..];
+        Range[] crossings = outer ? [] : [0..(left.Junction + 1), browStart..(browStart + forehead.Length),
+            (curve.Length - 1 - right.Junction)..];
         return new(marks, curve, Snap(curve), crossings);
     }
 }

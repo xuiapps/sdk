@@ -62,7 +62,7 @@ move to avoid nearby points and text as the face rotates.
   and the face tangent plane, using the interpolated mesh normal.
   **RTI1** and **LTI1** each measure one-third of the distance between
   the two anchors. **RTI2** and **LTI2** extend
-  along their tangents by one-third of the distance to the corresponding
+  along their tangents by half the distance to the corresponding
   inner temple (**RCI** or **LCI**) projected onto the horizontal XZ plane.
 - **RTO** and **LTO** share the average height of their two independent
   hits near 60 mm above eye height. Each has its own section plane,
@@ -79,8 +79,8 @@ move to avoid nearby points and text as the face rotates.
   supplies the root. A gap elsewhere on the ridge does not discard an
   anchor that has its own measured support.
 - The teal outer oval surrounds two eye openings. Thick gray highlights
-  the original inner oval across **RTI–LTI** and **RBI–NI–LBI**.
-  The purple curves around the temples belong to both layouts.
+  the original inner oval across **RTI–LTI** and **RJ–NI–LJ**.
+  The pink curves around the temples and cheeks belong to both layouts.
 - **RJ** and **LJ** mark the junctions at Bézier parameter 2/3 from each
   inner cheek toward **NI**. Each eye loop follows the original oval from
   its junction through the cheek and temple to the brow. The purple return
@@ -88,6 +88,17 @@ move to avoid nearby points and text as the face rotates.
   retained cheek segment's last de Casteljau handle across the junction.
   This matches direction and speed between the cheek segment and the
   new link when both run from 0 to 1. The original oval stays intact.
+- Red shows an alternative cutout between the brows and the junctions.
+  Halfway from **NI** to the ridge at inner brow height, offset 3 mm to
+  either side along X for **RX** and **LX**. Their two handles extend
+  3 mm along the slope of that line. The midpoint itself stays hidden.
+- Green outlines possible nose pads. Leave the pink curve 5 mm before
+  **RJ** or **LJ** and return halfway along the junction-to-cheek arc.
+  From the junction, follow the measured surface toward the near edge of
+  the assumed 24 mm eye circle in front view. **RNP** and **LNP** mark
+  half the surface distance along those traces. Missing depth on a trace
+  omits that pad. These guides do not change the underlying eye openings.
+  Zoom to 2× for guide names and 3× for their handle names.
 - Thin gray outlines project the same samples onto the mesh,
   along Z at the front and radially around the temples. Missing triangles
   leave gaps in gray. The colored curves can span these gaps when their

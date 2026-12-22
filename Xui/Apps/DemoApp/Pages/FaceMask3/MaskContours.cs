@@ -9,6 +9,12 @@ internal sealed class MaskContours
     internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Snapped, Range[] Crossings);
     internal record EyeOpening(int Side, Vector3? Junction, Vector3?[] Loop, Vector3?[] Snapped);
     internal EyeOpening[] Eyes { get; }
+    internal record NoseGuide(int Side, bool IsPad, Vector3?[] Curve, Vector3?[] Snapped,
+        int CenterIndex, Vector3 FirstHandle, Vector3 SecondHandle)
+    {
+        internal Vector3 Center => Curve[CenterIndex]!.Value;
+    }
+    internal NoseGuide[] NoseGuides { get; }
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
     internal HeadSurface Surface { get; }
@@ -97,6 +103,7 @@ internal sealed class MaskContours
         Inner = BuildRim(bridge, innerCheeks, 25, 35);
         Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
         Eyes = curves.Eyes.ToArray();
+        NoseGuides = curves.NoseGuides.ToArray();
         Handles = curves.Handles.Distinct().ToArray();
     }
 

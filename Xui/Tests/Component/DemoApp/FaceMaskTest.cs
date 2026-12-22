@@ -353,18 +353,44 @@ public sealed class FaceMaskTest
         Assert.Equal(30, plan.Handles.Length);
         var spans = plan.Inner.Crossings.Select(range => plan.Inner.Curve[range]).ToArray();
         Assert.Equal(3, spans.Length);
-        foreach (var (span, first, last) in new[] { (spans[0], 0, 1), (spans[1], 3, 4), (spans[2], 6, 0) })
-        {
-            Assert.Equal(plan.Inner.Marks[first], span[0]);
-            Assert.Equal(plan.Inner.Marks[last], span[^1]);
-        }
+        Assert.Equal(plan.Inner.Marks[0], spans[0][0]);
+        Assert.Equal(plan.Eyes.Single(e => e.Side == 1).Junction, spans[0][^1]);
+        Assert.Equal(plan.Inner.Marks[3], spans[1][0]);
+        Assert.Equal(plan.Inner.Marks[4], spans[1][^1]);
+        Assert.Equal(plan.Eyes.Single(e => e.Side == -1).Junction, spans[2][0]);
+        Assert.Equal(plan.Inner.Marks[0], spans[2][^1]);
+        Assert.Equal(4, plan.NoseGuides.Length);
         Assert.Equal(2, plan.Eyes.Length);
+        var surfaceProfile = new SurfaceProfile(plan.Surface);
         foreach (var eye in plan.Eyes)
         {
             var cheek = plan.Inner.Marks[eye.Side > 0 ? 1 : 6]!.Value;
             var brow = plan.Inner.Marks[eye.Side > 0 ? 3 : 4]!.Value;
             var nose = plan.Inner.Marks[0]!.Value;
             var junction = eye.Junction!.Value;
+            var cut = plan.NoseGuides.Single(g => g.Side == eye.Side && !g.IsPad);
+            Assert.Equal(brow, cut.Curve[0]);
+            Assert.Equal(junction, cut.Curve[^1]);
+            var top = plan.Ridge.Single(p => p is { } v && v.Y == brow.Y)!.Value;
+            var virtualPoint = (top + nose) / 2;
+            Assert.InRange(Vector3.Distance(cut.Center, virtualPoint + 3 * eye.Side * Vector3.UnitX), 0, .001f);
+            var along = Vector3.Normalize(top - nose);
+            Assert.InRange(Vector3.Distance(cut.FirstHandle, cut.Center + 3 * along), 0, .001f);
+            Assert.InRange(Vector3.Distance(cut.SecondHandle, cut.Center - 3 * along), 0, .001f);
+            var pad = plan.NoseGuides.Single(g => g.Side == eye.Side && g.IsPad);
+            Assert.True(eye.Side * (pad.Center.X - junction.X) > 0);
+            Assert.InRange(Vector3.Distance(pad.Center, surfaceProfile.Snap(pad.Center)!.Value), 0, .1f);
+            static float Length(Vector3?[] path, int last) =>
+                path.Take(last).Select((v, i) => Vector3.Distance(v!.Value, path[i + 1]!.Value)).Sum();
+            static float DistanceAlong(Vector3?[] path, Vector3 point)
+            {
+                int i = Enumerable.Range(0, path.Length).MinBy(k => Vector3.DistanceSquared(path[k]!.Value, point));
+                Assert.InRange(Vector3.Distance(path[i]!.Value, point), 0, .4f);
+                return Length(path, i);
+            }
+            Assert.InRange(DistanceAlong(eye.Loop.Reverse().ToArray(), pad.Curve[0]!.Value), 4.6f, 5.4f);
+            float halfway = Length(eye.Loop, Array.IndexOf(eye.Loop, cheek)) / 2;
+            Assert.InRange(Math.Abs(DistanceAlong(eye.Loop, pad.Curve[^1]!.Value) - halfway), 0, .4f);
             Vector3 Toward(Vector3 point, int sign) => plan.Handles.Single(h =>
                 h.Anchor == point && (h.Control.X - point.X) * sign > 0).Control;
             var fromCheek = Toward(cheek, -eye.Side);
@@ -412,7 +438,6 @@ public sealed class FaceMaskTest
         foreach (var rim in new[] { plan.Outer, plan.Inner })
             foreach (var anchor in rim.Marks)
                 Assert.Equal(2, plan.Handles.Count(h => h.Anchor == anchor));
-        var surfaceProfile = new SurfaceProfile(plan.Surface);
         foreach (var (rim, brow) in new[] { (plan.Outer, false), (plan.Inner, false), (plan.Inner, true), (plan.Outer, true) })
         {
             var leftAnchor = rim.Marks[brow ? 3 : 1]!.Value;
@@ -431,7 +456,7 @@ public sealed class FaceMaskTest
                 if (brow)
                 {
                     var projectedTemple = temple with { Y = anchor.Y };
-                    Assert.Equal(Vector3.Distance(anchor, projectedTemple) / (tilted ? 2 : 3), outward.Length(), 3);
+                    Assert.Equal(Vector3.Distance(anchor, projectedTemple) / 2, outward.Length(), 3);
                     var hit = surfaceProfile.Over(anchor.X, anchor.Y)!;
                     var (a, b, c) = hit.Face;
                     var w = hit.Barycentric;
@@ -473,11 +498,16 @@ public sealed class FaceMaskTest
             "NI", "NO", "RJ", "LJ" })
             Assert.Contains($">{name}<", front);
         Assert.Contains("#939DAA", front);
+        Assert.Contains("#FF414B", front);
+        Assert.Contains("#39F37C", front);
         foreach (var removed in new[] { "LG", "RG", "LP", "RP" })
             Assert.DoesNotContain($">{removed}<", front);
         Assert.DoesNotContain(">NIL<", front);
         Assert.DoesNotContain(">NIR<", front);
         var textNodes = System.Xml.Linq.XDocument.Parse(front).Descendants().Where(n => n.Name.LocalName == "text");
+        var noseLabel = textNodes.Single(node => node.Value == "NI");
+        Assert.Equal(195, (double)noseLabel.Attribute("x")!, 1);
+        Assert.InRange((double)noseLabel.Attribute("y")!, 300, 315);
         foreach (var node in textNodes.Where(n => n.Value.StartsWith('L') || n.Value.StartsWith('R')))
         {
             double x = (double)node.Attribute("x")!;
@@ -518,6 +548,8 @@ public sealed class FaceMaskTest
         Assert.Equal(18, (double)view.Yaw, 3);
         Assert.Equal(2.5, (double)view.Zoom, 3);
         string noseView = Render(doc, "MaskNose");
+        foreach (var name in new[] { "RX", "LX", "RNP", "LNP" })
+            Assert.Contains($">{name}<", noseView);
         Assert.DoesNotContain(">NI1<", noseView);
         Assert.DoesNotContain(">NI2<", noseView);
         var noseLabels = System.Xml.Linq.XDocument.Parse(noseView).Descendants().Where(n => n.Name.LocalName == "text");

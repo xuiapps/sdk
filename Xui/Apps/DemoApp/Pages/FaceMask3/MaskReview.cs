@@ -72,8 +72,12 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Point? LabelPosition(Vector3? point, bool handle)
         {
             if (!handle)
+            {
                 foreach (var eye in plan.Eyes)
                     if (point == eye.Junction) return OnCurve(point, eye.Snapped[0]);
+                foreach (var guide in plan.NoseGuides)
+                    if (point == guide.Center) return OnCurve(point, guide.Snapped[guide.CenterIndex]);
+            }
             return Visible(point, handle);
         }
 
@@ -105,6 +109,21 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             Trace(eye.Loop, new Color(0xFAA8FFFF), 2, eye.Snapped);
         foreach (var crossing in plan.Inner.Crossings)
             Trace(plan.Inner.Curve, new Color(0x939DAAFF), 3.5f, plan.Inner.Snapped, crossing);
+        foreach (var guide in plan.NoseGuides)
+        {
+            var color = guide.IsPad ? MaskLabels.Pad : MaskLabels.Cut;
+            Trace(guide.Curve, color, 2, guide.Snapped);
+            if (!guide.IsPad) continue;
+            void Endpoint(int i)
+            {
+                if (OnCurve(guide.Curve[i], guide.Snapped[i]) is not { } p) return;
+                ctx.BeginPath(); ctx.Arc(p, 2.5f, 0, MathF.Tau);
+                ctx.SetFill(color); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+            }
+            Endpoint(0);
+            Endpoint(guide.Curve.Length - 1);
+        }
         labels.Draw(ctx, Frame, Zoom, LabelPosition);
         ctx.Restore();
     }
