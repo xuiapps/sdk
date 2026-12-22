@@ -488,13 +488,17 @@ public sealed class FaceMaskTest
         Console.WriteLine($"Green rim intersections (degrees): forehead {foreheadAngle:F1}, nose {noseAngle:F1}");
         Assert.InRange(foreheadAngle, 75, 105);
         Assert.InRange(noseAngle, 75, 105);
+        MaskBands? noPad = null;
         foreach (float cut in new[] { 0f, .5f, .98f, 1f })
         foreach (float pad in new[] { 0f, .5f, .76f, 1f })
         {
             var trim = MaskTrim.Create(plan, cut, pad);
             var joins = spine.Fit(trim);
             Assert.Equal(2, joins.Length);
-            CheckBands(plan, trim, joins);
+            var bands = CheckBands(plan, trim, joins);
+            if (pad == 0) noPad = bands;
+            else for (int i = 0; i < 2; i++)
+                Assert.Equal(noPad!.AroundEyes[i].Curve, bands.AroundEyes[i].Curve);
             for (int j = 0; j < joins.Length; j++)
             {
                 var join = joins[j];
@@ -521,7 +525,7 @@ public sealed class FaceMaskTest
         }
     }
 
-    private static void CheckBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
+    private static MaskBands CheckBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
     {
         var bands = new MaskBands(plan, trim, joins);
         Assert.Equal(3, bands.AroundMask.Length);
@@ -559,6 +563,9 @@ public sealed class FaceMaskTest
             var eye = bands.AroundEyes[i].Curve;
             foreach (var join in joins)
             {
+                // The live lower arm moves with the pads. Its zero-pad
+                // crossing is checked above for every slider setting.
+                if (join == joins[1] && trim.PadAmount != 0) continue;
                 var (first, last) = join.Branches[i].Curve.Split(.5f);
                 int k = Array.IndexOf(eye, first.D);
                 Assert.True(k >= 0);
@@ -600,6 +607,7 @@ public sealed class FaceMaskTest
                 Assert.Contains(line, p => Vector3.Distance(station, p!.Value) < .001f);
             }
         }
+        return bands;
     }
 
     [Fact]
@@ -713,6 +721,12 @@ public sealed class FaceMaskTest
         var detail = Render(doc, "MaskOutlinesNose");
         AssertOutlinesAndCenterline(detail);
         Assert.DoesNotContain(">NI<", detail);
+        Click(0);
+        doc.ToSVG();
+        SetSlider(2, 0);
+        Assert.Contains("0%", doc.ToSVG());
+        Click(1);
+        AssertOutlinesAndCenterline(Render(doc, "MaskOutlinesNoPad"));
     }
 
     private static MaskContours ColoredPhantom()

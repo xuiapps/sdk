@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 /// <summary>One outer boundary and two closed eye holes. Amounts are in [0,1].</summary>
-internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAmount)
+internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float CutAmount, float PadAmount)
 {
     internal readonly record struct Cubic(Vector3 A, Vector3 B, Vector3 C, Vector3 D)
     {
@@ -66,6 +66,6 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float PadAm
             else points.AddRange(loop.Skip(top + 1));
             return points.ToArray();
         }
-        return new(plan.Outer.Curve, plan.Eyes.Select(Loop).ToArray(), pad);
+        return new(plan.Outer.Curve, plan.Eyes.Select(Loop).ToArray(), cut, pad);
     }
 }

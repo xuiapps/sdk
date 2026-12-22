@@ -12,7 +12,12 @@ internal sealed class MaskBands
     {
         var spine = plan.Spine!;
         var upper = joins[0];
-        var lower = joins[1];
+        // The pad only reshapes the edge of the opening. Use the same
+        // bridge cut with the pad off for the entire second purple ring,
+        // including its turn around the lower junction.
+        var guide = trim.PadAmount == 0 ? trim : MaskTrim.Create(plan, trim.CutAmount, 0);
+        var lower = guide == trim ? joins[1] : spine.FitLower(guide);
+        if (lower.Branches.Length != 2) (guide, lower) = (trim, joins[1]);
         var halves = new List<Vector3>[2][];
         Vector3[] ridge = [upper.Point,
             .. spine.Ridge.Curve.OfType<Vector3>().Where(p => p.Y < upper.Point.Y && p.Y > lower.Point.Y),
@@ -27,13 +32,14 @@ internal sealed class MaskBands
             int[] stations = left ? [1, 2, 3] : [6, 5, 4];
             var inner = Half(plan.Inner, spine.Brow, left, stations);
             var outer = Half(plan.Outer, spine.Forehead, left, stations);
-            var loop = trim.Eyes[i];
+            var loop = guide.Eyes[i];
             var bottom = lower.Branches[i].Curve;
             var top = upper.Branches[i].Curve;
             int[] indices = [Array.IndexOf(loop, bottom.D),
                 .. stations.Select(s => Array.IndexOf(loop, plan.Inner.Marks[s])), Array.IndexOf(loop, top.D)];
 
             List<Vector3>[] rows = halves[i] = [new(), new(), new()];
+            var guideSeam = new List<Vector3>();
             var eye = new List<Vector3>();
             for (int part = 0; part < 4; part++)
             {
@@ -45,26 +51,33 @@ internal sealed class MaskBands
                 {
                     float t = (float)k / count;
                     var rim = Sample(b, t);
-                    var seam = Vector3.Lerp(Sample(a, t), rim, .4f);
+                    var baseline = Vector3.Lerp(Sample(a, t), rim, .4f);
                     // This smooth guide sets the spacing of the two outer
                     // dividers. Only the innermost green touches the joins.
-                    if (part is 0 or 3)
+                    Vector3 Seam(Vector3 noseJoin)
                     {
+                        if (part is 1 or 2) return baseline;
                         bool nose = part == 0;
                         float u = nose ? 1 - t : t;
-                        var pole = nose ? lower.Point : upper.Point;
+                        var pole = nose ? noseJoin : upper.Point;
                         var original = Vector3.Lerp(nose ? a[0] : a[^1], nose ? b[0] : b[^1], .4f);
-                        seam = u == 1 ? pole : seam + (pole - original) * (u * u * (3 - 2 * u));
+                        return u == 1 ? pole : baseline + (pole - original) * (u * u * (3 - 2 * u));
                     }
+                    var seam = Seam(joins[1].Point);
                     rows[0].Add(seam);
                     rows[1].Add(Vector3.Lerp(seam, rim, 1f / 3));
                     rows[2].Add(Vector3.Lerp(seam, rim, 2f / 3));
-                    eye.Add((seam + Sample(purple, t)) / 2);
+                    guideSeam.Add(Seam(lower.Point));
+                    eye.Add(Sample(purple, t));
                 }
             }
 
-            EnterJoin(rows[0], eye, bottom, spine.Nose, 0, 1);
-            EnterJoin(rows[0], eye, top, spine.Forehead, eye.Count - 1, -1);
+            EnterJoin(rows[0], joins[1].Branches[i].Curve, spine.Nose, 0, 1);
+            EnterJoin(rows[0], top, spine.Forehead, eye.Count - 1, -1);
+            EnterJoin(guideSeam, bottom, spine.Nose, 0, 1);
+            EnterJoin(guideSeam, top, spine.Forehead, eye.Count - 1, -1);
+            for (int k = 0; k < eye.Count; k++)
+                eye[k] = (guideSeam[k] + eye[k]) / 2;
 
             // Close the eye loop up the bridge. Pair the inside edge of
             // this eye with the yellow spine, including the free cubic in
@@ -107,7 +120,7 @@ internal sealed class MaskBands
 
     // At a red junction each half leaves between its own red arm and the
     // outward yellow stem. Only the position is shared with the other half.
-    private static void EnterJoin(List<Vector3> seam, List<Vector3> eye,
+    private static void EnterJoin(List<Vector3> seam,
         MaskTrim.Cubic arm, Vector3 rim, int start, int step)
     {
         var stem = rim - arm.A;
@@ -133,7 +146,6 @@ internal sealed class MaskBands
             distance += Vector3.Distance(previous, seam[k]);
             previous = seam[k];
             seam[k] = span.Split(distance / length).Left.D;
-            eye[k] += (seam[k] - previous) / 2;
         }
     }
 

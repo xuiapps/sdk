@@ -149,9 +149,12 @@ right halves share a position. Each has its own tangent halfway between
 the red arm on that side and the yellow segment toward the outer rim.
 The other two green dividers stay smooth across the ridge. The three
 outer bands continue around the whole mask. The two inner bands turn around
-each purple opening. Their middle curve crosses the red branches at
-their Bézier midpoints and returns along the bridge, one curve on
-each side of the yellow ridge. The bands follow the free curves in
+each purple opening. The second purple ring uses the selected bridge
+cutout and the shape at 0% nose pads. It passes through the Bézier
+midpoints of the red branches at that setting and returns along the
+bridge on its side of the yellow ridge. Moving the pad slider changes
+the opening and can move the lower red junction while this ring stays
+fixed. The bands follow the free curves in
 3D, so the scan only determines which parts are visible.
 
 Drag to rotate and pinch to zoom. **Edit curves** returns to the
