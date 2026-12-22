@@ -97,16 +97,13 @@ move to avoid nearby points and text as the face rotates.
   red curve's tangent and rejoin the pink curve two-thirds of the way
   along the junction-to-cheek arc.
   From the junction, follow the measured surface toward the near edge of
-  the assumed 24 mm eye circle in front view. Place **RNP** and **LNP**
-  5 mm vertically below the midpoint of each surface trace, sampling the
-  depth again at the lower position. Missing depth on a trace
-  omits that pad. These guides do not change the underlying eye openings.
-  Zoom to 2× for guide names and 3× for their handle names.
-- Thin gray outlines project the same samples onto the mesh,
-  along Z at the front and radially around the temples. Missing triangles
-  leave gaps in gray. The colored curves can span these gaps when their
-  anchors are available. Rotate into profile to see depth differences
-  that overlap in the front view.
+  the assumed 24 mm eye circle, shown in white on the face. Each pad
+  starts at half of that surface distance, lowered 5 mm and resampled
+  on the skin. Balance the two horizontal gaps from the purple curves at
+  pad height by varying the distance fraction between 1/3 and 2/3.
+  Prefer fractions closest to halfway when the widths match within
+  0.05 mm. Otherwise take the closest available pair. Missing depth on
+  a trace omits that pad. Zoom to 2× for guide names and 3× for handles.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth. Each **NI** handle measures
@@ -115,14 +112,42 @@ move to avoid nearby points and text as the face rotates.
   side uses the horizontal span between the eye columns. Pinch to inspect
   the handles. The scan does not measure tissue stiffness or pressure.
 
+## From curves to a contact surface
+
+Tap **Next** to see only the outer oval, both eye openings and the white
+eye outlines on the scan. Both sliders start at 50%. The bridge slider
+blends the purple brow return toward red. The pad slider blends the
+junction-to-cheek section toward green, leaving the rest unchanged.
+Each original cubic is split to match the guide's two spans. Blending
+their corresponding handles keeps the joins tangent throughout the range.
+At 0% the purple shape is unchanged. At 100% the opening follows the guide.
+
+Tap **Next** again to inspect the contact surface without the face. Drag
+to rotate, pinch to zoom and use **Edit curves** to change the two trims.
+The mesh uses a 0.8 mm grid in a chart that wraps around the temples.
+Clip shared edges against the three boundaries, project onto the skin,
+relax interior vertices in their tangent planes and reproject. Smooth
+the fitted sheet before rounding its edges. Only the designed surface
+interpolates missing depths. The fit includes a one-cell margin around
+gaps to limit the influence of isolated depth returns. The viewer shows
+the fraction of vertices estimated this way.
+
+The outer roll spans 5 mm, narrowing to 2 mm at **NO**. Each eye roll
+spans 3 mm and narrows to 2 mm at the nose. In cross-section a quadratic
+Bézier leaves the skin tangentially at the inset, uses the original edge
+as its control and ends half the inset width outward along the normal.
+This is an open contact surface for inspection, with no solid backing.
+
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
 They exercise the distance boundaries, routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,
-free cubic geometry, gaps
-in the projected outline, rotation and zoom. Inspect the synthetic
+free cubic geometry, gaps in the projected outline, pad balance,
+slider endpoints, three closed boundary loops, rotation and zoom.
+The synthetic forehead gap has a 0.5 mm maximum depth error check
+at 0%, 50% and 100% trim. Inspect the synthetic
 `Mask*.png` and `Mask*.svg` files in the test output folder.
 The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
 without writing any scan data. Live pose direction and tracking stability

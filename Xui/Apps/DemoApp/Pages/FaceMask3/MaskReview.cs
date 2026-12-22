@@ -14,7 +14,20 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private float[] depth = [];
     private byte[] pixels = [];
     private readonly MaskLabels labels = new(plan);
-    private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF), Snapped = new(0xB8BCC3FF);
+    private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
+
+    private MaskTrim? trim;
+    private ContactMesh? contact;
+    private Vector3?[][] projections = [];
+
+    internal void Show(MaskTrim? curves = null, ContactMesh? mesh = null)
+    {
+        trim = curves;
+        projections = curves?.Eyes.Select(loop => loop.Select(p =>
+            p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
+        contact = mesh;
+        InvalidateRender();
+    }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 420);
 
@@ -22,6 +35,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
+        // Render fine rim highlights at two pixels per point on the preview.
+        if (contact is not null && w * h < 450000) { w *= 2; h *= 2; }
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
             Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
         float scale = (float)Zoom * Math.Min(w / 185f, h / 180f);
@@ -37,11 +52,14 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
-        raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
+        if (contact is not null)
+            raster.DrawSurface(contact.Points, contact.Normals, contact.Faces, rotation, Project, w, h, pixels, depth);
+        else raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         image.LoadPixels(w, h, pixels);
 
         ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
         ctx.DrawImage(image, Frame);
+        if (contact is not null) { ctx.Restore(); return; }
         Point? Visible(Vector3? point, bool handle = false)
         {
             if (point is not { } p) return null;
@@ -50,20 +68,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if ((uint)x >= w || (uint)y >= h || (!handle && depth[y * w + x] > q.Z + 2)) return null;
             return new(Frame.Left + q.X, Frame.Top + q.Y);
         }
-        void Section(MaskContours.Segment[] cuts)
-        {
-            foreach (var (a, b) in cuts)
-            {
-                if (Visible(a) is not { } p || Visible(b) is not { } q) continue;
-                ctx.MoveTo(p); ctx.LineTo(q);
-            }
-        }
-        ctx.BeginPath();
-        Section(plan.EyeLevel);
-        Section(plan.LeftEye);
-        Section(plan.RightEye);
-        ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
-
         // A free span and its junction can dip below the skin. Hide the far
         // side only when both the sample and its projection are occluded.
         Point? OnCurve(Vector3? sample, Vector3? snapped) =>
@@ -98,12 +102,30 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if (width > 1) { ctx.SetStroke(Ink); ctx.LineWidth = width + 1.5f; ctx.Stroke(); }
             ctx.SetStroke(ink); ctx.LineWidth = width; ctx.Stroke();
         }
+        foreach (var circle in plan.EyeCircles)
+            Trace(circle, new Color(0xFFFFFFFF), 1.4f);
+        if (trim is not null)
+        {
+            Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
+            for (int i = 0; i < trim.Eyes.Length; i++)
+                Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i]);
+            ctx.Restore();
+            return;
+        }
+        void Section(MaskContours.Segment[] cuts)
+        {
+            foreach (var (a, b) in cuts)
+            {
+                if (Visible(a) is not { } p || Visible(b) is not { } q) continue;
+                ctx.MoveTo(p); ctx.LineTo(q);
+            }
+        }
+        ctx.BeginPath();
+        Section(plan.EyeLevel);
+        Section(plan.LeftEye);
+        Section(plan.RightEye);
+        ctx.SetStroke(Guide); ctx.LineWidth = 1; ctx.Stroke();
         Trace(plan.Ridge, Guide, 1);
-        Trace(plan.Outer.Snapped, Snapped, 1.5f);
-        foreach (var eye in plan.Eyes)
-            Trace(eye.Snapped, Snapped, 1.5f);
-        foreach (var crossing in plan.Inner.Crossings)
-            Trace(plan.Inner.Snapped, Snapped, 1.5f, range: crossing);
         Trace(plan.Outer.Curve, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped);
         foreach (var eye in plan.Eyes)
             Trace(eye.Loop, new Color(0xFAA8FFFF), 2, eye.Snapped);

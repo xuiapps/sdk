@@ -19,7 +19,7 @@ internal sealed partial class SkinCurves(HeadSurface mesh, SurfaceProfile profil
         return SampleCubic(a, b, c, d, divisions);
     }
 
-    private static Vector3?[] SampleCubic(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int divisions = 1)
+    internal static Vector3?[] SampleCubic(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int divisions = 1)
     {
         float length = Vector3.Distance(a, b) + Vector3.Distance(b, c) + Vector3.Distance(c, d);
         int n = Math.Max(12, (int)MathF.Ceiling(3 * length));

@@ -5,7 +5,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceModels;
 /// <summary>Depth-buffered skin rendering shared by the device review and offline inspection.</summary>
 internal sealed class SurfaceRaster
 {
-    private readonly Vector3[] vertices = new Vector3[HeadSurface.Count], colors = new Vector3[HeadSurface.Count];
+    private Vector3[] vertices = new Vector3[HeadSurface.Count], colors = new Vector3[HeadSurface.Count];
 
     internal void Draw(HeadSurface mesh, Matrix4x4 rot, Func<Vector3, Vector3> project,
         int width, int height, byte[] pixels, float[] z)
@@ -20,7 +20,35 @@ internal sealed class SurfaceRaster
                 ? new Vector3(rgb.X, rgb.Y, rgb.Z) * (.8f + .2f * light)
                 : new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
         }
-        foreach (var (i, j, k) in mesh.Faces)
+        DrawTriangles(mesh.Faces, width, height, pixels, z);
+    }
+
+    internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z)
+    {
+        if (vertices.Length < points.Length)
+        {
+            vertices = new Vector3[points.Length];
+            colors = new Vector3[points.Length];
+        }
+        var light = Vector3.Normalize(new Vector3(-.5f, .8f, 1));
+        var highlight = Vector3.Normalize(light + Vector3.UnitZ);
+        for (int i = 0; i < points.Length; i++)
+        {
+            vertices[i] = project(points[i]);
+            var n = Vector3.TransformNormal(normals[i], rotation);
+            if (n.Z < 0) n = -n;
+            float diffuse = Math.Max(0, Vector3.Dot(n, light));
+            float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
+            colors[i] = new Vector3(34, 65, 81) + diffuse * new Vector3(138, 147, 143)
+                + specular * new Vector3(62, 42, 30);
+        }
+        DrawTriangles(faces, width, height, pixels, z);
+    }
+
+    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z)
+    {
+        foreach (var (i, j, k) in faces)
         {
             var a = vertices[i];
             var b = vertices[j];

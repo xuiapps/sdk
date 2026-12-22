@@ -8,15 +8,18 @@ internal sealed class MaskContours
 {
     internal record Rim(Vector3?[] Marks, Vector3?[] Curve, Vector3?[] Snapped, Range[] Crossings);
     internal record EyeOpening(int Side, Vector3? Junction, Vector3?[] Loop, Vector3?[] Snapped);
+    internal const float EyeRadius = 12;
+    internal Vector3?[][] EyeCircles { get; }
     internal EyeOpening[] Eyes { get; }
     internal record NoseGuide(int Side, bool IsPad, Vector3?[] Curve, Vector3?[] Snapped,
-        int CenterIndex, Vector3 FirstHandle, Vector3 SecondHandle)
+        int CenterIndex, Vector3 FirstHandle, Vector3 SecondHandle, Vector3 StartHandle, Vector3 EndHandle)
     {
         internal Vector3 Center => Curve[CenterIndex]!.Value;
     }
     internal NoseGuide[] NoseGuides { get; }
     internal readonly record struct Handle(Vector3 Anchor, Vector3 Control);
     internal Handle[] Handles { get; }
+    internal SurfaceProfile Profile { get; }
     internal HeadSurface Surface { get; }
     internal Rim Inner { get; }
     internal Rim Outer { get; }
@@ -33,9 +36,14 @@ internal sealed class MaskContours
     internal MaskContours(HeadSurface mesh)
     {
         Surface = mesh;
-        var profile = new SurfaceProfile(mesh);
+        var profile = Profile = new SurfaceProfile(mesh);
         Ridge = profile.Paths.FirstOrDefault(g => g.Name == "Ridge")?.Samples.Select(h => h?.Point).ToArray() ?? [];
         var half = mesh.EyeHalfSpan;
+        EyeCircles = new[] { -half, half }.Select(x => Enumerable.Range(0, 129).Select(i =>
+        {
+            float angle = MathF.Tau * (i % 128) / 128;
+            return profile.Over(x + EyeRadius * MathF.Cos(angle), EyeRadius * MathF.Sin(angle))?.Point;
+        }).ToArray()).ToArray();
         // Registration places the eye midpoint at zero, with +X toward the
         // wearer's left eye. Slice the whole sheet, including the temples.
         EyeLevel = Section(Vector3.UnitY, 0);
@@ -102,6 +110,7 @@ internal sealed class MaskContours
         var (bridge, lower) = Nose(profile, innerRow - outerRow);
         Inner = BuildRim(bridge, innerCheeks, 25, 35);
         Outer = BuildRim(lower, outerCheeks, 60, 55, Inner);
+        curves.BalancePads();
         Eyes = curves.Eyes.ToArray();
         NoseGuides = curves.NoseGuides.ToArray();
         Handles = curves.Handles.Distinct().ToArray();

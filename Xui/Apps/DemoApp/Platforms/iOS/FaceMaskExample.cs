@@ -77,16 +77,8 @@ public sealed class FaceMaskExample : Example, INavigationAware
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested || GetService(typeof(IImage)) is not IImage image) return;
-                var viewer = new MaskReview(image, plan);
-                viewer[FlexBox.Grow] = 1;
-                viewer[FlexBox.Basis] = 0;
-                var rows = new FlexBox { FlexDirection = FlexBox.Direction.Column, RowGap = 12, Margin = 12 };
-                rows.Add(viewer);
-                rows.Add(Text("Red = bridge cutout · Green = nose pads", 14));
-                rows.Add(Text("Drag to rotate · pinch to 2× for handle labels", 14));
-                if (!plan.Complete) rows.Add(Text("Some landmarks lack depth coverage.", 14, color: Muted));
-                rows.Add(Again());
-                body.Content = rows;
+                body.Content = new MaskStages(image, plan, Start,
+                    action => DispatchQueue.MainQueue.DispatchAsync(action), token);
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
