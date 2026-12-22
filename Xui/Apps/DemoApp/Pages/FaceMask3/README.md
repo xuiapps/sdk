@@ -186,18 +186,19 @@ zoom and slider values.
 1. **Relax quads** fixes the outer rim and both eye openings. Each
    quad proposes a square with the same center, using equal perpendicular
    diagonals. Interior vertices average the proposals from adjacent quads
-   and move along their tangent planes, up to 3 mm from the original mesh.
-   The slider defaults to 100%. At 0% the raw positions are unchanged.
-2. **Face fit** projects every vertex, including the outlines, onto the
-   scan. Rays follow the reconstruction around the temples. When a ray
-   misses, the solver tries nearby rays up to 2 mm away. The view reports
-   how many vertices reached a measured triangle. Unmatched vertices keep
-   their relaxed positions. Interior vertices slide on the scan while
-   springs along the edges and diagonals resist changes in length.
+   and move along their tangent planes. The slider limits travel from
+   the raw mesh to 0–6 mm in 0.1 mm steps. It starts at 3 mm.
+2. **Face fit** searches for the closest measured triangle within 5 mm
+   of each relaxed vertex. Each step balances attraction to that point
+   with the motion of neighboring vertices and the original edge lengths.
+   The fit can move a vertex at most 3 mm from its relaxed position.
+   Edges and diagonals can change length by up to 12%. The screen reports
+   how many vertices land within 0.5 mm of the scan. A larger gap can
+   remain where following the scan would distort the mesh.
 3. **Mesh smooth** keeps the fitted outlines fixed. Five passes move
-   interior vertices toward their neighbors and project them back onto
-   the scan. Use the slider to blend from the fitted positions to the
-   smoothed result. The initial setting is 75%.
+   interior vertices toward their neighbors along the tangent plane,
+   using nearby scan samples within 0.35 mm. The same travel and length
+   limits apply throughout smoothing. The initial setting is 75%.
 
 ## Verification
 
@@ -209,6 +210,10 @@ free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At sixteen
 slider combinations check the two poles, winding, three boundary loops,
 yellow ridge, both red junctions and all four attachments.
+The refinement test runs four bridge and pad combinations at 0, 3 and
+6 mm of relaxation. It checks every vertex, edge and diagonal after
+fitting and at 75% and 100% smoothing, including on the optional local
+replay. A single spike fails the test even if average stretch is low.
 Inspect `MaskRelax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
 `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
 alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and

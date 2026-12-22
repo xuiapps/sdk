@@ -44,6 +44,54 @@ internal class SurfaceProfile
         return Intersect(Vector3.Dot(point, across), point.Y, across, direction, Vector3.Dot(origin, direction))?.Point;
     }
 
+    // A front-facing ray can hit the far lip of a steep nose. Search the
+    // local measured triangles in 3D, including their edges at coverage gaps.
+    internal Vector3? Closest(Vector3 point, float radius)
+    {
+        float best = radius * radius;
+        Vector3? result = null;
+        int first = Math.Max(Bottom, (int)MathF.Floor(point.Y - radius));
+        int last = Math.Min(Top, (int)MathF.Floor(point.Y + radius));
+        for (int row = first; row <= last; row++)
+        foreach (var t in rows[row - Bottom])
+        {
+            var a = P(t.A);
+            var b = P(t.B);
+            var c = P(t.C);
+            // Each triangle may occur in multiple rows. Visit only its first
+            // row in the search interval.
+            if (row > first && Math.Min(a.Y, Math.Min(b.Y, c.Y)) < row) continue;
+            var min = Vector3.Min(a, Vector3.Min(b, c));
+            var max = Vector3.Max(a, Vector3.Max(b, c));
+            if (Vector3.DistanceSquared(point, Vector3.Clamp(point, min, max)) > best) continue;
+            var normal = Vector3.Cross(b - a, c - a);
+            float area = normal.LengthSquared();
+            if (area > 1e-10f &&
+                Vector3.Dot(Vector3.Cross(b - a, point - a), normal) >= 0 &&
+                Vector3.Dot(Vector3.Cross(c - b, point - b), normal) >= 0 &&
+                Vector3.Dot(Vector3.Cross(a - c, point - c), normal) >= 0)
+                Test(point - normal * (Vector3.Dot(point - a, normal) / area));
+            else
+            {
+                Edge(a, b); Edge(b, c); Edge(c, a);
+            }
+        }
+        return result;
+
+        void Edge(Vector3 a, Vector3 b)
+        {
+            var d = b - a;
+            float length = d.LengthSquared();
+            Test(length < 1e-10f ? a : a + d * Math.Clamp(Vector3.Dot(point - a, d) / length, 0, 1));
+        }
+
+        void Test(Vector3 p)
+        {
+            float distance = Vector3.DistanceSquared(point, p);
+            if (distance <= best) (best, result) = (distance, p);
+        }
+    }
+
     private Hit? Intersect(float x, float y, Vector3 across, Vector3 forward, float minimum)
     {
         if (y < Bottom || y >= Top)
