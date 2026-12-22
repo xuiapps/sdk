@@ -18,14 +18,16 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     private MaskTrim? trim;
     private ContactMesh? contact;
+    private bool wire;
     private Vector3?[][] projections = [];
 
-    internal void Show(MaskTrim? curves = null, ContactMesh? mesh = null)
+    internal void Show(MaskTrim? curves = null, ContactMesh? mesh = null, bool wireframe = false)
     {
         trim = curves;
         projections = curves?.Eyes.Select(loop => loop.Select(p =>
             p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
         contact = mesh;
+        wire = wireframe;
         InvalidateRender();
     }
 
@@ -53,7 +55,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Array.Fill(depth, float.NegativeInfinity);
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
         if (contact is not null)
-            raster.DrawSurface(contact.Points, contact.Normals, contact.Faces, rotation, Project, w, h, pixels, depth);
+            raster.DrawSurface(contact.Points, contact.Normals, contact.Faces, rotation, Project, w, h, pixels, depth, wire);
         else raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         image.LoadPixels(w, h, pixels);
 

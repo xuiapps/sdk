@@ -29,64 +29,96 @@ internal sealed partial class SkinCurves
 
         if (Along(toCheek, Length(toCheek) * (2f / 3)) is not { } lower ||
             EyePath(side, junction) is not { } path) return;
-        pads.Add(new(side, junction, exit, lower.Point, lower.Direction, path, toCheek));
+        pads.Add(new(side, junction, exit, lower.Point, lower.Direction, path, Eyes.Single(e => e.Side == side).Loop));
     }
 
     private record Pad(int Side, Vector3 Start, Vector3 Exit, Vector3 End, Vector3 Direction,
-        Vector3?[] Path, Vector3?[] Cheek)
-    {
-        // Compare apparent widths in the front view at the actual pad height.
-        internal float Width(Vector3 point)
-        {
-            for (int i = 1; i < Cheek.Length; i++)
-            {
-                var a = Cheek[i - 1]!.Value;
-                var b = Cheek[i]!.Value;
-                if (a.Y >= point.Y && b.Y < point.Y)
-                    return Side * (point.X - float.Lerp(a.X, b.X, (point.Y - a.Y) / (b.Y - a.Y)));
-            }
-            return Side * (point.X - Start.X);
-        }
-    }
+        Vector3?[] Path, Vector3?[] Purple);
 
     private readonly List<Pad> pads = [];
 
+    // Use the finite 3D segments actually drawn, including depth, rather
+    // than comparing horizontal displacements in the front view.
+    internal static Vector3 Closest(Vector3 point, Vector3?[] path)
+    {
+        float best = float.PositiveInfinity;
+        Vector3 foot = default;
+        for (int i = 1; i < path.Length; i++)
+        {
+            if (path[i - 1] is not { } a || path[i] is not { } b) continue;
+            var d = b - a;
+            float t = Math.Clamp(Vector3.Dot(point - a, d) / Math.Max(d.LengthSquared(), 1e-12f), 0, 1);
+            var q = a + d * t;
+            float distance = Vector3.DistanceSquared(point, q);
+            if (distance < best) (best, foot) = (distance, q);
+        }
+        return foot;
+    }
+
+    private readonly record struct Candidate(float Fraction, Vector3 Center, Vector3 Foot)
+    {
+        internal float Distance => Vector3.Distance(Center, Foot);
+    }
+
     internal void BalancePads()
     {
-        // Sample both admissible intervals. A displaced nose can make the
-        // width nonmonotone, so compare pairs rather than assuming a slope.
-        var candidates = pads.Select(p =>
+        if (pads.Count != 2) return;
+        Candidate? Sample(Pad p, float fraction)
         {
-            var samples = new List<(Vector3 Point, float Width, int Offset)>();
-            float length = Length(p.Path);
-            for (int i = -40; i <= 40; i++)
-            {
-                if (Along(p.Path, length * (.5f + i / 240f)) is not { } middle ||
-                    profile.Over(middle.Point.X, middle.Point.Y - 5) is not { } hit) continue;
-                samples.Add((hit.Point, p.Width(hit.Point), i));
-            }
-            return samples;
-        }).ToArray();
-        if (pads.Count == 2 && candidates.All(c => c.Count > 0))
-        {
-            // Prefer the two midpoints once the mismatch is below 0.05 mm.
-            var pair = (from a in candidates[0] from b in candidates[1]
-                        select (a, b)).MinBy(v => (Math.Max(0, Math.Abs(v.a.Width - v.b.Width) - .05f),
-                            v.a.Offset * v.a.Offset + v.b.Offset * v.b.Offset));
-            AddPad(pads[0], pair.a.Point);
-            AddPad(pads[1], pair.b.Point);
+            if (Along(p.Path, Length(p.Path) * fraction) is not { } middle ||
+                profile.Over(middle.Point.X, middle.Point.Y - 5) is not { } hit) return null;
+            return new(fraction, hit.Point, Closest(hit.Point, p.Purple));
         }
-        else
-            for (int i = 0; i < pads.Count; i++)
-                if (candidates[i].Count > 0)
-                    AddPad(pads[i], candidates[i].MinBy(c => Math.Abs(c.Offset)).Point);
+
+        // Find the overlap of attainable lengths without assuming the
+        // distance grows monotonically across an asymmetric nose.
+        var samples = pads.Select(p => Enumerable.Range(-40, 81)
+            .Select(i => Sample(p, .5f + i / 240f)).OfType<Candidate>().ToArray()).ToArray();
+        if (samples.Any(s => s.Length == 0)) return;
+        float min = samples.Max(s => s.Min(c => c.Distance));
+        float max = samples.Min(s => s.Max(c => c.Distance));
+        float preferred = samples.Average(s => s.MinBy(c => Math.Abs(c.Fraction - .5f)).Distance);
+        float target = Math.Min(max, Math.Max(min, preferred));
+        if (target < 1e-4f) return;
+
+        Vector3 Fit(Pad p, Candidate[] choices)
+        {
+            var upper = choices.Where(c => c.Distance >= target).MinBy(c => c.Distance);
+            for (int i = 1; i < choices.Length; i++)
+            {
+                var a = choices[i - 1];
+                var b = choices[i];
+                if (b.Fraction - a.Fraction > .005f) continue;
+                if (a.Distance > b.Distance) (a, b) = (b, a);
+                if (a.Distance > target || b.Distance < target) continue;
+                for (int j = 0; j < 20; j++)
+                {
+                    if (Sample(p, (a.Fraction + b.Fraction) / 2) is not { } mid) break;
+                    if (mid.Distance < target) a = mid;
+                    else b = mid;
+                }
+                if (b.Distance < upper.Distance) upper = b;
+            }
+            // With disjoint ranges, shorten the longer offset along the
+            // segment to its closest point. That point stays closest along
+            // the entire segment. The final mesh is projected onto the scan.
+            return upper.Foot + (upper.Center - upper.Foot) * (target / upper.Distance);
+        }
+
+        var left = Fit(pads[0], samples[0]);
+        var right = Fit(pads[1], samples[1]);
+        if (!Valid(pads[0], left) || !Valid(pads[1], right)) return;
+        AddPad(pads[0], left);
+        AddPad(pads[1], right);
     }
+
+    private static bool Valid(Pad p, Vector3 center) =>
+        Vector3.DistanceSquared(p.Start, center) >= 1 && Vector3.DistanceSquared(center, p.End) >= 1 &&
+        Vector3.DistanceSquared(p.Start, p.End) >= 1 && Vector3.DistanceSquared(p.Start, p.Exit) >= 1e-6f;
 
     private void AddPad(Pad p, Vector3 center)
     {
         float a = Vector3.Distance(p.Start, center), b = Vector3.Distance(center, p.End);
-        if (Math.Min(a, b) < 1 || Vector3.DistanceSquared(p.Start, p.End) < 1 ||
-            Vector3.DistanceSquared(p.Start, p.Exit) < 1e-6f) return;
         var tangent = Vector3.Normalize(p.End - p.Start) * (Math.Min(a, b) / 2);
         var first = p.Start + Vector3.Normalize(p.Start - p.Exit) * (a / 3);
         Guide(p.Side, true, p.Start, first, center, center - tangent, center + tangent,

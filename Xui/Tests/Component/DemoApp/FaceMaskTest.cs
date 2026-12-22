@@ -318,10 +318,14 @@ public sealed class FaceMaskTest
             var cut = plan.NoseGuides.Single(g => g.Side == eye.Side && !g.IsPad);
             var junction = eye.Junction!.Value;
             var center = pad.Center;
-            int k = Array.FindIndex(eye.Loop, p => p!.Value.Y < center.Y);
-            var a = eye.Loop[k - 1]!.Value;
-            var b = eye.Loop[k]!.Value;
-            widths.Add(eye.Side * (center.X - float.Lerp(a.X, b.X, (center.Y - a.Y) / (b.Y - a.Y))));
+            // Independent closest point on every purple 3D segment.
+            widths.Add(eye.Loop.Zip(eye.Loop.Skip(1), (a, b) =>
+            {
+                var d = b!.Value - a!.Value;
+                var unit = Vector3.Normalize(d);
+                var along = Math.Clamp(Vector3.Dot(center - a.Value, unit), 0, d.Length());
+                return Vector3.Distance(center, a.Value + along * unit);
+            }).Min());
             var start = new Vector2(junction.X, junction.Y);
             var end = new Vector2(eye.Side * plan.Surface.EyeHalfSpan, 0);
             end -= 12 * Vector2.Normalize(end - start);
@@ -345,7 +349,7 @@ public sealed class FaceMaskTest
             Assert.DoesNotContain(center, MaskTrim.Create(plan, 1, 0).Eyes[i]);
             Assert.Contains(center, MaskTrim.Create(plan, 0, 1).Eyes[i]);
         }
-        Assert.InRange(Math.Abs(widths[0] - widths[1]), 0, .051f);
+        Assert.InRange(Math.Abs(widths[0] - widths[1]), 0, .00001f);
         foreach (var trim in new[] { original, half, full })
         {
             var grid = new MaskGrid(trim);
@@ -365,6 +369,20 @@ public sealed class FaceMaskTest
             Assert.InRange(grid.RimWidth.Values.Min(), 2, 2.01f);
             Assert.Equal(5, grid.RimWidth.Values.Max());
             var mesh = new ContactMesh(plan.Profile, trim);
+            Assert.True(mesh.Faces.Count < 8000);
+            var raw = mesh.Points.ToArray();
+            mesh.SetSmoothing(60);
+            var smooth = mesh.Points.ToArray();
+            Assert.True(raw.Zip(smooth).Max(p => Vector3.Distance(p.First, p.Second)) > .1f);
+            mesh.SetSmoothing(0);
+            Assert.Equal(raw, mesh.Points);
+            mesh.SetSmoothing(60);
+            Assert.Equal(smooth, mesh.Points);
+            var detailed = mesh.WithRims();
+            Assert.Equal(smooth, mesh.Points);
+            Assert.Equal(16 * mesh.Faces.Count, detailed.Faces.Count);
+            foreach (var (index, width) in grid.RimWidth)
+                Assert.Equal(width * .5f, Vector3.Distance(smooth[index], detailed.Points[index]), 3);
             // The phantom has an unsupported patch here and stray returns
             // on its lip. They must not seed a bump in the interpolated fit.
             float error = mesh.Points.Where(p => p.X is > -24 and < -13 && p.Y is > 40 and < 51)
@@ -377,6 +395,30 @@ public sealed class FaceMaskTest
             // Euler characteristic of one connected sheet with two holes.
             Assert.Equal(-1, mesh.Points.Length - (mesh.Faces.Count + grid.Rim.Count) / 2);
         }
+    }
+
+    [Fact]
+    public void UnequalReachStillGivesEqualPadLengths()
+    {
+        var mesh = RegisteredFrame.FuseBursts(HeadFit.Phantom.Create(), default);
+        // Force one pad outside the other side's attainable depth range,
+        // without changing the purple control points or the nose ridge.
+        foreach (int i in mesh.Active)
+        {
+            var node = mesh.Nodes[i];
+            var p = node.Point;
+            if (p.X is < 7 or > 23 || p.Y is < -20 or > -3) continue;
+            mesh.Nodes[i] = node with { Point = p + Vector3.UnitZ * 22 };
+        }
+        var plan = new MaskContours(mesh);
+        var lengths = new List<float>();
+        foreach (var eye in plan.Eyes)
+        {
+            var center = plan.NoseGuides.Single(g => g.IsPad && g.Side == eye.Side).Center;
+            lengths.Add(Vector3.Distance(center, SkinCurves.Closest(center, eye.Loop)));
+        }
+        Assert.True(lengths[0] > 0);
+        Assert.InRange(Math.Abs(lengths[0] - lengths[1]), 0, .00001f);
     }
 
     [Fact]
@@ -398,6 +440,7 @@ public sealed class FaceMaskTest
             Assert.True(button.Frame.Width > 50);
             button.Clicked!();
         }
+        Assert.Contains("To purple", doc.ToSVG());
         Assert.Contains("Next", doc.ToSVG());
         Click(1);
         string trim = Render(doc, "MaskTrim");
@@ -418,14 +461,34 @@ public sealed class FaceMaskTest
         Assert.Contains("100%", doc.ToSVG());
         Click(1);
         (await ready.Task.WaitAsync(TimeSpan.FromSeconds(60)))();
+        string raw = Render(doc, "MaskTopology");
+        Assert.Contains("Raw topology", raw);
+        Assert.Contains("triangles", raw);
+        Assert.DoesNotContain("Mesh smoothing", raw);
+        Assert.DoesNotContain("Rounded contact", raw);
+        Click(1);
+        Assert.Contains("Mesh smoothing", doc.ToSVG());
+        y = (int)stages[1][1].LocalToGlobal(stages[1][1].Frame.Center).Y;
+        Touch(TouchPhase.Start, 215, y);
+        Touch(TouchPhase.Move, 310, y);
+        Touch(TouchPhase.End, 310, y);
+        string smooth = Render(doc, "MaskSmooth");
+        Assert.Contains("75%", smooth);
+        ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Click(1);
+        (await ready.Task.WaitAsync(TimeSpan.FromSeconds(60)))();
         string result = Render(doc, "MaskContact");
-        Assert.Contains("Edit curves", result);
+        Assert.Contains("Edit smoothing", result);
         Assert.Contains("Rounded contact", result);
         Assert.DoesNotContain("#FAA8FF", result);
         Touch(TouchPhase.Start, 140, 250);
         Touch(TouchPhase.Move, 255, 305);
         Touch(TouchPhase.End, 255, 305);
         Assert.NotEqual(result, Render(doc, "MaskContactSide"));
+        Click(0);
+        Assert.Contains("75%", doc.ToSVG());
+        Click(0);
+        Assert.Contains("Raw topology", doc.ToSVG());
         Click(0);
         Assert.Contains("100%", doc.ToSVG());
     }

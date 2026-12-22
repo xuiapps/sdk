@@ -99,11 +99,14 @@ move to avoid nearby points and text as the face rotates.
   From the junction, follow the measured surface toward the near edge of
   the assumed 24 mm eye circle, shown in white on the face. Each pad
   starts at half of that surface distance, lowered 5 mm and resampled
-  on the skin. Balance the two horizontal gaps from the purple curves at
-  pad height by varying the distance fraction between 1/3 and 2/3.
-  Prefer fractions closest to halfway when the widths match within
-  0.05 mm. Otherwise take the closest available pair. Missing depth on
-  a trace omits that pad. Zoom to 2× for guide names and 3× for handles.
+  on the skin. Measure the shortest 3D distance from each pad point to
+  the corresponding purple eye loop. The two distances must match.
+  Search between 1/3 and 2/3 of each trace for a shared distance close
+  to the average of the two halfway measurements. If the ranges do not
+  overlap, shorten the longer offset toward its closest purple point.
+  This can lift the guide off the skin until the fitting step. If either
+  trace is missing, omit both pads. The landmark screen shows both
+  distances in mm. Zoom to 2× for guide names and 3× for handles.
 - Small dots show the Bézier handles. Each matches its anchor color and
   connects to it with a thin gray line. The yellow handles extend sideways
   at the ridge anchor's height and depth. Each **NI** handle measures
@@ -122,15 +125,23 @@ Each original cubic is split to match the guide's two spans. Blending
 their corresponding handles keeps the joins tangent throughout the range.
 At 0% the purple shape is unchanged. At 100% the opening follows the guide.
 
-Tap **Next** again to inspect the contact surface without the face. Drag
-to rotate, pinch to zoom and use **Edit curves** to change the two trims.
-The mesh uses a 0.8 mm grid in a chart that wraps around the temples.
-Clip shared edges against the three boundaries, project onto the skin,
-relax interior vertices in their tangent planes and reproject. Smooth
-the fitted sheet before rounding its edges. Only the designed surface
-interpolates missing depths. The fit includes a one-cell margin around
-gaps to limit the influence of isolated depth returns. The viewer shows
-the fraction of vertices estimated this way.
+Tap **Next** to inspect **Raw topology**. Drag to rotate and pinch
+to zoom. The viewer shows all visible triangle edges and the number
+of triangles. The 2.4 mm grid wraps around the temples. Shared edges
+are clipped at all three boundaries. Interior vertices relax along their
+tangent planes and project back to the scan. The fitted sheet estimates
+missing depths from adjacent vertices, leaving the measured scan intact.
+The viewer reports the fraction of vertices that required interpolation.
+
+Tap **Next** for **Mesh smoothing**. The slider starts at 50%. Moving it
+recalculates the vertices from the original fitted mesh. Zero restores
+the exact raw positions and 100% runs six smoothing passes. Each rim
+uses its own two neighbors to keep the surface from shrinking into the
+eye openings. Use **Raw topology** to compare the original polygons.
+
+Tap **Next** again to subdivide each triangle twice and round the rims
+on a copy of the smoothed surface. **Edit smoothing** restores the
+previous setting without accumulating the rim offsets.
 
 The outer roll spans 5 mm, narrowing to 2 mm at **NO**. Each eye roll
 spans 3 mm and narrows to 2 mm at the nose. In cross-section a quadratic

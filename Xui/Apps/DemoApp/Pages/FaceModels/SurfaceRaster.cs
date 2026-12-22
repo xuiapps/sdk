@@ -24,7 +24,7 @@ internal sealed class SurfaceRaster
     }
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
-        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z)
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, bool wireframe = false)
     {
         if (vertices.Length < points.Length)
         {
@@ -43,10 +43,10 @@ internal sealed class SurfaceRaster
             colors[i] = new Vector3(34, 65, 81) + diffuse * new Vector3(138, 147, 143)
                 + specular * new Vector3(62, 42, 30);
         }
-        DrawTriangles(faces, width, height, pixels, z);
+        DrawTriangles(faces, width, height, pixels, z, wireframe);
     }
 
-    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z)
+    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z, bool wireframe = false)
     {
         foreach (var (i, j, k) in faces)
         {
@@ -56,6 +56,14 @@ internal sealed class SurfaceRaster
             float det = Cross(b - a, c - a);
             if (Math.Abs(det) < 1e-5f)
                 continue;
+            // A barycentric coordinate times the corresponding altitude
+            // is the screen-space distance to the opposite edge.
+            Vector3 heights = default;
+            if (wireframe)
+            {
+                float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
+                heights = new(Height(c - a), Height(b - a), Height(c - b));
+            }
             for (int y = Math.Max(0, (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y <= MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) && y < height; y++)
                 for (int x = Math.Max(0, (int)MathF.Min(a.X, MathF.Min(b.X, c.X))); x <= MathF.Max(a.X, MathF.Max(b.X, c.X)) && x < width; x++)
                 {
@@ -69,6 +77,11 @@ internal sealed class SurfaceRaster
                         continue;
                     z[id] = depth;
                     var color = w * colors[i] + u * colors[j] + v * colors[k];
+                    if (wireframe)
+                    {
+                        float edge = Math.Min(u * heights.X, Math.Min(v * heights.Y, w * heights.Z));
+                        color = Vector3.Lerp(color, new Vector3(7, 28, 48), Math.Clamp(1.2f - edge, 0, .85f));
+                    }
                     pixels[4 * id] = (byte)color.Z;
                     pixels[4 * id + 1] = (byte)color.Y;
                     pixels[4 * id + 2] = (byte)color.X;

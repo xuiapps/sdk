@@ -12,40 +12,41 @@ internal sealed class ContactMesh
     internal List<Triangle> Faces { get; }
     internal int Estimated { get; }
     private readonly List<int>[] neighbors;
+    private readonly Dictionary<int, int> following, previous;
+    private readonly Dictionary<int, float> widths;
+    private readonly Vector3[] raw, next;
 
     internal ContactMesh(SurfaceProfile skin, MaskTrim trim, CancellationToken token = default)
     {
         var grid = new MaskGrid(trim);
         Faces = grid.Faces;
+        widths = grid.RimWidth;
+        following = grid.Rim.ToDictionary(e => e.A, e => e.B);
+        previous = grid.Rim.ToDictionary(e => e.B, e => e.A);
         Points = new Vector3[grid.UV.Count];
         Normals = new Vector3[Points.Length];
-        neighbors = new List<int>[Points.Length];
+        neighbors = Adjacency();
         var missing = new List<int>();
         for (int i = 0; i < Points.Length; i++)
         {
             if ((i & 255) == 0) token.ThrowIfCancellationRequested();
-            neighbors[i] = new(6);
             var p = MaskGrid.Wrap(grid.UV[i]);
             if (skin.Snap(p) is { } hit) Points[i] = hit;
             else missing.Add(i);
         }
-        foreach (var (a, b, c) in Faces)
-        {
-            neighbors[a].Add(b);
-            neighbors[b].Add(c);
-            neighbors[c].Add(a);
-        }
-        foreach (var (a, b) in grid.Rim) neighbors[b].Add(a);
         // A stray depth return on the lip of a hole can bias the entire
-        // interpolated patch. Fit from one grid interval farther out,
-        // keeping measured points on the three control curves fixed.
+        // interpolated patch. Keep well-supported samples on this coarser
+        // grid, filtering only isolated returns beside missing data.
         var collar = missing.SelectMany(i => neighbors[i]).Distinct()
-            .Where(i => Points[i] != default && !grid.RimWidth.ContainsKey(i)).ToArray();
+            .Where(i => Points[i] != default && !widths.ContainsKey(i) &&
+                neighbors[i].Count(j => Points[j] != default &&
+                    Vector3.DistanceSquared(Points[i], Points[j]) < 4 * MaskGrid.Step * MaskGrid.Step) < 3)
+            .ToArray();
         foreach (int i in collar) Points[i] = default;
         missing.AddRange(collar);
         Estimated = missing.Count;
         InterpolateGaps(missing, grid);
-        var next = new Vector3[Points.Length];
+        next = new Vector3[Points.Length];
         // Keep the perimeter fixed. Remove the normal component of the
         // relaxation step before returning to the measured surface.
         for (int pass = 0; pass < 3; pass++)
@@ -65,28 +66,98 @@ internal sealed class ContactMesh
             }
             next.CopyTo(Points, 0);
         }
-        // Treat each boundary as a closed chain during smoothing. Mixing
-        // in one-sided interior neighbors would shrink the entire rim.
-        var following = grid.Rim.ToDictionary(e => e.A, e => e.B);
-        var previous = grid.Rim.ToDictionary(e => e.B, e => e.A);
-        void Smooth(int passes, float weight)
+        raw = Points.ToArray();
+        UpdateNormals();
+    }
+
+    // Always start at the fitted polygon positions, including when a slider
+    // returns from 100% to 0%. Never feed a rounded mesh into this pass.
+    internal void SetSmoothing(int percent)
+    {
+        raw.CopyTo(Points, 0);
+        float passes = Math.Clamp(percent, 0, 100) * .06f;
+        for (int pass = 0; pass < passes; pass++)
         {
-            for (int pass = 0; pass < passes; pass++)
+            float weight = .4f * Math.Min(1, passes - pass);
+            for (int i = 0; i < Points.Length; i++)
             {
-                for (int i = 0; i < Points.Length; i++)
-                {
-                    var mean = following.TryGetValue(i, out int j)
-                        ? .5f * (Points[j] + Points[previous[i]]) : Mean(i);
-                    next[i] = Vector3.Lerp(Points[i], mean, weight);
-                }
-                next.CopyTo(Points, 0);
+                var mean = following.TryGetValue(i, out int j)
+                    ? .5f * (Points[j] + Points[previous[i]]) : Mean(i);
+                next[i] = Vector3.Lerp(Points[i], mean, weight);
             }
+            next.CopyTo(Points, 0);
         }
-        Smooth(9, .45f);
+        UpdateNormals();
+    }
+
+    private ContactMesh(ContactMesh source)
+    {
+        // Only the finishing step needs finer triangles. Preserve the
+        // selected smoothed shape and share each midpoint across faces.
+        var points = source.Points.ToList();
+        var normals = source.Normals.ToList();
+        var faces = source.Faces;
+        var rim = source.following;
+        widths = new(source.widths);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var refined = new List<Triangle>(4 * faces.Count);
+            var midpoints = new Dictionary<(int, int), int>();
+            int Mid(int a, int b)
+            {
+                var key = (Math.Min(a, b), Math.Max(a, b));
+                if (midpoints.TryGetValue(key, out int m)) return m;
+                midpoints[key] = m = points.Count;
+                // Evaluate the midpoint of the cubic Hermite edge. Project
+                // its chord onto each endpoint tangent plane so the refined
+                // triangles follow the selected surface between vertices.
+                var d = points[b] - points[a];
+                var offset = normals[b] * Vector3.Dot(normals[b], d)
+                    - normals[a] * Vector3.Dot(normals[a], d);
+                points.Add((points[a] + points[b]) * .5f + offset / 8);
+                var n = normals[a] + normals[b];
+                normals.Add(n.LengthSquared() > 1e-8f ? Vector3.Normalize(n) : normals[a]);
+                return m;
+            }
+            foreach (var (a, b, c) in faces)
+            {
+                int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                refined.Add(new(a, ab, ca));
+                refined.Add(new(ab, b, bc));
+                refined.Add(new(ca, bc, c));
+                refined.Add(new(ab, bc, ca));
+            }
+            var boundary = new Dictionary<int, int>();
+            foreach (var (a, b) in rim)
+            {
+                int m = Mid(a, b);
+                boundary[a] = m;
+                boundary[m] = b;
+                widths[m] = (widths[a] + widths[b]) * .5f;
+            }
+            rim = boundary;
+            faces = refined;
+        }
+        Points = points.ToArray();
+        Normals = new Vector3[Points.Length];
+        Faces = faces;
+        following = rim;
+        previous = rim.ToDictionary(pair => pair.Value, pair => pair.Key);
+        neighbors = Adjacency();
+        next = new Vector3[Points.Length];
+        raw = Points.ToArray();
         UpdateNormals();
         // Tiny triangles at the cut have noisy normals. Fit the offset
         // direction over the adjacent triangles before lifting the edge.
-        for (int pass = 0; pass < 3; pass++)
+        SmoothNormals(3);
+        RoundEdges();
+        UpdateNormals();
+        SmoothNormals(2);
+    }
+
+    private void SmoothNormals(int passes)
+    {
+        for (int pass = 0; pass < passes; pass++)
         {
             for (int i = 0; i < Points.Length; i++)
             {
@@ -96,9 +167,22 @@ internal sealed class ContactMesh
             }
             next.CopyTo(Normals, 0);
         }
-        RoundEdges(grid);
-        Smooth(2, .22f);
-        UpdateNormals();
+    }
+
+    internal ContactMesh WithRims() => new(this);
+
+    private List<int>[] Adjacency()
+    {
+        var result = new List<int>[Points.Length];
+        for (int i = 0; i < Points.Length; i++) result[i] = new(6);
+        foreach (var (a, b, c) in Faces)
+        {
+            result[a].Add(b);
+            result[b].Add(c);
+            result[c].Add(a);
+        }
+        foreach (var (a, b) in following) result[b].Add(a);
+        return result;
     }
 
     private Vector3 Mean(int i)
@@ -149,7 +233,7 @@ internal sealed class ContactMesh
     // In a section perpendicular to the rim, the quadratic runs from
     // (width, 0) through control (0, 0) to (0, width/2). Evaluate its
     // height at each vertex's distance to the closest 3D boundary segment.
-    private void RoundEdges(MaskGrid grid)
+    private void RoundEdges()
     {
         var lift = new float[Points.Length];
         var cells = new Dictionary<(int, int, int), List<int>>();
@@ -161,7 +245,7 @@ internal sealed class ContactMesh
             if (!cells.TryGetValue(key, out var group)) cells[key] = group = [];
             group.Add(i);
         }
-        foreach (var (a, b) in grid.Rim)
+        foreach (var (a, b) in following)
         {
             var p = Points[a];
             var d = Points[b] - p;
@@ -175,7 +259,7 @@ internal sealed class ContactMesh
                 foreach (int i in group)
                 {
                     float t = Math.Clamp(Vector3.Dot(Points[i] - p, d) / Math.Max(1e-10f, d.LengthSquared()), 0, 1);
-                    float r = float.Lerp(grid.RimWidth[a], grid.RimWidth[b], t);
+                    float r = float.Lerp(widths[a], widths[b], t);
                     float distance = Vector3.Distance(Points[i], p + t * d);
                     if (distance >= r) continue;
                     float u = 1 - MathF.Sqrt(distance / r);

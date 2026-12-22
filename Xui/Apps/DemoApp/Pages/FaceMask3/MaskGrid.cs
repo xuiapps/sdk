@@ -12,8 +12,9 @@ internal sealed class MaskGrid
     internal readonly List<Triangle> Faces = [];
     internal readonly Dictionary<int, float> RimWidth = [];
     internal readonly List<(int A, int B)> Rim = [];
-    private const float Step = .8f, Radius = 62;
-    private const int Columns = 401, Rows = 181;
+    internal const float Step = 2.4f;
+    private const float Radius = 62;
+    private const int Columns = 135, Rows = 63, Origin = 28;
     private const int Size = Columns * Rows;
     private readonly bool[] inside = new bool[Size];
     private readonly float[] distances = new float[Size], widths = new float[Size];
@@ -29,7 +30,7 @@ internal sealed class MaskGrid
         return new(MathF.CopySign(Flat + radius * MathF.Sin(angle), uv.X), uv.Y, radius * MathF.Cos(angle) - Radius);
     }
 
-    private static Vector2 Point(int i) => new((i % Columns - Columns / 2) * Step, (i / Columns - 80) * Step);
+    private static Vector2 Point(int i) => new((i % Columns - Columns / 2) * Step, (i / Columns - Origin) * Step);
 
     internal MaskGrid(MaskTrim trim)
     {
@@ -101,7 +102,7 @@ internal sealed class MaskGrid
             var d = b - a;
             if (d.LengthSquared() < 1e-12f) continue;
             int x = (int)MathF.Round(a.X / Step) + Columns / 2;
-            int y = (int)MathF.Round(a.Y / Step) + 80;
+            int y = (int)MathF.Round(a.Y / Step) + Origin;
             // Dense Bézier samples are shorter than one grid cell. Only
             // cells near the boundary need a distance for edge clipping.
             for (int row = Math.Max(0, y - 3); row <= Math.Min(Rows - 1, y + 3); row++)
