@@ -275,6 +275,25 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 }
             }
 
+            void DrawBrow(LensProbe.Fan fan)
+            {
+                var blue = new Color(0x43CCFFFF);
+                if (fan.Used > 0 && Visible(fan.A, skin: true) is { } a && Visible(fan.B, skin: true) is { } b)
+                {
+                    ctx.BeginPath(); ctx.MoveTo(a); ctx.LineTo(b);
+                    ctx.SetStroke(Ink); ctx.LineWidth = 2.8f; ctx.Stroke();
+                    ctx.SetStroke(blue); ctx.LineWidth = 1.5f; ctx.Stroke();
+                }
+                for (int i = 0; i < fan.Hits.Length; i++)
+                {
+                    if (Visible(fan.Hits[i].Projected, skin: true) is not { } p) continue;
+                    bool used = i >= fan.First && i < fan.First + fan.Used;
+                    ctx.BeginPath(); ctx.Arc(p, used ? 1.9f : 1.25f, 0, MathF.Tau);
+                    ctx.SetFill(used ? blue : Guide); ctx.Fill();
+                    ctx.SetStroke(Ink); ctx.LineWidth = .65f; ctx.Stroke();
+                }
+            }
+
             void DrawProbe(LensProbe ball)
             {
                 var path = ball.Path;
@@ -356,7 +375,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             }
             if (!glass.IsPreview)
                 foreach (var lens in glass.Eyes)
+                {
                     if (lens.Probe is { } ball) DrawProbe(ball);
+                    if (!Rolling && lens.Limits.Brow is { } fan) DrawBrow(fan);
+                }
         }
         if (strips is not null)
         {

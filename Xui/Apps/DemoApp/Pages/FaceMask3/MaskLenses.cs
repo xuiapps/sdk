@@ -47,9 +47,9 @@ internal sealed class MaskLenses
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
     private readonly LensClearance clearance;
-    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd)
+    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd, LensProbe.Fan? Brow = null)
     {
-        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd);
+        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd, Brow);
     }
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
         MaskContours.Segment[][] Sections, LensProbe? Probe);
@@ -75,9 +75,9 @@ internal sealed class MaskLenses
             var outward = side * Plane.Across;
             float half = plan.Surface.EyeHalfSpan;
             var origin = Plane.Origin + half * outward;
-            var limits = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
-                completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)));
             var probe = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
+            var limits = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
+                completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)), Plane, probe);
             Eyes[eye] = FitLens(origin, outward, limits, probe, token);
         }
     }
@@ -134,7 +134,8 @@ internal sealed class MaskLenses
     }
 
     internal static Bounds MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
-        float half, Vector3? dip, CancellationToken token, Action<int>? progress = null)
+        float half, Vector3? dip, CancellationToken token, Action<int>? progress = null,
+        LensPlane? plane = null, LensProbe? probe = null)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
         var limits = new float[Steps];
@@ -174,24 +175,39 @@ internal sealed class MaskLenses
         }
         Vector2? projected = dip is { } p
             ? new Vector2(Vector3.Dot(p - origin, outward), Vector3.Dot(p - origin, up)) : null;
-        return new(limits, hits, projected, half);
+        LensProbe.Fan? brow = null;
+        if (plane is { } lens && dip is { } root)
+        {
+            // The rolling probe can be absent or reach the dip without touching
+            // skin. In that case start at the nearest direct hit on this lens.
+            Vector3? seed = probe is { Contacts.Length: > 0 }
+                ? probe.Contacts.MaxBy(hit => Vector3.Dot(hit, up))
+                : hits.Where(hit => hit.HasValue).MinBy(hit => Vector3.DistanceSquared(hit!.Value, root));
+            if (seed is { } point)
+                brow = LensProbe.Sweep(face, lens, origin, outward, half, point, token);
+        }
+        return new(limits, hits, projected, half, brow);
     }
 
     // Coordinates in each lens plane are relative to the gaze center,
     // positive toward the temple. Keep direct hits independent of the guide.
-    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd)
+    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd, LensProbe.Fan? brow)
     {
         float width = HalfWidth - halfIpd;
         if (projected is not { X: < 0, Y: > 0 and < HalfHeight } dip || width <= 0)
             return hard;
 
-        // Start level at the projected nose dip, with the first handle over
-        // the eye. Meet (x/width)^4 + (y/height)^4 = 1 on its upper shoulder.
+        // Follow the measured tangent from the projected dip. Meet
+        // (x/width)^4 + (y/height)^4 = 1 on its upper shoulder.
         // The second handle is the intercept of the squircle tangent at x=0.
         const float u = .45f;
         float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
         var end = new Vector2(width * u, HalfHeight * v);
-        var first = new Vector2(0, dip.Y);
+        float slope = brow?.Slope ?? 0;
+        float run = -dip.X;
+        if (slope > 0) run = Math.Min(run, (end.Y - dip.Y) / slope);
+        if (slope < 0) run = Math.Min(run, -.5f * dip.Y / slope);
+        var first = dip + run * new Vector2(1, slope);
         var second = new Vector2(0, HalfHeight / (v * v * v));
         Vector2 Point(float t)
         {

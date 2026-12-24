@@ -97,9 +97,11 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-A cubic Bézier guide starts horizontally at the projected nose dip.
-Its first handle sits directly above the optical center at the dip's
-height. The guide meets the squircle 45% of the way from the optical
+A cubic Bézier guide starts at the projected nose dip. Its first handle
+follows the direction estimated from the brow contacts below. It reaches
+the vertical through the optical center unless it would rise past the
+join or drop below half the dip height. Without a reliable direction
+the handle stays level. The guide meets the squircle 45% of the way from the optical
 center to the temple edge. Its second handle lies on the vertical
 through that center and the tangent at the join. A missing dip or a
 projection outside the inner upper region leaves the measured limits
@@ -154,7 +156,23 @@ bridge before the rim is shaped. Each step slides along the scanned
 triangles, ignoring skin within 16 mm of either eye center. Mint dots
 mark the resting contacts on the scan within 0.03 mm. The ball can
 settle against one surface, wedge between two, or reach its target
-without touching skin. This experiment leaves the spline unchanged.
+without touching skin.
+
+From the optical center, a fan of 8 mm balls sweeps toward the temple
+in **3.75°** steps. The first shot aims at the highest rolling contact,
+or the direct red hit nearest the dip if there is no rolling contact.
+Each shot stops at the first face contact. The sweep ends on the first
+miss within the original lens envelope. The same 16 mm eye exclusion
+applies. Contact points project orthogonally onto the lens plane.
+
+The innermost projected contact starts the outward run. With at least
+five samples the fit skips the last one, or the last two with seven or
+more. It uses up to eight of the remaining contacts nearest the nose.
+Blue dots and a blue line show the samples and least-squares direction.
+Gray dots show excluded shots. Fewer than three samples, less than
+3 mm of outward travel or less than 1 mm horizontal standard deviation
+leaves the guide level at the dip. The direction changes the guide
+before spline fitting. The measured 1 mm clearance limits still apply.
 
 On **Mask and lenses**, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face

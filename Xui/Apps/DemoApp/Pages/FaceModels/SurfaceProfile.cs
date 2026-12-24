@@ -48,7 +48,7 @@ internal class SurfaceProfile
 
     // A front-facing ray can hit the far lip of a steep nose. Search the
     // local measured triangles in 3D, including their edges at coverage gaps.
-    internal Vector3? Closest(Vector3 point, float radius)
+    internal Vector3? Closest(Vector3 point, float radius, float excludeEyes = 0)
     {
         float best = radius * radius;
         // Every point of a measured triangle is at most maxReach from A.
@@ -72,7 +72,8 @@ internal class SurfaceProfile
             if (Vector3.DistanceSquared(point, Vector3.Clamp(point, min, max)) > best) continue;
             var nearest = ClosestOnTriangle(point, a, b, c);
             float distance = Vector3.DistanceSquared(point, nearest);
-            if (distance <= best) (best, result) = (distance, nearest);
+            if (distance <= best && (excludeEyes <= 0 || mesh.EyeDistance(nearest) > excludeEyes))
+                (best, result) = (distance, nearest);
         }
         return result;
     }

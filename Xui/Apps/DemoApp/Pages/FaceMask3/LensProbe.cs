@@ -11,6 +11,85 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
     private const float Step = .75f, EyeExclusion = 16, ContactTolerance = .03f;
     private readonly record struct Constraint(Vector3 Point, Vector3 Normal, float Gap);
 
+    internal readonly record struct Hit(Vector3 Skin, Vector3 Projected);
+    internal sealed record Fan(Hit[] Hits, int First, int Used, float Slope, Vector3 A, Vector3 B);
+
+    // Shoot straight from the optical center. Unlike the rolling seed these
+    // balls stop on first contact, so they cannot all slide to the same spot.
+    internal static Fan? Sweep(SurfaceProfile face, LensPlane plane, Vector3 origin, Vector3 outward,
+        float halfIpd, Vector3 seed, CancellationToken token)
+    {
+        float angle = MathF.Atan2(Vector3.Dot(seed - origin, outward), Vector3.Dot(seed - origin, plane.Up));
+        if (angle >= 0) return null;
+        var hits = new List<Hit>();
+        var start = origin - Radius * plane.Normal;
+        const float spacing = MathF.Tau / (2 * MaskLenses.Rays);
+        for (; angle <= MathF.PI / 2; angle += spacing)
+        {
+            token.ThrowIfCancellationRequested();
+            var (x, y) = MathF.SinCos(angle);
+            var ray = x * outward + y * plane.Up;
+            float cap = MaskLenses.Envelope(halfIpd, x, y);
+            var skin = FirstContact(face, start, ray, cap);
+            if (skin is not { } p) break;
+            hits.Add(new(p, plane.ToHead(plane.Project(p))));
+        }
+        return hits.Count == 0 ? null : Fit(hits.ToArray(), origin, outward, plane.Up);
+    }
+
+    internal static Fan Fit(Hit[] hits, Vector3 origin, Vector3 outward, Vector3 up)
+    {
+        Vector2 Local(int i)
+        {
+            var p = hits[i].Projected - origin;
+            return new(Vector3.Dot(p, outward), Vector3.Dot(p, up));
+        }
+
+        // Early shots can still climb the nose wall. The innermost
+        // contact is the turn from the nose toward the temple.
+        int first = 0;
+        for (int i = 1; i < hits.Length; i++)
+            if (Local(i).X < Local(first).X) first = i;
+        // Drop grazing hits at the outer end, keeping the near-bridge direction.
+        int n = hits.Length - first;
+        int count = Math.Min(8, n - (n >= 7 ? 2 : n >= 5 ? 1 : 0));
+        Vector2 mean = default;
+        for (int i = first; i < first + count; i++) mean += Local(i);
+        mean /= count;
+        float xx = 0, xy = 0;
+        for (int i = first; i < first + count; i++)
+        {
+            var d = Local(i) - mean;
+            xx += d.X * d.X;
+            xy += d.X * d.Y;
+        }
+        // A short or nearly vertical set of contacts gives no reliable brow tangent.
+        if (count < 3 || xx < count || Local(first + count - 1).X - Local(first).X < 3)
+            return new(hits, first, 0, 0, default, default);
+        float slope = xy / xx;
+        Vector3 Line(float x) => origin + x * outward + (mean.Y + slope * (x - mean.X)) * up;
+        return new(hits, first, count, slope, Line(Local(first).X), Line(Local(first + count - 1).X));
+    }
+
+    private static Vector3? FirstContact(SurfaceProfile face, Vector3 start, Vector3 ray, float cap)
+    {
+        // Distance to the surface cannot decrease faster than travel along the ray.
+        const float stride = 4;
+        float r = 0;
+        while (true)
+        {
+            var center = start + r * ray;
+            float step = stride;
+            if (face.Closest(center, Radius + stride, EyeExclusion) is { } hit)
+            {
+                step = Vector3.Distance(center, hit) - Radius;
+                if (step <= ContactTolerance) return r == 0 ? null : hit;
+            }
+            if (r >= cap) return null;
+            r = Math.Min(cap, r + step);
+        }
+    }
+
     internal static LensProbe? Roll(HeadSurface mesh, LensPlane plane, Vector3 start, Vector3? dip,
         CancellationToken token)
     {

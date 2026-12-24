@@ -382,10 +382,14 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("fill=\"#F41D35\"", module);
         Assert.Contains("stroke=\"#F41D35\"", module);
         Assert.Contains("fill=\"#FF414B\"", module);
-        Assert.DoesNotContain("stroke-width=\"2.8\"", module);
+        // The brow regression also has a 2.8-wide dark backing stroke.
+        // Only the colored clearance traces are controlled by diagnostics.
+        const string clearanceStroke = "stroke=\"#(?!0F1E2E)[A-F0-9]{6}\" stroke-width=\"2[.]8\"";
+        Assert.Contains("#43CCFF", module);
+        Assert.DoesNotMatch(clearanceStroke, module);
         viewer.ShowLensDiagnostics = true;
         viewer.InvalidateRender();
-        Assert.Contains("stroke-width=\"2.8\"", doc.ToSVG());
+        Assert.Matches(clearanceStroke, doc.ToSVG());
         viewer.ShowLensDiagnostics = false;
         viewer.InvalidateRender();
         var dip = plan.NoseDip!.Value;
@@ -449,6 +453,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(optics.IsPreview);
         Assert.Contains("stroke=\"#F41D35\"", preview);
         Assert.DoesNotContain("#FFBD27", preview);
+        Assert.DoesNotContain("#43CCFF", preview);
         Assert.DoesNotContain("#FF414B", preview);
         Assert.DoesNotContain("stroke-width=\"1.25\"", preview);
         Assert.DoesNotContain("#FF6700", preview);
@@ -494,6 +499,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.NotEqual(fifteen.Eyes[i].Outline, stiff.Eyes[i].Outline);
             Assert.NotEqual(fifteen.Eyes[i].Outline, soft.Eyes[i].Outline);
             Assert.True(BrowBend(fifteen.Eyes[i]) < BrowBend(soft.Eyes[i]));
+            Assert.True(BrowBend(fifteen.Eyes[i], includeJoin: true) < BrowBend(soft.Eyes[i], includeJoin: true));
             CheckLensClearance(plan, stiff, i);
             CheckLensClearance(plan, soft, i);
         }
@@ -554,6 +560,14 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(Vector3.Distance(dip, optics.ProjectDip(dip)) < 6);
         foreach (var lens in lenses.Eyes)
         {
+            var fan = Assert.IsType<LensProbe.Fan>(lens.Limits.Brow);
+            Assert.InRange(fan.Used, 3, 8);
+            foreach (var hit in fan.Hits)
+            {
+                Assert.NotNull(plan.Profile.Closest(hit.Skin, .001f));
+                Assert.True(plan.Surface.EyeDistance(hit.Skin) > 16);
+                Assert.InRange(Vector3.Distance(optics.ProjectDip(hit.Skin), hit.Projected), 0, .001f);
+            }
             var ball = Assert.IsType<LensProbe>(lens.Probe);
             Assert.Equal(lens.Center - 4 * lenses.Plane.Normal, ball.Path[0]);
             Assert.NotEmpty(ball.Contacts);
@@ -580,10 +594,75 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var rolling = Render(doc, "MaskProbeRolling");
         Assert.Contains("#FFBD27", rolling);
         Assert.DoesNotContain("#36FCCC", rolling);
+        Assert.DoesNotContain("#43CCFF", rolling);
         viewer.Advance(.7f, null);
         var settled = Render(doc, "MaskProbeSettled");
+        Assert.Contains("#43CCFF", settled);
         Assert.Contains("#36FCCC", settled);
         Assert.Contains("#FFBD27", settled);
+    }
+
+    [Fact]
+    public void LensProbeUsesTheOutwardRunAndRejectsNoseOnlyHits()
+    {
+        static LensProbe.Hit H(float x, float y) => new(new(x, y, 18), new(x, y, 23));
+        LensProbe.Hit[] hits = [H(-15, 2), H(-17, 7), H(-20, 10), H(-18, 11),
+            H(-16, 12), H(-14, 13), H(-12, 14), H(-10, 23), H(-9, 29)];
+        var origin = new Vector3(0, 0, 23);
+        var fit = LensProbe.Fit(hits, origin, Vector3.UnitX, Vector3.UnitY);
+        Assert.Equal(2, fit.First);
+        Assert.Equal(5, fit.Used);
+        Assert.Equal(.5f, fit.Slope, 4);
+        Assert.Equal(hits[2].Projected, fit.A);
+        Assert.Equal(hits[6].Projected, fit.B);
+        var nose = LensProbe.Fit(hits[..3], origin, Vector3.UnitX, Vector3.UnitY);
+        Assert.Equal(0, nose.Used);
+        Assert.Equal(0, nose.Slope);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void LensProbeFindsTheBrowSlopeAndStopsAtTheFirstGap(int side)
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        var outward = side * Vector3.UnitX;
+        var origin = plane.Origin + 32 * outward;
+        var mesh = new HeadSurface();
+        void Brow(int index, float from, float to)
+        {
+            Vector3 P(float x, float z) => origin + x * outward + new Vector3(0, 20 + .25f * x, z);
+            mesh.Nodes[index] = new(P(from, -7), default, 1, 1, 0, 0);
+            mesh.Nodes[index + 1] = new(P(from, -1), default, 1, 1, 0, 0);
+            mesh.Nodes[index + 2] = new(P(to, -1), default, 1, 1, 0, 0);
+            mesh.Nodes[index + 3] = new(P(to, -7), default, 1, 1, 0, 0);
+            mesh.Faces.Add(new(index, index + 1, index + 2));
+            mesh.Faces.Add(new(index, index + 2, index + 3));
+        }
+        Brow(0, -30, -5);
+        Brow(4, 10, 25);
+        var face = new SurfaceProfile(mesh);
+        var seed = origin - 24 * outward + 12 * plane.Up;
+        var fan = Assert.IsType<LensProbe.Fan>(LensProbe.Sweep(face, plane, origin, outward, 32, seed, default));
+        Assert.InRange(fan.Used, 3, 8);
+        Assert.True(fan.Used < fan.Hits.Length);
+        Assert.Equal(.25f, fan.Slope, 3);
+        foreach (var hit in fan.Hits)
+        {
+            Assert.True(Vector3.Dot(hit.Skin - origin, outward) <= -4.999f);
+            Assert.Equal(19, hit.Skin.Z, 3);
+            Assert.Equal(23, hit.Projected.Z, 3);
+            Assert.Equal(plane.Project(hit.Skin), plane.Project(hit.Projected));
+        }
+
+        var hard = Enumerable.Repeat(35f, MaskLenses.Steps).ToArray();
+        var hits = new Vector3?[MaskLenses.Steps];
+        var level = new MaskLenses.Bounds(hard, hits, new(-32, 12), 32);
+        var guided = new MaskLenses.Bounds(hard, hits, new(-32, 12), 32, fan);
+        Assert.True(guided.Fit[0] > level.Fit[0]);
+        Assert.Equal(level.Fit[MaskLenses.Steps / 2], guided.Fit[MaskLenses.Steps / 2]);
+        Assert.All(guided.Fit, r => Assert.True(r <= 35));
     }
 
     [Fact]
@@ -855,16 +934,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.All(edges, e => Assert.Contains((e.Item2, e.Item1), edges));
     }
 
-    // Compare the radial second differences on the finished inner brow,
-    // from just above the nose to twelve o'clock.
-    private static float BrowBend(MaskLenses.Lens lens)
+    // Check both the slider-controlled bend and the total bend from the
+    // nasal horizontal to twelve o'clock. Starting 22.5° above horizontal
+    // cuts through the free join and misses its peak near the dip.
+    private static float BrowBend(MaskLenses.Lens lens, bool includeJoin = false)
     {
+        var dip = lens.Limits.Dip!.Value;
+        float dipAngle = MathF.Atan2(dip.X, dip.Y);
         float Radius(int i) => Vector3.Distance(lens.Outline[i % MaskLenses.Steps], lens.Center);
         float sum = 0;
-        for (int i = MaskLenses.Steps * 13 / 16; i < MaskLenses.Steps; i++)
+        for (int i = MaskLenses.Steps * 3 / 4; i < MaskLenses.Steps; i++)
         {
+            float angle = i * MathF.Tau / MaskLenses.Steps;
+            var (x, y) = MathF.SinCos(angle);
+            float cap = lens.Limits.Fit[i];
+            float Weight(int brow) => new MaskLenses.Stiffness(15, brow).Weight(
+                x * cap, y * cap - dip.Y, angle, dipAngle);
             float bend = Radius(i - 1) - 2 * Radius(i) + Radius(i + 1);
-            sum += bend * bend;
+            sum += (includeJoin ? 1 : Weight(200) - Weight(0)) * bend * bend;
         }
         return sum;
     }
@@ -917,6 +1004,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                     }
                 }
                 else Assert.Null(lens.Probe);
+                if (lens.Limits.Brow is { } fan)
+                    log.WriteLine($"Probe at {angle} eye {eye}: {fan.Hits.Length} hits, {fan.Used} used, slope {fan.Slope:F2}");
                 log.WriteLine($"Probe at {angle} eye {eye}: gap {gap:F2} steps {lens.Probe?.Path.Length} contacts {lens.Probe?.Contacts.Length}");
                 var upper = lens.Limits.Hits.Where((_, i) => i < MaskLenses.Steps / 4 || i > 3 * MaskLenses.Steps / 4).ToArray();
                 float highest = upper.Max(p => p is { } hit ? lenses.Plane.Project(hit).Y : 0);
