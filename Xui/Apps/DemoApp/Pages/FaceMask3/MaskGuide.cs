@@ -37,6 +37,7 @@ internal sealed class MaskGuide : FaceGuide
             Math.Abs(pose.Offset.X) <= .22f && Math.Abs(pose.Offset.Y) <= .22f;
     }
 
+    protected override bool MirrorPreview => true;
     public override Rect PreviewBounds => PreviewRect(Frame);
 
     internal static Rect PreviewRect(Rect frame)

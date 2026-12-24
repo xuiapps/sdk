@@ -80,6 +80,11 @@ public sealed class FaceMaskTest
         Assert.Contains("M 268.95 195 L 242.95 195", far);
         Tap();
         Assert.False(sequence.Armed);
+        // A red patch and its white depth return on the source's left must
+        // both appear on the right, outside the central aiming ellipse.
+        for (int y = size / 2 - 14; y <= size / 2 + 14; y++)
+            pixels.AsSpan(y * size + 38, 29).Fill(0xFFFF6040u);
+        dots.Add(new(dots.Count, new(-73, 0, 0), 0));
         foreach (var (yaw, pitch, name) in new[] { (0, 10, "Up"), (0, -15, "Down"), (-32, 10, "Left"), (32, 10, "Right") })
         {
             Show(yaw == 0 ? 32 : -yaw, pitch, 205);
@@ -102,6 +107,12 @@ public sealed class FaceMaskTest
             Assert.False(sequence.Armed);
         }
         Assert.Equal(20, sequence.Model.Frames.Length);
+        var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskUp.png"), out int width, out _);
+        int Pixel(int x) => 4 * (195 * width + x);
+        Assert.Equal(new byte[] { 255, 255, 255 }, rgba[Pixel(325)..(Pixel(325) + 3)]);
+        Assert.Equal(new byte[] { 255, 96, 64 }, rgba[Pixel(330)..(Pixel(330) + 3)]);
+        Assert.Equal(new byte[] { 52, 76, 97 }, rgba[Pixel(64)..(Pixel(64) + 3)]);
+        Assert.Equal(-73f, sequence.Model.Frames[0].Samples[^1].Position.X);
     }
 
     [Fact]
