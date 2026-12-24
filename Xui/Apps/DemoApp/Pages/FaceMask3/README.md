@@ -99,11 +99,11 @@ extra margin to find actual approaches to the 1 mm clearance threshold.
 
 Before fitting, the planner makes a separate set of radial limits for
 the spline. It finds the upward tangent on the nasal side near the
-projected red dip and the level tangent at the top. Only the brow
-between them gets tighter limits. Intersecting 70 mm disks there
-removes reverse turns from the limit, giving it a minimum convex
-curvature of 1/70 per mm. The nose cut, lower rim and temple retain
-their measured limits. The direct hit markers also stay unchanged.
+projected red dip and the downward tangent at the temple. The upper
+arc between them includes both sides of twelve o’clock. Intersecting
+250 mm disks there removes reverse turns from the limit, giving it
+a minimum convex curvature of 1/250 per mm. The nose cut and lower
+rim retain their measured limits. The direct hit markers stay unchanged.
 
 The periodic cubic B-spline fits inside those limits at all 384 samples.
 The finished spline can still bend inward around the nose. There is no

@@ -1,11 +1,12 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 /// <summary>Limit the brow before fitting the lens spline, in lens-plane mm.</summary>
 internal static class LensCurvature
 {
-    internal const float Radius = 70;
+    internal const float Radius = 250;
     private const int Count = MaskLenses.Steps;
 
     // Canonical clockwise order from twelve toward the temple. Negative
@@ -36,7 +37,7 @@ internal static class LensCurvature
         }
 
         return (Find(-Count / 4, Vector2.UnitY, dip ?? At(-Count / 4)),
-                Find(0, Vector2.UnitX, At(0)));
+                Find(Count / 4, -Vector2.UnitY, At(Count / 4)));
     }
 
     internal static float[] Limit(float[] hard, Vector2? dip)
@@ -48,7 +49,7 @@ internal static class LensCurvature
         for (int i = start; i <= end; i++)
             brow[i - start] = Directions[Wrap(i)] * hard[Wrap(i)];
 
-        // Along each direction find the farthest center whose 70 mm disk
+        // Along each direction find the farthest center whose 250 mm disk
         // encloses the measured brow. Solve |t*u - p|² <= R² for t.
         Span<Vector2> enclosing = stackalloc Vector2[Count];
         for (int i = 0; i < Count; i++)
@@ -71,10 +72,12 @@ internal static class LensCurvature
                 float d = Vector2.DistanceSquared(p, c);
                 if (d > farthest) (farthest, best) = (d, c);
             }
-            // Outward normals on this arc rotate from nasal to straight up.
-            var normal = Vector2.Normalize(Vector2.Clamp(p - best, new(-Radius, 0), new(0, Radius)));
-            var center = p - Radius * normal;
-            if (!(center.LengthSquared() < Radius * Radius))
+            // The upper arc turns from nasal through up to temporal.
+            var normal = p - best;
+            normal.Y = Math.Max(0, normal.Y);
+            if (normal == default) normal = p;
+            var center = p - Radius * Vector2.Normalize(normal);
+            if (center.LengthSquared() >= Radius * Radius)
                 center = p - Radius * Vector2.Normalize(p);
             for (int j = start; j <= end; j++)
             {
@@ -87,8 +90,13 @@ internal static class LensCurvature
 
     private static float Exit(Vector2 center, Vector2 ray)
     {
-        float along = Vector2.Dot(ray, center);
-        float across = ray.X * center.Y - ray.Y * center.X;
-        return along + MathF.Sqrt(Math.Max(0, Radius * Radius - across * across));
+        // The large radius makes the sag between adjacent samples tiny.
+        // Keep precision through the root and account for rounded unit rays.
+        NFloat x = ray.X, y = ray.Y;
+        NFloat lengthSquared = x * x + y * y;
+        var along = x * center.X + y * center.Y;
+        var across = x * center.Y - y * center.X;
+        var discriminant = lengthSquared * (Radius * Radius) - across * across;
+        return (float)((along + NFloat.Sqrt(NFloat.Max(0, discriminant))) / lengthSquared);
     }
 }

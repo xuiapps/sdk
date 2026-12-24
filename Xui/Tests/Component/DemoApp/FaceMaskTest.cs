@@ -605,7 +605,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensCurvatureLimitsOnlyTheBrowBeforeFitting()
+    public void LensCurvatureCrossesTwelveAndStopsAtTheDownwardTempleTangent()
     {
         const int n = MaskLenses.Steps;
         var radii = new float[n];
@@ -614,8 +614,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var (x, y) = MathF.SinCos(i * MathF.Tau / n);
             radii[i] = MaskLenses.Envelope(33, x, y);
         }
-        // A brow obstruction and a concave cut lower on the nose.
+        // The top obstruction must constrain both sides of twelve.
+        // Leave the concave cut lower on the nose untouched.
         radii[n - 48] = 29;
+        radii[0] = 26;
         radii[n - 115] = 19;
         var original = radii.ToArray();
         var dip = new Vector2(-33, 6);
@@ -623,7 +625,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(original, radii);
         var (start, end) = LensCurvature.Brow(radii, dip);
         Assert.InRange(start, -88, -82);
-        Assert.InRange(end, -2, 2);
+        Assert.InRange(end, n / 4 - 2, n / 4 + 2);
+        Assert.True(limits[n - 6] < radii[n - 6] - 2);
+        Assert.True(limits[6] < radii[6] - 2);
         Assert.True(limits[n - 42] < radii[n - 42] - 3);
         Assert.True(limits[n - 54] < radii[n - 54] - 3);
         Assert.Equal(19, limits[n - 115]);
