@@ -47,6 +47,64 @@ internal sealed class SurfaceRaster
         DrawTriangles(faces, width, height, pixels, z, edgeWidth);
     }
 
+    private byte[] glassCoverage = [];
+
+    // Accumulate opacity once per pixel. The two planar faces overlap and
+    // share fan edges, so blending each triangle would leave radial seams.
+    // Test against opaque geometry without writing to its depth buffer.
+    internal void DrawGlass(Vector3[] points, List<HeadSurface.Triangle> caps, List<HeadSurface.Triangle> edges,
+        Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z)
+    {
+        if (glassCoverage.Length != z.Length) glassCoverage = new byte[z.Length];
+        else Array.Clear(glassCoverage);
+        for (int i = 0; i < points.Length; i++) vertices[i] = project(points[i]);
+        Cover(caps, 54);
+        Cover(edges, 175);
+        for (int i = 0; i < glassCoverage.Length; i++)
+        {
+            if (glassCoverage[i] == 0) continue;
+            // At a head-on angle the projected side wall can be subpixel.
+            // Keep a narrow highlight along the visible silhouette.
+            bool rim = i >= width && i < z.Length - width &&
+                (glassCoverage[i - 1] == 0 || glassCoverage[i + 1] == 0 ||
+                 glassCoverage[i - width] == 0 || glassCoverage[i + width] == 0);
+            float alpha = rim ? .8f : glassCoverage[i] / 255f;
+            int k = i * 4;
+            pixels[k] = (byte)float.Lerp(pixels[k], 255, alpha);
+            pixels[k + 1] = (byte)float.Lerp(pixels[k + 1], 241, alpha);
+            pixels[k + 2] = (byte)float.Lerp(pixels[k + 2], 147, alpha);
+        }
+
+        // The narrow fan triangles share enormous bounding boxes. Walk
+        // horizontal spans instead so the cost follows the projected area.
+        void Cover(List<HeadSurface.Triangle> triangles, byte opacity)
+        {
+            foreach (var (i, j, k) in triangles)
+            {
+                var a = vertices[i];
+                var b = vertices[j];
+                var c = vertices[k];
+                if (b.Y < a.Y) (a, b) = (b, a);
+                if (c.Y < b.Y) (b, c) = (c, b);
+                if (b.Y < a.Y) (a, b) = (b, a);
+                int first = Math.Max(0, (int)MathF.Ceiling(a.Y));
+                for (int y = first; y < c.Y && y < height; y++)
+                {
+                    var p = Vector3.Lerp(a, c, (y - a.Y) / (c.Y - a.Y));
+                    var q = y < b.Y ? Vector3.Lerp(a, b, (y - a.Y) / (b.Y - a.Y))
+                        : Vector3.Lerp(b, c, (y - b.Y) / (c.Y - b.Y));
+                    if (p.X > q.X) (p, q) = (q, p);
+                    for (int x = Math.Max(0, (int)MathF.Ceiling(p.X)); x < q.X && x < width; x++)
+                    {
+                        int id = y * width + x;
+                        if (float.Lerp(p.Z, q.Z, (x - p.X) / (q.X - p.X)) > z[id])
+                            glassCoverage[id] = opacity;
+                    }
+                }
+            }
+        }
+    }
+
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
         float edgeWidth = 0, float[]? distances = null, float frontier = 0)
     {

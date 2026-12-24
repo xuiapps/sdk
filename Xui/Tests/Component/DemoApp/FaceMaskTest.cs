@@ -315,11 +315,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("#3FEAD6", lines);
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
-        Assert.Contains("#207AFF", lines);
+        Assert.DoesNotContain("#207AFF", lines);
+        Assert.DoesNotContain("#FF414B", lines);
+        Assert.DoesNotContain("fill=\"#25ED76\"", lines);
+        Assert.Equal(4, lines.AsSpan().Count("stroke=\"#25ED76\""));
+        viewer.ShowLensDiagnostics = true;
+        viewer.InvalidateRender();
+        var debug = doc.ToSVG();
+        Assert.Contains("#207AFF", debug);
         var hits = scan.Lenses.Eyes.SelectMany(l => l.Samples);
-        Assert.Equal(hits.Count(h => h.Brow.HasValue), lines.AsSpan().Count("fill=\"#207AFF\""));
-        Assert.Equal(hits.Count(h => h.Skin.HasValue), lines.AsSpan().Count("fill=\"#FF414B\""));
-        Assert.Equal(16, lines.AsSpan().Count("fill=\"#25ED76\""));
+        Assert.Equal(hits.Count(h => h.Brow.HasValue), debug.AsSpan().Count("fill=\"#207AFF\""));
+        Assert.Equal(hits.Count(h => h.Skin.HasValue), debug.AsSpan().Count("fill=\"#FF414B\""));
+        Assert.Equal(16, debug.AsSpan().Count("fill=\"#25ED76\""));
+        viewer.ShowLensDiagnostics = false;
         var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
         Assert.NotEqual(lines, Render(doc, "MaskLensFront"));
@@ -350,7 +358,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         AssertWhiteQuads("MaskFinished", 90, 280);
         Assert.Contains(squircle, final);
         Assert.DoesNotContain("Edit mask", final);
-        Assert.Contains("Scan again", final);
+        Assert.Contains("Next · Add lenses", final);
         Assert.DoesNotContain("Mask only", final);
         Assert.DoesNotContain("Relax quads", final);
         Assert.DoesNotContain("#FAA8FF", final);
@@ -361,6 +369,17 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var solver = new MaskRefinement(raw, plan.Profile, curves);
         Assert.Equal(solver.Smooth(solver.Fit(solver.Relax(3)), .75f).Points, result.Points);
         next.Clicked!();
+        Assert.False(restarted);
+        var optics = Assert.IsType<MaskOptics>(viewer.Optics);
+        CheckOptics(result, scan.Lenses, optics);
+        stages.Advance(.1f, front);
+        var module = Render(doc, "MaskOpticsFront");
+        Assert.Contains("Mask and lenses", module);
+        Assert.Contains("Scan again", module);
+        Assert.Contains(squircle, module);
+        stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
+        Assert.NotEqual(module, Render(doc, "MaskOpticsTurn"));
+        next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
         int received = 0;
@@ -370,6 +389,77 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void LensWallsLeaveTheMaskAndMeetTheStraightRunTangentially()
+    {
+        foreach (float radius in new[] { 2f, 10f })
+        foreach (var target in new[] { new Vector3(3, 0, 7), new Vector3(-5, 0, 20), new Vector3(8, 0, 32) })
+        {
+            var bend = new MaskOptics.Bend(default, Vector3.UnitX, target, radius);
+            Assert.Equal(Vector3.Zero, bend.At(0));
+            Assert.True(Vector3.Normalize(bend.At(.001f)).X > .9999f);
+            var exit = bend.At(1);
+            var tangent = Vector3.Normalize(exit - bend.At(.999f));
+            Assert.True(Vector3.Dot(tangent, Vector3.Normalize(target - exit)) > .9999f);
+            Assert.True(exit.Z > 0 && exit.Z < target.Z);
+        }
+    }
+
+    [Fact]
+    public void LensGlassCompositesOnceAndPreservesOpaqueDepth()
+    {
+        var raster = new SurfaceRaster();
+        var pixels = new byte[8 * 8 * 4];
+        float[] depth = new float[8 * 8];
+        depth[1] = 3;
+        var before = depth.ToArray();
+        Vector3[] points = [new(0, 0, 2), new(8, 0, 2), new(0, 8, 2)];
+        raster.DrawGlass(points, [new(0, 1, 2), new(2, 1, 0)], [], p => p, 8, 8, pixels, depth);
+        Assert.Equal(before, depth);
+        Assert.Equal(0, pixels[4]);
+        Assert.Equal(54, pixels[(2 * 8 + 2) * 4]);
+        Assert.Equal(0, pixels[(7 * 8 + 7) * 4]);
+    }
+
+    private static void CheckOptics(TempleMesh mask, MaskLenses lenses, MaskOptics optics)
+    {
+        Assert.All(optics.Normals, n => Assert.InRange(n.Length(), .999f, 1.001f));
+        int offset = 0;
+        foreach (var (side, rim) in mask.EyeRims)
+        {
+            var lens = lenses.Eyes[side < 0 ? 0 : 1];
+            int count = lens.Outline.Length + 1;
+            var back = optics.Glass[offset..(offset + count)];
+            Assert.Equal(lens.Center, back[0]);
+            Assert.Equal(lens.Outline, back[1..]);
+            for (int i = 0; i < count; i++)
+                Assert.InRange(Vector3.Distance(optics.Glass[offset + count + i] - back[i], 2 * lenses.Plane.Normal), 0, .001f);
+            offset += 2 * count;
+            Assert.All(rim, i => Assert.Contains(mask.Points[i], optics.Wall));
+            Assert.All(lens.Outline, p => Assert.Contains(p, optics.Wall));
+        }
+        // A wall has exactly two open loops, along the mask and lens.
+        var wallEdges = new HashSet<(int, int)>();
+        foreach (var (a, b, c) in optics.Faces)
+        {
+            Assert.True(wallEdges.Add((a, b)));
+            Assert.True(wallEdges.Add((b, c)));
+            Assert.True(wallEdges.Add((c, a)));
+            var normal = Vector3.Cross(optics.Wall[b] - optics.Wall[a], optics.Wall[c] - optics.Wall[a]);
+            Assert.True(normal.LengthSquared() > 1e-12f);
+        }
+        Assert.Equal(mask.EyeRims.Sum(r => r.Rim.Length) + 2 * MaskLenses.Steps,
+            wallEdges.Count(e => !wallEdges.Contains((e.Item2, e.Item1))));
+        var edges = new HashSet<(int, int)>();
+        foreach (var (a, b, c) in optics.Caps.Concat(optics.Edges))
+        {
+            Assert.True(edges.Add((a, b)));
+            Assert.True(edges.Add((b, c)));
+            Assert.True(edges.Add((c, a)));
+        }
+        Assert.All(edges, e => Assert.Contains((e.Item2, e.Item1), edges));
     }
 
     private static void CheckLensClearance(MaskContours plan, MaskLenses lenses, int eye)
@@ -394,11 +484,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void PrivateMaskReplay()
+    public async Task PrivateMaskReplay()
     {
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
-        var lenses = new MaskLenses(plan, default);
+        var fit = new MaskFitting(plan, default);
+        var lenses = fit.Lenses;
         for (int eye = 0; eye < 2; eye++)
         {
             CheckLensClearance(plan, lenses, eye);
@@ -408,6 +499,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             log.WriteLine($"Upper rays, eye {eye}: visibility {upper.Count(p => p.Brow.HasValue)}, " +
                 $"physical {upper.Count(p => p.Skin.HasValue)}, highest physical limit {highest:F1} mm above gaze.");
         }
+        var fitted = await fit.Start();
+        CheckOptics(fitted, lenses, new MaskOptics(fitted, lenses));
         CheckSpine(plan);
         CheckQuads(plan);
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));

@@ -12,7 +12,7 @@ internal sealed class MaskLenses
     internal const float EyeRadius = 11, Relief = 12, IgnoreRadius = EyeRadius + 8;
     private const float Depth = EyeRadius + Relief, Clearance = 1;
     internal readonly record struct Sample(Vector3? Skin, Vector3? Brow);
-    internal sealed record Lens(Sample[] Samples, Vector3[] Outline);
+    internal sealed record Lens(Vector3 Center, Sample[] Samples, Vector3[] Outline);
     internal const int Steps = Rays * 8;
     private const int Knots = 32;
     internal LensPlane Plane { get; }
@@ -86,7 +86,7 @@ internal sealed class MaskLenses
                 visible[i] = r;
             }
 
-            Eyes[eye] = new(samples, FitOutline(plan.Profile, origin, side * Plane.Across, Plane.Up, half, visible, token));
+            Eyes[eye] = new(origin, samples, FitOutline(plan.Profile, origin, side * Plane.Across, Plane.Up, half, visible, token));
         }
     }
 

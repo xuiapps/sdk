@@ -106,7 +106,14 @@ internal sealed class MaskStages : FlexBox
         if (work.IsCompletedSuccessfully)
         {
             viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay);
-            footer.Update(1, "Your fitted mask", "Scan again", again);
+            if (scan!.Lenses.Eyes.All(lens => lens.Outline.Length > 0))
+                footer.Update(1, "Your fitted mask", "Next · Add lenses", () =>
+                {
+                    viewer.ShowOptics(new MaskOptics(work.Result, scan.Lenses));
+                    footer.Update(1, "Mask and lenses", "Scan again", again);
+                });
+            else
+                footer.Update(1, "Lens clearance blocked", "Scan again", again, retry: true);
         }
         else
         {

@@ -59,8 +59,10 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. The fitted mask is the last screen. **Scan again** starts a fresh
-   capture. Leaving the example stops the camera and cancels outstanding work.
+4. Tap **Next · Add lenses** to inspect the two rolled eye walls and
+   transparent lens solids. Turn your head to see the profile. **Scan again**
+   starts a fresh capture. Leaving the example stops the camera and cancels
+   outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
 between the inner and outer landmarks above and below each eye. Each
@@ -78,6 +80,11 @@ IPD that leaves 31.95 mm from each optical center to the temple edge.
 The outer halves follow a fourth-power superellipse. The inner halves
 can extend to the centerline but never cross it.
 
+The animated green outline shows each fitted lens. A white circle marks
+a nominal 4 mm pupil. A green plus marks the gaze intersection 12 mm
+farther along the same axis. They separate in a turned view.
+
+Set `MaskReview.ShowLensDiagnostics` to true to inspect the samples.
 Each eye has 48 directions at 7.5° intervals. A direction can show
 both kinds of constraint. Unconstrained samples are hidden.
 
@@ -102,6 +109,22 @@ This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
 affect real clearance. The outline is a design preview, not a cut file
 or a validated optical field of view.
+
+## Eye walls and lens solids
+
+Each fitted eye loop keeps its original vertex indices through relaxation,
+face fitting and smoothing. The wall starts at those vertices. Its circular
+cross-sections leave the mask tangentially and turn until a straight tangent
+can reach the matching lens edge. The target bend radius varies from 2 mm
+near the bridge to 10 mm at the temple. Short spans or tight turns in the
+opening can reduce it. The wall ends at all 384 outline samples in order.
+
+The back of the lens occupies the fitted plane. The front is 2 mm farther
+along the shared gaze normal. The two caps and perimeter form a closed solid.
+The translucent pass tests the opaque depth buffer and blends each covered
+pixel once, with a stronger tint on the perimeter. The walls are open preview
+surfaces. Neither the wall nor the extrusion has been checked for mechanical
+fit or collisions.
 
 ## Detailed editor in component tests
 
@@ -315,8 +338,8 @@ for pose guidance. The synthetic four-pose test gives each exposure
 a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
-`MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png` and
-`MaskFinishedTurn.png`. The tests also exercise the distance boundaries,
+`MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
+`MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`. The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,

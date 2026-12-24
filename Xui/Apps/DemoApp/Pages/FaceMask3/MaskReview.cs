@@ -11,7 +11,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 {
     private readonly SurfaceRaster raster = new();
-    private float[] depth = [];
+    private float[] depth = [], skinDepth = [];
     private byte[] pixels = [];
     private readonly MaskLabels labels = new(plan);
     private static readonly Color Ink = new(0x0F1E2EFF), Guide = new(0xDFE6EEFF);
@@ -27,6 +27,15 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private Vector3?[][] projections = [];
     private bool mirror;
     private MaskLenses? lenses;
+    internal bool ShowLensDiagnostics { get; set; }
+    internal MaskOptics? Optics { get; private set; }
+
+    internal void ShowOptics(MaskOptics optics)
+    {
+        Optics = optics;
+        InvalidateRender();
+    }
+
     private List<TempleMesh.Quad>? tintedTopology;
     private Vector3 tint;
     private Matrix4x4? projection;
@@ -58,6 +67,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         FaceDisplay face = FaceDisplay.Hidden)
     {
         revealTime = null;
+        Optics = null;
         this.preview = preview;
         faceDisplay = face;
         trim = curves;
@@ -115,9 +125,27 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         {
             // The overlay shares the camera but has its own depth pass. To
             // inspect intersections, keep the scan depth instead.
-            if (faceDisplay == FaceDisplay.Overlay) Array.Fill(depth, float.NegativeInfinity);
+            if (faceDisplay == FaceDisplay.Overlay)
+            {
+                if (Optics is not null)
+                {
+                    if (skinDepth.Length != depth.Length) skinDepth = new float[depth.Length];
+                    depth.CopyTo(skinDepth, 0);
+                }
+                Array.Fill(depth, float.NegativeInfinity);
+            }
             raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
                 w, h, pixels, depth, tint, .65f * w / (float)rect.Width);
+        }
+        if (Optics is { } optics)
+        {
+            // The fitted patch overlays the face. The new walls and lenses
+            // must still disappear behind the nose on the far side.
+            if (faceDisplay == FaceDisplay.Overlay)
+                for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
+            raster.DrawSurface(optics.Wall, optics.Normals, optics.Faces, rotation, Project,
+                w, h, pixels, depth, tint, 0);
+            raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);
 
@@ -245,7 +273,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             if (time > 1.5f && lenses is not null)
             {
                 var green = new Color(0x25ED76FF);
-                float progress = Math.Min(1, time - 1.5f);
+                float progress = Math.Min(1, Sweep(1.5f, 1, 1));
                 Point At(Vector3 point)
                 {
                     var p = Project(point);
@@ -266,9 +294,27 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         ctx.BeginPath(); ctx.MoveTo(At(edge[0]));
                         for (int i = 1; i <= count; i++) ctx.LineTo(At(edge[i % edge.Length]));
                         ctx.SetStroke(green); ctx.LineWidth = 1.7f; ctx.Stroke();
-                        for (int i = 0; i < count; i += MaskLenses.Steps / 8)
-                            Dot(edge[i], green, 2);
+                        // A nominal 4 mm pupil and the lens cross share the
+                        // gaze axis. Project in 3D so they separate in profile.
+                        var plane = lenses.Plane;
+                        var pupil = lens.Center - MaskLenses.Relief * plane.Normal;
+                        ctx.BeginPath();
+                        for (int i = 0; i <= 32; i++)
+                        {
+                            var (sin, cos) = MathF.SinCos(i * MathF.Tau / 32);
+                            var p = At(pupil + 2 * (plane.Across * cos + plane.Up * sin));
+                            if (i == 0) ctx.MoveTo(p); else ctx.LineTo(p);
+                        }
+                        ctx.SetStroke(Colors.White); ctx.LineWidth = 1; ctx.Stroke();
+                        var center = At(lens.Center);
+                        ctx.BeginPath();
+                        ctx.MoveTo(new(center.X - 3, center.Y)); ctx.LineTo(new(center.X + 3, center.Y));
+                        ctx.MoveTo(new(center.X, center.Y - 3)); ctx.LineTo(new(center.X, center.Y + 3));
+                        ctx.SetStroke(green); ctx.LineWidth = 1.5f; ctx.Stroke();
                     }
+                    if (!ShowLensDiagnostics) continue;
+                    for (int i = 0; i < count; i += MaskLenses.Steps / 8)
+                        Dot(edge[i], green, 2);
                     for (int i = 0; i < (int)(progress * MaskLenses.Rays); i++)
                     {
                         if (lens.Samples[i].Brow is { } brow) Dot(brow, new Color(0x207AFFFF), 2.3f);

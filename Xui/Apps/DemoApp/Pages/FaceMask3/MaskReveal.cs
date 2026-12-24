@@ -62,7 +62,10 @@ internal sealed class MaskReveal : Button
             return new(Side / 2 + point.X * 1.8f, Side / 2 - (point.Y - 8) * 1.8f, point.Z);
         var clip = Vector4.Transform(new Vector4(point, 1), transform);
         float scale = Side * .5f / Math.Max(.01f, clip.W);
-        return new(Side / 2 + scale * clip.X, Side / 2 - scale * clip.Y, -1000 * clip.W);
+        // Orthographic previews have constant W. Use view depth there
+        // so the mask, eye walls and glass still occlude one another.
+        float depth = transform.M14 == 0 && transform.M24 == 0 && transform.M34 == 0 ? clip.Z : clip.W;
+        return new(Side / 2 + scale * clip.X, Side / 2 - scale * clip.Y, -1000 * depth);
     }
 
     protected override void RenderCore(IContext ctx)
