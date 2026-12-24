@@ -375,6 +375,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         stages.Advance(.1f, front);
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
+        Assert.Contains("stroke-width=\"1.25\"", module);
+        foreach (var lens in scan.Lenses.Eyes)
+            Assert.All(lens.Sections, section => Assert.NotEmpty(section));
         Assert.Contains("fill=\"#F41D35\"", module);
         Assert.Contains("stroke=\"#F41D35\"", module);
         Assert.Contains("fill=\"#FF414B\"", module);
@@ -445,6 +448,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(optics.IsPreview);
         Assert.Contains("stroke=\"#F41D35\"", preview);
         Assert.DoesNotContain("#FF414B", preview);
+        Assert.DoesNotContain("stroke-width=\"1.25\"", preview);
         Assert.DoesNotContain("#FF6700", preview);
         Assert.DoesNotContain("stroke-width=\"2.8\"", preview);
         Assert.Contains("0%", preview);
@@ -459,6 +463,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.NotEqual(optics.Glass, viewer.Optics!.Glass);
         var complete = Render(doc, "MaskGaze5");
         Assert.Contains("5° down", complete);
+        Assert.Contains("stroke-width=\"1.25\"", complete);
         Assert.Contains("fill=\"#FF414B\"", complete);
         Assert.Contains("Lenses updated", complete);
         Assert.DoesNotContain("Checking clearance", complete);
@@ -524,6 +529,49 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void LensSectionsMeasureNormalDistanceAndStopAtTheFittedBoundary()
+    {
+        // Tilt the lens and the synthetic skin together. In lens coordinates
+        // skin z = .75x - 10, so the gap on the plane is (10 - .75x)/1.25.
+        var (sin, cos) = MathF.SinCos(.2f);
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(1, 2, 20),
+            Vector3.UnitX, new(0, cos, sin), new(0, -sin, cos));
+        var face = new HeadSurface();
+        void Add(int i, float x, float y) => face.Nodes[i] = new(
+            plane.ToHead(new(x, y)) + (.75f * x - 10) * plane.Normal, default, 1, 1, 0, 0);
+        Add(0, -25, -25); Add(1, 25, -25); Add(2, 25, 25); Add(3, -25, 25);
+        face.Faces.Add(new(0, 1, 2)); face.Faces.Add(new(0, 2, 3));
+        Vector3[] outline = [plane.ToHead(new(-10, -8)), plane.ToHead(new(10, -8)),
+            plane.ToHead(new(10, 8)), plane.ToHead(new(-10, 8))];
+        var field = new LensClearance(face, plane, default);
+        var sections = field.Trace(plane.Origin, outline, default);
+        Assert.Equal(4, sections.Length);
+        for (int level = 0; level < 4; level++)
+        {
+            float x = (10 - 1.25f * (level + 1) * 3) / .75f;
+            var points = sections[level].SelectMany(s => new[] { s.A, s.B }).ToArray();
+            Assert.NotEmpty(points);
+            foreach (var p in points)
+            {
+                var uv = plane.Project(p);
+                Assert.InRange(Math.Abs(uv.X - x), 0, .001f);
+                Assert.InRange(Math.Abs(uv.Y), 0, 8.001f);
+                Assert.InRange(Vector3.Distance(plane.ToHead(uv), p), 0, .001f);
+            }
+            Assert.Equal(-8, points.Min(p => plane.Project(p).Y), 3);
+            Assert.Equal(8, points.Max(p => plane.Project(p).Y), 3);
+        }
+
+        // A smaller lens misses the outermost two cuts entirely.
+        var small = outline.Select(p => Vector3.Lerp(plane.Origin, p, .5f)).ToArray();
+        var clipped = field.Trace(plane.Origin, small, default);
+        Assert.Empty(clipped[0]);
+        Assert.Empty(clipped[3]);
+        Assert.All(new LensClearance(new HeadSurface(), plane, default).Trace(plane.Origin, outline, default),
+            section => Assert.Empty(section));
     }
 
     [Fact]

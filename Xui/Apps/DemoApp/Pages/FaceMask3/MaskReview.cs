@@ -231,6 +231,24 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             {
                 foreach (var lens in glass.Eyes)
                 {
+                    ctx.SetStroke(Colors.White);
+                    ctx.LineCap = LineCap.Round;
+                    for (int level = 0; level < lens.Sections.Length; level++)
+                    {
+                        if (lens.Sections[level].Length == 0) continue;
+                        ctx.BeginPath();
+                        Vector3? lastEnd = null;
+                        foreach (var segment in lens.Sections[level])
+                        {
+                            if (Visible(segment.A, skin: true) is not { } a ||
+                                Visible(segment.B, skin: true) is not { } b) continue;
+                            if (lastEnd != segment.A) ctx.MoveTo(a);
+                            ctx.LineTo(b);
+                            lastEnd = segment.B;
+                        }
+                        ctx.LineWidth = 1.25f - .2f * level;
+                        ctx.Stroke();
+                    }
                     if (ShowLensDiagnostics) DrawContacts(lens.Contacts);
                     Point? previous = null;
                     foreach (var hit in lens.Limits.Hits)

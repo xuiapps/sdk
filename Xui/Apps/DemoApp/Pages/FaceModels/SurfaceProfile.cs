@@ -70,18 +70,26 @@ internal class SurfaceProfile
             var min = Vector3.Min(a, Vector3.Min(b, c));
             var max = Vector3.Max(a, Vector3.Max(b, c));
             if (Vector3.DistanceSquared(point, Vector3.Clamp(point, min, max)) > best) continue;
-            var normal = Vector3.Cross(b - a, c - a);
-            float area = normal.LengthSquared();
-            if (area > 1e-10f &&
-                Vector3.Dot(Vector3.Cross(b - a, point - a), normal) >= 0 &&
-                Vector3.Dot(Vector3.Cross(c - b, point - b), normal) >= 0 &&
-                Vector3.Dot(Vector3.Cross(a - c, point - c), normal) >= 0)
-                Test(point - normal * (Vector3.Dot(point - a, normal) / area));
-            else
-            {
-                Edge(a, b); Edge(b, c); Edge(c, a);
-            }
+            var nearest = ClosestOnTriangle(point, a, b, c);
+            float distance = Vector3.DistanceSquared(point, nearest);
+            if (distance <= best) (best, result) = (distance, nearest);
         }
+        return result;
+    }
+
+    internal static Vector3 ClosestOnTriangle(Vector3 point, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var normal = Vector3.Cross(b - a, c - a);
+        float area = normal.LengthSquared();
+        if (area > 1e-10f &&
+            Vector3.Dot(Vector3.Cross(b - a, point - a), normal) >= 0 &&
+            Vector3.Dot(Vector3.Cross(c - b, point - b), normal) >= 0 &&
+            Vector3.Dot(Vector3.Cross(a - c, point - c), normal) >= 0)
+            return point - normal * (Vector3.Dot(point - a, normal) / area);
+
+        float best = float.PositiveInfinity;
+        Vector3 result = default;
+        Edge(a, b); Edge(b, c); Edge(c, a);
         return result;
 
         void Edge(Vector3 a, Vector3 b)

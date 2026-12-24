@@ -144,6 +144,16 @@ lens pulls farther inward. Only spaced samples are drawn so dense hits
 stay distinct. The dots disappear while the gaze preview is moving and
 return with the new measurements.
 
+White lines on the face-facing lens plane trace gaps of **3, 6, 9 and
+12 mm**, from thickest to thinnest. Each line is a section of the
+corresponding outward offset of the scanned face. The worker samples the
+shortest 3D distance to measured skin triangles on a 1 mm grid shared by
+both eyes. It interpolates those distances over subdivisions of the fitted
+lens triangles, so lines end at the lens boundary. A level that misses
+the lens produces no line. The gaps are estimates and do not change the
+fit. Stiffness changes reuse the distance grid and retrace the sections.
+Changing gaze hides the old lines until the new plane is ready.
+
 With `ShowLensDiagnostics` enabled, the preview also shows the closest
 points **on the scan** for
 the 384 rim samples per lens. Each sample checks the 2 mm wall from back

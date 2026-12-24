@@ -46,8 +46,10 @@ internal sealed class MaskLenses
     }
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
+    private readonly LensClearance clearance;
     internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip);
-    internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts);
+    internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
+        MaskContours.Segment[][] Sections);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
@@ -63,6 +65,7 @@ internal sealed class MaskLenses
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
         var gaze = new Vector3(0, -sin, cos);
         Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
+        clearance = new(plan.Surface, Plane, token);
         for (int eye = 0; eye < 2; eye++)
         {
             int side = eye == 0 ? -1 : 1;
@@ -78,13 +81,15 @@ internal sealed class MaskLenses
     private Lens FitLens(Vector3 origin, Vector3 outward, Bounds limits, CancellationToken token)
     {
         var outline = FitOutline(origin, outward, Plane.Up, limits, Weights);
-        return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token));
+        return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token),
+            clearance.Trace(origin, outline, token));
     }
 
     // Both sliders reuse the measured limits for this gaze.
     internal MaskLenses(MaskLenses source, Stiffness weights, CancellationToken token)
     {
         profile = source.profile;
+        clearance = source.clearance;
         Gaze = source.Gaze;
         Weights = weights;
         Plane = source.Plane;
