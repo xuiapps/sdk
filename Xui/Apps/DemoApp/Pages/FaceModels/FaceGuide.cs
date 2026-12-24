@@ -204,12 +204,15 @@ public class FaceGuide : Button
     }
 
     protected static void DrawProgress(IContext ctx, NFloat x, NFloat top, int step, Func<int, string> names)
+        => DrawProgress(ctx, x, top, step, names, 3, 92);
+
+    protected static void DrawProgress(IContext ctx, NFloat x, NFloat top, int step, Func<int, string> names, int count, NFloat spacing)
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < count; i++)
         {
-            var cx = x + (i - 1) * 92;
+            var cx = x + (i - (count - 1) * .5f) * spacing;
             ctx.SetFill(i < step ? Teal : i == step ? Blue : PaleBlue);
-            ctx.BeginPath(); ctx.RoundRect(new(cx - 42, top, 84, 4), 2); ctx.Fill();
+            ctx.BeginPath(); ctx.RoundRect(new(cx - spacing / 2 + 4, top, spacing - 8, 4), 2); ctx.Fill();
             ctx.SetFill(i < step ? Teal : i == step ? Blue : Muted);
             ctx.SetFont(new Font(13, "Inter", FontWeight.SemiBold));
             ctx.FillText(names(i), new(cx, top + 20));
@@ -238,7 +241,7 @@ public class FaceGuide : Button
         ctx.Restore();
     }
 
-    private static void Squircle(IContext ctx, Rect r)
+    internal static void Squircle(IContext ctx, Rect r)
     {
         var x = r.Center.X; var y = r.Center.Y;
         var k = r.Width * .46f;

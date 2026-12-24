@@ -63,6 +63,9 @@ public sealed record FaceFrame(double Timestamp, double DepthTimestamp, Matrix4x
 public sealed record FaceModel(DateTimeOffset Created, FaceFrame[] Frames)
 {
     public const int Views = 3, PerView = 5, FrameCount = Views * PerView;
+    // The fourth (chin-up) pose is first in the in-memory mask capture.
+    // The v1 library format and its frame order remain unchanged.
+    internal const int MaskViews = 4;
 }
 
 public readonly record struct FacePose(float Yaw, float Elevation, float DistanceMm, Vector2 Offset)
@@ -135,11 +138,12 @@ public sealed class FaceSequence
     public int View => frames.Count / FaceModel.PerView;
     public int Progress => frames.Count % FaceModel.PerView;
     public bool Armed { get; private set; }
-    public bool Complete => frames.Count == FaceModel.FrameCount;
+    internal int ViewCount { get; init; } = FaceModel.Views;
+    public bool Complete => frames.Count == ViewCount * FaceModel.PerView;
     public FaceModel Model => Complete ? new(created, frames.ToArray()) : throw new InvalidOperationException();
 
     internal Func<FacePose, int, bool, bool>? PoseGate { get; init; }
-    internal bool RequireColor { get; init; } = true;
+    internal bool RequireColor => ViewCount != FaceModel.MaskViews || View == 0;
     internal bool Matches(FacePose pose) => !Complete &&
         (PoseGate?.Invoke(pose, View, Armed) ?? pose.Matches(View, Armed));
 

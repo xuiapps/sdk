@@ -17,6 +17,8 @@ public sealed class FaceMaskExample : Example, INavigationAware
     private readonly Border body = new();
     private RawDepthCapture? capture;
     private MaskGuide? guide;
+    private MaskReveal? reveal;
+    private TimeSpan lastRender;
     private CancellationTokenSource? processing;
     private (int View, int Progress, bool Armed) lastState;
     private int generation;
@@ -50,14 +52,43 @@ public sealed class FaceMaskExample : Example, INavigationAware
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
     {
         base.AnimateCore(previous, current);
+        if (reveal is not null)
+        {
+            // Tracking is optional after the shutter. A lost session should
+            // never discard the complete set of captured frames.
+            if (capture?.Error is not null)
+            {
+                capture.Dispose();
+                capture = null;
+            }
+            if ((current - lastRender).TotalSeconds >= 1.0 / 30)
+            {
+                reveal.Advance(Math.Min(.1f, (float)(current - lastRender).TotalSeconds), capture?.MirrorPose());
+                lastRender = current;
+            }
+            RequestAnimationFrame();
+            return;
+        }
         if (capture?.Sequence is not { } sequence || guide is null) return;
         if (capture.Error is { } error) { Retry(error); return; }
         if (sequence.Complete)
         {
-            Stop();
-            body.Content = Text("Combining three scans…", 17);
+            if (GetService(typeof(IImage)) is not IImage image) { Retry("Preview unavailable."); return; }
+            var model = sequence.Model;
+            guide = null;
+            capture.TrackOnly();
+            lastRender = current;
             processing = new();
-            _ = Review(sequence.Model, processing.Token);
+            MaskContours? completed = null;
+            reveal = new MaskReveal(image, () =>
+            {
+                if (completed is null) return;
+                Stop();
+                body.Content = new MaskStages(image, completed, Start, guided: true);
+            });
+            body.Content = reveal;
+            _ = Review(model, processing.Token, plan => completed = plan);
+            RequestAnimationFrame();
             return;
         }
         var side = guide.PreviewBounds.Width;
@@ -69,15 +100,29 @@ public sealed class FaceMaskExample : Example, INavigationAware
         RequestAnimationFrame();
     }
 
-    private async Task Review(FaceModel model, CancellationToken token)
+    private async Task Review(FaceModel model, CancellationToken token, Action<MaskContours> done)
     {
         try
         {
-            var plan = await Task.Run(() => MaskContours.Build(model, token), token).ConfigureAwait(false);
+            void Progress(float fraction, HeadSurface? surface)
+            {
+                token.ThrowIfCancellationRequested();
+                DispatchQueue.MainQueue.DispatchAsync(() =>
+                {
+                    if (!token.IsCancellationRequested) reveal?.Update(fraction, surface);
+                });
+            }
+            var plan = await Task.Run(() =>
+            {
+                var surface = RegisteredFrame.FuseBursts(model, token, Progress);
+                token.ThrowIfCancellationRequested();
+                return new MaskContours(surface);
+            }, token).ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
-                if (token.IsCancellationRequested || GetService(typeof(IImage)) is not IImage image) return;
-                body.Content = new MaskStages(image, plan, Start);
+                if (token.IsCancellationRequested) return;
+                done(plan);
+                reveal?.Update(1, plan.Surface);
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -108,6 +153,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
         capture?.Dispose();
         capture = null;
         guide = null;
+        reveal = null;
         processing?.Cancel();
         processing?.Dispose();
         processing = null;

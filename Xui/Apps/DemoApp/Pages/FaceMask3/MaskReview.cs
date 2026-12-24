@@ -25,10 +25,35 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
+    private float? revealTime;
+    internal bool Revealing => revealTime is < 2.8f;
+
+    internal void Reveal(MaskTrim? curves)
+    {
+        Show(curves);
+        revealTime = 0;
+        RequestAnimationFrame();
+    }
+
+    internal void Advance(float seconds)
+    {
+        if (!Revealing) return;
+        revealTime += seconds;
+        InvalidateRender();
+    }
+
+    protected override void AnimateCore(TimeSpan previous, TimeSpan current)
+    {
+        base.AnimateCore(previous, current);
+        if (!Revealing) return;
+        Advance(Math.Clamp((float)(current - previous).TotalSeconds, 0, .1f));
+        if (Revealing) RequestAnimationFrame();
+    }
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
         FaceDisplay face = FaceDisplay.Hidden)
     {
+        revealTime = null;
         this.preview = preview;
         faceDisplay = face;
         trim = curves;
@@ -53,7 +78,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
         if (w <= 0 || h <= 0) return;
-        int density = strips is not null && w * h < 450000 ? 2 : 1;
+        int density = !Revealing && w * h < 450000 ? 2 : 1;
         w *= density;
         h *= density;
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
@@ -110,7 +135,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             return Visible(point, handle);
         }
 
-        void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null, Range? range = null)
+        void Trace(Vector3?[] curve, Color ink, NFloat width, Vector3?[]? reference = null, Range? range = null,
+            float reach = float.PositiveInfinity, bool vertical = false)
         {
             ctx.BeginPath();
             Vector3? last = null;
@@ -118,11 +144,16 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             for (int i = offset; i < offset + count; i++)
             {
                 var sample = curve[i];
+                if (sample is { } v && (vertical ? Math.Abs(v.Y) : Across(v)) > reach)
+                {
+                    last = null;
+                    continue;
+                }
                 var screen = reference is null ? Visible(sample) : OnCurve(sample, reference[i]);
                 if (screen is not { } p) { last = null; continue; }
                 // Test visibility at full resolution, but avoid sending
                 // subpixel segments of the outlines to the canvas.
-                if (preview && last is { } previous && i + 1 < offset + count &&
+                if ((preview || revealTime.HasValue) && last is { } previous && i + 1 < offset + count &&
                     Vector3.DistanceSquared(previous, sample!.Value) < Math.Min(4, 2.25f / (scale * scale))) continue;
                 if (last is null || Vector3.Distance(last.Value, sample!.Value) > 5) ctx.MoveTo(p);
                 else ctx.LineTo(p);
@@ -171,6 +202,33 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             ctx.Restore();
             return;
         }
+        static float Across(Vector3 p) => Math.Abs(p.X) + Math.Max(0, -p.Z);
+        if (revealTime is { } time)
+        {
+            float Sweep(float start, float duration, float span)
+            {
+                float t = Math.Clamp((time - start) / duration, 0, 1);
+                return t >= 1 ? float.PositiveInfinity : span * t * t * (3 - 2 * t);
+            }
+            float horizontal = Sweep(0, .9f, 160);
+            float vertical = Sweep(.25f, .8f, 82);
+            ctx.BeginPath();
+            Section(plan.EyeLevel, horizontal);
+            Section(plan.LeftEye, vertical, true);
+            Section(plan.RightEye, vertical, true);
+            ctx.SetStroke(Colors.White); ctx.LineWidth = 1.2f; ctx.Stroke();
+            if (time > .95f)
+                Trace(plan.Ridge, Colors.White, 1, reach: Sweep(.95f, .85f, 80), vertical: true);
+            if (time > 1.65f && trim is not null)
+            {
+                float reach = Sweep(1.65f, 1.15f, 140);
+                Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped, reach: reach);
+                for (int i = 0; i < trim.Eyes.Length; i++)
+                    Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i], reach: reach);
+            }
+            ctx.Restore();
+            return;
+        }
         if (!preview)
         {
             foreach (var circle in plan.EyeCircles)
@@ -197,10 +255,11 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             ctx.Restore();
             return;
         }
-        void Section(MaskContours.Segment[] cuts)
+        void Section(MaskContours.Segment[] cuts, float reach = float.PositiveInfinity, bool vertical = false)
         {
             foreach (var (a, b) in cuts)
             {
+                if ((vertical ? Math.Abs(a.Y) : Across(a)) > reach) continue;
                 if (Visible(a) is not { } p || Visible(b) is not { } q) continue;
                 ctx.MoveTo(p); ctx.LineTo(q);
             }

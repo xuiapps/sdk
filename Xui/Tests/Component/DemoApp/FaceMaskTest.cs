@@ -63,9 +63,9 @@ public sealed class FaceMaskTest
             return frame;
         }
 
-        foreach (int d in new[] { 180, 250 }) Assert.True(sequence.Matches(new(0, 10, d, default)));
+        foreach (int d in new[] { 180, 250 }) Assert.True(sequence.Matches(new(0, -10, d, default)));
         Assert.False(sequence.Matches(new(0, 5, 205, default)));
-        Show(0, -10, 179);
+        Show(0, 10, 179);
         var near = Render(doc, "MaskNear");
         Assert.Contains("move away from camera", near);
         // The two shafts run from the center outward for "away".
@@ -73,21 +73,21 @@ public sealed class FaceMaskTest
         Assert.Contains("M 242.95 195 L 268.95 195", near);
         Tap();
         Assert.False(sequence.Armed);
-        Show(0, -10, 251);
+        Show(0, 10, 251);
         var far = Render(doc, "MaskFar");
         Assert.Contains("move closer to camera", far);
         Assert.Contains("M 121.05 195 L 147.05 195", far);
         Assert.Contains("M 268.95 195 L 242.95 195", far);
         Tap();
         Assert.False(sequence.Armed);
-        foreach (var (yaw, pitch, name) in new[] { (0, -10, "Center"), (-32, 10, "Left"), (32, 10, "Right") })
+        foreach (var (yaw, pitch, name) in new[] { (0, 10, "Up"), (0, -15, "Down"), (-32, 10, "Left"), (32, 10, "Right") })
         {
             Show(yaw == 0 ? 32 : -yaw, pitch, 205);
             Tap();
             Assert.False(sequence.Armed);
             var shot = Show(yaw, pitch, 205);
             string svg = Render(doc, "Mask" + name);
-            Assert.Contains(yaw == 0 ? "10° down" : "10° up", svg);
+            Assert.Contains(pitch < 0 ? "15° down" : "10° up", svg);
             Assert.Contains("#35F390", svg);
             Assert.Contains("Ready", svg);
             Tap();
@@ -101,7 +101,103 @@ public sealed class FaceMaskTest
             for (int j = 1; j < 5; j++) sequence.Add(pose, shot with { DepthTimestamp = ++time });
             Assert.False(sequence.Armed);
         }
-        Assert.Equal(15, sequence.Model.Frames.Length);
+        Assert.Equal(20, sequence.Model.Frames.Length);
+    }
+
+    [Fact]
+    public void GuidedMirrorUsesOneEyeExposureAndShowsTheFinishedMesh()
+    {
+        var source = HeadFit.Phantom.Create();
+        var frames = source.Frames.Take(5).Concat(source.Frames).Select((f, index) =>
+        {
+            // Distinct colors in each chin-up exposure. Other views have a
+            // different iris color, which should never enter the eye blend.
+            var camera = index < 5 ? Matrix4x4.CreateTranslation(0, -.035f, .20f) : f.CameraToWorld;
+            return f with
+            {
+                Timestamp = index + 1, DepthTimestamp = index + 1, CameraToWorld = camera,
+                Samples = f.Samples.Select(p =>
+                {
+                    float d = new Vector2(Math.Abs(p.Position.X) - 32, p.Position.Y).Length();
+                    uint rgb = d < 19 ? (index < 5 ? 0xFF305090u + (uint)(index * 14) : 0xFFEF5030u)
+                        : p.Position.Y > 35 ? 0xFF5595CBu : 0xFFE2A076u;
+                    return p with { Color = rgb };
+                }).ToArray()
+            };
+        }).ToArray();
+        var model = source with { Frames = frames };
+        var snapshots = new List<HeadSurface>();
+        float last = 0;
+        var surface = RegisteredFrame.FuseBursts(model, default, (fraction, partial) =>
+        {
+            Assert.True(fraction > last && fraction < 1);
+            last = fraction;
+            if (partial is not null) snapshots.Add(partial);
+        });
+        Assert.Same(surface, snapshots[^1]);
+        Assert.True(snapshots[0].Active.Length < surface.Active.Length);
+        Assert.Contains(surface.Active, i => surface.Nodes[i].Views == 15);
+        var eyes = surface.Active.Where(i => surface.EyeDistance(surface.Nodes[i].Point) < 14)
+            .Select(i => surface.Colors![i]).Where(c => c.W > 0).ToArray();
+        Assert.True(eyes.Length > 300);
+        Assert.All(eyes, c => Assert.Equal(48f, c.X, 2));
+        Assert.Single(eyes.Select(c => MathF.Round(c.Z)).Distinct());
+        Assert.Contains(surface.Active, i => surface.Colors![i].X > 200 && surface.EyeDistance(surface.Nodes[i].Point) > 25);
+
+        bool tapped = false;
+        var image = new SoftwareImagePipeline().CreateImage();
+        var reveal = new MaskReveal(image, () => tapped = true);
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+            .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
+        var body = new Border { Content = reveal };
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 680), Content = body };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 680), FontUris = Xui.Core.Fonts.Inter.URIs };
+        reveal.Update(.2f, snapshots[1]);
+        reveal.Advance(1, null);
+        var initial = Render(doc, "MaskDigitizeEyes");
+        Assert.Contains("20%", initial);
+        reveal.Clicked!();
+        Assert.False(tapped);
+        reveal.Update(.6f, snapshots[3]);
+        reveal.Advance(1, null);
+        var middle = Render(doc, "MaskDigitize");
+        Assert.Contains("60%", middle);
+        Assert.Contains("Building your 3D scan", middle);
+        reveal.Advance(.05f, Matrix4x4.CreateRotationY(.35f) * Matrix4x4.CreateScale(-.01f, .01f, -.001f));
+        Assert.NotEqual(middle, Render(doc, "MaskMirror"));
+        reveal.Update(1, surface);
+        reveal.Advance(1, null);
+        Assert.Contains("Next", Render(doc, "MaskCaptured"));
+        reveal.Clicked!();
+        Assert.True(tapped);
+
+        var plan = new MaskContours(surface);
+        Assert.True(plan.Complete);
+        var stages = new MaskStages(image, plan, () => { }, guided: true);
+        body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
+            Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
+        var viewer = Assert.IsType<MaskReview>(stages[0]);
+        viewer.Advance(.7f);
+        var sections = Render(doc, "MaskSections");
+        Assert.Contains("Face contours", sections);
+        Assert.DoesNotContain("#3FEAD6", sections);
+        viewer.Advance(.9f);
+        Assert.NotEqual(sections, Render(doc, "MaskBridgeTrace"));
+        viewer.Advance(.65f);
+        Assert.Contains("#FAA8FF", Render(doc, "MaskRimTrace"));
+        viewer.Advance(1);
+        var lines = Render(doc, "MaskContoursReady");
+        Assert.Contains("#3FEAD6", lines);
+        Assert.Contains("#FAA8FF", lines);
+        Assert.False(viewer.Revealing);
+        var next = Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][2][1]);
+        Assert.Equal("Next", next.Text);
+        next.Clicked!();
+        var final = Render(doc, "MaskFinished");
+        Assert.Contains("Your fitted mask", final);
+        Assert.Contains("Show on face", final);
+        Assert.DoesNotContain("Relax quads", final);
+        Assert.DoesNotContain("#FAA8FF", final);
     }
 
     [Fact]

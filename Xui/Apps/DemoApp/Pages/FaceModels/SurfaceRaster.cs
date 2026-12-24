@@ -8,7 +8,7 @@ internal sealed class SurfaceRaster
     private Vector3[] vertices = new Vector3[HeadSurface.Count], colors = new Vector3[HeadSurface.Count];
 
     internal void Draw(HeadSurface mesh, Matrix4x4 rot, Func<Vector3, Vector3> project,
-        int width, int height, byte[] pixels, float[] z)
+        int width, int height, byte[] pixels, float[] z, float[]? distances = null, float frontier = 0)
     {
         foreach (int k in mesh.Active)
         {
@@ -19,8 +19,10 @@ internal sealed class SurfaceRaster
             colors[k] = mesh.Colors?[k] is { W: > 0 } rgb
                 ? new Vector3(rgb.X, rgb.Y, rgb.Z) * (.8f + .2f * light)
                 : new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
+            if (distances is not null)
+                colors[k] = Vector3.Lerp(colors[k], new Vector3(255), Math.Clamp(1 + (distances[k] - frontier) / 7, 0, 1));
         }
-        DrawTriangles(mesh.Faces, width, height, pixels, z);
+        DrawTriangles(mesh.Faces, width, height, pixels, z, distances: distances, frontier: frontier);
     }
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
@@ -46,10 +48,13 @@ internal sealed class SurfaceRaster
         DrawTriangles(faces, width, height, pixels, z, quadEdges);
     }
 
-    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z, bool quadEdges = false)
+    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
+        bool quadEdges = false, float[]? distances = null, float frontier = 0)
     {
         foreach (var (i, j, k) in faces)
         {
+            if (distances is not null && distances[i] > frontier && distances[j] > frontier && distances[k] > frontier)
+                continue;
             var a = vertices[i];
             var b = vertices[j];
             var c = vertices[k];

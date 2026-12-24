@@ -10,31 +10,51 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
     // Stabilize and fuse each burst independently before solving for the two
     // side poses. Apply those corrections to the original observations so the
     // final surface still has frame-level outlier rejection and view support.
-    internal static HeadSurface FuseBursts(FaceModel model, CancellationToken token)
+    internal static HeadSurface FuseBursts(FaceModel model, CancellationToken token,
+        Action<float, HeadSurface?>? progress = null)
     {
-        var frames = new RegisteredFrame[FaceModel.FrameCount];
+        int count = model.Frames.Length;
+        if (count != FaceModel.FrameCount && count != FaceModel.MaskViews * FaceModel.PerView)
+            throw new InvalidDataException("Incomplete face capture.");
+        int views = count / FaceModel.PerView;
+        var fusion = new HeadSurface.Fusion(count, captureColor: true);
         PointCloudAlignment? center = null;
-        for (int view = 0; view < FaceModel.Views; view++)
+        for (int view = 0; view < views; view++)
         {
             token.ThrowIfCancellationRequested();
             int offset = view * FaceModel.PerView;
             var group = Align(new(model.Created, model.Frames[offset..(offset + FaceModel.PerView)]), _ => true);
-            var fused = HeadSurface.Build(group);
+            token.ThrowIfCancellationRequested();
+            if (view == 0)
+            {
+                fusion.Append(group, token);
+                // Show the first measured eye patches before fairing and denoising.
+                progress?.Invoke(.5f / (views + 1), fusion.Surface(draft: true, token));
+            }
+            else progress?.Invoke((view + .4f) / (views + 1), null);
+            var fused = view == 0 ? fusion.Surface(token: token) : HeadSurface.Build(group);
             var patch = fused.Active.Select(i => fused.Nodes[i].Point).Where(OnRigidFace).ToArray();
             if (patch.Length < 100) throw new InvalidDataException("Too little stable depth. Scan again.");
-            Matrix4x4 correction = Matrix4x4.Identity;
             if (center is null) center = new(patch, default);
             else
             {
                 var fit = center.Align(patch, token);
                 if (!fit.Accepted) throw new InvalidDataException("The scans didn’t overlap enough. Try again.");
-                correction = fit.At(1);
+                var correction = fit.At(1);
+                for (int i = 0; i < group.Length; i++)
+                    group[i] = group[i] with { Index = offset + i, ToLocal = group[i].ToLocal * correction };
+                fusion.Append(group, token);
             }
-            foreach (var f in group)
-                frames[offset + f.Index] = f with { Index = offset + f.Index, ToLocal = f.ToLocal * correction };
+            if (progress is not null)
+            {
+                var preview = view == 0 ? fused : fusion.Surface(draft: true, token);
+                progress((view + 1f) / (views + 1), preview);
+            }
         }
         token.ThrowIfCancellationRequested();
-        return HeadSurface.Build(frames, captureColor: true);
+        var surface = fusion.Surface(token: token);
+        progress?.Invoke(.94f, surface);
+        return surface;
     }
 
     private static bool OnRigidFace(Vector3 p) => Math.Abs(p.X) < 62 && p.Y is > -46 and < 51 &&

@@ -27,7 +27,7 @@ internal sealed class MaskStages : FlexBox
     private readonly FlexBox controls = new() { FlexDirection = Direction.Column, RowGap = 8 };
     private int cut = 50, pad = 75, relaxTenths = 30, smoothing = 75;
 
-    internal MaskStages(IImage image, MaskContours plan, Action again)
+    internal MaskStages(IImage image, MaskContours plan, Action again, bool guided = false)
     {
         this.plan = plan;
         this.again = again;
@@ -39,7 +39,48 @@ internal sealed class MaskStages : FlexBox
         viewer[Basis] = 0;
         Add(viewer);
         Add(controls);
-        Landmarks();
+        if (guided) TraceScan();
+        else Landmarks();
+    }
+
+    private void TraceScan()
+    {
+        var curves = plan.Complete ? MaskTrim.Create(plan, cut / 100f, pad / 100f) : null;
+        viewer.Reveal(curves);
+        controls.Clear();
+        if (curves is null)
+        {
+            controls.Add(Text("More depth is needed around the mask.", 15));
+            Actions("Scan again", again);
+            return;
+        }
+        controls.Add(Text("Face contours", 18));
+        controls.Add(Text("Drag to rotate · Pinch to zoom", 14, color: Muted));
+        Actions("Scan again", again, () =>
+        {
+            var joins = plan.Spine!.Fit(curves);
+            if (joins.Length != 2 || joins.Any(j => j.Branches.Length != 2))
+            {
+                controls.Clear();
+                controls.Add(Text("More depth is needed around the bridge.", 15));
+                Actions("Scan again", again);
+                return;
+            }
+            var raw = new TempleMesh(plan, new MaskBands(plan, curves, joins));
+            var solver = new MaskRefinement(raw, plan.Profile, curves);
+            var fit = solver.Fit(solver.Relax(relaxTenths / 10f));
+            Finished(solver.Smooth(fit, smoothing / 100f));
+        });
+    }
+
+    private void Finished(TempleMesh mesh, bool onFace = false)
+    {
+        viewer.Show(mesh: mesh, face: onFace ? MaskReview.FaceDisplay.Overlay : MaskReview.FaceDisplay.Hidden);
+        controls.Clear();
+        controls.Add(Text("Your fitted mask", 18));
+        controls.Add(Text("Drag to rotate · Pinch to zoom", 14, color: Muted));
+        Actions("Edit mask", Landmarks, () => Finished(mesh, !onFace), onFace ? "Mask only" : "Show on face");
+        Actions("Scan again", again);
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

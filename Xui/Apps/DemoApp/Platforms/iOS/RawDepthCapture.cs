@@ -24,7 +24,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
     internal RawDepthShot? Preview { get; private set; }
     internal FaceFrame? ModelPreview { get; private set; }
     internal uint[] Background { get; private set; } = [];
-    internal FaceSequence? Sequence { get; init; }
+    internal FaceSequence? Sequence { get; set; }
+    private bool trackingOnly;
+    private double nextPose;
     private CGSize previewSize;
     private bool modelPreviewPending;
 
@@ -53,17 +55,67 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         session.Run(config, ARSessionRunOptions.ResetTracking | ARSessionRunOptions.RemoveExistingAnchors);
     }
 
+    internal void TrackOnly()
+    {
+        trackingOnly = true;
+        Sequence = null;
+        pendingFrame?.Dispose();
+        pendingFrame = null;
+        ModelPreview = null;
+        Background = [];
+        // Keep the session and anchor. Some TrueDepth devices expose only one
+        // video format. In either case skip image/depth reads and throttle poses.
+        using var config = new ARFaceTrackingConfiguration();
+        using var current = config.VideoFormat;
+        var formats = ARFaceTrackingConfiguration.GetSupportedVideoFormats();
+        try
+        {
+            var light = formats.Where(f => f.FramesPerSecond <= current.FramesPerSecond &&
+                    f.ImageResolution.Width <= current.ImageResolution.Width)
+                .OrderBy(f => f.FramesPerSecond * f.ImageResolution.Width * f.ImageResolution.Height)
+                .FirstOrDefault();
+            if (light is null || light.FramesPerSecond == current.FramesPerSecond &&
+                light.ImageResolution == current.ImageResolution) return;
+            config.VideoFormat = light;
+            session?.Run(config, default);
+        }
+        finally { foreach (var format in formats) format.Dispose(); }
+    }
+
+    internal Matrix4x4? MirrorPose()
+    {
+        using var frame = pendingFrame;
+        pendingFrame = null;
+        if (frame is null) return null;
+        var anchors = frame.Anchors;
+        try
+        {
+            var face = anchors.OfType<ARFaceAnchor>().FirstOrDefault(f => f.IsTracked);
+            if (face is null) return null;
+            using var camera = frame.Camera;
+            var left = Eye(face.LeftEyeTransform);
+            var right = Eye(face.RightEyeTransform);
+            var x = Vector3.Normalize(left - right);
+            var z = Vector3.Normalize(Vector3.Cross(x, Vector3.UnitY));
+            var localToHead = Matrix4x4.CreateWorld((left + right) * .5f, -z, Vector3.Cross(z, x));
+            return localToHead * RawPointCloudView.LiveProjection(Numerics(face.Transform),
+                Numerics(camera.Transform), Projection(camera, new(320, 320))) * Matrix4x4.CreateScale(-1, 1, 1);
+        }
+        finally { foreach (var anchor in anchors) anchor.Dispose(); }
+    }
+
     // ARKit and Update run on the main queue. Hold at most one frame, including
     // its original pose and color image, until the UI takes ownership.
     public override void DidUpdateFrame(ARSession sender, ARFrame frame)
     {
-        if (sender.Handle != session?.Handle ||
-            (pendingFrame is not null && !timing.ShouldReplace(pendingFrame.CapturedDepthDataTimestamp,
+        if (sender.Handle != session?.Handle || trackingOnly && frame.Timestamp < nextPose ||
+            (!trackingOnly && pendingFrame is not null && !timing.ShouldReplace(pendingFrame.CapturedDepthDataTimestamp,
                 frame.CapturedDepthDataTimestamp)))
         {
             frame.Dispose();
             return;
         }
+        if (trackingOnly) nextPose = frame.Timestamp + 1.0 / 15;
         pendingFrame?.Dispose();
         pendingFrame = frame;
         // During the five-frame burst consume every incoming depth frame, even

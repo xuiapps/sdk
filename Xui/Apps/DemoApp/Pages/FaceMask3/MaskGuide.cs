@@ -11,7 +11,7 @@ internal sealed class MaskGuide : FaceGuide
 {
     private static readonly Color Green = new(0x35F390FF), Yellow = new(0xFFDB53FF);
     private readonly FaceSequence sequence;
-    internal static FaceSequence NewSequence() => new() { PoseGate = Matches, RequireColor = false };
+    internal static FaceSequence NewSequence() => new() { PoseGate = Matches, ViewCount = FaceModel.MaskViews };
 
     internal MaskGuide(IImage image, FaceSequence sequence, Action<FacePose> capture)
         : base(image, sequence, capture) => this.sequence = sequence;
@@ -19,9 +19,10 @@ internal sealed class MaskGuide : FaceGuide
     // Use head angles throughout. FacePose.Elevation measures the camera above the eyes.
     internal static CaptureAngle Target(int step) => step switch
     {
-        0 => new(0, -10),
-        1 => new(-32, 10),
-        2 => new(32, 10),
+        0 => new(0, 10),
+        1 => new(0, -15),
+        2 => new(-32, 10),
+        3 => new(32, 10),
         _ => throw new ArgumentOutOfRangeException(nameof(step))
     };
 
@@ -36,18 +37,17 @@ internal sealed class MaskGuide : FaceGuide
             Math.Abs(pose.Offset.X) <= .22f && Math.Abs(pose.Offset.Y) <= .22f;
     }
 
-    public override Rect PreviewBounds
+    public override Rect PreviewBounds => PreviewRect(Frame);
+
+    internal static Rect PreviewRect(Rect frame)
     {
-        get
-        {
-            var side = NFloat.Max(0, NFloat.Floor(NFloat.Min(Frame.Width - 24, Frame.Height - 176)));
-            return new(Frame.Center.X - side / 2, Frame.Top + 12, side, side);
-        }
+        var side = NFloat.Max(0, NFloat.Floor(NFloat.Min(frame.Width - 24, frame.Height - 176)));
+        return new(frame.Center.X - side / 2, frame.Top + 12, side, side);
     }
 
     protected override void RenderCore(IContext ctx)
     {
-        int step = Math.Min(2, sequence.View);
+        int step = Math.Min(sequence.ViewCount - 1, sequence.View);
         var target = Target(step);
         var rect = PreviewBounds;
         var x = rect.Center.X;
@@ -112,19 +112,20 @@ internal sealed class MaskGuide : FaceGuide
                 else if (Math.Abs(pose.Yaw - target.Yaw) > (sequence.Armed ? 10 : 6))
                     hint = pose.Yaw > target.Yaw ? "Turn a little left" : "Turn a little right";
                 else hint = -pose.Elevation > target.Pitch ? "Lower your chin" : "Raise your chin";
-                Line($"{pose.DistanceMm / 10:F1} cm", y + (step == 0 ? -1 : 1) * ry * .57f, 13, Colors.White, true);
+                Line($"{pose.DistanceMm / 10:F1} cm", y + (step == 1 ? -1 : 1) * ry * .57f, 13, Colors.White, true);
             }
             ctx.Restore();
         }
 
         var middle = (rect.Bottom + Frame.Bottom - 54) / 2;
-        Line(step switch { 0 => "Face forward", 1 => "Turn 32° left", _ => "Turn 32° right" },
+        Line(step switch { 0 => "Look at the camera", 1 => "Face forward", 2 => "Turn 32° left", _ => "Turn 32° right" },
             middle - 34, 22, Ink, true);
-        Line(step == 0 ? "Keep the phone upright. Tilt your chin 10° down." : "Keep the phone upright. Tilt your chin 10° up.",
+        Line(step == 1 ? "Keep the phone upright. Tilt your chin 15° down." : "Keep the phone upright. Tilt your chin 10° up.",
             middle - 4, Frame.Width < 360 ? 12 : 14, Muted);
         Line(hint, middle + 30, 17, ready ? Teal : Blue, true);
         if (sequence.Armed)
             Line($"{sequence.Progress} of 5", middle + 51, 13, Muted);
-        DrawProgress(ctx, x, Frame.Bottom - 46, sequence.View, i => i switch { 0 => "Center", 1 => "Left", _ => "Right" });
+        DrawProgress(ctx, x, Frame.Bottom - 46, sequence.View, i => i switch { 0 => "Up", 1 => "Down", 2 => "Left", _ => "Right" },
+            sequence.ViewCount, NFloat.Min(92, (Frame.Width - 24) / sequence.ViewCount));
     }
 }

@@ -7,22 +7,54 @@ guide turns green, then hold still until the bottom strip advances.
 
 | Head target in the guide | Yaw | Pitch |
 | --- | --- | --- |
-| Center | 0° | 10° down |
+| Up | 0° | 10° up |
+| Down | 0° | 15° down |
 | Left | 32° left | 10° up |
 | Right | 32° right | 10° up |
 
-Each tap collects five distinct depth frames and samples camera color at
-the corresponding pixels. A gap in depth delivery, lost
-tracking or a move outside the allowed pose pauses the count. The camera
-stops after the third burst. Processing runs locally in memory. This example
-does not save frames or modify the separate Face model capture library.
+Look at the camera for **Up**. Each tap collects five distinct depth
+frames and samples camera color at the corresponding pixels. A gap in
+depth delivery, lost tracking or moving outside the allowed pose pauses
+the count. The first burst also requires camera color. The 20 frames
+stay in memory. The separate Face model capture library still uses
+three poses and the original v1 file format.
 
-Each burst is registered and fused independently. The two fused side
-surfaces are matched to the center on the rigid upper face. Those transforms
-are applied to the original frames for a final robust fusion. Colors use
-the same accepted depth observations and viewing-angle weights. A missing
-color sample contributes only geometry. Drag to rotate the result and
-pinch to zoom.
+## From scan to mask
+
+After the last tap the camera image disappears. ARKit keeps tracking
+the head while the squircle shows a 320 × 320 mirror of the growing
+mesh. The app requests the lowest pixel rate available at or below
+the capture resolution and frame rate. Some phones offer only one
+format. The app reads head pose at most 15 times per second and stops
+reading image and depth buffers.
+
+The app aligns each burst internally, registers each new surface to
+the first on the rigid upper face and applies those corrections to
+the original frames. It caches the corrected measurements and emits
+provisional meshes during fusion. The ring interpolates between
+processing milestones. A triangle appears when the sweep reaches
+its nearest vertex by 3D distance to either eye. A white leading edge
+fades into color. Only measured triangles participate, so gaps remain
+visible.
+
+Geometry uses all accepted depth observations. Within 17 mm of each
+eye center (12 mm eyeball radius plus 5 mm), color comes from one
+shared chin-up exposure. The frame with the best coverage of the
+less visible eye wins, with total coverage as the tiebreaker. Missing
+color there falls back to shaded geometry. Elsewhere color blends
+across the accepted views as before.
+
+1. Tap **Next** on the completed mirror to stop the camera. White
+   sections extend outward at eye level and vertically through the
+   eyes, followed by the ridge and the teal and purple outlines.
+2. Tap **Next** again to see the finished mask. The automatic path
+   uses 50% bridge cutout, 75% nose pads, 3 mm relaxation, face fit
+   and 75% smoothing. Drag to rotate, pinch to zoom or use **Show on face**.
+   Incomplete coverage offers a rescan.
+3. **Edit mask** opens the detailed stages below. **Scan again**
+   starts a fresh capture.
+
+## Detailed editor
 
 Thin light gray lines trace three sections through the measured mesh.
 One runs around the head at the average eye height. The other two run
@@ -226,7 +258,13 @@ zoom and slider values.
 ## Verification
 
 Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
-They exercise the distance boundaries, routed taps, interrupted bursts,
+Inspect `MaskUp.png`, `MaskDown.png`, `MaskLeft.png` and `MaskRight.png`
+for pose guidance. The synthetic four-pose test gives each exposure
+a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
+`MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
+`MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png` and
+`MaskFinished.png`. The tests also exercise the distance boundaries,
+routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,
 free cubic geometry, gaps in the projected outline, perpendicular pad

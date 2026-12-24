@@ -167,38 +167,99 @@ internal sealed class HeadSurface
 
     internal static HeadSurface Build(RegisteredFrame[] frames, bool captureColor = false)
     {
-        var anchor = frames[0].Frame;
-        var mesh = new HeadSurface
+        var fusion = new Fusion(frames.Length, captureColor);
+        fusion.Append(frames, default);
+        return fusion.Surface();
+    }
+
+    // Cache one raster per corrected frame. Preview snapshots own their vertex
+    // and color arrays, so the renderer never reads a mesh being modified.
+    internal sealed class Fusion(int capacity, bool captureColor)
+    {
+        private readonly RegisteredFrame[] frames = new RegisteredFrame[capacity];
+        private readonly Accumulator[][] grids = new Accumulator[capacity][];
+        private readonly Vector4[][]? colors = captureColor ? new Vector4[capacity][] : null;
+        private int count;
+
+        internal void Append(RegisteredFrame[] burst, CancellationToken token)
         {
-            EyeHalfSpan = Vector3.Distance(anchor.LeftEye, anchor.RightEye) / 2,
-            Colors = captureColor ? new Vector4[Count] : null
-        };
-        var colors = captureColor ? new Vector4[frames.Length][] : null;
-        var grids = new Accumulator[frames.Length][];
-        Parallel.For(0, frames.Length, j =>
-        {
-            if (frames[j].Fit.Accepted)
+            Parallel.For(0, burst.Length, new ParallelOptions { CancellationToken = token }, i =>
             {
+                int j = count + i;
+                frames[j] = burst[i];
+                if (!burst[i].Fit.Accepted) return;
                 if (colors is not null) colors[j] = new Vector4[Count];
-                grids[j] = Raster(frames[j], colors?[j]);
-            }
-        });
+                grids[j] = Raster(burst[i], colors?[j]);
+            });
+            count += burst.Length;
+        }
+
+        internal HeadSurface Surface(bool draft = false, CancellationToken token = default)
+        {
+            var anchor = frames[0].Frame;
+            var mesh = new HeadSurface
+            {
+                EyeHalfSpan = Vector3.Distance(anchor.LeftEye, anchor.RightEye) / 2,
+                Colors = captureColor ? new Vector4[Count] : null
+            };
+            mesh.Reconstruct(frames, grids, colors, draft, token);
+            return mesh;
+        }
+    }
+
+    private void Reconstruct(RegisteredFrame[] frames, Accumulator[][] grids, Vector4[][]? colors,
+        bool draft, CancellationToken token)
+    {
         var raw = new float[Count];
         for (int y = Bottom + 1; y < Top; y++)
+        {
+            token.ThrowIfCancellationRequested();
             for (int u = 1 - Half; u < Half; u++)
             {
                 int k = Id(u, y);
-                var v = Fuse(k, frames, grids, colors, mesh.Colors);
-                if (v.Frames == 0)
-                    continue;
+                var v = Fuse(k, frames, grids, colors, Colors);
+                if (v.Frames == 0) continue;
                 raw[k] = v.Radius;
-                mesh.Nodes[k] = new(Position(u, y, v.Radius), default, v.Frames, v.Views, v.Spread, 0);
+                Nodes[k] = new(Position(u, y, v.Radius), default, v.Frames, v.Views, v.Spread, 0);
             }
-        mesh.Fair(raw);
-        mesh.Triangulate();
-        mesh.Denoise();
-        return mesh;
+        }
+        if (!draft) Fair(raw);
+        token.ThrowIfCancellationRequested();
+        Triangulate();
+        if (!draft) Denoise();
+        if (frames.Length == FaceModel.PerView * FaceModel.MaskViews && colors is not null)
+            EyeColor(colors);
     }
+
+    // Choose one exposure for both eyes. Rank the chin-up frames by coverage
+    // of the less visible eye. The geometry still uses every accepted view.
+    private void EyeColor(Vector4[][] colors)
+    {
+        const float reach = 12 + 5; // eyeball radius plus the surrounding skin, mm
+        var eyes = Active.Where(k => EyeDistance(Nodes[k].Point) <= reach).ToArray();
+        int best = -1, score = -1;
+        for (int j = 0; j < FaceModel.PerView; j++)
+        {
+            if (colors[j] is not { } pixels) continue;
+            int left = 0, right = 0;
+            foreach (int k in eyes)
+                if (pixels[k].W > 0)
+                {
+                    if (Nodes[k].Point.X > 0) left++;
+                    else right++;
+                }
+            int coverage = Math.Min(left, right) * Count + left + right;
+            if (coverage > score) (best, score) = (j, coverage);
+        }
+        foreach (int k in eyes)
+        {
+            var color = best >= 0 ? colors[best][k] : default;
+            Colors![k] = color.W > 0 ? color / color.W : default;
+        }
+    }
+
+    internal float EyeDistance(Vector3 p) =>
+        new Vector3(Math.Abs(p.X) - EyeHalfSpan, p.Y, p.Z).Length();
 
     // Opposing pairs cancel the slope of a planar patch. Reject large second
     // differences across creases, and never synthesize an unobserved cell.
