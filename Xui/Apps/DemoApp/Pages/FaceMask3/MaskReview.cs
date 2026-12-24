@@ -152,12 +152,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         else { ctx.BeginPath(); ctx.Rect(rect); }
         ctx.Clip();
         ctx.DrawImage(image, rect);
-        Point? Visible(Vector3? point, bool handle = false)
+        Point? Visible(Vector3? point, bool handle = false, bool skin = false)
         {
             if (point is not { } p) return null;
             var q = Project(p);
             int x = (int)MathF.Round(q.X), y = (int)MathF.Round(q.Y);
-            if ((uint)x >= w || (uint)y >= h || (!handle && depth[y * w + x] > q.Z + 2)) return null;
+            var buffer = skin && faceDisplay == FaceDisplay.Overlay ? skinDepth : depth;
+            if ((uint)x >= w || (uint)y >= h || (!handle && buffer[y * w + x] > q.Z + 2)) return null;
             return new(rect.Left + q.X * rect.Width / w, rect.Top + q.Y * rect.Height / h);
         }
         // A free span and its junction can dip below the skin. Hide the far
@@ -220,6 +221,61 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.BeginPath(); ctx.Arc(marker, 3, 0, MathF.Tau);
                 ctx.SetFill(MaskLabels.Pad); ctx.Fill();
                 ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+            }
+        }
+        if (Optics is { } glass)
+        {
+            // The annotations sit over the fitted patch, but the nose can
+            // still hide a contact on the far side of the face.
+            if (!glass.IsPreview)
+            {
+                ctx.LineCap = LineCap.Round;
+                foreach (var lens in glass.Eyes) DrawContacts(lens.Contacts);
+            }
+
+            void DrawContacts(MaskLenses.Contact?[] contacts)
+            {
+                for (int i = 0; i < contacts.Length; i++)
+                {
+                    if (contacts[i] is not { } hit || Visible(hit.Skin, skin: true) is not { } point) continue;
+                    Point? Neighbor(int index) =>
+                        contacts[index] is { } other && other.AtLimit == hit.AtLimit &&
+                        Vector3.DistanceSquared(hit.Skin, other.Skin) <= 2.25f
+                            ? Visible(other.Skin, skin: true) : null;
+
+                    var next = Neighbor((i + 1) % contacts.Length);
+                    if (next is null && Neighbor((i + contacts.Length - 1) % contacts.Length) is not null) continue;
+                    float t = Math.Clamp((hit.Gap - MaskLenses.Clearance) / (MaskLenses.NearLimit - MaskLenses.Clearance), 0, 1);
+                    Color color = hit.AtLimit ? new(0xFF6700FF) :
+                        new(Math.Min(1, 1.25f * (1 - t)), Math.Min(1, .71f + .9f * t), .04f + .45f * t, 1f);
+                    ctx.BeginPath();
+                    if (next is { } b)
+                    {
+                        ctx.MoveTo(point); ctx.LineTo(b);
+                        ctx.SetStroke(color); ctx.LineWidth = hit.AtLimit ? 4 : 2.8f; ctx.Stroke();
+                    }
+                    else
+                    {
+                        ctx.Arc(point, hit.AtLimit ? 2.7f : 1.5f, 0, MathF.Tau);
+                        ctx.SetFill(color); ctx.Fill();
+                    }
+                }
+            }
+
+            // A solid dip and a larger hollow projection stay distinguishable
+            // even when looking directly down the plane normal.
+            if (plan.NoseDip is { } dip && Visible(dip, skin: true) is { } root &&
+                Visible(glass.ProjectDip(dip), true) is { } projected)
+            {
+                var red = new Color(0xF41D35FF);
+                ctx.BeginPath(); ctx.MoveTo(root); ctx.LineTo(projected);
+                ctx.SetStroke(red); ctx.LineWidth = 1; ctx.Stroke();
+                ctx.BeginPath(); ctx.Arc(root, 2.7f, 0, MathF.Tau);
+                ctx.SetFill(red); ctx.Fill();
+                ctx.SetStroke(Colors.White); ctx.LineWidth = .8f; ctx.Stroke();
+                ctx.BeginPath(); ctx.Arc(projected, 5, 0, MathF.Tau);
+                ctx.SetStroke(Colors.White); ctx.LineWidth = 3; ctx.Stroke();
+                ctx.SetStroke(red); ctx.LineWidth = 1.7f; ctx.Stroke();
             }
         }
         if (strips is not null)

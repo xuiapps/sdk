@@ -134,6 +134,21 @@ Lower values let the spline turn more tightly. The slider reuses the
 current angle's measurements. It does not change the visibility weights,
 the 1 mm clearance or the fitted mask.
 
+The filled red dot marks the nose dip on the scan. The red ring is its
+orthogonal projection onto the shared back plane, even when that point
+lies between the two lenses. A fine line connects them. Both stay visible
+as the preview tilts. On a shallow bridge the dip uses the same measured
+ridge sample nearest the eye midpoint as the mask anchors.
+
+After fitting, the preview marks the closest points **on the scan** for
+the 384 rim samples per lens. Each sample checks the 2 mm wall from back
+to front every 0.25 mm. Orange marks a gap of 1 mm or less, with the
+fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
+5 mm. A single contact appears as a dot. Adjacent contacts form a line,
+with breaks at missing samples and jumps over 1.5 mm. The marks disappear
+while refitting. They show estimated clearance at the finished rim,
+independent of brow sightline limits.
+
 The fitted mask and the two lens solids remain separate. No wall joins
 the mesh at the eye openings to the lens outlines.
 

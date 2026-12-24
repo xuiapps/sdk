@@ -30,7 +30,7 @@ internal sealed class MaskFitting
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, superseded);
         return await Task.Run(() => cached is null ? new MaskLenses(Plan, linked.Token, gaze, bridge, progress)
-            : new MaskLenses(cached, bridge), linked.Token).ConfigureAwait(false);
+            : new MaskLenses(cached, bridge, linked.Token), linked.Token).ConfigureAwait(false);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

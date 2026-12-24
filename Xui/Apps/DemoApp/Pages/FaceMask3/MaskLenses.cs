@@ -16,9 +16,17 @@ internal sealed class MaskLenses
     internal int Bridge { get; }
     internal const float HalfWidth = 65, HalfHeight = 30;
     internal const float EyeRadius = 11, Relief = 12, IgnoreRadius = EyeRadius + 8;
-    private const float Depth = EyeRadius + Relief, Clearance = 1;
+    private const float Depth = EyeRadius + Relief;
+    internal const float Clearance = 1, NearLimit = 5;
+    internal readonly record struct Contact(Vector3 Skin, float Gap)
+    {
+        // Use the same 0.02 mm stop tolerance as the clearance sweep.
+        internal bool AtLimit => Gap <= Clearance + Tolerance;
+    }
+    private const float Tolerance = .02f;
+    private readonly SurfaceProfile profile;
     internal readonly record struct Sample(Vector3? Skin, Vector3? Brow);
-    internal sealed record Lens(Vector3 Center, Sample[] Samples, Vector3[] Outline, float[] Limits, float[] Visible);
+    internal sealed record Lens(Vector3 Center, Sample[] Samples, Vector3[] Outline, float[] Limits, float[] Visible, Contact?[] Contacts);
     internal const int Steps = Rays * 8;
     private const int Knots = 32;
     internal LensPlane Plane { get; }
@@ -28,6 +36,7 @@ internal sealed class MaskLenses
         int bridge = DefaultBridge, Action<float>? progress = null)
     {
         token.ThrowIfCancellationRequested();
+        profile = plan.Profile;
         Gaze = gazeDegrees;
         Bridge = bridge;
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
@@ -103,14 +112,15 @@ internal sealed class MaskLenses
             var limits = MeasureLimits(plan.Profile, origin, outward, Plane.Up, half, token,
                 completed => Report(Rays + completed));
             var outline = FitOutline(origin, outward, Plane.Up, limits, visible, bridge);
-            Eyes[eye] = new(origin, samples, outline, limits, visible);
+            Eyes[eye] = new(origin, samples, outline, limits, visible, MeasureContacts(profile, outline, Plane.Normal, token));
         }
     }
 
     // A different bridge weight only changes the spline. Share the immutable
     // face and visibility measurements for this exact gaze angle.
-    internal MaskLenses(MaskLenses source, int bridge)
+    internal MaskLenses(MaskLenses source, int bridge, CancellationToken token)
     {
+        profile = source.profile;
         Gaze = source.Gaze;
         Bridge = bridge;
         Plane = source.Plane;
@@ -118,11 +128,41 @@ internal sealed class MaskLenses
         {
             var lens = source.Eyes[eye];
             var outward = eye == 0 ? -Plane.Across : Plane.Across;
+            var outline = FitOutline(lens.Center, outward, Plane.Up, lens.Limits, lens.Visible, bridge);
             Eyes[eye] = lens with
             {
-                Outline = FitOutline(lens.Center, outward, Plane.Up, lens.Limits, lens.Visible, bridge)
+                Outline = outline,
+                Contacts = MeasureContacts(profile, outline, Plane.Normal, token)
             };
         }
+    }
+
+    // Check the finished rim, not the sightline limits or the unconstrained rays.
+    // Keep the triangle foot on the face even when the nearest spot is partway
+    // through the 2 mm lens wall. A null sample breaks the trace.
+    internal static Contact?[] MeasureContacts(SurfaceProfile face, Vector3[] rim, Vector3 normal, CancellationToken token)
+    {
+        var result = new Contact?[rim.Length];
+        const float half = MaskOptics.Thickness / 2;
+        for (int i = 0; i < rim.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var middle = rim[i] + half * normal;
+            if (face.Closest(middle, NearLimit + half) is not { } skin) continue;
+            float best = Vector3.Distance(middle, skin);
+            // Quarter-mm sampling bounds the distance error near 1 mm to
+            // sqrt(1 + .125²) - 1 < .008 mm. Include both end caps.
+            for (int j = -4; j <= 4; j++)
+            {
+                if (j == 0) continue;
+                var point = middle + (j * half / 4) * normal;
+                if (face.Closest(point, Math.Min(best, NearLimit)) is not { } hit) continue;
+                skin = hit;
+                best = Vector3.Distance(point, hit);
+            }
+            if (best <= NearLimit) result[i] = new(skin, best);
+        }
+        return result;
     }
 
     internal static Vector3[] FitOutline(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
@@ -254,7 +294,7 @@ internal sealed class MaskLenses
             var point = origin + r * ray;
             float gap = face.Closest(point, 4) is { } hit ? Vector3.Distance(point, hit) : 4;
             float free = gap - Clearance - spread * r;
-            if (free <= .02f) break;
+            if (free <= Tolerance) break;
             r = Math.Min(cap, r + free / (1 + spread));
         }
         return r;

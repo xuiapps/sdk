@@ -8,7 +8,12 @@ internal sealed class MaskOptics
 {
     internal const float Thickness = 2;
     private readonly Vector3[] fitted;
-    private readonly int fittedGaze;
+    private readonly MaskLenses lenses;
+    internal bool IsPreview { get; private set; }
+    internal MaskLenses.Lens[] Eyes => lenses.Eyes;
+    private Vector3 normal;
+    internal Vector3 ProjectDip(Vector3 dip) =>
+        dip + normal * (lenses.Plane.Origin.Length() - Vector3.Dot(dip, normal));
     private Vector3[]? preview;
     internal Vector3[] Glass { get; private set; }
     internal List<Triangle> Caps { get; } = [];
@@ -19,7 +24,8 @@ internal sealed class MaskOptics
         var glass = new List<Vector3>();
         for (int i = 0; i < lenses.Eyes.Length; i++)
             Extrude(glass, lenses.Eyes[i], i == 0 ? -1 : 1, lenses.Plane.Normal);
-        fittedGaze = lenses.Gaze;
+        this.lenses = lenses;
+        normal = lenses.Plane.Normal;
         Glass = fitted = glass.ToArray();
     }
 
@@ -27,12 +33,15 @@ internal sealed class MaskOptics
     // about that axis directly from its original pose, never cumulatively.
     internal void PreviewGaze(int degrees)
     {
-        if (degrees == fittedGaze)
+        IsPreview = true;
+        if (degrees == lenses.Gaze)
         {
+            normal = lenses.Plane.Normal;
             Glass = fitted;
             return;
         }
-        var rotation = Matrix4x4.CreateRotationX((degrees - fittedGaze) * MathF.PI / 180);
+        var rotation = Matrix4x4.CreateRotationX((degrees - lenses.Gaze) * MathF.PI / 180);
+        normal = Vector3.TransformNormal(lenses.Plane.Normal, rotation);
         preview ??= new Vector3[fitted.Length];
         for (int i = 0; i < fitted.Length; i++)
             preview[i] = Vector3.Transform(fitted[i], rotation);

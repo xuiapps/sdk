@@ -25,6 +25,7 @@ internal sealed class MaskContours
     internal Rim Inner { get; }
     internal Rim Outer { get; }
     internal Vector3?[] Ridge { get; }
+    internal Vector3? NoseDip { get; }
     internal MaskSpine? Spine { get; }
     internal readonly record struct Segment(Vector3 A, Vector3 B);
     internal Segment[] EyeLevel { get; }
@@ -40,6 +41,10 @@ internal sealed class MaskContours
         Surface = mesh;
         var profile = Profile = new SurfaceProfile(mesh);
         Ridge = profile.Paths.FirstOrDefault(g => g.Name == "Ridge")?.Samples.Select(h => h?.Point).ToArray() ?? [];
+        // A shallow bridge may have no strict local minimum in forward depth.
+        // On that shape use the observed ridge nearest the eye midpoint.
+        NoseDip = profile.Marks.GetValueOrDefault("NoseRoot")?.Point ??
+            Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => p!.Value.LengthSquared());
         var half = mesh.EyeHalfSpan;
         EyeCircles = new[] { -half, half }.Select(x => Enumerable.Range(0, 129).Select(i =>
         {
@@ -155,11 +160,7 @@ internal sealed class MaskContours
     private (Vector3?, Vector3?) Nose(SurfaceProfile profile, float cheekSpacing)
     {
         if (!profile.Marks.TryGetValue("NoseTip", out var tip)) return default;
-        // A shallow bridge may have no strict local minimum in forward depth.
-        // On that shape use the observed ridge nearest the eye midpoint.
-        Vector3? root = profile.Marks.GetValueOrDefault("NoseRoot")?.Point ??
-            Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => p!.Value.LengthSquared());
-        if (root is not { } start || start.Y <= tip.Point.Y) return default;
+        if (NoseDip is not { } start || start.Y <= tip.Point.Y) return default;
         var path = new List<Vector3> { start };
         foreach (var sample in Ridge.Reverse())
             if (sample is { } p && p.Y < start.Y && p.Y > tip.Point.Y) path.Add(p);

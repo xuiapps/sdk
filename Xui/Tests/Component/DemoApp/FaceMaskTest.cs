@@ -375,6 +375,22 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         stages.Advance(.1f, front);
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
+        Assert.Contains("fill=\"#F41D35\"", module);
+        Assert.Contains("stroke=\"#F41D35\"", module);
+        Assert.Contains("stroke-width=\"2.8\"", module);
+        var dip = plan.NoseDip!.Value;
+        Assert.InRange(Vector3.Distance(plane.ToHead(plane.Project(dip)), optics.ProjectDip(dip)), 0, .001f);
+        foreach (var lens in scan.Lenses.Eyes)
+        {
+            Assert.Equal(lens.Outline.Length, lens.Contacts.Length);
+            Assert.Contains(lens.Contacts, c => c is { AtLimit: false });
+            Assert.Contains(lens.Contacts, c => c is null);
+            foreach (var hit in lens.Contacts.OfType<MaskLenses.Contact>())
+            {
+                Assert.NotNull(plan.Profile.Closest(hit.Skin, .001f));
+                Assert.InRange(hit.Gap, 0, MaskLenses.NearLimit);
+            }
+        }
         Assert.Contains("Scan again", module);
         Assert.Contains(squircle, module);
         stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
@@ -416,11 +432,17 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(optics.Glass[0].Y > original[0].Y + 1);
         var preview = Render(doc, "MaskGazePreview");
         Assert.Contains("Checking clearance", preview);
+        Assert.True(optics.IsPreview);
+        Assert.Contains("stroke=\"#F41D35\"", preview);
+        Assert.DoesNotContain("#FF6700", preview);
+        Assert.DoesNotContain("stroke-width=\"2.8\"", preview);
         Assert.Contains("0%", preview);
         Assert.DoesNotContain("Lenses updated", preview);
         Assert.NotNull(next.Clicked);
         var five = await FinishLensChange();
         Assert.Equal(5, five.Gaze);
+        Assert.False(viewer.Optics!.IsPreview);
+        Assert.InRange(Vector3.Distance(five.Plane.ToHead(five.Plane.Project(dip)), optics.ProjectDip(dip)), 0, .001f);
         CheckOptics(five, viewer.Optics!);
         Assert.NotSame(optics, viewer.Optics);
         Assert.NotEqual(optics.Glass, viewer.Optics!.Glass);
@@ -484,6 +506,27 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void LensContactsUseTheMeasuredSkinAcrossTheWallAndSkipDistantOrMissingData()
+    {
+        var face = new HeadSurface();
+        // This small vertical triangle is closest halfway through the lens.
+        face.Nodes[0] = new(new(0, -1, .9f), default, 1, 1, 0, 0);
+        face.Nodes[1] = new(new(0,  1, .9f), default, 1, 1, 0, 0);
+        face.Nodes[2] = new(new(0,  0, 1.1f), default, 1, 1, 0, 0);
+        face.Faces.Add(new(0, 1, 2));
+        Vector3[] rim = [new(1, 0, 0), new(1, .2f, 0), new(3, 0, 0), new(6, 0, 0)];
+        var contacts = MaskLenses.MeasureContacts(new SurfaceProfile(face), rim, Vector3.UnitZ, default);
+        Assert.True(contacts[0]!.Value.AtLimit);
+        Assert.Equal(new Vector3(0, 0, 1), contacts[0]!.Value.Skin);
+        Assert.True(contacts[1]!.Value.AtLimit);
+        Assert.False(contacts[2]!.Value.AtLimit);
+        Assert.Equal(3, contacts[2]!.Value.Gap, 4);
+        Assert.Null(contacts[3]);
+        Assert.All(MaskLenses.MeasureContacts(new SurfaceProfile(new HeadSurface()), rim, Vector3.UnitZ, default),
+            c => Assert.Null(c));
     }
 
     [Fact]
