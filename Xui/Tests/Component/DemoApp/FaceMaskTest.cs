@@ -523,6 +523,37 @@ public sealed class FaceMaskTest
         Assert.Equal(boundary.Count, count);
     }
 
+    private static void CheckNoseAndTemples(MaskContours plan, MaskBands bands, TempleMesh raw, TempleMesh relaxed)
+    {
+        Vector3 After(Vector3 point) => relaxed.Points[Array.IndexOf(raw.Points, point)];
+        for (int i = 0; i < bands.Rows.Length; i++)
+        {
+            var rows = bands.Rows[i];
+            bool left = plan.Eyes[i].Side > 0;
+            int cheek = rows.FindIndex(r => r[0] == plan.Inner.Marks[left ? 1 : 6]);
+            int brow = rows.FindIndex(r => r[0] == plan.Inner.Marks[left ? 3 : 4]);
+            Assert.True(cheek > 0 && brow > cheek);
+            foreach (var row in rows.Take(cheek + 1).Concat(rows.Skip(brow)))
+                Assert.Equal(row[0], After(row[0]));
+
+            var temple = rows.Single(r => r[0] == plan.Inner.Marks[left ? 2 : 5]);
+            var a = temple[0];
+            var b = temple[^1];
+            Assert.Equal(a, After(a));
+            Assert.Equal(b, After(b));
+            float previous = 0;
+            foreach (var point in temple.Skip(1))
+            {
+                var p = After(point);
+                float t = Vector3.Dot(p - a, b - a) / (b - a).LengthSquared();
+                Assert.Equal(0f, p.Y);
+                Assert.InRange(Vector3.Distance(p, Vector3.Lerp(a, b, t)), 0, .0001f);
+                Assert.True(t - previous >= .25f / (temple.Length - 1) - .0001f);
+                previous = t;
+            }
+        }
+    }
+
     private static void CheckRefinement(MaskContours plan)
     {
         foreach (var (cut, pad) in new[] { (.5f, .75f), (.98f, .76f), (0f, 0f), (1f, 1f) })
@@ -581,6 +612,7 @@ public sealed class FaceMaskTest
             {
                 var relaxed = solver.Relax(strength);
                 CheckSliding(trim, boundary, raw, relaxed, strength);
+                CheckNoseAndTemples(plan, bands, raw, relaxed);
                 var fit = solver.Fit(relaxed);
                 var fitted = fit.Mesh;
                 Assert.Same(fitted, solver.Smooth(fit, 0));
@@ -980,7 +1012,7 @@ public sealed class FaceMaskTest
         Click(1);
         Assert.Contains("372 quads", Render(doc, "MaskQuadsNose"));
         Click(1);
-        Assert.Contains("20 mm", doc.ToSVG());
+        Assert.Contains("20 mm", Render(doc, "MaskRelaxNose"));
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFitNose"));
         TapButton("Smooth mesh");

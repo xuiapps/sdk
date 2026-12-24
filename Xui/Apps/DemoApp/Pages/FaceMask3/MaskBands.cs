@@ -10,6 +10,7 @@ internal sealed class MaskBands
     // A row starts at the eye. Column two is the seam between the two
     // eye bands and the three outer bands. Both sides share the ridge.
     internal List<Vector3[]>[] Rows { get; } = [new(), new()];
+    internal const int CheekRow = 8, TempleRow = CheekRow + 9, BrowRow = TempleRow + 11;
     internal const int Bridge = 8;
     private const int Density = 8;
 
@@ -44,7 +45,7 @@ internal sealed class MaskBands
             var topMid = top.Split(.5f).Left.D;
             var bottomShift = bottomMid - (bottom.A + bottom.D) / 2;
             var topShift = topMid - (top.A + top.D) / 2;
-            ReadOnlySpan<int> counts = [8, 9, 11, 6];
+            ReadOnlySpan<int> counts = [CheekRow, TempleRow - CheekRow, BrowRow - TempleRow, 6];
             for (int part = 0; part < counts.Length; part++)
             {
                 int n = counts[part] * Density;

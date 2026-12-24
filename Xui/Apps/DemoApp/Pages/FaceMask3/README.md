@@ -190,8 +190,12 @@ zoom and slider values.
 1. **Relax quads** starts at 3 mm. The slider sets a travel limit from
    0 to 20 mm in 0.1 mm steps. Each of 80 passes averages the square
    positions proposed by adjacent quads. Interior vertices move along
-   their tangent planes. Boundary vertices slide along the green rim
-   or their own purple eye opening. Travel on these curves is measured
+   their tangent planes except at eye height on each temple. There the
+   inner and outer anchors stay fixed and the four vertices between
+   them slide along the straight segment joining them. On each eye
+   opening the vertices from brow through bridge trim and nose pad to
+   cheek stay fixed. Other boundary vertices slide along the green rim
+   or their own purple eye opening. Travel along each guide is measured
    by arc length from the original position. Neighbors retain at least
    a quarter of their original spacing and keep their order.
    The readout shows the largest straight-line shift from the raw mesh
@@ -226,11 +230,13 @@ slider combinations check the two poles, winding, three boundary loops,
 yellow ridge, both red junctions and all four attachments.
 The refinement test runs four bridge and pad combinations at 0, 3, 6
 and 20 mm of relaxation. It checks that all three boundaries slide on
-their original curves in order. It checks every vertex, edge and diagonal after
+their original curves in order, the nose details stay fixed and both
+temple rows remain straight at eye height. It checks every vertex, edge and diagonal after
 fitting and at 75% and 100% smoothing, including on the optional local
 replay. A single spike fails the test even if average stretch is low.
 Inspect `MaskOnFace.png`, `MaskOnFaceNose.png`, `MaskOnFaceClipped.png`,
-`MaskRelax.png`, `MaskRelaxMax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
+`MaskRelax.png`, `MaskRelaxMax.png`, `MaskRelaxNose.png`,
+`MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
 `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
 alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
 `MaskOutlinesNose.png` among the synthetic

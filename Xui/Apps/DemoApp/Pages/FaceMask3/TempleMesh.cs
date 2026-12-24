@@ -12,6 +12,8 @@ internal sealed class TempleMesh
     internal Vector3[] Points { get; }
     internal Vector3[] Normals { get; }
     internal List<Quad> Quads { get; } = [];
+    internal List<int> FixedOutline { get; } = [];
+    internal List<int[]> TempleRows { get; } = [];
     internal int ForeheadPole { get; private set; } = -1;
     internal int NosePole { get; private set; } = -1;
 
@@ -46,6 +48,8 @@ internal sealed class TempleMesh
     {
         Points = points;
         Quads = source.Quads;
+        FixedOutline = source.FixedOutline;
+        TempleRows = source.TempleRows;
         NosePole = source.NosePole;
         ForeheadPole = source.ForeheadPole;
         Normals = ComputeNormals(points);
@@ -87,6 +91,7 @@ internal sealed class TempleMesh
         {
             rows = bands.Rows[side];
             int[] start = [Add(rows[0][0]), Add(rows[0][1]), .. lower];
+            FixedOutline.Add(start[0]);
             int[] previous = start;
             void Stitch(int[] row)
             {
@@ -100,6 +105,17 @@ internal sealed class TempleMesh
                 if (j < brow) Stitch(row.Select(Add).ToArray());
                 else if (j == brow) Stitch([Add(row[0]), Add(row[1]), .. upper]);
                 else Stitch([Add(row[0]), Add(row[1]), ridge[j - brow - 1]]);
+
+                // The nose-facing arc runs from brow through the cutout and pad
+                // to the cheek, crossing the wrap at the starting row.
+                if (j <= MaskBands.CheekRow || j >= MaskBands.BrowRow)
+                    FixedOutline.Add(previous[0]);
+                if (j == MaskBands.TempleRow)
+                {
+                    FixedOutline.Add(previous[0]);
+                    FixedOutline.Add(previous[^1]);
+                    TempleRows.Add(previous);
+                }
             }
             Stitch(start[..3]);
         }
