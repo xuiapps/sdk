@@ -369,11 +369,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     if (!ShowLensDiagnostics) continue;
                     for (int i = 0; i < count; i += MaskLenses.Steps / 8)
                         Dot(edge[i], green, 2);
-                    for (int i = 0; i < (int)(progress * MaskLenses.Rays); i++)
-                    {
-                        if (lens.Samples[i].Brow is { } brow) Dot(brow, new Color(0x207AFFFF), 2.3f);
-                        if (lens.Samples[i].Skin is { } skin) Dot(skin, new Color(0xFF414BFF), 2.3f);
-                    }
+                    for (int i = 0; i < (int)(progress * MaskLenses.Steps); i++)
+                        if (lens.Limits.Hits[i] is { } hit) Dot(hit, new Color(0xFF414BFF), 1.6f);
                 }
             }
             ctx.Restore();

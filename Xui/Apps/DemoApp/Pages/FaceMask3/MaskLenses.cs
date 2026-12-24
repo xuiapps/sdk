@@ -14,27 +14,29 @@ internal sealed class MaskLenses
         internal const int Maximum = 200;
         internal static readonly Stiffness Default = new(15, 200);
 
-        // Coordinates in the tilted lens plane, with positive X toward the temple.
-        // Keep 4 mm around the dip flexible. Blend into the brow
-        // over about one knot so the two controls share a smooth transition.
-        internal float Weight(float outward, float aboveDip)
+        // Angles are measured in each lens plane from up toward the temple.
+        internal float Weight(float outward, float aboveDip, float angle, float? dipAngle)
         {
-            static float Smooth(float t)
-            {
-                t = Math.Clamp(t, 0, 1);
-                return t * t * (3 - 2 * t);
-            }
             float lower = float.Lerp(100, Nose, Smooth(-outward / 15));
             float upper = float.Lerp(Brow, 100, Smooth((outward - 8) / 16));
-            return .015f * float.Lerp(lower, upper, Smooth((aboveDip - 4) / 6));
+            float regular = .015f * float.Lerp(lower, upper, Smooth((aboveDip - 4) / 6));
+            if (dipAngle is not { } direction) return regular;
+            float distance = Math.Abs(MathF.IEEERemainder(angle - direction, MathF.Tau));
+            const float span = MathF.PI / 12;
+            return regular * Smooth((distance - span) / span);
         }
     }
 
     internal int Gaze { get; }
     internal Stiffness Weights { get; }
-    private readonly float dipY;
+    private static float Smooth(float t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
     internal const float HalfWidth = 65, HalfHeight = 30;
-    internal const float EyeRadius = 11, Relief = 12, IgnoreRadius = EyeRadius + 8;
+    internal const float EyeRadius = 11, Relief = 12;
     private const float Depth = EyeRadius + Relief;
     internal const float Clearance = 1, NearLimit = 5;
     internal readonly record struct Contact(Vector3 Skin, float Gap)
@@ -44,8 +46,8 @@ internal sealed class MaskLenses
     }
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
-    internal readonly record struct Sample(Vector3? Skin, Vector3? Brow);
-    internal sealed record Lens(Vector3 Center, Sample[] Samples, Vector3[] Outline, float[] Limits, float[] Visible, Contact?[] Contacts);
+    internal sealed record Bounds(float[] Hard, float[] Wave, Vector3?[] Hits, Vector2? Dip);
+    internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
@@ -61,104 +63,40 @@ internal sealed class MaskLenses
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
         var gaze = new Vector3(0, -sin, cos);
         Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
-        dipY = Plane.Project(plan.NoseDip ?? Vector3.Zero).Y;
-        var mesh = plan.Surface;
-        var local = new Vector3[HeadSurface.Count];
-        foreach (int i in mesh.Active)
-        {
-            var p = mesh.Nodes[i].Point;
-            local[i] = new(p.X, Vector3.Dot(p, Plane.Up), Vector3.Dot(p, gaze));
-        }
-
         for (int eye = 0; eye < 2; eye++)
         {
-            const int checks = Rays + Steps;
-            void Report(int completed) => progress?.Invoke((eye * checks + completed) / (2f * checks));
             int side = eye == 0 ? -1 : 1;
-            float half = mesh.EyeHalfSpan;
-            var center = new Vector3(side * half, 0, 0);
-            var samples = new Sample[Rays];
-            var visible = new float[Rays];
-            var origin = Plane.Origin + center;
-            var brow = new List<HeadSurface.Triangle>();
-            foreach (var t in mesh.Faces)
-            {
-                var a = local[t.A] - center;
-                var b = local[t.B] - center;
-                var c = local[t.C] - center;
-                var low = Vector3.Min(a, Vector3.Min(b, c));
-                var high = Vector3.Max(a, Vector3.Max(b, c));
-                if (high.Y <= 0 || low.Y > HalfHeight || high.Z <= 0 || low.Z > Depth ||
-                    low.X > HalfWidth || high.X < -HalfWidth ||
-                    Math.Max(a.LengthSquared(), Math.Max(b.LengthSquared(), c.LengthSquared())) < IgnoreRadius * IgnoreRadius)
-                    continue;
-                brow.Add(t);
-            }
-
-            for (int i = 0; i < Rays; i++)
-            {
-                token.ThrowIfCancellationRequested();
-                // Clockwise from twelve, positive horizontal component toward the temple.
-                var (x, y) = MathF.SinCos(i * MathF.Tau / Rays);
-                if (Math.Abs(x) < 1e-6f) x = 0;
-                if (Math.Abs(y) < 1e-6f) y = 0;
-                var dir = new Vector2(side * x, y);
-                float cap = Envelope(half, x, y);
-                float r = cap;
-                if (y > 0)
-                {
-                    var normal = new Vector3(-dir.Y, dir.X, 0);
-                    var radial = new Vector3(dir, 0);
-                    foreach (var t in brow)
-                    {
-                        var a = local[t.A] - center;
-                        var b = local[t.B] - center;
-                        var c = local[t.C] - center;
-                        float u = Vector3.Dot(a, normal), v = Vector3.Dot(b, normal), w = Vector3.Dot(c, normal);
-                        if (u > 0 && v > 0 && w > 0 || u < 0 && v < 0 && w < 0) continue;
-                        Vector3 Section(Vector3 p, float lateral) => new(Vector3.Dot(p, radial), lateral, p.Z);
-                        float hit = BrowLimit(Section(a, u), Section(b, v), Section(c, w));
-                        r = Math.Min(r, hit);
-                    }
-                }
-                var ray = Plane.Across * dir.X + Plane.Up * dir.Y;
-                float clear = ClearRadius(plan.Profile, origin, ray, cap, 0);
-                samples[i] = new(clear < cap ? origin + ray * clear : null, r < cap ? origin + ray * r : null);
-                visible[i] = r;
-                Report(i + 1);
-            }
-
             var outward = side * Plane.Across;
-            var limits = MeasureLimits(plan.Profile, origin, outward, Plane.Up, half, token,
-                completed => Report(Rays + completed));
-            var outline = FitOutline(origin, outward, Plane.Up, limits, visible, Weights, dipY);
-            Eyes[eye] = new(origin, samples, outline, limits, visible, MeasureContacts(profile, outline, Plane.Normal, token));
+            float half = plan.Surface.EyeHalfSpan;
+            var origin = Plane.Origin + half * outward;
+            var limits = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
+                completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)));
+            Eyes[eye] = FitLens(origin, outward, limits, token);
         }
     }
 
-    // Both sliders change only the spline. Share the immutable
-    // face and visibility measurements for this exact gaze angle.
+    private Lens FitLens(Vector3 origin, Vector3 outward, Bounds limits, CancellationToken token)
+    {
+        var outline = FitOutline(origin, outward, Plane.Up, limits, Weights);
+        return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token));
+    }
+
+    // Both sliders reuse the measured limits and waves for this gaze.
     internal MaskLenses(MaskLenses source, Stiffness weights, CancellationToken token)
     {
         profile = source.profile;
         Gaze = source.Gaze;
         Weights = weights;
-        dipY = source.dipY;
         Plane = source.Plane;
         for (int eye = 0; eye < Eyes.Length; eye++)
         {
             var lens = source.Eyes[eye];
             var outward = eye == 0 ? -Plane.Across : Plane.Across;
-            var outline = FitOutline(lens.Center, outward, Plane.Up, lens.Limits, lens.Visible, weights, dipY);
-            Eyes[eye] = lens with
-            {
-                Outline = outline,
-                Contacts = MeasureContacts(profile, outline, Plane.Normal, token)
-            };
+            Eyes[eye] = FitLens(lens.Center, outward, lens.Limits, token);
         }
     }
 
-    // Check the finished rim, not the sightline limits or the unconstrained rays.
+    // Measure the finished rim after fitting to both limits.
     // Keep the triangle foot on the face even when the nearest spot is partway
     // through the 2 mm lens wall. A null sample breaks the trace.
     internal static Contact?[] MeasureContacts(SurfaceProfile face, Vector3[] rim, Vector3 normal, CancellationToken token)
@@ -186,12 +124,8 @@ internal sealed class MaskLenses
         return result;
     }
 
-    internal static Vector3[] FitOutline(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
-        float half, float[] visible, CancellationToken token) =>
-        FitOutline(origin, outward, up, MeasureLimits(face, origin, outward, up, half, token), visible, Stiffness.Default, 0);
-
-    private static float[] MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
-        float half, CancellationToken token, Action<int>? progress = null)
+    internal static Bounds MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
+        float half, Vector3? dip, CancellationToken token, Action<int>? progress = null)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
         var limits = new float[Steps];
@@ -213,16 +147,51 @@ internal sealed class MaskLenses
             sectors[i] = ClearRadius(face, origin, ray, cap, spread);
             progress?.Invoke(i + 1);
         }
+        var envelope = (float[])limits.Clone();
+        var hits = new Vector3?[Steps];
+        var waves = (float[])envelope.Clone();
         for (int i = 0; i < Steps; i++)
-            limits[i] = Math.Min(limits[i], Math.Min(sectors[(i + Steps - 1) % Steps], sectors[i]));
-        return limits;
+        {
+            token.ThrowIfCancellationRequested();
+            float cap = envelope[i];
+            limits[i] = Math.Min(cap, Math.Min(sectors[(i + Steps - 1) % Steps], sectors[i]));
+            // A sector that cleared the full envelope needs no second sweep.
+            // A conservative sector margin alone must never start a wave.
+            if (limits[i] < cap)
+            {
+                var ray = Direction(i * MathF.Tau / Steps);
+                float r = ClearRadius(face, origin, ray, cap, 0);
+                if (r < cap)
+                {
+                    hits[i] = origin + r * ray;
+                    ApplyWave(waves, envelope, i, r);
+                }
+            }
+            progress?.Invoke(Steps + i + 1);
+        }
+        Vector2? projected = dip is { } p
+            ? new Vector2(Vector3.Dot(p - origin, outward), Vector3.Dot(p - origin, up)) : null;
+        return new(limits, waves, hits, projected);
     }
 
-    private static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
-        float[] limits, float[] visible, Stiffness weights, float dipY)
+    // Every measured hit relaxes back to the original envelope over 45°
+    // on either side. Overlap takes the tighter limit, independent of order.
+    internal static void ApplyWave(float[] waves, float[] envelope, int hit, float radius)
+    {
+        const int span = Steps / 8;
+        for (int offset = -span + 1; offset < span; offset++)
+        {
+            int i = (hit + offset + Steps) % Steps;
+            float t = Smooth(Math.Abs(offset) / (float)span);
+            waves[i] = Math.Min(waves[i], float.Lerp(radius, envelope[i], t));
+        }
+    }
+
+    internal static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
+        Bounds bounds, Stiffness weights)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
-        var radii = Fit(limits, visible, weights, dipY);
+        var radii = Fit(bounds, weights);
         var outline = new Vector3[radii.Length];
         for (int i = 0; i < radii.Length; i++)
             outline[i] = origin + Direction(i * MathF.Tau / Steps) * radii[i];
@@ -231,9 +200,15 @@ internal sealed class MaskLenses
 
     // Periodic cubic B-spline in polar coordinates. A single positive radius
     // per angle keeps the cut simple and makes each clearance bound linear.
-    private static float[] Fit(float[] limits, float[] visible, Stiffness weights, float dipY)
+    private static float[] Fit(Bounds bounds, Stiffness weights)
     {
-        if (limits.Min() <= 0) return [];
+        var limits = new float[Steps];
+        for (int i = 0; i < Steps; i++)
+        {
+            limits[i] = Math.Min(bounds.Hard[i], bounds.Wave[i]);
+            if (limits[i] <= 0) return [];
+        }
+        float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
         const int stride = Steps / Knots;
         var knots = new float[Knots];
         var next = new float[Knots];
@@ -245,7 +220,7 @@ internal sealed class MaskLenses
             float t = (float)j / stride, u = 1 - t;
             basis[j] = new Vector4(u * u * u, 4 - 6 * t * t + 3 * t * t * t, 4 - 6 * u * u + 3 * u * u * u, t * t * t) / 6;
         }
-        // One knot per measured sightline. The integral of squared second
+        // One knot per 7.5 degrees. The integral of squared second
         // derivatives scales with inverse angular spacing cubed. Preserve
         // the penalty calibrated on the original 32-knot ring.
         const float density = Knots / 32f;
@@ -253,17 +228,10 @@ internal sealed class MaskLenses
         for (int k = 0; k < Knots; k++)
         {
             float cap = limits[k * stride];
-            // Above the bridge the nose can recede sharply. Let the lens
-            // reclaim space there without following every visibility hit.
-            // Fade back to the regular fit at gaze height and over the brow.
-            var (x, y) = MathF.SinCos(k * MathF.Tau / Knots);
-            float bridge = Math.Clamp(-x * 2 - .5f, 0, 1) * Math.Clamp(y * 4, 0, 1);
-            float influence = float.Lerp(.72f, .16f, bridge);
-            float target = float.Lerp(cap, Math.Min(visible[k], cap), influence);
-            stiffness[k] = bendScale * weights.Weight(x * target, y * target - dipY);
-            // Give the upper bridge 1 mm more outward bias so the stiffer
-            // brow still reaches past the nose. All hard caps apply below.
-            knots[k] = targets[k] = target + .5f + bridge;
+            float angle = k * MathF.Tau / Knots;
+            var (x, y) = MathF.SinCos(angle);
+            stiffness[k] = bendScale * weights.Weight(x * cap, y * cap - (bounds.Dip?.Y ?? 0), angle, dipAngle);
+            knots[k] = targets[k] = cap + .5f;
         }
         float At(int i) => knots[(i + Knots) % Knots];
         float Bend(int k) => stiffness[(k + Knots) % Knots] * (At(k - 1) - 2 * At(k) + At(k + 1));
@@ -296,11 +264,8 @@ internal sealed class MaskLenses
         }
         var radii = new float[Steps];
         for (int i = 0; i < Steps; i++)
-        {
             radii[i] = Radius(i / stride, basis[i % stride]);
-            if (radii[i] <= 0) return [];
-        }
-        return radii;
+        return radii.Min() > 0 ? radii : [];
     }
 
     // Half a fourth-power superellipse at the temple. Toward the nose the
@@ -326,53 +291,5 @@ internal sealed class MaskLenses
             r = Math.Min(cap, r + free / (1 + spread));
         }
         return r;
-    }
-
-    // Intersect a triangle with the plane swept by the moving sightline.
-    // X is radial travel, Y is lateral offset, Z is distance along the gaze.
-    // The projected radius varies monotonically on each line segment, so
-    // only its endpoints and cuts at the exclusion sphere and lens matter.
-    internal static float BrowLimit(Vector3 a, Vector3 b, Vector3 c)
-    {
-        float best = float.PositiveInfinity;
-        Vector2? first = null;
-        Cross(a, b); Cross(b, c); Cross(c, a);
-        return best;
-
-        void Cross(Vector3 p, Vector3 q)
-        {
-            // Count a vertex on the meridian once, on its outgoing edge.
-            if (p.Y != 0 && (q.Y == 0 || (p.Y < 0) == (q.Y < 0))) return;
-            var v = p.Y == 0 ? p : Vector3.Lerp(p, q, p.Y / (p.Y - q.Y));
-            var end = new Vector2(v.X, v.Z);
-            if (first is not { } start)
-            {
-                first = end;
-                if (end.X >= 0 && end.Y > 0 && end.Y <= Depth && end.LengthSquared() >= IgnoreRadius * IgnoreRadius)
-                    best = Depth * end.X / end.Y;
-                return;
-            }
-            var d = end - start;
-            Check(0); Check(1);
-            if (d.X != 0) Check(-start.X / d.X);
-            if (d.Y != 0) Check((Depth - start.Y) / d.Y);
-            float length = d.LengthSquared();
-            float dot = Vector2.Dot(start, d);
-            float disc = dot * dot - length * (start.LengthSquared() - IgnoreRadius * IgnoreRadius);
-            if (length > 1e-9f && disc >= 0)
-            {
-                Check((-dot - MathF.Sqrt(disc)) / length);
-                Check((-dot + MathF.Sqrt(disc)) / length);
-            }
-
-            void Check(float t)
-            {
-                if (t < 0 || t > 1) return;
-                var p = start + t * d;
-                if (p.X < -.0001f || p.Y <= 0 || p.Y > Depth + .0001f ||
-                    p.LengthSquared() < IgnoreRadius * IgnoreRadius - .001f) return;
-                best = Math.Min(best, Depth * Math.Max(0, p.X) / p.Y);
-            }
-        }
     }
 }

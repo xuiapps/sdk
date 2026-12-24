@@ -85,30 +85,24 @@ The animated green outline shows each fitted lens. A white circle marks
 a nominal 4 mm pupil. A green plus marks the gaze intersection 12 mm
 farther along the same axis. They separate in a turned view.
 
-Set `MaskReview.ShowLensDiagnostics` to true to inspect the samples.
-Each eye has 48 directions at 7.5° intervals. A direction can show
-both kinds of constraint. Unconstrained samples are hidden.
+Face Mask 3 uses physical clearance in the lens plane. A brow that only
+blocks an eye-to-lens sightline no longer changes the outline. Set
+`MaskReview.ShowLensDiagnostics` to true to see the direct hits in red
+and the 45° reference markers in green.
 
-- **Red** marks the 1 mm clearance limit in the lens plane. This is
-  the first approach to any reconstructed triangle, including sloping
-  surfaces on the nose and brow.
-- **Blue** marks a blocked sightline above the gaze axis. The ray from
-  the eye to the lens ignores the first 19 mm to reduce the influence
-  of the eyelid. A blue point alone does not imply physical contact.
-- **Green** traces a closed cubic B-spline in polar coordinates. Small
-  green markers show the outline at 45° intervals. The fit favors a
-  wide opening and penalizes abrupt changes in curvature. Sightlines
-  influence the brow shape but do not force a cut at every blue dot.
-  Above the bridge the fit gives less weight to sightline obstructions
-  and pushes the target radius out by up to 1 mm to preserve space under
-  a stiffer brow. Physical limits apply throughout.
+Each lens has 48 spline controls (7.5° apart) and 384 radial samples
+(0.9375° apart). For each pair of adjacent samples, a sweep along the
+sector bisector adds enough margin to cover both edges of the sector.
+That hard limit protects the filled lens between samples. If a sector
+limits the opening, the fitter also checks its radial edges without the
+extra margin to find actual approaches to the 1 mm clearance threshold.
 
-The spline has one knot per sightline (48 per lens). The preview samples
-it at 384 angles. For each adjacent pair,
-the clearance check sweeps the sector bisector with an extra margin
-equal to the distance to the sector edges at each radius. Both endpoints
-stay within the resulting limit, so the filled triangle back to the
-optical center is covered too. A blocked center suppresses that outline.
+Each direct hit starts a second limit at its measured radius. Over 45°
+in each direction it eases back to the original envelope using
+`3t² − 2t³`, where t is the angular distance divided by 45°. Overlapping
+waves take the smallest radius. A wave never starts another wave.
+The fitted cubic B-spline stays inside both limits at all 384 samples.
+A blocked center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
@@ -122,8 +116,8 @@ Moving the slider immediately rotates the last fitted lens pair about
 the eye centers, keeping the 12 mm pupil relief. This initial preview
 uses the previous outlines and can temporarily intersect the face.
 
-**Checking clearance** shows the percentage of 864 completed checks
-across both eyes (48 sightline samples and 384 sectors per eye). The
+**Checking clearance** counts 384 sector checks and 384 radial decisions
+per lens, skipping redundant sweeps in fully clear sectors. The
 worker stops testing a superseded angle. **Fitting lenses** uses the
 measurements to update both outlines. The green check and **Lenses
 updated** appear when the new pair replaces the preview. Returning to
@@ -133,12 +127,12 @@ lenses disappear and the sliders remain available to try another angle.
 **Nose stiffness** starts at 15% for the inner rim at and below the dip.
 **Brow stiffness** starts at 200% to smooth the upper transition from the
 bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
-to the original curvature penalty of 1.5. The split follows the projected
-dip as gaze changes. The spline keeps the nose weight for 4 mm above
-the dip, blends into the brow weight over the next 6 mm and returns to
-regular stiffness at the temple and lower cheek. The sliders refit the
-outline and remeasure its proximity to the scan. They reuse the current
-gaze's sightlines and 1 mm clearance bounds.
+to the original curvature penalty of 1.5. Each lens uses its own direction
+from the optical center to the projected nose dip. Within 15° of that
+direction the bending penalty is zero. It returns to the selected local
+weight with cubic easing between 15° and 30°. The physical and wave limits
+still apply at zero stiffness. Both sliders reuse the measured limits for
+this gaze, refit the spline and remeasure the finished rim.
 
 The filled red dot marks the nose dip on the scan. The red ring is its
 orthogonal projection onto the shared back plane, even when that point
@@ -152,8 +146,8 @@ to front every 0.25 mm. Orange marks a gap of 1 mm or less, with the
 fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
 5 mm. A single contact appears as a dot. Adjacent contacts form a line,
 with breaks at missing samples and jumps over 1.5 mm. The marks disappear
-while refitting. They show estimated clearance at the finished rim,
-independent of brow sightline limits.
+while refitting. They show estimated clearance at the finished rim.
+A red diagnostic hit can have a larger gap after smoothing.
 
 The fitted mask and the two lens solids remain separate. No wall joins
 the mesh at the eye openings to the lens outlines.
