@@ -23,7 +23,6 @@ internal sealed class MaskRefinement
         int n = mesh.Points.Length;
         slides = new Slide?[n];
         pinned = new bool[n];
-        foreach (int i in mesh.FixedOutline) pinned[i] = true;
         neighbors = new List<int>[n];
         incident = new List<TempleMesh.Quad>[n];
         for (int i = 0; i < n; i++)
@@ -62,6 +61,7 @@ internal sealed class MaskRefinement
         // stations along the original straight segment in the eye plane.
         foreach (var row in mesh.TempleRows)
         {
+            pinned[row[0]] = pinned[row[^1]] = true;
             var line = new Outline([mesh.Points[row[0]], mesh.Points[row[^1]]]);
             float gap = line.Length / (row.Length - 1);
             for (int k = 1; k < row.Length - 1; k++)
@@ -85,6 +85,7 @@ internal sealed class MaskRefinement
     {
         private readonly Vector3[] points;
         private readonly float[] arcs;
+        private readonly float[] measure;
         internal float Length => arcs[^1];
 
         internal Outline(Vector3?[] curve)
@@ -93,6 +94,50 @@ internal sealed class MaskRefinement
             arcs = new float[points.Length];
             for (int k = 1; k < points.Length; k++)
                 arcs[k] = arcs[k - 1] + Vector3.Distance(points[k - 1], points[k]);
+            measure = BuildMeasure();
+        }
+
+        // A millimeter of tight bend counts for up to seven straight millimeters.
+        // Sample by distance so the Bezier tessellation cannot bias the spacing.
+        private float[] BuildMeasure()
+        {
+            if (points.Length == 2) return [];
+            const float radius = 2, curvatureScale = 10; // mm
+            var map = new float[(int)MathF.Ceiling(Length * 4) + 1];
+            float step = Length / (map.Length - 1);
+            for (int k = 1; k < map.Length; k++)
+            {
+                float s = (k - .5f) * step;
+                var point = At(s);
+                var a = point - At(s - radius);
+                var b = At(s + radius) - point;
+                float curvature = a.LengthSquared() < 1e-8f || b.LengthSquared() < 1e-8f
+                    ? 0 : Vector3.Distance(Vector3.Normalize(a), Vector3.Normalize(b)) / radius;
+                float bend = curvatureScale * curvature;
+                float density = 1 + Math.Min(6, .5f * bend + bend * bend);
+                map[k] = map[k - 1] + step * density;
+            }
+            return map;
+        }
+
+        // Keep the winding number so spans across the loop seam stay positive.
+        private float MeasureAt(float arc)
+        {
+            float turns = arc / Length;
+            float cycle = MathF.Floor(turns);
+            float index = (turns - cycle) * (measure.Length - 1);
+            int k = Math.Min((int)index, measure.Length - 2);
+            return cycle * measure[^1] + float.Lerp(measure[k], measure[k + 1], index - k);
+        }
+
+        internal float Balance(float s, float left, float right)
+        {
+            if (measure.Length == 0) return 0;
+            float a = MeasureAt(s - left), b = MeasureAt(s + right);
+            // Move toward equal weighted gaps. Limit the pull on straight runs
+            // to a third so quad shape can dictate the spacing there.
+            float scale = Math.Min(1f / 3, (left + right) / (b - a));
+            return ((a + b) * .5f - MeasureAt(s)) * scale;
         }
 
         internal float? Locate(Vector3 p)
@@ -127,7 +172,8 @@ internal sealed class MaskRefinement
         {
             float s = Start + offsets[i];
             var tangent = Vector3.Normalize(Loop.At(s + .25f) - Loop.At(s - .25f));
-            float requested = offsets[i] + Vector3.Dot(step, tangent);
+            float balance = Loop.Balance(s, Left + offsets[i] - offsets[Before], Right + offsets[After] - offsets[i]);
+            float requested = offsets[i] + Vector3.Dot(step, tangent) + .7f * balance;
             // Keep at least a quarter of each initial gap even at the wrap.
             float min = Math.Max(-limit, offsets[Before] - .75f * Left);
             float max = Math.Min(limit, offsets[After] + .75f * Right);
@@ -155,12 +201,14 @@ internal sealed class MaskRefinement
         limitMm = Math.Min(MaxRelaxMm, limitMm);
         var points = raw.Points.ToArray();
         var offsets = new float[points.Length];
+        var weights = new float[points.Length];
         var targets = new Vector3[points.Length];
         // Sliding edges need several passes to redistribute spacing around
         // a closed loop. Always start from the raw mesh when the limit changes.
         for (int pass = 0; pass < 80; pass++)
         {
             Array.Clear(targets);
+            Array.Clear(weights);
             foreach (var (a, b, c, d) in raw.Quads)
             {
                 // In a square the half diagonals are equal and a quarter turn
@@ -171,15 +219,28 @@ internal sealed class MaskRefinement
                 var normal = Vector3.Normalize(Vector3.Cross(u, v));
                 var x = (u + Vector3.Cross(v, normal)) * .5f;
                 var y = Vector3.Cross(normal, x);
-                targets[a] += center + x;
-                targets[b] += center + y;
-                targets[c] += center - x;
-                targets[d] += center - y;
+
+                // E is squared distance to the best square divided by the
+                // quad's squared radius sum S. The square accounts for 4|x|²
+                // of S. Use the negative gradient of E + 5E², including the
+                // derivative of the denominator, then normalize per vertex.
+                float size = (points[a] - center).LengthSquared() + (points[b] - center).LengthSquared()
+                    + (points[c] - center).LengthSquared() + (points[d] - center).LengthSquared();
+                size = Math.Max(size, 1e-6f);
+                float energy = Math.Clamp(1 - 4 * x.LengthSquared() / size, 0, 1);
+                float weight = (1 + 10 * energy) / size;
+                Apply(a, x); Apply(b, y); Apply(c, -x); Apply(d, -y);
+
+                void Apply(int i, Vector3 ideal)
+                {
+                    targets[i] += weight * (ideal - (1 - energy) * (points[i] - center));
+                    weights[i] += weight;
+                }
             }
             for (int i = 0; i < points.Length; i++)
             {
                 if (pinned[i]) continue; // Zero offsets also stop neighbors sliding past a pin.
-                var step = .7f * (targets[i] / incident[i].Count - points[i]);
+                var step = .7f * targets[i] / weights[i];
                 if (slides[i] is { } slide)
                 {
                     float distance = slide.Offset(offsets, i, step, limitMm);

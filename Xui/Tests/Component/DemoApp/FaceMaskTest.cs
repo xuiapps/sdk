@@ -533,8 +533,12 @@ public sealed class FaceMaskTest
             int cheek = rows.FindIndex(r => r[0] == plan.Inner.Marks[left ? 1 : 6]);
             int brow = rows.FindIndex(r => r[0] == plan.Inner.Marks[left ? 3 : 4]);
             Assert.True(cheek > 0 && brow > cheek);
-            foreach (var row in rows.Take(cheek + 1).Concat(rows.Skip(brow)))
-                Assert.Equal(row[0], After(row[0]));
+            if (relaxed != raw)
+            {
+                bool Moved(Vector3[] row) => Vector3.Distance(row[0], After(row[0])) > .1f;
+                Assert.Contains(rows.Take(cheek), Moved);
+                Assert.Contains(rows.Skip(brow + 1), Moved);
+            }
 
             var temple = rows.Single(r => r[0] == plan.Inner.Marks[left ? 2 : 5]);
             var a = temple[0];
@@ -550,6 +554,48 @@ public sealed class FaceMaskTest
                 Assert.InRange(Vector3.Distance(p, Vector3.Lerp(a, b, t)), 0, .0001f);
                 Assert.True(t - previous >= .25f / (temple.Length - 1) - .0001f);
                 previous = t;
+            }
+        }
+    }
+
+    [Fact]
+    public void RelaxationConcentratesVerticesAtEyeBends()
+    {
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        var trim = MaskTrim.Create(plan, .5f, .75f);
+        var bands = new MaskBands(plan, trim, plan.Spine!.Fit(trim));
+        var raw = new TempleMesh(plan, bands);
+        var solver = new MaskRefinement(raw, plan.Profile, trim);
+        foreach (float limit in new[] { 3f, 20f })
+        {
+            var relaxed = solver.Relax(limit);
+            for (int side = 0; side < 2; side++)
+            {
+                var loop = bands.Rows[side].Select(r => relaxed.Points[Array.IndexOf(raw.Points, r[0])]).ToArray();
+                var spans = new List<(float Bend, float Gap)>();
+                for (int i = 0; i < loop.Length; i++)
+                {
+                    var a = loop[i] - loop[(i + loop.Length - 1) % loop.Length];
+                    var b = loop[(i + 1) % loop.Length] - loop[i];
+                    float gap = (a.Length() + b.Length()) / 2;
+                    spans.Add((Vector3.Distance(Vector3.Normalize(a), Vector3.Normalize(b)) / gap, gap));
+                }
+                spans.Sort();
+                Assert.True(spans.TakeLast(10).Average(s => s.Gap) < .85f * spans.Take(10).Average(s => s.Gap));
+
+                // Check the actual polygon edges against every dense curve sample.
+                // Merely keeping vertices on the curve still lets a long edge cut off a pad.
+                foreach (var sample in trim.Eyes[side])
+                {
+                    float error = loop.Select((a, i) =>
+                    {
+                        var edge = loop[(i + 1) % loop.Length] - a;
+                        var delta = sample!.Value - a;
+                        float t = Math.Clamp(Vector3.Dot(delta, edge) / edge.LengthSquared(), 0, 1);
+                        return (delta - t * edge).Length();
+                    }).Min();
+                    Assert.InRange(error, 0, .4f);
+                }
             }
         }
     }
@@ -901,12 +947,14 @@ public sealed class FaceMaskTest
         Assert.DoesNotContain("#3FEAD6", polygons);
         Assert.DoesNotContain("#FAA8FF", polygons);
         Click(1);
+        static string MeshImage(string svg) => svg.Split('\n').Single(line => line.Contains("<image "));
         var relaxed = Render(doc, "MaskRelax");
         Assert.Contains("Relax quads", relaxed);
         Assert.Contains("3 mm", relaxed);
         Assert.Contains("Rim and eyes", relaxed);
         SetSlider(1, 100);
         var maximum = Render(doc, "MaskRelaxMax");
+        Assert.NotEqual(MeshImage(relaxed), MeshImage(maximum));
         Assert.Contains("20 mm", maximum);
         Assert.Contains("Max shift", maximum);
         Click(1);
@@ -1010,9 +1058,12 @@ public sealed class FaceMaskTest
         AssertOutlinesAndCenterline(detail);
         Assert.DoesNotContain(">NI<", detail);
         Click(1);
-        Assert.Contains("372 quads", Render(doc, "MaskQuadsNose"));
+        var rawNose = Render(doc, "MaskQuadsNose");
+        Assert.Contains("372 quads", rawNose);
         Click(1);
-        Assert.Contains("20 mm", Render(doc, "MaskRelaxNose"));
+        var relaxedNose = Render(doc, "MaskRelaxNose");
+        Assert.Contains("20 mm", relaxedNose);
+        Assert.NotEqual(MeshImage(rawNose), MeshImage(relaxedNose));
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFitNose"));
         TapButton("Smooth mesh");
