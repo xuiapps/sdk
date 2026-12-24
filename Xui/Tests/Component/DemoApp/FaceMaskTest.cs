@@ -660,6 +660,34 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public void LensBrowStartsAtTheProjectedDipAndRejoinsTheSquircleBeforeFitting()
+    {
+        const int n = MaskLenses.Steps;
+        var empty = new SurfaceProfile(new HeadSurface());
+        var dip = new Vector3(0, 15, 17);
+        MaskLenses.Bounds Measure(int side, Vector3? anchor) => MaskLenses.MeasureLimits(empty,
+            new Vector3(side * 33, 0, 23), side * Vector3.UnitX, Vector3.UnitY, 33, anchor, default);
+        var bounds = Measure(1, dip);
+        Assert.Equal(new Vector2(-33, 15), bounds.Dip);
+        Assert.Equal(bounds.Fit, Measure(-1, dip).Fit);
+        Assert.Equal(bounds.Hard, Measure(1, null).Fit);
+        Assert.All(bounds.Hits, hit => Assert.Null(hit));
+        Assert.Equal(30, bounds.Hard[0], 4);
+        Assert.InRange(bounds.Fit[0], 24, 27);
+        Assert.True(Measure(1, dip + 3 * Vector3.UnitY).Fit[0] > bounds.Fit[0]);
+        // A ray just above the dip has only just left the horizontal handle.
+        int inner = n - 67;
+        float height = bounds.Fit[inner] * MathF.Cos(inner * MathF.Tau / n);
+        Assert.InRange(height, 15, 15.1f);
+        for (int i = n / 12; i <= n * 3 / 4; i++) Assert.Equal(bounds.Hard[i], bounds.Fit[i]);
+
+        var edge = MaskLenses.FitOutline(default, Vector3.UnitX, Vector3.UnitY, bounds, MaskLenses.Stiffness.Default);
+        Assert.Equal(n, edge.Length);
+        for (int i = 0; i < n; i++)
+            Assert.InRange(edge[i].Length(), 0, bounds.Fit[i] + .001f);
+    }
+
+    [Fact]
     public void LensSplineUsesMeasuredLimitsWithoutChangingDirectHits()
     {
         const int n = MaskLenses.Steps;
@@ -669,7 +697,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // the stiffness setting pulls the fitted outline farther inward.
         radii[0] = 23;
         hits[0] = new Vector3(0, 23, 0);
-        var bounds = new MaskLenses.Bounds(radii, hits, new(-33, 6));
+        var bounds = new MaskLenses.Bounds(radii, hits, new(-33, 6), 33);
         var edge = MaskLenses.FitOutline(default, Vector3.UnitX, Vector3.UnitY, bounds, MaskLenses.Stiffness.Default);
         Assert.Equal(n, edge.Length);
         Assert.Equal(new Vector3(0, 23, 0), Assert.Single(hits, hit => hit.HasValue));
@@ -748,7 +776,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             var point = lens.Outline[i];
             float radius = Vector3.Distance(origin, point);
-            Assert.True(radius <= lens.Limits.Hard[i] + .001f);
+            Assert.True(lens.Limits.Fit[i] <= lens.Limits.Hard[i]);
+            Assert.True(radius <= lens.Limits.Fit[i] + .001f);
             var p = plane.Project(point);
             Assert.InRange(sign * p.X, -.001f, 65.001f);
             Assert.InRange(Math.Abs(p.Y), 0, 30.001f);

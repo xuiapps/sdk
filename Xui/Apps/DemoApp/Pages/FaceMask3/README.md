@@ -97,9 +97,18 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-The periodic cubic B-spline fits directly inside the measured limits
-at all 384 samples. It can bend inward around the nose and brow. A
-blocked center suppresses that lens outline.
+A cubic Bézier guide starts horizontally at the projected nose dip.
+Its first handle sits directly above the optical center at the dip's
+height. The guide meets the squircle 45% of the way from the optical
+center to the temple edge. Its second handle lies on the vertical
+through that center and the tangent at the join. A missing dip or a
+projection outside the inner upper region leaves the measured limits
+unchanged.
+
+At each of the 384 samples the periodic cubic B-spline fits within the
+tighter of the guide and the measured clearance limit. The guide does
+not create direct hit markers. A blocked center suppresses that lens
+outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all

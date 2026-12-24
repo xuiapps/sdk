@@ -47,7 +47,10 @@ internal sealed class MaskLenses
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
     private readonly LensClearance clearance;
-    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip);
+    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd)
+    {
+        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd);
+    }
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
         MaskContours.Segment[][] Sections);
     internal const int Steps = Rays * 8;
@@ -170,7 +173,56 @@ internal sealed class MaskLenses
         }
         Vector2? projected = dip is { } p
             ? new Vector2(Vector3.Dot(p - origin, outward), Vector3.Dot(p - origin, up)) : null;
-        return new(limits, hits, projected);
+        return new(limits, hits, projected, half);
+    }
+
+    // Coordinates in each lens plane are relative to the gaze center,
+    // positive toward the temple. Keep direct hits independent of the guide.
+    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd)
+    {
+        float width = HalfWidth - halfIpd;
+        if (projected is not { X: < 0, Y: > 0 and < HalfHeight } dip || width <= 0)
+            return hard;
+
+        // Start level at the projected nose dip, with the first handle over
+        // the eye. Meet (x/width)^4 + (y/height)^4 = 1 on its upper shoulder.
+        // The second handle is the intercept of the squircle tangent at x=0.
+        const float u = .45f;
+        float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
+        var end = new Vector2(width * u, HalfHeight * v);
+        var first = new Vector2(0, dip.Y);
+        var second = new Vector2(0, HalfHeight / (v * v * v));
+        Vector2 Point(float t)
+        {
+            float s = 1 - t;
+            return s * s * s * dip + 3 * s * s * t * first + 3 * s * t * t * second + t * t * t * end;
+        }
+
+        var limits = (float[])hard.Clone();
+        for (int i = 0; i < Steps; i++)
+        {
+            var (x, y) = MathF.SinCos(i * MathF.Tau / Steps);
+            if (y <= 0 || x * end.Y >= y * end.X) continue;
+            if (x * dip.Y <= y * dip.X)
+            {
+                // An asymmetric dip can fall just short of the midplane.
+                limits[i] = Math.Min(hard[i], dip.Y / y);
+                continue;
+            }
+
+            // The curve sweeps clockwise across twelve. Intersect the ray
+            // with the cubic before the periodic spline sees any constraints.
+            float lo = 0, hi = 1;
+            for (int j = 0; j < 20; j++)
+            {
+                float t = (lo + hi) / 2;
+                var p = Point(t);
+                if (p.X * y < p.Y * x) lo = t;
+                else hi = t;
+            }
+            limits[i] = Math.Min(hard[i], Point((lo + hi) / 2).Length());
+        }
+        return limits;
     }
 
     internal static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
@@ -188,7 +240,7 @@ internal sealed class MaskLenses
     // per angle keeps the cut simple and makes each clearance bound linear.
     private static float[] Fit(Bounds bounds, Stiffness weights)
     {
-        var limits = bounds.Hard;
+        var limits = bounds.Fit;
         if (limits.Min() <= 0) return [];
         float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
         const int stride = Steps / Knots;
