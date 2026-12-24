@@ -49,7 +49,7 @@ ring tracks the current stage and the next action lights up when ready.
 
 1. Tap **Next · Trace contours** to see the contours in the same live mirror. White
    sections extend through the eyes for one second. The ridge takes
-   half a second, then the teal and purple outlines and blue lens guides
+   half a second, then the teal and purple outlines and lens guides
    take one second.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
@@ -69,7 +69,7 @@ in Oklab handles hue wraparound and reduces the influence of outliers.
 The tint stays fixed while the quads move. If no patch has color, the
 mask uses neutral gray.
 
-## Blue lens guides
+## Lens outline and clearance
 
 Both eyes use a common plane perpendicular to a gaze tilted 10° down.
 The estimated pupil is 11 mm ahead of the tracked eye center, with
@@ -78,19 +78,30 @@ IPD that leaves 31.95 mm from each optical center to the temple edge.
 The outer halves follow a fourth-power superellipse. The inner halves
 can extend to the centerline but never cross it.
 
-Each eye has 48 independent samples at 7.5° intervals. Small blue dots
-mark the envelope. Larger blue dots with white rims mark constraints.
+Each eye has 48 directions at 7.5° intervals. A direction can show
+both kinds of constraint. Unconstrained samples are hidden.
 
-- Moving outward in the lens plane, stop 2 mm short of the nearest
-  measured triangle, including sloping surfaces on the nose.
-- Above the gaze axis, sweep the line from the eye center to the lens
-  edge. Find the first obstruction between the eye and the lens, ignoring
-  everything inside a 19 mm sphere around that eye. This approximates
-  eyelid clearance without attempting to classify tissue.
+- **Red** marks the 1 mm clearance limit in the lens plane. This is
+  the first approach to any reconstructed triangle, including sloping
+  surfaces on the nose and brow.
+- **Blue** marks a blocked sightline above the gaze axis. The ray from
+  the eye to the lens ignores the first 19 mm to reduce the influence
+  of the eyelid. A blue point alone does not imply physical contact.
+- **Green** traces a closed cubic B-spline in polar coordinates. Small
+  green markers show the outline at 45° intervals. The fit favors a
+  wide opening and penalizes abrupt changes in curvature. Sightlines
+  influence the brow shape but do not force a cut at every blue dot.
 
-The blue lines connect the sampled limits. Gaps in the scan can hide
-obstructions. The preview does not validate clearance between samples,
-optical field of view, focal distance or a manufacturing cut path.
+The preview samples the spline at 384 angles. For each adjacent pair,
+the clearance check sweeps the sector bisector with an extra margin
+equal to the distance to the sector edges at each radius. Both endpoints
+stay within the resulting limit, so the filled triangle back to the
+optical center is covered too. A blocked center suppresses that outline.
+
+This models a flat lens against the available scan. Missing depth,
+measurement error, movement, lens thickness and the mounting rim can all
+affect real clearance. The outline is a design preview, not a cut file
+or a validated optical field of view.
 
 ## Detailed editor in component tests
 

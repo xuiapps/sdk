@@ -1,4 +1,5 @@
 using System.Numerics;
+using Xunit.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Xui.Apps.DemoApp.Pages.FaceMask3;
 using Xui.Apps.DemoApp.Pages.FaceModels;
@@ -12,7 +13,7 @@ using Xui.Runtime.Test.Actual;
 
 namespace Xui.Tests.DemoApp.Example;
 
-public sealed class FaceMaskTest
+public sealed class FaceMaskTest(ITestOutputHelper log)
 {
     private static string Render(SVGDocument doc, string name)
     {
@@ -164,6 +165,40 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void LensFitClearsAnObstacleBetweenDiagnosticRaysAndSoftensBrowOcclusion()
+    {
+        // A narrow triangle at 3.75 degrees falls between two clear diagnostic
+        // spokes. It crosses the plane inside the lens, far from its perimeter.
+        var face = new HeadSurface();
+        static Vector3 Direction(float angle) => new(MathF.Sin(angle), MathF.Cos(angle), 0);
+        var point = 21 * Direction(MathF.PI / MaskLenses.Rays);
+        face.Nodes[0] = new(point - Vector3.UnitZ, default, 1, 1, 0, 0);
+        face.Nodes[1] = new(point + Vector3.UnitZ, default, 1, 1, 0, 0);
+        face.Nodes[2] = new(point + .1f * Vector3.UnitX, default, 1, 1, 0, 0);
+        face.Faces.Add(new(0, 1, 2));
+        var profile = new SurfaceProfile(face);
+        var visible = Enumerable.Repeat(50f, MaskLenses.Rays).ToArray();
+        foreach (float angle in new[] { 0f, MathF.Tau / MaskLenses.Rays })
+            Assert.Equal(30, MaskLenses.ClearRadius(profile, default, Direction(angle), 30, 0));
+        Vector3[] Fit(SurfaceProfile surface, Vector3 center = default) =>
+            MaskLenses.FitOutline(surface, center, Vector3.UnitX, Vector3.UnitY, 33, visible, default);
+        var edge = Fit(profile);
+        Assert.InRange(edge[MaskLenses.Steps / (2 * MaskLenses.Rays)].Length(), 15, 20);
+        Assert.Empty(Fit(profile, point));
+        visible[0] = 15;
+        var soft = Fit(new SurfaceProfile(new HeadSurface()));
+        Assert.InRange(soft[0].Length(), 16, 29.9f);
+        Assert.InRange(soft[MaskLenses.Steps / 2].Length(), 29, 30.001f);
+        // No corner, including at the seam above the eye.
+        for (int i = 0; i < soft.Length; i++)
+        {
+            var a = soft[i] - soft[(i + soft.Length - 1) % soft.Length];
+            var b = soft[(i + 1) % soft.Length] - soft[i];
+            Assert.True(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)) > .99f);
+        }
+    }
+
+    [Fact]
     public async Task GuidedMirrorUsesOneEyeExposureAndShowsTheFinishedMesh()
     {
         var source = HeadFit.Phantom.Create();
@@ -243,20 +278,17 @@ public sealed class FaceMaskTest
         {
             int sign = eye == 0 ? -1 : 1;
             var lens = scan.Lenses.Eyes[eye];
-            Assert.Equal(48, lens.Length);
-            Assert.Contains(lens, p => p.Stop == MaskLenses.Limit.Skin);
-            Assert.Contains(lens, p => p.Stop == MaskLenses.Limit.Brow);
-            Assert.Equal(65, sign * lens[12].Point.X, 3);
-            foreach (var sample in lens)
+            Assert.Equal(48, lens.Samples.Length);
+            Assert.Contains(lens.Samples, p => p.Skin.HasValue);
+            Assert.Contains(lens.Samples, p => p.Brow.HasValue);
+            foreach (var sample in lens.Samples)
             {
-                var p = plane.Project(sample.Point);
-                Assert.InRange(sign * p.X, -.001f, 65.001f);
-                Assert.InRange(Math.Abs(p.Y), 0, 30.001f);
-                Assert.InRange(Vector3.Distance(plane.ToHead(p), sample.Point), 0, .001f);
-                Assert.Null(plan.Profile.Closest(sample.Point, 1.99f));
-                if (sample.Stop == MaskLenses.Limit.Skin)
-                    Assert.NotNull(plan.Profile.Closest(sample.Point, 2.03f));
+                if (sample.Skin is not { } skin) continue;
+                Assert.Null(plan.Profile.Closest(skin, .999f));
+                Assert.NotNull(plan.Profile.Closest(skin, 1.021f));
             }
+            CheckLensClearance(plan, scan.Lenses, eye);
+            Assert.InRange(sign * lens.Outline[MaskLenses.Steps / 4].X, 63, 65.001f);
         }
         var stages = new MaskStages(image, scan, () => restarted = true, reveal.Projection);
         body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
@@ -284,7 +316,10 @@ public sealed class FaceMaskTest
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
         Assert.Contains("#207AFF", lines);
-        Assert.Equal(96, lines.AsSpan().Count("fill=\"#207AFF\""));
+        var hits = scan.Lenses.Eyes.SelectMany(l => l.Samples);
+        Assert.Equal(hits.Count(h => h.Brow.HasValue), lines.AsSpan().Count("fill=\"#207AFF\""));
+        Assert.Equal(hits.Count(h => h.Skin.HasValue), lines.AsSpan().Count("fill=\"#FF414B\""));
+        Assert.Equal(16, lines.AsSpan().Count("fill=\"#25ED76\""));
         var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
         Assert.NotEqual(lines, Render(doc, "MaskLensFront"));
@@ -337,11 +372,42 @@ public sealed class FaceMaskTest
         Assert.Equal(1, received);
     }
 
+    private static void CheckLensClearance(MaskContours plan, MaskLenses lenses, int eye)
+    {
+        int sign = eye == 0 ? -1 : 1;
+        var lens = lenses.Eyes[eye];
+        var plane = lenses.Plane;
+        Assert.Equal(MaskLenses.Steps, lens.Outline.Length);
+        var origin = plane.Origin + sign * plan.Surface.EyeHalfSpan * Vector3.UnitX;
+        for (int i = 0; i < lens.Outline.Length; i++)
+        {
+            var point = lens.Outline[i];
+            var p = plane.Project(point);
+            Assert.InRange(sign * p.X, -.001f, 65.001f);
+            Assert.InRange(Math.Abs(p.Y), 0, 30.001f);
+            Assert.InRange(Vector3.Distance(plane.ToHead(p), point), 0, .001f);
+            Assert.Null(plan.Profile.Closest(point, .999f));
+            var mid = (point + lens.Outline[(i + 1) % lens.Outline.Length]) * .5f;
+            for (int j = 1; j <= 10; j++)
+                Assert.Null(plan.Profile.Closest(Vector3.Lerp(origin, mid, j * .1f), .999f));
+        }
+    }
+
     [Fact]
     public void PrivateMaskReplay()
     {
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
+        var lenses = new MaskLenses(plan, default);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            CheckLensClearance(plan, lenses, eye);
+            var samples = lenses.Eyes[eye].Samples;
+            var upper = samples.Where((_, i) => i < MaskLenses.Rays / 4 || i > 3 * MaskLenses.Rays / 4).ToArray();
+            float highest = upper.Max(p => p.Skin is { } hit ? lenses.Plane.Project(hit).Y : 0);
+            log.WriteLine($"Upper rays, eye {eye}: visibility {upper.Count(p => p.Brow.HasValue)}, " +
+                $"physical {upper.Count(p => p.Skin.HasValue)}, highest physical limit {highest:F1} mm above gaze.");
+        }
         CheckSpine(plan);
         CheckQuads(plan);
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));

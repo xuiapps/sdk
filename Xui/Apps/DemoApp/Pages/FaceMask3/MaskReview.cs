@@ -244,28 +244,35 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             }
             if (time > 1.5f && lenses is not null)
             {
-                var blue = new Color(0x207AFFFF);
-                int count = Math.Min(MaskLenses.Rays, (int)((time - 1.5f) * MaskLenses.Rays));
+                var green = new Color(0x25ED76FF);
+                float progress = Math.Min(1, time - 1.5f);
+                Point At(Vector3 point)
+                {
+                    var p = Project(point);
+                    return new(rect.Left + p.X * rect.Width / w, rect.Top + p.Y * rect.Height / h);
+                }
+                void Dot(Vector3 point, Color color, NFloat radius)
+                {
+                    ctx.BeginPath(); ctx.Arc(At(point), radius, 0, MathF.Tau);
+                    ctx.SetFill(color); ctx.Fill();
+                    ctx.SetStroke(Colors.White); ctx.LineWidth = .55f; ctx.Stroke();
+                }
                 foreach (var lens in lenses.Eyes)
                 {
-                    Point At(int i)
+                    var edge = lens.Outline;
+                    int count = (int)(progress * edge.Length);
+                    if (count > 0)
                     {
-                        var p = Project(lens[i % lens.Length].Point);
-                        return new(rect.Left + p.X * rect.Width / w, rect.Top + p.Y * rect.Height / h);
+                        ctx.BeginPath(); ctx.MoveTo(At(edge[0]));
+                        for (int i = 1; i <= count; i++) ctx.LineTo(At(edge[i % edge.Length]));
+                        ctx.SetStroke(green); ctx.LineWidth = 1.7f; ctx.Stroke();
+                        for (int i = 0; i < count; i += MaskLenses.Steps / 8)
+                            Dot(edge[i], green, 2);
                     }
-                    // Overlay the entire planar guide, including portions
-                    // that would disappear behind the scan when turning.
-                    ctx.BeginPath(); ctx.MoveTo(At(0));
-                    for (int i = 1; i <= count; i++) ctx.LineTo(At(i));
-                    ctx.SetStroke(blue); ctx.LineWidth = 1.4f; ctx.Stroke();
-                    ctx.SetFill(blue);
-                    for (int i = 0; i < count; i++)
+                    for (int i = 0; i < (int)(progress * MaskLenses.Rays); i++)
                     {
-                        var p = At(i);
-                        bool constrained = lens[i].Stop != MaskLenses.Limit.Envelope;
-                        ctx.BeginPath(); ctx.Arc(p, constrained ? 2.5f : 1.25f, 0, MathF.Tau);
-                        ctx.Fill();
-                        if (constrained) { ctx.SetStroke(Colors.White); ctx.LineWidth = .65f; ctx.Stroke(); }
+                        if (lens.Samples[i].Brow is { } brow) Dot(brow, new Color(0x207AFFFF), 2.3f);
+                        if (lens.Samples[i].Skin is { } skin) Dot(skin, new Color(0xFF414BFF), 2.3f);
                     }
                 }
             }

@@ -10,11 +10,13 @@ internal sealed class MaskLenses
     internal const int Rays = 48;
     internal const float HalfWidth = 65, HalfHeight = 30;
     internal const float EyeRadius = 11, Relief = 12, IgnoreRadius = EyeRadius + 8;
-    private const float Depth = EyeRadius + Relief, Clearance = 2;
-    internal enum Limit { Envelope, Skin, Brow }
-    internal readonly record struct Sample(Vector3 Point, Limit Stop);
+    private const float Depth = EyeRadius + Relief, Clearance = 1;
+    internal readonly record struct Sample(Vector3? Skin, Vector3? Brow);
+    internal sealed record Lens(Sample[] Samples, Vector3[] Outline);
+    internal const int Steps = Rays * 8;
+    private const int Knots = 32;
     internal LensPlane Plane { get; }
-    internal Sample[][] Eyes { get; } = new Sample[2][];
+    internal Lens[] Eyes { get; } = new Lens[2];
 
     internal MaskLenses(MaskContours plan, CancellationToken token)
     {
@@ -34,7 +36,9 @@ internal sealed class MaskLenses
             int side = eye == 0 ? -1 : 1;
             float half = mesh.EyeHalfSpan;
             var center = new Vector3(side * half, 0, 0);
-            var samples = Eyes[eye] = new Sample[Rays];
+            var samples = new Sample[Rays];
+            var visible = new float[Rays];
+            var origin = Plane.Origin + center;
             var brow = new List<HeadSurface.Triangle>();
             foreach (var t in mesh.Faces)
             {
@@ -58,8 +62,8 @@ internal sealed class MaskLenses
                 if (Math.Abs(x) < 1e-6f) x = 0;
                 if (Math.Abs(y) < 1e-6f) y = 0;
                 var dir = new Vector2(side * x, y);
-                float r = Envelope(half, x, y);
-                var stop = Limit.Envelope;
+                float cap = Envelope(half, x, y);
+                float r = cap;
                 if (y > 0)
                 {
                     var normal = new Vector3(-dir.Y, dir.X, 0);
@@ -73,16 +77,107 @@ internal sealed class MaskLenses
                         if (u > 0 && v > 0 && w > 0 || u < 0 && v < 0 && w < 0) continue;
                         Vector3 Section(Vector3 p, float lateral) => new(Vector3.Dot(p, radial), lateral, p.Z);
                         float hit = BrowLimit(Section(a, u), Section(b, v), Section(c, w));
-                        if (hit < r) (r, stop) = (hit, Limit.Brow);
+                        r = Math.Min(r, hit);
                     }
                 }
-                var origin = Plane.Origin + center;
                 var ray = Plane.Across * dir.X + Plane.Up * dir.Y;
-                float clear = ClearRadius(plan.Profile, origin, ray, r);
-                if (clear < r) (r, stop) = (clear, Limit.Skin);
-                samples[i] = new(origin + ray * r, stop);
+                float clear = ClearRadius(plan.Profile, origin, ray, cap, 0);
+                samples[i] = new(clear < cap ? origin + ray * clear : null, r < cap ? origin + ray * r : null);
+                visible[i] = r;
+            }
+
+            Eyes[eye] = new(samples, FitOutline(plan.Profile, origin, side * Plane.Across, Plane.Up, half, visible, token));
+        }
+    }
+
+    internal static Vector3[] FitOutline(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
+        float half, float[] visible, CancellationToken token)
+    {
+        Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
+        var limits = new float[Steps];
+        var sectors = new float[Steps];
+        for (int i = 0; i < Steps; i++)
+        {
+            float angle = i * MathF.Tau / Steps;
+            limits[i] = Envelope(half, MathF.Sin(angle), MathF.Cos(angle));
+        }
+        // Certify the whole triangle fan, including the space between spokes.
+        // At radius r, a point in the sector is within r * spread of its
+        // bisector. Both edge vertices must fit this sector's safe radius.
+        float spread = 2 * MathF.Sin(MathF.PI / (2 * Steps));
+        for (int i = 0; i < Steps; i++)
+        {
+            if (i % 16 == 0) token.ThrowIfCancellationRequested();
+            var ray = Direction((i + .5f) * MathF.Tau / Steps);
+            float cap = Math.Max(limits[i], limits[(i + 1) % Steps]);
+            sectors[i] = ClearRadius(face, origin, ray, cap, spread);
+        }
+        for (int i = 0; i < Steps; i++)
+            limits[i] = Math.Min(limits[i], Math.Min(sectors[(i + Steps - 1) % Steps], sectors[i]));
+        var radii = Fit(limits, visible);
+        var outline = new Vector3[radii.Length];
+        for (int i = 0; i < radii.Length; i++)
+            outline[i] = origin + Direction(i * MathF.Tau / Steps) * radii[i];
+        return outline;
+    }
+
+    // Periodic cubic B-spline in polar coordinates. A single positive radius
+    // per angle keeps the cut simple and makes each clearance bound linear.
+    private static float[] Fit(float[] limits, float[] visible)
+    {
+        if (limits.Min() <= 0) return [];
+        const int stride = Steps / Knots;
+        var knots = new float[Knots];
+        var next = new float[Knots];
+        var targets = new float[Knots];
+        var basis = new Vector4[stride];
+        for (int j = 0; j < stride; j++)
+        {
+            float t = (float)j / stride, u = 1 - t;
+            basis[j] = new Vector4(u * u * u, 4 - 6 * t * t + 3 * t * t * t, 4 - 6 * u * u + 3 * u * u * u, t * t * t) / 6;
+        }
+        for (int k = 0; k < Knots; k++)
+        {
+            float ray = (float)k * Rays / Knots;
+            int i = (int)ray;
+            float view = float.Lerp(visible[i], visible[(i + 1) % Rays], ray - i);
+            float cap = limits[k * stride];
+            // Soft brow target. Leave room to round abrupt visibility changes.
+            knots[k] = targets[k] = float.Lerp(cap, Math.Min(view, cap), .72f) + .5f;
+        }
+        float At(int i) => knots[(i + Knots) % Knots];
+        float Radius(int k, Vector4 weights) =>
+            Vector4.Dot(weights, new(At(k - 1), At(k), At(k + 1), At(k + 2)));
+        for (int pass = 0; pass < 64; pass++)
+        {
+            // Descend squared distance to targets plus squared second differences.
+            for (int k = 0; k < Knots; k++)
+            {
+                float bend = At(k - 2) - 4 * At(k - 1) + 6 * At(k) - 4 * At(k + 1) + At(k + 2);
+                next[k] = At(k) + .06f * (targets[k] - At(k) - 1.5f * bend);
+            }
+            (knots, next) = (next, knots);
+            // Orthogonal projection onto each violated half-space. All basis
+            // weights are nonnegative so corrections preserve earlier bounds.
+            for (int n = 0; n < Steps; n++)
+            {
+                int i = pass % 2 == 0 ? n : Steps - 1 - n;
+                int k = i / stride;
+                var w = basis[i % stride];
+                float excess = Radius(k, w) - limits[i];
+                if (excess <= 0) continue;
+                var correction = w * (excess / w.LengthSquared());
+                for (int j = 0; j < 4; j++)
+                    knots[(k + j + Knots - 1) % Knots] -= correction[j];
             }
         }
+        var radii = new float[Steps];
+        for (int i = 0; i < Steps; i++)
+        {
+            radii[i] = Radius(i / stride, basis[i % stride]);
+            if (radii[i] <= 0) return [];
+        }
+        return radii;
     }
 
     // Half a fourth-power superellipse at the temple. Toward the nose the
@@ -95,16 +190,17 @@ internal sealed class MaskLenses
     }
 
     // Distance to the nearest measured triangle can decrease by at most the
-    // length of the step. Stop just outside the 2 mm offset, including on slopes.
-    internal static float ClearRadius(SurfaceProfile face, Vector3 origin, Vector3 ray, float cap)
+    // step length. The required margin also grows by spread times that step.
+    internal static float ClearRadius(SurfaceProfile face, Vector3 origin, Vector3 ray, float cap, float spread)
     {
         float r = 0;
         while (r < cap)
         {
             var point = origin + r * ray;
             float gap = face.Closest(point, 4) is { } hit ? Vector3.Distance(point, hit) : 4;
-            if (gap <= Clearance + .02f) break;
-            r = Math.Min(cap, r + gap - Clearance);
+            float free = gap - Clearance - spread * r;
+            if (free <= .02f) break;
+            r = Math.Min(cap, r + free / (1 + spread));
         }
         return r;
     }
