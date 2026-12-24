@@ -98,8 +98,9 @@ internal sealed class RawDepthCapture : ARSessionDelegate
             var x = Vector3.Normalize(left - right);
             var z = Vector3.Normalize(Vector3.Cross(x, Vector3.UnitY));
             var localToHead = Matrix4x4.CreateWorld((left + right) * .5f, -z, Vector3.Cross(z, x));
+            // Match the live shutter view. LiveProjection already resolves camera orientation.
             return localToHead * RawPointCloudView.LiveProjection(Numerics(face.Transform),
-                Numerics(camera.Transform), Projection(camera, new(320, 320))) * Matrix4x4.CreateScale(-1, 1, 1);
+                Numerics(camera.Transform), Projection(camera, new(320, 320)));
         }
         finally { foreach (var anchor in anchors) anchor.Dispose(); }
     }

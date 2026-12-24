@@ -5,7 +5,6 @@ using Xui.Core.Canvas;
 using Xui.Core.Math2D;
 using Xui.Core.UI;
 using Xui.ToolKit.UI.Widgets;
-using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
@@ -60,7 +59,7 @@ internal sealed class MaskReveal : Button
     internal static Vector3 Project(Vector3 point, Matrix4x4? projection)
     {
         if (projection is not { } transform)
-            return new(Side / 2 - point.X * 1.8f, Side / 2 - (point.Y - 8) * 1.8f, point.Z);
+            return new(Side / 2 + point.X * 1.8f, Side / 2 - (point.Y - 8) * 1.8f, point.Z);
         var clip = Vector4.Transform(new Vector4(point, 1), transform);
         float scale = Side * .5f / Math.Max(.01f, clip.W);
         return new(Side / 2 + scale * clip.X, Side / 2 - scale * clip.Y, -1000 * clip.W);
@@ -69,7 +68,6 @@ internal sealed class MaskReveal : Button
     protected override void RenderCore(IContext ctx)
     {
         var rect = MaskGuide.PreviewRect(Frame);
-        var x = rect.Center.X;
         ctx.SetFill(Colors.White); ctx.FillRect(Frame);
         ctx.Save();
         FaceGuide.Squircle(ctx, rect); ctx.Clip();
@@ -87,42 +85,7 @@ internal sealed class MaskReveal : Button
         }
         ctx.Restore();
 
-        bool ready = Progress >= 1;
-        var center = new Point(x, (rect.Bottom + Frame.Bottom) / 2 - (ready ? 42 : 30));
-        ctx.TextBaseline = TextBaseline.Middle;
-        ctx.TextAlign = TextAlign.Center;
-        ctx.LineWidth = 2;
-        ctx.BeginPath(); ctx.Arc(center, 35, 0, MathF.Tau);
-        ctx.SetStroke(PaleBlue); ctx.Stroke();
-        ctx.SetStroke(ready ? Teal : Blue);
-        if (Progress > 0)
-        {
-            ctx.BeginPath(); ctx.Arc(center, 35, -MathF.PI / 2, MathF.Tau * Progress - MathF.PI / 2);
-            ctx.Stroke();
-        }
-        if (ready)
-        {
-            ctx.BeginPath(); ctx.MoveTo(new(x - 13, center.Y)); ctx.LineTo(new(x - 4, center.Y + 9));
-            ctx.LineTo(new(x + 14, center.Y - 10)); ctx.LineWidth = 3; ctx.Stroke();
-        }
-        else
-        {
-            ctx.SetFont(new Font(15, "Inter", FontWeight.SemiBold));
-            ctx.SetFill(Blue); ctx.FillText($"{(int)(Progress * 100)}%", center);
-        }
-        ctx.SetFont(new Font(19, "Inter", FontWeight.SemiBold));
-        ctx.SetFill(Ink); ctx.FillText(ready ? "Face captured" : "Building your 3D scan", new(x, center.Y + 57));
-        ctx.SetFont(new Font(15, "Inter", FontWeight.SemiBold));
-        if (ready)
-        {
-            ctx.BeginPath(); ctx.RoundRect(new(x - 86, center.Y + 76, 172, 44), 22);
-            ctx.SetFill(Blue); ctx.Fill();
-            ctx.SetFill(Colors.White); ctx.FillText("Next", new(x, center.Y + 98));
-        }
-        else
-        {
-            ctx.SetFill(Muted);
-            ctx.FillText(surface is null ? "Aligning the first frames" : "Turn gently to see the surface", new(x, center.Y + 86));
-        }
+        MaskFooter.Draw(ctx, new(Frame.Left, rect.Bottom, Frame.Width, Frame.Bottom - rect.Bottom),
+            Progress, Progress >= 1 ? "Face captured" : "Building your scan", "Next · Trace contours");
     }
 }

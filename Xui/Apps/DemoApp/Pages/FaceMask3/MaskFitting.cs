@@ -11,7 +11,7 @@ internal sealed class MaskFitting
     internal MaskTrim? Curves { get; }
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
-    internal readonly record struct Step(string Caption, TempleMesh Mesh);
+    internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh);
     private readonly ConcurrentQueue<Step> steps = new();
 
     // Prepare visibility samples on the reconstruction worker before enabling Next.
@@ -36,9 +36,13 @@ internal sealed class MaskFitting
         var raw = new TempleMesh(Plan, new MaskBands(Plan, curves, joins, traceGuides: false));
         // A fixed number of snapshots, sampled more often during the first
         // passes where most of the movement occurs. No UI work on this thread.
-        void Relaxing(TempleMesh mesh) => steps.Enqueue(new("Relaxing the mesh", mesh));
-        void Fitting(TempleMesh mesh) => steps.Enqueue(new("Fitting to your face", mesh));
-        void SmoothingMesh(TempleMesh mesh) => steps.Enqueue(new("Smoothing the mask", mesh));
+        // Seven relaxation states, six fit states and five smoothing
+        // states precede the final mesh. Advance as the UI displays each.
+        int index = 0;
+        void Publish(string status, TempleMesh mesh) => steps.Enqueue(new(++index / 19f, status, mesh));
+        void Relaxing(TempleMesh mesh) => Publish("Relaxing the mesh", mesh);
+        void Fitting(TempleMesh mesh) => Publish("Fitting the mask", mesh);
+        void SmoothingMesh(TempleMesh mesh) => Publish("Smoothing the mask", mesh);
         Relaxing(raw);
         var solver = new MaskRefinement(raw, Plan.Profile, curves);
         var relaxed = solver.Relax(RelaxTenths / 10f, Relaxing, token);

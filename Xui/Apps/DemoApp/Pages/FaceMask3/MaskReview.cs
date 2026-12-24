@@ -25,11 +25,14 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
-    private bool mirror, fitting;
+    private bool mirror;
+    private List<TempleMesh.Quad>? tintedTopology;
+    private Vector3 tint;
     private Matrix4x4? projection;
     protected override bool CanOrbit => !mirror;
     private float? revealTime;
-    internal bool Revealing => revealTime is < 2.5f;
+    internal float TraceProgress => Math.Min(1, (revealTime ?? 2.5f) / 2.5f);
+    internal bool Revealing => TraceProgress < 1;
 
     internal void Reveal(MaskFitting scan, Matrix4x4? pose)
     {
@@ -56,16 +59,20 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     }
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
-        FaceDisplay face = FaceDisplay.Hidden, bool fitting = false)
+        FaceDisplay face = FaceDisplay.Hidden)
     {
         revealTime = null;
-        this.fitting = fitting;
         this.preview = preview;
         faceDisplay = face;
         trim = curves;
         joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
         Bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
         projections = mesh is not null ? [] : curves?.ProjectEyes(plan) ?? [];
+        if (mesh is not null && tintedTopology != mesh.Quads)
+        {
+            tint = MaskTone.Sample(plan, mesh);
+            tintedTopology = mesh.Quads;
+        }
         strips = mesh;
         displayTriangles.Clear();
         if (mesh is not null)
@@ -77,7 +84,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         InvalidateRender();
     }
 
-    protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 420);
+    protected override Size MeasureCore(Size available, IMeasureContext context) =>
+        mirror && NFloat.IsFinite(available.Width) ? new(available.Width, available.Width) : new(320, 420);
 
     protected override void RenderCore(IContext ctx)
     {
@@ -113,7 +121,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             // inspect intersections, keep the scan depth instead.
             if (faceDisplay == FaceDisplay.Overlay) Array.Fill(depth, float.NegativeInfinity);
             raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
-                w, h, pixels, depth, quadEdges: faceDisplay == FaceDisplay.Hidden || (mirror && fitting));
+                w, h, pixels, depth, tint, .65f * w / (float)rect.Width);
         }
         image.LoadPixels(w, h, pixels);
 

@@ -37,7 +37,6 @@ public class FaceGuide : Button
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) => new(320, 500);
-    protected virtual bool MirrorPreview => false;
 
     public virtual Rect PreviewBounds
     {
@@ -70,10 +69,6 @@ public class FaceGuide : Button
                     if ((uint)x < side && (uint)y < side) pixels[y * side + x] = 0xFFFFFFFF;
                 }
             }
-            // Reflect the composite only. Pose measurements and captured samples
-            // keep their original coordinates, as do the text and controls.
-            if (MirrorPreview)
-                for (int y = 0; y < side; y++) pixels.AsSpan(y * side, side).Reverse();
             image.LoadPixels(side, side, MemoryMarshal.AsBytes(pixels.AsSpan()));
         }
         InvalidateRender();

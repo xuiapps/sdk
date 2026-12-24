@@ -81,7 +81,7 @@ public sealed class FaceMaskTest
         Tap();
         Assert.False(sequence.Armed);
         // A red patch and its white depth return on the source's left must
-        // both appear on the right, outside the central aiming ellipse.
+        // both stay on the left, outside the central aiming ellipse.
         for (int y = size / 2 - 14; y <= size / 2 + 14; y++)
             pixels.AsSpan(y * size + 38, 29).Fill(0xFFFF6040u);
         dots.Add(new(dots.Count, new(-73, 0, 0), 0));
@@ -109,10 +109,41 @@ public sealed class FaceMaskTest
         Assert.Equal(20, sequence.Model.Frames.Length);
         var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskUp.png"), out int width, out _);
         int Pixel(int x) => 4 * (195 * width + x);
-        Assert.Equal(new byte[] { 255, 255, 255 }, rgba[Pixel(325)..(Pixel(325) + 3)]);
-        Assert.Equal(new byte[] { 255, 96, 64 }, rgba[Pixel(330)..(Pixel(330) + 3)]);
-        Assert.Equal(new byte[] { 52, 76, 97 }, rgba[Pixel(64)..(Pixel(64) + 3)]);
+        Assert.Equal(new byte[] { 255, 255, 255 }, rgba[Pixel(64)..(Pixel(64) + 3)]);
+        Assert.Equal(new byte[] { 255, 96, 64 }, rgba[Pixel(59)..(Pixel(59) + 3)]);
+        Assert.Equal(new byte[] { 52, 76, 97 }, rgba[Pixel(325)..(Pixel(325) + 3)]);
         Assert.Equal(-73f, sequence.Model.Frames[0].Samples[^1].Position.X);
+    }
+
+    private static void AssertWhiteQuads(string name, int top, int bottom)
+    {
+        var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out int width, out _);
+        int white = 0, warm = 0;
+        for (int y = top; y < bottom; y++)
+        for (int x = width / 2 - 95; x < width / 2 + 95; x++)
+        {
+            int p = 4 * (y * width + x);
+            if (pixels[p] > 220 && pixels[p + 1] > 200 && pixels[p + 2] > 190) white++;
+            if (pixels[p] - pixels[p + 2] > 50) warm++;
+        }
+        Assert.InRange(white, 200, 5000);
+        Assert.True(warm > 5000);
+    }
+
+    [Fact]
+    public void MaskToneHandlesHueWrapAndMissingSamples()
+    {
+        static Vector3 Rgb(int hue)
+        {
+            var c = new Xui.ToolKit.UI.Design.Oklch(.65f, .12f, hue).ToColor();
+            return 255 * new Vector3((float)c.Red, (float)c.Green, (float)c.Blue);
+        }
+        Assert.InRange(Vector3.Distance(MaskTone.Average([Rgb(359), Rgb(1)]), Rgb(0)), 0, 1);
+        var skin = new Vector3(118, 79, 63);
+        Assert.InRange(Vector3.Distance(MaskTone.Average([skin, skin, skin, new(245)]), skin), 0, 5);
+        var fallback = MaskTone.Average([]);
+        Assert.Equal(fallback.X, fallback.Y);
+        Assert.Equal(fallback.Y, fallback.Z);
     }
 
     [Fact]
@@ -173,8 +204,8 @@ public sealed class FaceMaskTest
         reveal.Advance(1, null);
         var middle = Render(doc, "MaskDigitize");
         Assert.Contains("60%", middle);
-        Assert.Contains("Building your 3D scan", middle);
-        reveal.Advance(.05f, Matrix4x4.CreateRotationY(.35f) * Matrix4x4.CreateScale(-.01f, .01f, -.001f));
+        Assert.Contains("Building your scan", middle);
+        reveal.Advance(.05f, Matrix4x4.CreateRotationY(.35f) * Matrix4x4.CreateScale(.01f, .01f, -.001f));
         Assert.NotEqual(middle, Render(doc, "MaskMirror"));
         reveal.Update(1, surface);
         reveal.Advance(1, null);
@@ -194,7 +225,10 @@ public sealed class FaceMaskTest
         var viewer = Assert.IsType<MaskReview>(stages[0]);
         stages.Advance(1, null);
         var sections = Render(doc, "MaskSections");
-        Assert.Contains("Face contours", sections);
+        Assert.Contains("Tracing face contours", sections);
+        Assert.Contains("40%", sections);
+        var next = Assert.IsType<MaskFooter>(stages[1][0]);
+        Assert.Null(next.Clicked);
         Assert.Contains(squircle, sections);
         Assert.DoesNotContain("#3FEAD6", sections);
         Assert.DoesNotContain("Drag to rotate", sections);
@@ -210,11 +244,13 @@ public sealed class FaceMaskTest
         Assert.Contains("#3FEAD6", lines);
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
-        var front = Matrix4x4.CreateScale(-.01f, .01f, -.001f);
+        var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
         Assert.NotEqual(lines, doc.ToSVG());
-        var next = Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][2][1]);
-        Assert.Equal("Next", next.Text);
+        Assert.True(MaskReveal.Project(new(-73, 0, 0), front).X < MaskReveal.Side / 2);
+        Assert.True(MaskReveal.Project(new(-73, 0, 0), null).X < MaskReveal.Side / 2);
+        Assert.Contains("Next · Fit mask", lines);
+        Assert.DoesNotContain("Scan again", lines);
         next.Clicked!();
         var pending = Assert.IsAssignableFrom<Task<TempleMesh>>(stages.Pending);
         Assert.Contains("Building the mesh", doc.ToSVG());
@@ -225,7 +261,8 @@ public sealed class FaceMaskTest
         Assert.Contains("Relaxing the mesh", Render(doc, "MaskRelaxing"));
         for (int i = 0; i < 7; i++) stages.Advance(.1f, null);
         var fitting = Render(doc, "MaskFitting");
-        Assert.Contains("Fitting to your face", fitting);
+        Assert.Contains("Fitting the mask", fitting);
+        AssertWhiteQuads("MaskFitting", 90, 280);
         Assert.Contains(squircle, fitting);
         for (int i = 0; i < 6; i++) stages.Advance(.1f, null);
         Assert.Contains("Smoothing the mask", doc.ToSVG());
@@ -234,8 +271,11 @@ public sealed class FaceMaskTest
         Assert.False(stopped);
         var final = Render(doc, "MaskFinished");
         Assert.Contains("Your fitted mask", final);
+        AssertWhiteQuads("MaskFinished", 90, 280);
         Assert.Contains(squircle, final);
-        Assert.Contains("Mask only", final);
+        Assert.Contains("Next · Edit mask", final);
+        Assert.DoesNotContain("Scan again", final);
+        Assert.DoesNotContain("Mask only", final);
         Assert.DoesNotContain("Relax quads", final);
         Assert.DoesNotContain("#FAA8FF", final);
         stages.Advance(.1f, reveal.Projection);
@@ -244,14 +284,7 @@ public sealed class FaceMaskTest
         var raw = new TempleMesh(plan, new MaskBands(plan, curves, plan.Spine!.Fit(curves)));
         var solver = new MaskRefinement(raw, plan.Profile, curves);
         Assert.Equal(solver.Smooth(solver.Fit(solver.Relax(3)), .75f).Points, result.Points);
-        Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][1][1]).Clicked!();
-        var maskOnly = doc.ToSVG();
-        Assert.Contains("Show on face", maskOnly);
-        Assert.Contains(squircle, maskOnly);
-        stages.Advance(.1f, front);
-        Assert.NotEqual(maskOnly, doc.ToSVG());
-        Assert.False(stopped);
-        Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][1][0]).Clicked!();
+        next.Clicked!();
         Assert.True(stopped);
         Assert.Contains("Pinch for labels", doc.ToSVG());
         using var cancel = new CancellationTokenSource();
@@ -1138,16 +1171,10 @@ public sealed class FaceMaskTest
         Assert.Contains("Mask on scan · 75% smoothing", preview);
         Assert.DoesNotContain("Back to fit", preview);
         var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskOnFace.png"), out int width, out _);
-        int skin = 0, mask = 0;
-        for (int i = 4 * width * 100; i < 4 * width * 450; i += 4)
-        {
-            if (rgba[i] - rgba[i + 2] > 70) skin++;
-            if (rgba[i] > 110 && rgba[i + 1] > rgba[i] + 15 && rgba[i + 2] > rgba[i + 1]) mask++;
-        }
-        Assert.True(skin > 5000 && mask > 5000, $"Expected both skin ({skin}) and shaded mask ({mask}).");
+        AssertWhiteQuads("MaskOnFace", 100, 450);
         // The middle of the synthetic forehead sits ahead of the fitted brow.
         int brow = 4 * (210 * width + width / 2);
-        Assert.True(rgba[brow] > 110 && rgba[brow + 2] > rgba[brow]);
+        Assert.True(rgba[brow] > 150 && rgba[brow] >= rgba[brow + 2]);
         TapButton("Show clipping");
         Assert.Contains("Skin hides parts", Render(doc, "MaskOnFaceClipped"));
         var clipped = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskOnFaceClipped.png"), out _, out _);

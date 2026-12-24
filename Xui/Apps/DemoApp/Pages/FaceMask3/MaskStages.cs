@@ -33,7 +33,7 @@ internal sealed class MaskStages : FlexBox
     private readonly Action? stopTracking;
     internal Task<TempleMesh>? Pending { get; private set; }
     private float elapsed;
-    private readonly Xui.Core.UI.Label caption = Text("Building the mesh", 18);
+    private readonly MaskFooter footer = new();
 
     internal MaskStages(IImage image, MaskFitting scan, Action again, Action stopTracking, Matrix4x4? pose)
         : this(image, scan.Plan, again, scan, stopTracking, pose) { }
@@ -58,33 +58,40 @@ internal sealed class MaskStages : FlexBox
         Add(controls);
         if (scan is null) { Landmarks(); return; }
 
-        // Match the capture preview's 176 pt reserve, including margins and gap.
+        // A square preview with the remaining space reserved for the footer.
+        viewer[Grow] = 0;
+        viewer[Basis] = NFloat.NaN;
         controls[Basis] = 140;
+        controls[Shrink] = 0;
+        controls[Grow] = 1;
+        footer[Grow] = 1;
+        footer[Basis] = 0;
+        controls.Add(footer);
         viewer.Reveal(scan, pose);
-        if (scan.Curves is null)
-        {
-            controls.Add(Text("More depth is needed around the mask.", 15));
-            Actions("Scan again", again);
-            return;
-        }
-        controls.Add(Text("Face contours", 18));
-        controls.Add(Text("Turn your head to inspect the outlines", 14, color: Muted));
-        Actions("Scan again", again, () =>
-        {
-            if (Pending is not null) return;
-            controls.Clear();
-            controls.Add(caption);
-            controls.Add(Text("Turn your head to see the fit", 14, color: Muted));
-            Actions("Scan again", again);
-            Pending = scan.Start();
-        });
+        TraceStatus();
+    }
+
+    private void TraceStatus()
+    {
+        if (scan!.Curves is null) footer.Update(1, "Missing face depth", "Scan again", again, retry: true);
+        else footer.Update(viewer.TraceProgress, viewer.Revealing ? "Tracing face contours" : "Face contours",
+            "Next · Fit mask", BeginFit);
+    }
+
+    private void BeginFit()
+    {
+        if (Pending is not null) return;
+        footer.Update(0, "Building the mesh", "Next · Edit mask", Edit);
+        Pending = scan!.Start();
     }
 
     // Called by the same display clock that consumes the camera pose. Never
     // wait for a pass or let a fast worker flood the main queue with redraws.
     internal void Advance(float seconds, Matrix4x4? pose)
     {
+        bool tracing = viewer.Revealing;
         viewer.Advance(seconds, pose);
+        if (tracing) TraceStatus();
         if (Pending is not { } work) return;
         elapsed += seconds;
         if (elapsed < 1f / 15) return;
@@ -92,35 +99,34 @@ internal sealed class MaskStages : FlexBox
         bool complete = work.IsCompleted;
         if (!work.IsFaulted && !work.IsCanceled && scan!.TryRead(out var step))
         {
-            caption.Text = step.Caption;
-            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay, fitting: true);
+            footer.Update(step.Progress, step.Caption, "Next · Edit mask", Edit);
+            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay);
             return;
         }
         if (!complete) return;
         Pending = null;
-        if (work.IsCompletedSuccessfully) Finished(work.Result);
+        if (work.IsCompletedSuccessfully)
+        {
+            viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay);
+            footer.Update(1, "Your fitted mask", "Next · Edit mask", Edit);
+        }
         else
         {
-            controls.Clear();
-            controls.Add(Text(work.Exception?.GetBaseException() is InvalidDataException error
-                ? error.Message : "Couldn’t fit the mask to this scan.", 15));
-            Actions("Scan again", again);
+            footer.Update(1, work.Exception?.GetBaseException() is InvalidDataException
+                ? "Missing bridge depth" : "Mask fitting failed", "Scan again", again, retry: true);
         }
     }
 
-    private void Finished(TempleMesh mesh, bool onFace = true)
+    private void Edit()
     {
-        viewer.Show(mesh: mesh, face: onFace ? MaskReview.FaceDisplay.Overlay : MaskReview.FaceDisplay.Hidden);
-        controls.Clear();
-        controls.Add(Text("Your fitted mask", 18));
-        Actions("Edit mask", () =>
-        {
-            stopTracking?.Invoke();
-            viewer.EndMirror();
-            controls[Basis] = NFloat.NaN;
-            Landmarks();
-        }, () => Finished(mesh, !onFace), onFace ? "Mask only" : "Show on face");
-        Actions("Scan again", again);
+        stopTracking?.Invoke();
+        viewer.EndMirror();
+        viewer[Grow] = 1;
+        viewer[Basis] = 0;
+        controls[Basis] = NFloat.NaN;
+        controls[Shrink] = 1;
+        controls[Grow] = 0;
+        Landmarks();
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

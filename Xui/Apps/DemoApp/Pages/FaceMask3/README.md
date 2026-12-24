@@ -44,20 +44,30 @@ less visible eye wins, with total coverage as the tiebreaker. Missing
 color there falls back to shaded geometry. Elsewhere color blends
 across the accepted views as before.
 
-1. Tap **Next** to see the contours in the same live mirror. White
+All live stages use the capture camera's horizontal orientation. The
+ring tracks the current stage and the next action lights up when ready.
+
+1. Tap **Next · Trace contours** to see the contours in the same live mirror. White
    sections extend through the eyes for one second. The ridge takes
    half a second, then the teal and purple outlines take one second.
-2. Tap **Next** again. The mesh appears over the scan while a background
+2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
    The automatic path uses 50% bridge cutout, 75% nose pads, 3 mm
    relaxation and 75% smoothing. Incomplete coverage offers a rescan.
-3. Turn your head to inspect the result. **Mask only** hides the scan
-   and **Show on face** brings it back. If tracking drops out, the
+3. Turn your head to inspect the result. Thin white lines outline the
+   quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. **Edit mask** stops tracking and opens the detailed editor with drag
-   and pinch controls. **Scan again** starts a fresh capture. Leaving
+4. **Next · Edit mask** stops tracking and opens the detailed editor with drag
+   and pinch controls. **Scan again** in the editor starts a fresh capture. Leaving
    the example stops the camera and cancels outstanding work.
+
+The mask samples color within 3 mm of each red junction and halfway
+between the inner and outer landmarks above and below each eye. Each
+patch contributes one color. Averaging the lightness and chroma vectors
+in Oklab handles hue wraparound and reduces the influence of outliers.
+The tint stays fixed while the quads move. If no patch has color, the
+mask uses neutral gray.
 
 ## Detailed editor
 
@@ -253,8 +263,8 @@ zoom and slider values.
    interior vertices toward their neighbors along the tangent plane,
    using nearby scan samples within 0.35 mm. The same travel and length
    limits apply throughout smoothing. The initial setting is 75%.
-4. **Preview on face** shows the shaded mask on the color scan without
-   the quad lines. Drag or pinch to inspect the fit. **Edit smoothing**
+4. **Preview on face** shows the shaded mask with white quad edges on
+   the color scan. Drag or pinch to inspect the fit. **Edit smoothing**
    returns to the last slider setting. **Full overlay** draws the complete
    mask over the scan, including any parts behind the skin. **Show clipping**
    shares the depth buffer with the scan so those parts disappear.

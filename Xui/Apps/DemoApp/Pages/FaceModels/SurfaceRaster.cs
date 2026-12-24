@@ -26,7 +26,7 @@ internal sealed class SurfaceRaster
     }
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
-        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, bool quadEdges = false)
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth)
     {
         if (vertices.Length < points.Length)
         {
@@ -42,14 +42,13 @@ internal sealed class SurfaceRaster
             if (n.Z < 0) n = -n;
             float diffuse = Math.Max(0, Vector3.Dot(n, light));
             float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
-            colors[i] = new Vector3(34, 65, 81) + diffuse * new Vector3(138, 147, 143)
-                + specular * new Vector3(62, 42, 30);
+            colors[i] = Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
         }
-        DrawTriangles(faces, width, height, pixels, z, quadEdges);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth);
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        bool quadEdges = false, float[]? distances = null, float frontier = 0)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0)
     {
         foreach (var (i, j, k) in faces)
         {
@@ -66,7 +65,7 @@ internal sealed class SurfaceRaster
             // Quad halves are submitted as ABC and CDA. Their shared
             // diagonal is always CA, so only outline AB and BC.
             Vector2 heights = default;
-            if (quadEdges)
+            if (edgeWidth > 0)
             {
                 float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
                 heights = new(Height(b - a), Height(c - b));
@@ -84,10 +83,12 @@ internal sealed class SurfaceRaster
                         continue;
                     z[id] = depth;
                     var color = w * colors[i] + u * colors[j] + v * colors[k];
-                    if (quadEdges)
+                    if (edgeWidth > 0)
                     {
                         float edge = Math.Min(v * heights.X, w * heights.Y);
-                        color = Vector3.Lerp(color, new Vector3(7, 28, 48), Math.Clamp(1.65f - edge, 0, .85f));
+                        // Shared edges get half the stroke from each quad.
+                        float coverage = Math.Clamp(.5f + .5f * edgeWidth - edge, 0, 1);
+                        color = Vector3.Lerp(color, new Vector3(255), coverage);
                     }
                     pixels[4 * id] = (byte)color.Z;
                     pixels[4 * id + 1] = (byte)color.Y;
