@@ -16,6 +16,20 @@ internal sealed class MaskStages : FlexBox
         protected override string Readout => $"{Value:F0}%";
     }
 
+    private sealed class LensGazeSlider(Action<int> changed)
+        : ScanSlider(MaskLenses.MaxGaze, MaskLenses.DefaultGaze, changed)
+    {
+        protected override string Caption => "Gaze";
+        protected override string Readout => Value == 0 ? "0° straight ahead" : $"{Value:F0}° down";
+    }
+
+    private sealed class BridgeSlider(Action<int> changed)
+        : ScanSlider(MaskLenses.FullStiffness, MaskLenses.DefaultBridge, changed)
+    {
+        protected override string Caption => "Bridge stiffness";
+        protected override string Readout => $"{Value * 100 / MaskLenses.FullStiffness:0.#}%";
+    }
+
     private sealed class RelaxSlider(int initial, Action<int> changed)
         : ScanSlider(MaskRefinement.MaxRelaxMm * 10, initial, changed)
     {
@@ -31,6 +45,9 @@ internal sealed class MaskStages : FlexBox
     private int relaxTenths = MaskFitting.RelaxTenths, smoothing = MaskFitting.Smoothing;
     private readonly MaskFitting? scan;
     internal Task<TempleMesh>? Pending { get; private set; }
+    internal Task<MaskLenses>? LensWork { get; private set; }
+    private readonly MaskLenses?[] angles = new MaskLenses[MaskLenses.MaxGaze + 1];
+    private int gaze = MaskLenses.DefaultGaze, bridge = MaskLenses.DefaultBridge;
     private float elapsed;
     private readonly MaskFooter footer = new();
 
@@ -90,6 +107,21 @@ internal sealed class MaskStages : FlexBox
         bool tracing = viewer.Revealing;
         viewer.Advance(seconds, pose);
         if (tracing) TraceStatus();
+        if (LensWork is { IsCompleted: true } lenses)
+        {
+            LensWork = null;
+            if (lenses.IsCompletedSuccessfully)
+            {
+                angles[lenses.Result.Gaze] = lenses.Result;
+                UpdateLenses();
+            }
+            else if (lenses.IsFaulted)
+            {
+                _ = lenses.Exception;
+                viewer.ShowOptics(null);
+                footer.Update(1, "Lens fit failed", "Scan again", again, retry: true);
+            }
+        }
         if (Pending is not { } work) return;
         elapsed += seconds;
         if (elapsed < 1f / 15) return;
@@ -106,20 +138,41 @@ internal sealed class MaskStages : FlexBox
         if (work.IsCompletedSuccessfully)
         {
             viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay);
-            if (scan!.Lenses.Eyes.All(lens => lens.Outline.Length > 0))
-                footer.Update(1, "Your fitted mask", "Next · Add lenses", () =>
-                {
-                    viewer.ShowOptics(new MaskOptics(scan.Lenses));
-                    footer.Update(1, "Mask and lenses", "Scan again", again);
-                });
-            else
-                footer.Update(1, "Lens clearance blocked", "Scan again", again, retry: true);
+            footer.Update(1, "Your fitted mask", "Next · Add lenses", BeginLenses);
         }
         else
         {
             footer.Update(1, work.Exception?.GetBaseException() is InvalidDataException
                 ? "Missing bridge depth" : "Mask fitting failed", "Scan again", again, retry: true);
         }
+    }
+
+    private void BeginLenses()
+    {
+        controls[Basis] = 256;
+        viewer[Shrink] = 1;
+        controls.Add(new LensGazeSlider(value => { gaze = value; UpdateLenses(); }));
+        controls.Add(new BridgeSlider(value => { bridge = value; UpdateLenses(); }));
+        controls.Move(0, 2);
+        angles[scan!.Lenses.Gaze] = scan.Lenses;
+        UpdateLenses();
+    }
+
+    // One worker per preview. While dragging, keep the last complete pair
+    // visible and coalesce all intermediate requests into the latest setting.
+    private void UpdateLenses()
+    {
+        var cached = angles[gaze];
+        if (cached is null || cached.Bridge != bridge)
+        {
+            footer.Update(1, "Updating lenses…", "Scan again", again);
+            LensWork ??= scan!.AdjustLenses(gaze, bridge, cached);
+            return;
+        }
+
+        bool clear = cached.Eyes.All(lens => lens.Outline.Length > 0);
+        viewer.ShowOptics(clear ? new MaskOptics(cached) : null);
+        footer.Update(1, clear ? "Mask and lenses" : "Try another angle", "Scan again", again, retry: !clear);
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

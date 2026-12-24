@@ -30,7 +30,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
 
-    internal void ShowOptics(MaskOptics optics)
+    internal void ShowOptics(MaskOptics? optics)
     {
         Optics = optics;
         InvalidateRender();

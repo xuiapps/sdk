@@ -60,9 +60,10 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask. Turn your head to see the gap in profile. **Scan again**
-   starts a fresh capture. Leaving the example stops the camera and cancels
-   outstanding work.
+   the fitted mask. Adjust **Gaze** and **Bridge stiffness** here without
+   rescanning. Turn your head to see the gap in profile. **Scan again**
+   starts a fresh capture with the defaults. Leaving the example stops the
+   camera and cancels outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
 between the inner and outer landmarks above and below each eye. Each
@@ -73,7 +74,7 @@ mask uses neutral gray.
 
 ## Lens outline and clearance
 
-Both eyes use a common plane perpendicular to a gaze tilted 10° down.
+Both eyes use a common plane perpendicular to the gaze, initially 10° down.
 The estimated pupil is 11 mm ahead of the tracked eye center, with
 another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
 IPD that leaves 31.95 mm from each optical center to the temple edge.
@@ -113,6 +114,19 @@ affect real clearance. The outline is a design preview, not a cut file
 or a validated optical field of view.
 
 ## Lens solids
+
+**Gaze** moves from straight ahead (0°) to 15° down in 1° steps.
+Changing it rotates the plane about the eye centers, keeping the 12 mm
+pupil relief. A worker recomputes both sightlines and physical limits
+for a new angle. Returning to an angle reuses its measurements for this
+scan. The last completed pair remains visible during an update. If a
+new plane is blocked, the preview hides both lenses until a fit is available.
+
+**Bridge stiffness** varies the upper nasal smoothing weight from zero
+to the regular lens weight of 1.5. The default 13.3% corresponds to 0.2.
+Lower values let the spline turn more tightly. The slider reuses the
+current angle's measurements. It does not change the visibility weights,
+the 1 mm clearance or the fitted mask.
 
 The fitted mask and the two lens solids remain separate. No wall joins
 the mesh at the eye openings to the lens outlines.
@@ -336,7 +350,10 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
-`MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`. The tests also exercise the distance boundaries,
+`MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
+Compare `MaskGaze5.png` and `MaskGaze15.png` at the default stiffness.
+Compare the latter with `MaskBridgeStiff.png` at 100% stiffness.
+The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,

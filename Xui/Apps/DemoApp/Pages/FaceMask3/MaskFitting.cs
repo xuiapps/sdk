@@ -25,6 +25,10 @@ internal sealed class MaskFitting
         Lenses = new(plan, token);
     }
 
+    internal Task<MaskLenses> AdjustLenses(int gaze, int bridge, MaskLenses? cached) =>
+        Task.Run(() => cached is null ? new MaskLenses(Plan, token, gaze, bridge)
+            : new MaskLenses(cached, bridge), token);
+
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);
     internal Task<TempleMesh> Start() => Task.Run(Fit, token);
 

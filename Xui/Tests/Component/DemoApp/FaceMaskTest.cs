@@ -379,6 +379,73 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains(squircle, module);
         stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
         Assert.NotEqual(module, Render(doc, "MaskOpticsTurn"));
+        Assert.Contains("10° down", module);
+        Assert.Contains("Bridge stiffness", module);
+        Assert.Null(stages.LensWork);
+        void Slide(int index, int value, int maximum)
+        {
+            var slider = stages[1][index];
+            var middle = slider.LocalToGlobal(slider.Frame.Center);
+            var x = middle.X + (slider.Frame.Width - 24) * (2 * value - maximum) / (2 * maximum);
+            void Send(TouchPhase phase)
+            {
+                var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = new(x, middle.Y) }]);
+                window.OnTouch(ref touch);
+            }
+            Send(TouchPhase.Start);
+            Send(TouchPhase.End);
+        }
+
+        async Task<MaskLenses> FinishLensChange()
+        {
+            var task = Assert.IsAssignableFrom<Task<MaskLenses>>(stages.LensWork);
+            var changed = await task;
+            stages.Advance(.05f, front);
+            return changed;
+        }
+
+        Slide(0, 5, 15);
+        Assert.Same(optics, viewer.Optics);
+        var five = await FinishLensChange();
+        Assert.Equal(5, five.Gaze);
+        CheckOptics(five, viewer.Optics!);
+        Assert.Contains("5° down", Render(doc, "MaskGaze5"));
+        Slide(0, 15, 15);
+        var fifteen = await FinishLensChange();
+        Assert.Equal(15, fifteen.Gaze);
+        Assert.Equal(-15, MathF.Asin(fifteen.Plane.Normal.Y) * 180 / MathF.PI, 3);
+        Assert.NotEqual(five.Eyes[0].Limits, fifteen.Eyes[0].Limits);
+        CheckOptics(fifteen, viewer.Optics!);
+        Assert.Contains("15° down", Render(doc, "MaskGaze15"));
+        Slide(1, 100, 100);
+        var stiff = await FinishLensChange();
+        Assert.Equal(MaskLenses.FullStiffness, stiff.Bridge);
+        Assert.Contains("100%", Render(doc, "MaskBridgeStiff"));
+        Slide(1, 0, 100);
+        var soft = await FinishLensChange();
+        Assert.Equal(0, soft.Bridge);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Same(fifteen.Eyes[i].Limits, stiff.Eyes[i].Limits);
+            Assert.Same(fifteen.Eyes[i].Visible, soft.Eyes[i].Visible);
+            Assert.NotEqual(stiff.Eyes[i].Outline, soft.Eyes[i].Outline);
+            CheckLensClearance(plan, stiff, i);
+            CheckLensClearance(plan, soft, i);
+        }
+
+        // A slow angle calculation must never replace a newer choice.
+        var lastOptics = viewer.Optics;
+        Slide(0, 0, 15);
+        Slide(0, 5, 15);
+        var level = await FinishLensChange();
+        Assert.Equal(Vector3.UnitZ, level.Plane.Normal);
+        Assert.Same(lastOptics, viewer.Optics);
+        var returned = await FinishLensChange();
+        Assert.Equal(5, returned.Gaze);
+        Assert.Equal(0, returned.Bridge);
+        Assert.Same(five.Eyes[0].Limits, returned.Eyes[0].Limits);
+        Assert.Null(stages.LensWork);
+        CheckOptics(returned, viewer.Optics!);
         next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
@@ -483,17 +550,25 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     {
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
-        var lenses = new MaskLenses(plan, default);
-        for (int eye = 0; eye < 2; eye++)
+        foreach (int angle in new[] { 5, 10, 15 })
         {
-            CheckLensClearance(plan, lenses, eye);
-            var samples = lenses.Eyes[eye].Samples;
-            var upper = samples.Where((_, i) => i < MaskLenses.Rays / 4 || i > 3 * MaskLenses.Rays / 4).ToArray();
-            float highest = upper.Max(p => p.Skin is { } hit ? lenses.Plane.Project(hit).Y : 0);
-            log.WriteLine($"Upper rays, eye {eye}: visibility {upper.Count(p => p.Brow.HasValue)}, " +
-                $"physical {upper.Count(p => p.Skin.HasValue)}, highest physical limit {highest:F1} mm above gaze.");
+            var lenses = new MaskLenses(plan, default, angle);
+            for (int eye = 0; eye < 2; eye++)
+            {
+                CheckLensClearance(plan, lenses, eye);
+                var lens = lenses.Eyes[eye];
+                var upper = lens.Samples.Where((_, i) => i < MaskLenses.Rays / 4 || i > 3 * MaskLenses.Rays / 4).ToArray();
+                float highest = upper.Max(p => p.Skin is { } hit ? lenses.Plane.Project(hit).Y : 0);
+                float area = 0;
+                for (int i = 0; i < lens.Outline.Length; i++)
+                    area += .5f * Vector3.Cross(lens.Outline[i] - lens.Center,
+                        lens.Outline[(i + 1) % lens.Outline.Length] - lens.Center).Length();
+                log.WriteLine($"Upper rays at {angle}°, eye {eye}: visibility {upper.Count(p => p.Brow.HasValue)}, " +
+                    $"physical {upper.Count(p => p.Skin.HasValue)}, highest physical limit {highest:F1} mm above gaze. " +
+                    $"Lens area {area:F0} mm².");
+            }
+            CheckOptics(lenses, new MaskOptics(lenses));
         }
-        CheckOptics(lenses, new MaskOptics(lenses));
         CheckSpine(plan);
         CheckQuads(plan);
         Assert.All(plan.Inner.Marks, p => Assert.NotNull(p));
