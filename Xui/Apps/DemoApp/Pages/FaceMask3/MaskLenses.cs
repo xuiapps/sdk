@@ -200,9 +200,9 @@ internal sealed class MaskLenses
         var limits = (float[])hard.Clone();
         if (brow is { Used: >= 4, Anchor: { X: < 0, Y: > 0 and < HalfHeight - 1 } })
         {
-            // Trace just above the inner brow contacts. Keep the tangent
-            // inside the rise to the crest even for steep, short hit runs.
-            var start = brow.Anchor + Vector2.UnitY;
+            // The broad contact run controls the tangent even when finer
+            // measurements have moved the join closer to the brow.
+            var start = brow.Join;
             var crest = new Vector2(.45f * width, float.Lerp(start.Y, HalfHeight, .8f));
             float span = crest.X - start.X;
             float run = .4f * span;

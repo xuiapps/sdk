@@ -26,7 +26,8 @@ internal sealed class SurfaceRaster
     }
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
-        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth)
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
+        float[]? skinDepth = null)
     {
         if (vertices.Length < points.Length)
         {
@@ -39,12 +40,11 @@ internal sealed class SurfaceRaster
         {
             vertices[i] = project(points[i]);
             var n = Vector3.TransformNormal(normals[i], rotation);
-            if (n.Z < 0) n = -n;
             float diffuse = Math.Max(0, Vector3.Dot(n, light));
             float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
             colors[i] = Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
         }
-        DrawTriangles(faces, width, height, pixels, z, edgeWidth);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth);
     }
 
     private byte[] glassCoverage = [];
@@ -106,7 +106,7 @@ internal sealed class SurfaceRaster
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        float edgeWidth = 0, float[]? distances = null, float frontier = 0)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null)
     {
         foreach (var (i, j, k) in faces)
         {
@@ -118,12 +118,15 @@ internal sealed class SurfaceRaster
             float det = Cross(b - a, c - a);
             if (Math.Abs(det) < 1e-5f)
                 continue;
+            // Both sheets wind toward the viewer in head space. Projecting
+            // to screen flips Y, so visible fronts have negative signed area.
+            bool back = det > 0;
             // A barycentric coordinate times the corresponding altitude
             // is the screen-space distance to the opposite edge.
             // Quad halves are submitted as ABC and CDA. Their shared
             // diagonal is always CA, so only outline AB and BC.
             Vector2 heights = default;
-            if (edgeWidth > 0)
+            if (!back && edgeWidth > 0)
             {
                 float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
                 heights = new(Height(b - a), Height(c - b));
@@ -137,11 +140,11 @@ internal sealed class SurfaceRaster
                         continue;
                     int id = y * width + x;
                     float depth = w * a.Z + u * b.Z + v * c.Z;
-                    if (depth <= z[id])
+                    if (depth <= z[id] || (back && skinDepth is not null && depth <= skinDepth[id]))
                         continue;
                     z[id] = depth;
-                    var color = w * colors[i] + u * colors[j] + v * colors[k];
-                    if (edgeWidth > 0)
+                    var color = back ? Vector3.Zero : w * colors[i] + u * colors[j] + v * colors[k];
+                    if (!back && edgeWidth > 0)
                     {
                         float edge = Math.Min(v * heights.X, w * heights.Y);
                         // Shared edges get half the stroke from each quad.

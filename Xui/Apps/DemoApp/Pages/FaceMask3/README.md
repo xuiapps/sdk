@@ -70,7 +70,10 @@ between the inner and outer landmarks above and below each eye. Each
 patch contributes one color. Averaging the lightness and chroma vectors
 in Oklab handles hue wraparound and reduces the influence of outliers.
 The tint stays fixed while the quads move. If no patch has color, the
-mask uses neutral gray.
+mask uses neutral gray. Back-facing triangles on the scan and mask
+are black. In the overlay the front of the mask stays visible during
+fitting. Its back still tests against the scan depth, so the far temple
+disappears behind the face as the wearer turns.
 
 ## Lens outline and clearance
 
@@ -99,9 +102,21 @@ extra margin to find actual approaches to the 1 mm clearance threshold.
 
 With at least four usable brow contacts, each lens uses three cubic Bézier
 segments. The first starts at the horizontal nose clearance limit. Its
-tangent follows the measured nose wall over the preceding 7.5°. It turns
-to meet the second segment 1 mm above the inner end of the fitted brow
-line. Both handles at that join follow the measured slope. The crest lies 45% of the
+tangent follows the measured nose wall over the preceding 7.5°. Both
+handles at the join with the second segment follow the slope measured
+by the 8 mm balls.
+
+The initial join sits 1 mm above the inner end of the fitted brow line.
+Three rays 0.9375° apart aim at and around that join. They first check
+the 1 mm clearance directly in the lens plane. If needed, they try balls
+of 2 to 7 mm diameter in 1 mm increments, each tangent to the lens on
+the face side. The center stop projected onto the plane can extend the
+join by up to 4 mm when both neighboring stops lie within 2 mm of it.
+Without that support the initial join stays in place. These probes
+ignore the same 16 mm eye region as the larger balls. The hard clearance
+test still covers the full scan.
+
+The crest lies 45% of the
 way from the optical center to the temple and 80% of the way from the
 starting height to the 30 mm ceiling. The last two segments meet horizontally.
 The third rounds down to the vertical tangent at the temple. The lower
@@ -421,9 +436,9 @@ zoom and slider values.
    limits apply throughout smoothing. The initial setting is 75%.
 4. **Preview on face** shows the shaded mask with white quad edges on
    the color scan. Drag or pinch to inspect the fit. **Edit smoothing**
-   returns to the last slider setting. **Full overlay** draws the complete
-   mask over the scan, including any parts behind the skin. **Show clipping**
-   shares the depth buffer with the scan so those parts disappear.
+   returns to the last slider setting. **Full overlay** keeps the front
+   of the mask visible over the scan. **Show clipping** also depth-tests
+   the front against the scan so buried parts disappear.
    Neither view changes the mesh.
 
 ## Verification

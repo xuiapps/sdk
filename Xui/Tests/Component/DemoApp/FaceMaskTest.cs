@@ -403,6 +403,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         Assert.Contains("Scan again", module);
         Assert.Contains(squircle, module);
+        foreach (int side in new[] { -1, 1 })
+        {
+            stages.Advance(.1f, Matrix4x4.CreateRotationY(side * MathF.PI / 9) * front);
+            var name = side < 0 ? "MaskLeft20" : "MaskRight20";
+            Assert.NotEqual(module, Render(doc, name));
+            // Both synthetic irises should still be blue through the glass.
+            var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out int width, out _);
+            foreach (int x in new[] { 137, 253 })
+            {
+                int p = 4 * (198 * width + x);
+                Assert.True(rgba[p + 2] > rgba[p] + 60);
+            }
+        }
         stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
         Assert.NotEqual(module, Render(doc, "MaskOpticsTurn"));
         Assert.Contains("10° down", module);
@@ -663,6 +676,38 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(guided.Fit[0] > level.Fit[0]);
         Assert.Equal(level.Fit[MaskLenses.Steps / 2], guided.Fit[MaskLenses.Steps / 2]);
         Assert.All(guided.Fit, r => Assert.True(r <= 35));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1.8f, 1)]
+    [InlineData(8, 0)]
+    public void LensProbeRefinesTheJoinWithoutRotatingTheBroadTangent(float setback, float expectedRadius)
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        var contacts = Enumerable.Range(0, 8).Select(i =>
+            new LensProbe.Hit(default, plane.Origin + new Vector3(-18 + 2 * i, 11 + .5f * i, 0))).ToArray();
+        var fan = LensProbe.Fit(contacts, plane.Origin, plane.Across, plane.Up);
+        var ray = Vector2.Normalize(fan.Join);
+        var wall = plane.Origin + new Vector3(fan.Join + 3 * ray, -setback);
+        var across = new Vector3(-ray.Y, ray.X, 0);
+        var mesh = new HeadSurface();
+        mesh.Nodes[0] = new(wall - 5 * across, default, 1, 1, 0, 0);
+        mesh.Nodes[1] = new(wall + 5 * across, default, 1, 1, 0, 0);
+        mesh.Nodes[2] = new(wall - 4 * plane.Normal, default, 1, 1, 0, 0);
+        mesh.Faces.Add(new(0, 1, 2));
+        var face = new SurfaceProfile(mesh);
+        var refined = LensProbe.RefineJoin(fan, face, plane, plane.Origin, plane.Across, 32, default);
+        Assert.Equal(fan.Slope, refined.Slope);
+        Assert.Equal(fan.Anchor, refined.Anchor);
+        if (expectedRadius == 0) Assert.Same(fan, refined);
+        else
+        {
+            var p = plane.ToHead(refined.Join) - (setback == 0 ? 0 : expectedRadius) * plane.Normal;
+            Assert.InRange(Vector3.Distance(p, wall), expectedRadius, expectedRadius + .031f);
+            Assert.True(refined.Join.Length() > fan.Join.Length() + 1);
+        }
     }
 
     [Fact]
@@ -934,6 +979,27 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public void LensMaskBackFacesAreBlackAndCannotCoverTheNearEye()
+    {
+        var raster = new SurfaceRaster();
+        var pixels = Enumerable.Repeat((byte)96, 8 * 8 * 4).ToArray();
+        var skin = new float[64];
+        var depth = new float[64];
+        const int eye = 2 * 8 + 2, exposed = eye + 1;
+        skin[eye] = 3;
+        Vector3[] points = [new(0, 0, 2), new(8, 0, 2), new(0, 8, 2)];
+        void Draw(int b, int c) => raster.DrawSurface(points, [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
+            [new(0, b, c)], Matrix4x4.Identity, p => p, 8, 8, pixels, depth, new(210, 150, 100), .65f, skin);
+        Draw(1, 2);
+        Assert.Equal(96, pixels[eye * 4]);
+        Assert.Equal(0, depth[eye]);
+        Assert.Equal(2, depth[exposed]);
+        Assert.All(pixels[(exposed * 4)..(exposed * 4 + 3)], channel => Assert.Equal(0, channel));
+        Draw(2, 1);
+        Assert.True(pixels[eye * 4 + 2] > 150);
+    }
+
+    [Fact]
     public void LensGlassCompositesOnceAndPreservesOpaqueDepth()
     {
         var raster = new SurfaceRaster();
@@ -1047,7 +1113,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 }
                 else Assert.Null(lens.Probe);
                 if (lens.Limits.Brow is { } fan)
-                    log.WriteLine($"Probe at {angle} eye {eye}: {fan.Hits.Length} hits, {fan.Used} used, slope {fan.Slope:F2}");
+                    log.WriteLine($"Probe at {angle} eye {eye}: {fan.Hits.Length} hits, {fan.Used} used, slope {fan.Slope:F2}, " +
+                        $"join shift {Vector2.Distance(fan.Join, fan.Anchor + Vector2.UnitY):F2} mm");
                 log.WriteLine($"Probe at {angle} eye {eye}: gap {gap:F2} steps {lens.Probe?.Path.Length} contacts {lens.Probe?.Contacts.Length}");
                 var upper = lens.Limits.Hits.Where((_, i) => i < MaskLenses.Steps / 4 || i > 3 * MaskLenses.Steps / 4).ToArray();
                 float highest = upper.Max(p => p is { } hit ? lenses.Plane.Project(hit).Y : 0);

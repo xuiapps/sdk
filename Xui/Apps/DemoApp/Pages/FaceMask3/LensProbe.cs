@@ -12,7 +12,10 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
     private readonly record struct Constraint(Vector3 Point, Vector3 Normal, float Gap);
 
     internal readonly record struct Hit(Vector3 Skin, Vector3 Projected);
-    internal sealed record Fan(Hit[] Hits, int First, int Used, float Slope, Vector2 Anchor, Vector3 A, Vector3 B);
+    internal sealed record Fan(Hit[] Hits, int First, int Used, float Slope, Vector2 Anchor, Vector3 A, Vector3 B)
+    {
+        internal Vector2 Join { get; init; } = Anchor + Vector2.UnitY;
+    }
 
     // Shoot straight from the optical center. Unlike the rolling seed these
     // balls stop on first contact, so they cannot all slide to the same spot.
@@ -30,11 +33,48 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
             var (x, y) = MathF.SinCos(angle);
             var ray = x * outward + y * plane.Up;
             float cap = MaskLenses.Envelope(halfIpd, x, y);
-            var skin = FirstContact(face, start, ray, cap);
+            var skin = FirstContact(face, start, ray, cap, Radius, out _);
             if (skin is not { } p) break;
             hits.Add(new(p, plane.ToHead(plane.Project(p))));
         }
-        return hits.Count == 0 ? null : Fit(hits.ToArray(), origin, outward, plane.Up);
+        if (hits.Count == 0) return null;
+        var fan = Fit(hits.ToArray(), origin, outward, plane.Up);
+        return RefineJoin(fan, face, plane, origin, outward, halfIpd, token);
+    }
+
+    // The rolling balls find the brow tangent. Locate the join independently
+    // with three adjacent spokes centered on the proposed join. First
+    // check the 1 mm clearance directly in the lens plane. If it misses,
+    // try progressively larger balls tangent to the back of that plane.
+    internal static Fan RefineJoin(Fan fan, SurfaceProfile face, LensPlane plane, Vector3 origin,
+        Vector3 outward, float halfIpd, CancellationToken token)
+    {
+        if (fan.Used < 4 || fan.Join is not { X: < 0, Y: > 0 and < MaskLenses.HalfHeight }) return fan;
+        float angle = MathF.Atan2(fan.Join.X, fan.Join.Y);
+        const float spacing = MathF.Tau / MaskLenses.Steps;
+        foreach (float setback in (ReadOnlySpan<float>)[0, 1, 1.5f, 2, 2.5f, 3, 3.5f])
+        {
+            token.ThrowIfCancellationRequested();
+            float radius = setback == 0 ? MaskLenses.Clearance : setback;
+            Vector2? Stop(float direction)
+            {
+                var (x, y) = MathF.SinCos(direction);
+                float cap = MaskLenses.Envelope(halfIpd, x, y);
+                if (FirstContact(face, origin - setback * plane.Normal, x * outward + y * plane.Up, cap, radius, out float r) is null)
+                    return null;
+                return new Vector2(x, y) * r;
+            }
+
+            // Require a coherent local patch. One grazing hit or a remote
+            // feature beyond the brow must not displace the whole arch.
+            if (Stop(angle) is not { } center || Vector2.Distance(center, fan.Join) > Radius) continue;
+            if (center.LengthSquared() <= fan.Join.LengthSquared()) break;
+            if (Stop(angle - spacing) is { } before && Stop(angle + spacing) is { } after &&
+                Vector2.Distance(before, center) <= 2 && Vector2.Distance(after, center) <= 2 &&
+                center.Y < MaskLenses.HalfHeight)
+                return fan with { Join = center };
+        }
+        return fan;
     }
 
     internal static Fan Fit(Hit[] hits, Vector3 origin, Vector3 outward, Vector3 up)
@@ -73,18 +113,19 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
         return new(hits, first, count, slope, anchor, World(anchor), World(Line(Local(first + count - 1).X)));
     }
 
-    private static Vector3? FirstContact(SurfaceProfile face, Vector3 start, Vector3 ray, float cap)
+    private static Vector3? FirstContact(SurfaceProfile face, Vector3 start, Vector3 ray, float cap,
+        float radius, out float r)
     {
         // Distance to the surface cannot decrease faster than travel along the ray.
         const float stride = 4;
-        float r = 0;
+        r = 0;
         while (true)
         {
             var center = start + r * ray;
             float step = stride;
-            if (face.Closest(center, Radius + stride, EyeExclusion) is { } hit)
+            if (face.Closest(center, radius + stride, EyeExclusion) is { } hit)
             {
-                step = Vector3.Distance(center, hit) - Radius;
+                step = Vector3.Distance(center, hit) - radius;
                 if (step <= ContactTolerance) return r == 0 ? null : hit;
             }
             if (r >= cap) return null;

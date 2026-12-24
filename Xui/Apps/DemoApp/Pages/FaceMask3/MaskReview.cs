@@ -129,19 +129,17 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
         if (strips is not null)
         {
-            // The overlay shares the camera but has its own depth pass. To
-            // inspect intersections, keep the scan depth instead.
+            // Keep the fitted front visible where it sits just under the scan.
+            // Back faces still test against the skin, even before adding glass.
             if (faceDisplay == FaceDisplay.Overlay)
             {
-                if (Optics is not null)
-                {
-                    if (skinDepth.Length != depth.Length) skinDepth = new float[depth.Length];
-                    depth.CopyTo(skinDepth, 0);
-                }
+                if (skinDepth.Length != depth.Length) skinDepth = new float[depth.Length];
+                depth.CopyTo(skinDepth, 0);
                 Array.Fill(depth, float.NegativeInfinity);
             }
             raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
-                w, h, pixels, depth, tint, .65f * w / (float)rect.Width);
+                w, h, pixels, depth, tint, .65f * w / (float)rect.Width,
+                faceDisplay == FaceDisplay.Overlay ? skinDepth : null);
         }
         if (Optics is { } optics)
         {
