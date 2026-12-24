@@ -30,24 +30,22 @@ internal sealed class MaskStages : FlexBox
     private int cut = MaskFitting.Cut, pad = MaskFitting.Pad;
     private int relaxTenths = MaskFitting.RelaxTenths, smoothing = MaskFitting.Smoothing;
     private readonly MaskFitting? scan;
-    private readonly Action? stopTracking;
     internal Task<TempleMesh>? Pending { get; private set; }
     private float elapsed;
     private readonly MaskFooter footer = new();
 
-    internal MaskStages(IImage image, MaskFitting scan, Action again, Action stopTracking, Matrix4x4? pose)
-        : this(image, scan.Plan, again, scan, stopTracking, pose) { }
+    internal MaskStages(IImage image, MaskFitting scan, Action again, Matrix4x4? pose)
+        : this(image, scan.Plan, again, scan, pose) { }
 
     internal MaskStages(IImage image, MaskContours plan, Action again)
-        : this(image, plan, again, null, null, null) { }
+        : this(image, plan, again, null, null) { }
 
     private MaskStages(IImage image, MaskContours plan, Action again, MaskFitting? scan,
-        Action? stopTracking, Matrix4x4? pose)
+        Matrix4x4? pose)
     {
         this.plan = plan;
         this.again = again;
         this.scan = scan;
-        this.stopTracking = stopTracking;
         FlexDirection = Direction.Column;
         RowGap = 12;
         Margin = 12;
@@ -81,7 +79,7 @@ internal sealed class MaskStages : FlexBox
     private void BeginFit()
     {
         if (Pending is not null) return;
-        footer.Update(0, "Building the mesh", "Next · Edit mask", Edit);
+        footer.Update(0, "Building the mesh", "Scan again", again);
         Pending = scan!.Start();
     }
 
@@ -99,7 +97,7 @@ internal sealed class MaskStages : FlexBox
         bool complete = work.IsCompleted;
         if (!work.IsFaulted && !work.IsCanceled && scan!.TryRead(out var step))
         {
-            footer.Update(step.Progress, step.Caption, "Next · Edit mask", Edit);
+            footer.Update(step.Progress, step.Caption, "Scan again", again);
             viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay);
             return;
         }
@@ -108,25 +106,13 @@ internal sealed class MaskStages : FlexBox
         if (work.IsCompletedSuccessfully)
         {
             viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay);
-            footer.Update(1, "Your fitted mask", "Next · Edit mask", Edit);
+            footer.Update(1, "Your fitted mask", "Scan again", again);
         }
         else
         {
             footer.Update(1, work.Exception?.GetBaseException() is InvalidDataException
                 ? "Missing bridge depth" : "Mask fitting failed", "Scan again", again, retry: true);
         }
-    }
-
-    private void Edit()
-    {
-        stopTracking?.Invoke();
-        viewer.EndMirror();
-        viewer[Grow] = 1;
-        viewer[Basis] = 0;
-        controls[Basis] = NFloat.NaN;
-        controls[Shrink] = 1;
-        controls[Grow] = 0;
-        Landmarks();
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

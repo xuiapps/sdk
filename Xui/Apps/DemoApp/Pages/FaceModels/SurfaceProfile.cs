@@ -12,6 +12,7 @@ internal class SurfaceProfile
     internal Dictionary<string, Hit> Marks { get; } = [];
     internal List<Guide> Paths { get; } = [];
     protected readonly HeadSurface mesh;
+    private readonly float maxReach;
     private readonly List<Triangle>[] rows = Enumerable.Range(0, Top - Bottom + 1).Select(_ => new List<Triangle>()).ToArray();
 
     internal SurfaceProfile(HeadSurface surface)
@@ -19,6 +20,7 @@ internal class SurfaceProfile
         mesh = surface;
         foreach (var t in mesh.Faces)
         {
+            maxReach = Math.Max(maxReach, Math.Max(Vector3.Distance(P(t.A), P(t.B)), Vector3.Distance(P(t.A), P(t.C))));
             float a = P(t.A).Y, b = P(t.B).Y, c = P(t.C).Y;
             for (int j = (int)MathF.Floor(Math.Min(a, Math.Min(b, c))); j <= Math.Max(a, Math.Max(b, c)); j++)
                 rows[j - Bottom].Add(t);
@@ -49,6 +51,9 @@ internal class SurfaceProfile
     internal Vector3? Closest(Vector3 point, float radius)
     {
         float best = radius * radius;
+        // Every point of a measured triangle is at most maxReach from A.
+        // Reject distant faces before fetching the other vertices on each sweep.
+        float reachSquared = (radius + maxReach) * (radius + maxReach);
         Vector3? result = null;
         int first = Math.Max(Bottom, (int)MathF.Floor(point.Y - radius));
         int last = Math.Min(Top, (int)MathF.Floor(point.Y + radius));
@@ -56,6 +61,7 @@ internal class SurfaceProfile
         foreach (var t in rows[row - Bottom])
         {
             var a = P(t.A);
+            if (Vector3.DistanceSquared(a, point) > reachSquared) continue;
             var b = P(t.B);
             var c = P(t.C);
             // Each triangle may occur in multiple rows. Visit only its first

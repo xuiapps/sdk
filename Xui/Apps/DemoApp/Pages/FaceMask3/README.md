@@ -49,7 +49,8 @@ ring tracks the current stage and the next action lights up when ready.
 
 1. Tap **Next · Trace contours** to see the contours in the same live mirror. White
    sections extend through the eyes for one second. The ridge takes
-   half a second, then the teal and purple outlines take one second.
+   half a second, then the teal and purple outlines and blue lens guides
+   take one second.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
@@ -58,9 +59,8 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. **Next · Edit mask** stops tracking and opens the detailed editor with drag
-   and pinch controls. **Scan again** in the editor starts a fresh capture. Leaving
-   the example stops the camera and cancels outstanding work.
+4. The fitted mask is the last screen. **Scan again** starts a fresh
+   capture. Leaving the example stops the camera and cancels outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
 between the inner and outer landmarks above and below each eye. Each
@@ -69,7 +69,33 @@ in Oklab handles hue wraparound and reduces the influence of outliers.
 The tint stays fixed while the quads move. If no patch has color, the
 mask uses neutral gray.
 
-## Detailed editor
+## Blue lens guides
+
+Both eyes use a common plane perpendicular to a gaze tilted 10° down.
+The estimated pupil is 11 mm ahead of the tracked eye center, with
+another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
+IPD that leaves 31.95 mm from each optical center to the temple edge.
+The outer halves follow a fourth-power superellipse. The inner halves
+can extend to the centerline but never cross it.
+
+Each eye has 48 independent samples at 7.5° intervals. Small blue dots
+mark the envelope. Larger blue dots with white rims mark constraints.
+
+- Moving outward in the lens plane, stop 2 mm short of the nearest
+  measured triangle, including sloping surfaces on the nose.
+- Above the gaze axis, sweep the line from the eye center to the lens
+  edge. Find the first obstruction between the eye and the lens, ignoring
+  everything inside a 19 mm sphere around that eye. This approximates
+  eyelid clearance without attempting to classify tissue.
+
+The blue lines connect the sampled limits. Gaps in the scan can hide
+obstructions. The preview does not validate clearance between samples,
+optical field of view, focal distance or a manufacturing cut path.
+
+## Detailed editor in component tests
+
+The component tests retain the detailed editor to inspect intermediate
+geometry independently of the guided phone flow.
 
 Thin light gray lines trace three sections through the measured mesh.
 One runs around the head at the average eye height. The other two run
@@ -278,7 +304,7 @@ for pose guidance. The synthetic four-pose test gives each exposure
 a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
-`MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png` and
+`MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png` and
 `MaskFinishedTurn.png`. The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek

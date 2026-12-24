@@ -9,6 +9,7 @@ internal sealed class MaskFitting
     internal const int Cut = 50, Pad = 75, RelaxTenths = 30, Smoothing = 75;
     internal MaskContours Plan { get; }
     internal MaskTrim? Curves { get; }
+    internal MaskLenses Lenses { get; }
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
     internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh);
@@ -21,6 +22,7 @@ internal sealed class MaskFitting
         this.token = token;
         Curves = plan.Complete ? MaskTrim.Create(plan, Cut / 100f, Pad / 100f) : null;
         Projections = Curves?.ProjectEyes(plan) ?? [];
+        Lenses = new(plan, token);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

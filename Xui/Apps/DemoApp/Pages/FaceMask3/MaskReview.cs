@@ -26,6 +26,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
     private bool mirror;
+    private MaskLenses? lenses;
     private List<TempleMesh.Quad>? tintedTopology;
     private Vector3 tint;
     private Matrix4x4? projection;
@@ -38,6 +39,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         mirror = true;
         projection = pose;
+        lenses = scan.Lenses;
         trim = scan.Curves;
         projections = scan.Projections;
         revealTime = 0;
@@ -50,12 +52,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         if (!Revealing && !pose.HasValue) return;
         if (Revealing) revealTime += seconds;
         InvalidateRender();
-    }
-
-    internal void EndMirror()
-    {
-        mirror = false;
-        projection = null;
     }
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
@@ -245,6 +241,33 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped, reach: reach);
                 for (int i = 0; i < trim.Eyes.Length; i++)
                     Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i], reach: reach);
+            }
+            if (time > 1.5f && lenses is not null)
+            {
+                var blue = new Color(0x207AFFFF);
+                int count = Math.Min(MaskLenses.Rays, (int)((time - 1.5f) * MaskLenses.Rays));
+                foreach (var lens in lenses.Eyes)
+                {
+                    Point At(int i)
+                    {
+                        var p = Project(lens[i % lens.Length].Point);
+                        return new(rect.Left + p.X * rect.Width / w, rect.Top + p.Y * rect.Height / h);
+                    }
+                    // Overlay the entire planar guide, including portions
+                    // that would disappear behind the scan when turning.
+                    ctx.BeginPath(); ctx.MoveTo(At(0));
+                    for (int i = 1; i <= count; i++) ctx.LineTo(At(i));
+                    ctx.SetStroke(blue); ctx.LineWidth = 1.4f; ctx.Stroke();
+                    ctx.SetFill(blue);
+                    for (int i = 0; i < count; i++)
+                    {
+                        var p = At(i);
+                        bool constrained = lens[i].Stop != MaskLenses.Limit.Envelope;
+                        ctx.BeginPath(); ctx.Arc(p, constrained ? 2.5f : 1.25f, 0, MathF.Tau);
+                        ctx.Fill();
+                        if (constrained) { ctx.SetStroke(Colors.White); ctx.LineWidth = .65f; ctx.Stroke(); }
+                    }
+                }
             }
             ctx.Restore();
             return;

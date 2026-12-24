@@ -147,6 +147,23 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
+    public void LensRaysIgnoreTheLidAndStopAtTheFirstDistantBrow()
+    {
+        Assert.Equal(31.95f, MaskLenses.Envelope(33.05f, 1, 0), 3);
+        Assert.Equal(33.05f, MaskLenses.Envelope(33.05f, -1, 0), 3);
+        Assert.Equal(30, MaskLenses.Envelope(33.05f, 0, 1), 3);
+        // The triangle intersects the radial plane along [start, end] at depth z.
+        static float Hit(float start, float end, float z) =>
+            MaskLenses.BrowLimit(new(start, -1, z), new(start, 1, z), new(end, 0, z));
+        Assert.True(float.IsPositiveInfinity(Hit(2, 8, 15)));
+        Assert.True(float.IsPositiveInfinity(Hit(10, 15, 24)));
+        Assert.Equal(23f * 13 / 15, Hit(13, 16, 15), 3);
+        // A single triangle can straddle the exclusion sphere. Only the
+        // portion beyond the sphere should limit the opening.
+        Assert.Equal(23 * MathF.Sqrt(19 * 19 - 15 * 15) / 15, Hit(5, 15, 15), 3);
+    }
+
+    [Fact]
     public async Task GuidedMirrorUsesOneEyeExposureAndShowsTheFinishedMesh()
     {
         var source = HeadFit.Phantom.Create();
@@ -217,9 +234,31 @@ public sealed class FaceMaskTest
 
         var plan = new MaskContours(surface);
         Assert.True(plan.Complete);
-        bool stopped = false;
+        bool restarted = false;
         var scan = new MaskFitting(plan, default);
-        var stages = new MaskStages(image, scan, () => { }, () => stopped = true, reveal.Projection);
+        var plane = scan.Lenses.Plane;
+        Assert.Equal(23, plane.Origin.Length(), 3);
+        Assert.Equal(-10, MathF.Asin(plane.Normal.Y) * 180 / MathF.PI, 3);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            int sign = eye == 0 ? -1 : 1;
+            var lens = scan.Lenses.Eyes[eye];
+            Assert.Equal(48, lens.Length);
+            Assert.Contains(lens, p => p.Stop == MaskLenses.Limit.Skin);
+            Assert.Contains(lens, p => p.Stop == MaskLenses.Limit.Brow);
+            Assert.Equal(65, sign * lens[12].Point.X, 3);
+            foreach (var sample in lens)
+            {
+                var p = plane.Project(sample.Point);
+                Assert.InRange(sign * p.X, -.001f, 65.001f);
+                Assert.InRange(Math.Abs(p.Y), 0, 30.001f);
+                Assert.InRange(Vector3.Distance(plane.ToHead(p), sample.Point), 0, .001f);
+                Assert.Null(plan.Profile.Closest(sample.Point, 1.99f));
+                if (sample.Stop == MaskLenses.Limit.Skin)
+                    Assert.NotNull(plan.Profile.Closest(sample.Point, 2.03f));
+            }
+        }
+        var stages = new MaskStages(image, scan, () => restarted = true, reveal.Projection);
         body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
             Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
         var viewer = Assert.IsType<MaskReview>(stages[0]);
@@ -244,9 +283,11 @@ public sealed class FaceMaskTest
         Assert.Contains("#3FEAD6", lines);
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
+        Assert.Contains("#207AFF", lines);
+        Assert.Equal(96, lines.AsSpan().Count("fill=\"#207AFF\""));
         var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
-        Assert.NotEqual(lines, doc.ToSVG());
+        Assert.NotEqual(lines, Render(doc, "MaskLensFront"));
         Assert.True(MaskReveal.Project(new(-73, 0, 0), front).X < MaskReveal.Side / 2);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), null).X < MaskReveal.Side / 2);
         Assert.Contains("Next · Fit mask", lines);
@@ -268,13 +309,13 @@ public sealed class FaceMaskTest
         Assert.Contains("Smoothing the mask", doc.ToSVG());
         for (int i = 0; i < 10 && stages.Pending != null; i++) stages.Advance(.1f, null);
         Assert.Null(stages.Pending);
-        Assert.False(stopped);
+        Assert.False(restarted);
         var final = Render(doc, "MaskFinished");
         Assert.Contains("Your fitted mask", final);
         AssertWhiteQuads("MaskFinished", 90, 280);
         Assert.Contains(squircle, final);
-        Assert.Contains("Next · Edit mask", final);
-        Assert.DoesNotContain("Scan again", final);
+        Assert.DoesNotContain("Edit mask", final);
+        Assert.Contains("Scan again", final);
         Assert.DoesNotContain("Mask only", final);
         Assert.DoesNotContain("Relax quads", final);
         Assert.DoesNotContain("#FAA8FF", final);
@@ -285,8 +326,7 @@ public sealed class FaceMaskTest
         var solver = new MaskRefinement(raw, plan.Profile, curves);
         Assert.Equal(solver.Smooth(solver.Fit(solver.Relax(3)), .75f).Points, result.Points);
         next.Clicked!();
-        Assert.True(stopped);
-        Assert.Contains("Pinch for labels", doc.ToSVG());
+        Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
         int received = 0;
         Assert.Throws<OperationCanceledException>(() => solver.Relax(3, _ =>
