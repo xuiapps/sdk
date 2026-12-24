@@ -139,12 +139,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (Optics is { } optics)
         {
-            // The fitted patch overlays the face. The new walls and lenses
+            // The fitted patch overlays the face. The lenses
             // must still disappear behind the nose on the far side.
             if (faceDisplay == FaceDisplay.Overlay)
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
-            raster.DrawSurface(optics.Wall, optics.Normals, optics.Faces, rotation, Project,
-                w, h, pixels, depth, tint, 0);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);

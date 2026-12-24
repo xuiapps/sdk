@@ -59,8 +59,8 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. Tap **Next · Add lenses** to inspect the two rolled eye walls and
-   transparent lens solids. Turn your head to see the profile. **Scan again**
+4. Tap **Next · Add lenses** to inspect the translucent lenses over
+   the fitted mask. Turn your head to see the gap in profile. **Scan again**
    starts a fresh capture. Leaving the example stops the camera and cancels
    outstanding work.
 
@@ -98,6 +98,8 @@ both kinds of constraint. Unconstrained samples are hidden.
   green markers show the outline at 45° intervals. The fit favors a
   wide opening and penalizes abrupt changes in curvature. Sightlines
   influence the brow shape but do not force a cut at every blue dot.
+  Above the bridge the spline can turn more sharply and gives less weight
+  to sightline obstructions. Physical limits apply throughout.
 
 The preview samples the spline at 384 angles. For each adjacent pair,
 the clearance check sweeps the sector bisector with an extra margin
@@ -110,21 +112,16 @@ measurement error, movement, lens thickness and the mounting rim can all
 affect real clearance. The outline is a design preview, not a cut file
 or a validated optical field of view.
 
-## Eye walls and lens solids
+## Lens solids
 
-Each fitted eye loop keeps its original vertex indices through relaxation,
-face fitting and smoothing. The wall starts at those vertices. Its circular
-cross-sections leave the mask tangentially and turn until a straight tangent
-can reach the matching lens edge. The target bend radius varies from 2 mm
-near the bridge to 10 mm at the temple. Short spans or tight turns in the
-opening can reduce it. The wall ends at all 384 outline samples in order.
+The fitted mask and the two lens solids remain separate. No wall joins
+the mesh at the eye openings to the lens outlines.
 
 The back of the lens occupies the fitted plane. The front is 2 mm farther
 along the shared gaze normal. The two caps and perimeter form a closed solid.
 The translucent pass tests the opaque depth buffer and blends each covered
-pixel once, with a stronger tint on the perimeter. The walls are open preview
-surfaces. Neither the wall nor the extrusion has been checked for mechanical
-fit or collisions.
+pixel once, with a stronger tint on the perimeter. The extrusion has not
+been checked for mechanical fit or collisions.
 
 ## Detailed editor in component tests
 

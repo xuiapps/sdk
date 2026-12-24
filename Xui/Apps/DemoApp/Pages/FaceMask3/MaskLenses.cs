@@ -130,6 +130,7 @@ internal sealed class MaskLenses
         var knots = new float[Knots];
         var next = new float[Knots];
         var targets = new float[Knots];
+        var stiffness = new float[Knots];
         var basis = new Vector4[stride];
         for (int j = 0; j < stride; j++)
         {
@@ -142,10 +143,17 @@ internal sealed class MaskLenses
             int i = (int)ray;
             float view = float.Lerp(visible[i], visible[(i + 1) % Rays], ray - i);
             float cap = limits[k * stride];
-            // Soft brow target. Leave room to round abrupt visibility changes.
-            knots[k] = targets[k] = float.Lerp(cap, Math.Min(view, cap), .72f) + .5f;
+            // Above the bridge the nose can recede sharply. Let the lens
+            // reclaim space there without following every visibility hit.
+            // Fade back to the regular fit at gaze height and over the brow.
+            var (x, y) = MathF.SinCos(k * MathF.Tau / Knots);
+            float bridge = Math.Clamp(-x * 2 - .5f, 0, 1) * Math.Clamp(y * 4, 0, 1);
+            stiffness[k] = float.Lerp(1.5f, .2f, bridge);
+            float influence = float.Lerp(.72f, .16f, bridge);
+            knots[k] = targets[k] = float.Lerp(cap, Math.Min(view, cap), influence) + .5f;
         }
         float At(int i) => knots[(i + Knots) % Knots];
+        float Bend(int k) => stiffness[(k + Knots) % Knots] * (At(k - 1) - 2 * At(k) + At(k + 1));
         float Radius(int k, Vector4 weights) =>
             Vector4.Dot(weights, new(At(k - 1), At(k), At(k + 1), At(k + 2)));
         for (int pass = 0; pass < 64; pass++)
@@ -153,8 +161,8 @@ internal sealed class MaskLenses
             // Descend squared distance to targets plus squared second differences.
             for (int k = 0; k < Knots; k++)
             {
-                float bend = At(k - 2) - 4 * At(k - 1) + 6 * At(k) - 4 * At(k + 1) + At(k + 2);
-                next[k] = At(k) + .06f * (targets[k] - At(k) - 1.5f * bend);
+                float bend = Bend(k - 1) - 2 * Bend(k) + Bend(k + 1);
+                next[k] = At(k) + .06f * (targets[k] - At(k) - bend);
             }
             (knots, next) = (next, knots);
             // Orthogonal projection onto each violated half-space. All basis

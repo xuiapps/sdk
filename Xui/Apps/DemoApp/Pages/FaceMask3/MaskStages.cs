@@ -109,7 +109,7 @@ internal sealed class MaskStages : FlexBox
             if (scan!.Lenses.Eyes.All(lens => lens.Outline.Length > 0))
                 footer.Update(1, "Your fitted mask", "Next · Add lenses", () =>
                 {
-                    viewer.ShowOptics(new MaskOptics(work.Result, scan.Lenses));
+                    viewer.ShowOptics(new MaskOptics(scan.Lenses));
                     footer.Update(1, "Mask and lenses", "Scan again", again);
                 });
             else
