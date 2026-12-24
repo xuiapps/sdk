@@ -146,6 +146,16 @@ lies between the two lenses. A fine line connects them. Both stay visible
 as the preview tilts. On a shallow bridge the dip uses the same measured
 ridge sample nearest the eye midpoint as the mask anchors.
 
+When the dip is less than **6 mm** from the shared lens plane, a gold
+ball **8 mm in diameter** rolls from each optical center toward the red
+ring. Its center stays 4 mm toward the face so the ball touches the plane.
+The plane extends beyond the current outline to let the ball explore the
+bridge before the rim is shaped. Each step slides along the scanned
+triangles, ignoring skin within 16 mm of either eye center. Mint dots
+mark the resting contacts on the scan within 0.03 mm. The ball can
+settle against one surface, wedge between two, or reach its target
+without touching skin. This experiment leaves the spline unchanged.
+
 On **Mask and lenses**, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face
 reaches 1 mm. They stay at the measured locations even if the fitted

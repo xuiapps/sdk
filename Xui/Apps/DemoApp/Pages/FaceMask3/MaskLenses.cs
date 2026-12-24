@@ -52,7 +52,7 @@ internal sealed class MaskLenses
         internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd);
     }
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
-        MaskContours.Segment[][] Sections);
+        MaskContours.Segment[][] Sections, LensProbe? Probe);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
@@ -77,15 +77,16 @@ internal sealed class MaskLenses
             var origin = Plane.Origin + half * outward;
             var limits = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
                 completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)));
-            Eyes[eye] = FitLens(origin, outward, limits, token);
+            var probe = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
+            Eyes[eye] = FitLens(origin, outward, limits, probe, token);
         }
     }
 
-    private Lens FitLens(Vector3 origin, Vector3 outward, Bounds limits, CancellationToken token)
+    private Lens FitLens(Vector3 origin, Vector3 outward, Bounds limits, LensProbe? probe, CancellationToken token)
     {
         var outline = FitOutline(origin, outward, Plane.Up, limits, Weights);
         return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token),
-            clearance.Trace(origin, outline, token));
+            clearance.Trace(origin, outline, token), probe);
     }
 
     // Both sliders reuse the measured limits for this gaze.
@@ -100,7 +101,7 @@ internal sealed class MaskLenses
         {
             var lens = source.Eyes[eye];
             var outward = eye == 0 ? -Plane.Across : Plane.Across;
-            Eyes[eye] = FitLens(lens.Center, outward, lens.Limits, token);
+            Eyes[eye] = FitLens(lens.Center, outward, lens.Limits, lens.Probe, token);
         }
     }
 

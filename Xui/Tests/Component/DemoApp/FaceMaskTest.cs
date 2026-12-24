@@ -373,6 +373,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var optics = Assert.IsType<MaskOptics>(viewer.Optics);
         CheckOptics(scan.Lenses, optics);
         stages.Advance(.1f, front);
+        Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
         Assert.Contains("stroke-width=\"1.25\"", module);
@@ -447,6 +448,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("Checking clearance", preview);
         Assert.True(optics.IsPreview);
         Assert.Contains("stroke=\"#F41D35\"", preview);
+        Assert.DoesNotContain("#FFBD27", preview);
         Assert.DoesNotContain("#FF414B", preview);
         Assert.DoesNotContain("stroke-width=\"1.25\"", preview);
         Assert.DoesNotContain("#FF6700", preview);
@@ -529,6 +531,108 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public async Task LensProbeRollsOnTheSharedPlaneAndShowsContacts()
+    {
+        // Raise the synthetic bridge so the dip is within 6 mm of the lens plane.
+        var model = HeadFit.Phantom.Create();
+        foreach (var frame in model.Frames)
+        for (int i = 0; i < frame.Samples.Length; i++)
+        {
+            var sample = frame.Samples[i];
+            var p = sample.Position;
+            float lift = 5 * MathF.Exp(-p.X * p.X / 150 - (p.Y - 5) * (p.Y - 5) / 300);
+            frame.Samples[i] = sample with { Position = p + lift * Vector3.UnitZ, Color = 0xFFE2A076u };
+        }
+        var plan = MaskContours.Build(model);
+        var scan = new MaskFitting(plan, default);
+        var lenses = scan.Lenses;
+        var optics = new MaskOptics(lenses);
+        var dip = plan.NoseDip!.Value;
+        Assert.True(Vector3.Distance(dip, optics.ProjectDip(dip)) < 6);
+        foreach (var lens in lenses.Eyes)
+        {
+            var ball = Assert.IsType<LensProbe>(lens.Probe);
+            Assert.Equal(lens.Center - 4 * lenses.Plane.Normal, ball.Path[0]);
+            Assert.NotEmpty(ball.Contacts);
+            foreach (var center in ball.Path)
+            {
+                Assert.InRange(Math.Abs(Vector3.Dot(center - lenses.Plane.Origin, lenses.Plane.Normal) + 4), 0, .001f);
+                Assert.Null(plan.Profile.Closest(center, 3.998f));
+            }
+            foreach (var contact in ball.Contacts)
+            {
+                Assert.NotNull(plan.Profile.Closest(contact, .001f));
+                Assert.InRange(Vector3.Distance(contact, ball.Path[^1]), 3.999f, 4.031f);
+            }
+        }
+
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        var viewer = new MaskReview(new SoftwareImagePipeline().CreateImage(), plan);
+        viewer.Reveal(scan, Matrix4x4.CreateScale(.014f, .014f, -.001f));
+        viewer.Show(mesh: await scan.Start(), face: MaskReview.FaceDisplay.Overlay);
+        viewer.ShowOptics(optics);
+        using var window = new Window(services) { DisplayArea = new(0, 0, 520, 520), Content = viewer };
+        var doc = new SVGDocument { Content = window.RootView, Size = (520, 520), FontUris = Xui.Core.Fonts.Inter.URIs };
+        viewer.Advance(.3f, null);
+        var rolling = Render(doc, "MaskProbeRolling");
+        Assert.Contains("#FFBD27", rolling);
+        Assert.DoesNotContain("#36FCCC", rolling);
+        viewer.Advance(.7f, null);
+        var settled = Render(doc, "MaskProbeSettled");
+        Assert.Contains("#36FCCC", settled);
+        Assert.Contains("#FFBD27", settled);
+    }
+
+    [Fact]
+    public void LensProbeSlidesAlongTheNoseUntilTheBrowStopsIt()
+    {
+        var face = new HeadSurface();
+        void Wall(int i, Vector3 a, Vector3 b, Vector3 c)
+        {
+            face.Nodes[i] = new(a, default, 1, 1, 0, 0);
+            face.Nodes[i + 1] = new(b, default, 1, 1, 0, 0);
+            face.Nodes[i + 2] = new(c, default, 1, 1, 0, 0);
+            face.Faces.Add(new(i, i + 1, i + 2));
+        }
+        Wall(0, new(5, -20, 10), new(5, 40, 10), new(5, 10, 36));
+        Wall(3, new(-10, 12, 10), new(40, 12, 10), new(15, 12, 36));
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        Vector3 start = new(20, 0, 23);
+        LensProbe? Probe(float z) => LensProbe.Roll(face, plane, start, new(0, 10, z), default);
+        Assert.Null(Probe(17));
+        Assert.Null(Probe(29));
+        var ball = Assert.IsType<LensProbe>(Probe(17.01f));
+        Assert.Equal(4, LensProbe.Radius);
+        Assert.Equal(start - 4 * plane.Normal, ball.Path[0]);
+        Assert.Contains(ball.Path, p => p.X <= 9.001f && p.Y < 7);
+        Assert.All(ball.Path, p =>
+        {
+            Assert.True(p.X >= 8.999f && p.Y <= 8.001f);
+            Assert.Equal(19, p.Z, 4);
+        });
+        Assert.InRange(Vector3.Distance(ball.Path[^1], new(9, 8, 19)), 0, .002f);
+        Assert.Equal(2, ball.Contacts.Length);
+        Assert.All(ball.Contacts, p => Assert.Equal(4, Vector3.Distance(p, ball.Path[^1]), 3));
+    }
+
+    [Fact]
+    public void LensProbeIgnoresEyeSurfaceAndDoesNotInventContacts()
+    {
+        var mesh = new HeadSurface();
+        mesh.Nodes[0] = new(new(3, -3, 10), default, 1, 1, 0, 0);
+        mesh.Nodes[1] = new(new(3, 3, 10), default, 1, 1, 0, 0);
+        mesh.Nodes[2] = new(new(3, 0, 14), default, 1, 1, 0, 0);
+        mesh.Faces.Add(new(0, 1, 2));
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 12),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        var probe = LensProbe.Roll(mesh, plane, new(14, 0, 12), new(0, 0, 14), default);
+        Assert.NotNull(probe);
+        Assert.Equal(plane.Origin - 4 * plane.Normal, probe.Path[^1]);
+        Assert.Empty(probe.Contacts);
     }
 
     [Fact]
@@ -794,7 +898,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     {
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
-        foreach (int angle in new[] { 5, 10, 15 })
+        foreach (int angle in new[] { 0, 5, 10, 15 })
         {
             var lenses = new MaskLenses(plan, default, angle);
             var soft = new MaskLenses(lenses, lenses.Weights with { Brow = 0 }, default);
@@ -802,6 +906,18 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             {
                 CheckLensClearance(plan, lenses, eye);
                 var lens = lenses.Eyes[eye];
+                float gap = Math.Abs(Vector3.Dot(plan.NoseDip!.Value - lenses.Plane.Origin, lenses.Plane.Normal));
+                if (gap < 6)
+                {
+                    Assert.NotNull(lens.Probe);
+                    foreach (var hit in lens.Probe.Contacts)
+                    {
+                        Assert.True(plan.Surface.EyeDistance(hit) > 16);
+                        Assert.InRange(Vector3.Distance(hit, lens.Probe.Path[^1]), 3.999f, 4.031f);
+                    }
+                }
+                else Assert.Null(lens.Probe);
+                log.WriteLine($"Probe at {angle} eye {eye}: gap {gap:F2} steps {lens.Probe?.Path.Length} contacts {lens.Probe?.Contacts.Length}");
                 var upper = lens.Limits.Hits.Where((_, i) => i < MaskLenses.Steps / 4 || i > 3 * MaskLenses.Steps / 4).ToArray();
                 float highest = upper.Max(p => p is { } hit ? lenses.Plane.Project(hit).Y : 0);
                 float area = 0;

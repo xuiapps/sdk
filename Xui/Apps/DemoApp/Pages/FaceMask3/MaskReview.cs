@@ -30,8 +30,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
 
+    private float roll;
+    private bool Rolling => roll < 1 && Optics is { IsPreview: false } glass &&
+        (glass.Eyes[0].Probe is not null || glass.Eyes[1].Probe is not null);
+
     internal void ShowOptics(MaskOptics? optics)
     {
+        if (optics is not null && Optics?.Eyes[0].Probe != optics.Eyes[0].Probe) roll = 0;
         Optics = optics;
         InvalidateRender();
     }
@@ -58,7 +63,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal void Advance(float seconds, Matrix4x4? pose)
     {
         if (pose.HasValue) projection = pose;
-        if (!Revealing && !pose.HasValue) return;
+        if (!Revealing && !Rolling && !pose.HasValue) return;
+        if (Rolling) roll = Math.Min(1, roll + seconds);
         if (Revealing) revealTime += seconds;
         InvalidateRender();
     }
@@ -269,6 +275,40 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 }
             }
 
+            void DrawProbe(LensProbe ball)
+            {
+                var path = ball.Path;
+                float position = roll * (2 - roll) * (path.Length - 1);
+                int i = (int)position;
+                var center = Vector3.Lerp(path[i], path[Math.Min(i + 1, path.Length - 1)], position - i);
+                if (Visible(center, skin: true) is not { } p) return;
+
+                // Project the sphere silhouette at its current depth. Its
+                // radius stays circular when the lens plane turns edge-on.
+                var q = Project(center);
+                float Axis(Vector3 axis)
+                {
+                    var v = Project(center + LensProbe.Radius * axis) - q;
+                    return v.X * v.X + v.Y * v.Y;
+                }
+                var r = MathF.Sqrt(.5f * (Axis(Vector3.UnitX) + Axis(Vector3.UnitY) + Axis(Vector3.UnitZ))) * rect.Width / w;
+                var gold = new Color(0xFFBD27FF);
+                ctx.BeginPath(); ctx.Arc(p, r, 0, MathF.Tau);
+                ctx.SetFill(new Color(0xFFBD2755)); ctx.Fill();
+                ctx.SetStroke(Ink); ctx.LineWidth = 2.4f; ctx.Stroke();
+                ctx.SetStroke(gold); ctx.LineWidth = 1.5f; ctx.Stroke();
+                ctx.BeginPath(); ctx.Arc(p, 1.6f, 0, MathF.Tau);
+                ctx.SetFill(gold); ctx.Fill();
+                if (roll < 1) return;
+                foreach (var hit in ball.Contacts)
+                {
+                    if (Visible(hit, skin: true) is not { } point) continue;
+                    ctx.BeginPath(); ctx.Arc(point, 2.1f, 0, MathF.Tau);
+                    ctx.SetFill(new Color(0x36FCCCFF)); ctx.Fill();
+                    ctx.SetStroke(Ink); ctx.LineWidth = .8f; ctx.Stroke();
+                }
+            }
+
             void DrawContacts(MaskLenses.Contact?[] contacts)
             {
                 ctx.LineCap = LineCap.Round;
@@ -314,6 +354,9 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.SetStroke(Colors.White); ctx.LineWidth = 3; ctx.Stroke();
                 ctx.SetStroke(red); ctx.LineWidth = 1.7f; ctx.Stroke();
             }
+            if (!glass.IsPreview)
+                foreach (var lens in glass.Eyes)
+                    if (lens.Probe is { } ball) DrawProbe(ball);
         }
         if (strips is not null)
         {
