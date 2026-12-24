@@ -23,11 +23,11 @@ internal sealed class MaskStages : FlexBox
         protected override string Readout => Value == 0 ? "0° straight ahead" : $"{Value:F0}° down";
     }
 
-    private sealed class BridgeSlider(Action<int> changed)
-        : ScanSlider(MaskLenses.FullStiffness, MaskLenses.DefaultBridge, changed)
+    private sealed class StiffnessSlider(string caption, int initial, Action<int> changed)
+        : ScanSlider(MaskLenses.Stiffness.Maximum, initial, changed)
     {
-        protected override string Caption => "Bridge stiffness";
-        protected override string Readout => $"{Value * 100 / MaskLenses.FullStiffness:0.#}%";
+        protected override string Caption => caption;
+        protected override string Readout => $"{Value:F0}%";
     }
 
     private sealed class RelaxSlider(int initial, Action<int> changed)
@@ -51,7 +51,8 @@ internal sealed class MaskStages : FlexBox
     private int workingGaze;
     private MaskOptics? lastFit;
     private readonly MaskLenses?[] angles = new MaskLenses[MaskLenses.MaxGaze + 1];
-    private int gaze = MaskLenses.DefaultGaze, bridge = MaskLenses.DefaultBridge;
+    private int gaze = MaskLenses.DefaultGaze;
+    private MaskLenses.Stiffness weights = MaskLenses.Stiffness.Default;
     private float elapsed;
     private readonly MaskFooter footer = new();
 
@@ -142,7 +143,19 @@ internal sealed class MaskStages : FlexBox
         controls[Basis] = 256;
         viewer[Shrink] = 1;
         controls.Add(new LensGazeSlider(value => { gaze = value; UpdateLenses(); }));
-        controls.Add(new BridgeSlider(value => { bridge = value; UpdateLenses(); }));
+        var pair = new FlexBox { ColumnGap = 8, MinimumHeight = 50 };
+        void AddSlider(string caption, int initial, Action<int> changed)
+        {
+            var slider = new StiffnessSlider(caption, initial, changed);
+            slider[Grow] = 1;
+            slider[Basis] = 0;
+            pair.Add(slider);
+        }
+        AddSlider("Nose stiffness", weights.Nose,
+            value => { weights = weights with { Nose = value }; UpdateLenses(); });
+        AddSlider("Brow stiffness", weights.Brow,
+            value => { weights = weights with { Brow = value }; UpdateLenses(); });
+        controls.Add(pair);
         controls.Move(0, 2);
         angles[scan!.Lenses.Gaze] = scan.Lenses;
         ApplyLenses(scan.Lenses, "Mask and lenses");
@@ -160,7 +173,7 @@ internal sealed class MaskStages : FlexBox
     {
         if (workingGaze != gaze) lensCancel?.Cancel();
         var cached = angles[gaze];
-        if (cached?.Bridge == bridge)
+        if (cached?.Weights == weights)
         {
             lensCancel?.Cancel();
             ApplyLenses(cached, "Lenses updated");
@@ -180,7 +193,7 @@ internal sealed class MaskStages : FlexBox
         lensProgress = 0;
         lensCancel = new();
         ShowLensProgress();
-        LensWork = scan!.AdjustLenses(gaze, bridge, cached, lensCancel.Token, p => lensProgress = p);
+        LensWork = scan!.AdjustLenses(gaze, weights, cached, lensCancel.Token, p => lensProgress = p);
     }
 
     private void ShowLensProgress()
@@ -196,7 +209,7 @@ internal sealed class MaskStages : FlexBox
     {
         if (!work.IsCompleted)
         {
-            if (angles[gaze]?.Bridge != bridge) ShowLensProgress();
+            if (angles[gaze]?.Weights != weights) ShowLensProgress();
             return;
         }
 
@@ -218,7 +231,7 @@ internal sealed class MaskStages : FlexBox
         if (!superseded) angles[workingGaze] = work.Result;
         // A new angle cancels obsolete hit tests. Changes to stiffness alone
         // can reuse a just-completed set of measurements.
-        if (!superseded || angles[gaze]?.Bridge != bridge) UpdateLenses();
+        if (!superseded || angles[gaze]?.Weights != weights) UpdateLenses();
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

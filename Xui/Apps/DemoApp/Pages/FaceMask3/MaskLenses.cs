@@ -9,11 +9,30 @@ internal sealed class MaskLenses
 {
     internal const int Rays = 48;
     internal const int DefaultGaze = 10, MaxGaze = 15;
-    // Hundredths of the regularization weight. 20 / 150 preserves the
-    // original bridge fit while allowing the full range up to brow stiffness.
-    internal const int DefaultBridge = 20, FullStiffness = 150;
+    internal readonly record struct Stiffness(int Nose, int Brow)
+    {
+        internal const int Maximum = 200;
+        internal static readonly Stiffness Default = new(15, 200);
+
+        // Coordinates in the tilted lens plane, with positive X toward the temple.
+        // Keep 4 mm around the dip flexible. Blend into the brow
+        // over about one knot so the two controls share a smooth transition.
+        internal float Weight(float outward, float aboveDip)
+        {
+            static float Smooth(float t)
+            {
+                t = Math.Clamp(t, 0, 1);
+                return t * t * (3 - 2 * t);
+            }
+            float lower = float.Lerp(100, Nose, Smooth(-outward / 15));
+            float upper = float.Lerp(Brow, 100, Smooth((outward - 8) / 16));
+            return .015f * float.Lerp(lower, upper, Smooth((aboveDip - 4) / 6));
+        }
+    }
+
     internal int Gaze { get; }
-    internal int Bridge { get; }
+    internal Stiffness Weights { get; }
+    private readonly float dipY;
     internal const float HalfWidth = 65, HalfHeight = 30;
     internal const float EyeRadius = 11, Relief = 12, IgnoreRadius = EyeRadius + 8;
     private const float Depth = EyeRadius + Relief;
@@ -28,20 +47,21 @@ internal sealed class MaskLenses
     internal readonly record struct Sample(Vector3? Skin, Vector3? Brow);
     internal sealed record Lens(Vector3 Center, Sample[] Samples, Vector3[] Outline, float[] Limits, float[] Visible, Contact?[] Contacts);
     internal const int Steps = Rays * 8;
-    private const int Knots = 32;
+    private const int Knots = Rays;
     internal LensPlane Plane { get; }
     internal Lens[] Eyes { get; } = new Lens[2];
 
     internal MaskLenses(MaskContours plan, CancellationToken token, int gazeDegrees = DefaultGaze,
-        int bridge = DefaultBridge, Action<float>? progress = null)
+        Stiffness? weights = null, Action<float>? progress = null)
     {
         token.ThrowIfCancellationRequested();
         profile = plan.Profile;
         Gaze = gazeDegrees;
-        Bridge = bridge;
+        Weights = weights ?? Stiffness.Default;
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
         var gaze = new Vector3(0, -sin, cos);
         Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
+        dipY = Plane.Project(plan.NoseDip ?? Vector3.Zero).Y;
         var mesh = plan.Surface;
         var local = new Vector3[HeadSurface.Count];
         foreach (int i in mesh.Active)
@@ -111,24 +131,25 @@ internal sealed class MaskLenses
             var outward = side * Plane.Across;
             var limits = MeasureLimits(plan.Profile, origin, outward, Plane.Up, half, token,
                 completed => Report(Rays + completed));
-            var outline = FitOutline(origin, outward, Plane.Up, limits, visible, bridge);
+            var outline = FitOutline(origin, outward, Plane.Up, limits, visible, Weights, dipY);
             Eyes[eye] = new(origin, samples, outline, limits, visible, MeasureContacts(profile, outline, Plane.Normal, token));
         }
     }
 
-    // A different bridge weight only changes the spline. Share the immutable
+    // Both sliders change only the spline. Share the immutable
     // face and visibility measurements for this exact gaze angle.
-    internal MaskLenses(MaskLenses source, int bridge, CancellationToken token)
+    internal MaskLenses(MaskLenses source, Stiffness weights, CancellationToken token)
     {
         profile = source.profile;
         Gaze = source.Gaze;
-        Bridge = bridge;
+        Weights = weights;
+        dipY = source.dipY;
         Plane = source.Plane;
         for (int eye = 0; eye < Eyes.Length; eye++)
         {
             var lens = source.Eyes[eye];
             var outward = eye == 0 ? -Plane.Across : Plane.Across;
-            var outline = FitOutline(lens.Center, outward, Plane.Up, lens.Limits, lens.Visible, bridge);
+            var outline = FitOutline(lens.Center, outward, Plane.Up, lens.Limits, lens.Visible, weights, dipY);
             Eyes[eye] = lens with
             {
                 Outline = outline,
@@ -167,7 +188,7 @@ internal sealed class MaskLenses
 
     internal static Vector3[] FitOutline(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
         float half, float[] visible, CancellationToken token) =>
-        FitOutline(origin, outward, up, MeasureLimits(face, origin, outward, up, half, token), visible, DefaultBridge);
+        FitOutline(origin, outward, up, MeasureLimits(face, origin, outward, up, half, token), visible, Stiffness.Default, 0);
 
     private static float[] MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
         float half, CancellationToken token, Action<int>? progress = null)
@@ -198,10 +219,10 @@ internal sealed class MaskLenses
     }
 
     private static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
-        float[] limits, float[] visible, int bridge)
+        float[] limits, float[] visible, Stiffness weights, float dipY)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
-        var radii = Fit(limits, visible, bridge / 100f);
+        var radii = Fit(limits, visible, weights, dipY);
         var outline = new Vector3[radii.Length];
         for (int i = 0; i < radii.Length; i++)
             outline[i] = origin + Direction(i * MathF.Tau / Steps) * radii[i];
@@ -210,7 +231,7 @@ internal sealed class MaskLenses
 
     // Periodic cubic B-spline in polar coordinates. A single positive radius
     // per angle keeps the cut simple and makes each clearance bound linear.
-    private static float[] Fit(float[] limits, float[] visible, float bridgeWeight)
+    private static float[] Fit(float[] limits, float[] visible, Stiffness weights, float dipY)
     {
         if (limits.Min() <= 0) return [];
         const int stride = Steps / Knots;
@@ -224,32 +245,39 @@ internal sealed class MaskLenses
             float t = (float)j / stride, u = 1 - t;
             basis[j] = new Vector4(u * u * u, 4 - 6 * t * t + 3 * t * t * t, 4 - 6 * u * u + 3 * u * u * u, t * t * t) / 6;
         }
+        // One knot per measured sightline. The integral of squared second
+        // derivatives scales with inverse angular spacing cubed. Preserve
+        // the penalty calibrated on the original 32-knot ring.
+        const float density = Knots / 32f;
+        const float bendScale = density * density * density;
         for (int k = 0; k < Knots; k++)
         {
-            float ray = (float)k * Rays / Knots;
-            int i = (int)ray;
-            float view = float.Lerp(visible[i], visible[(i + 1) % Rays], ray - i);
             float cap = limits[k * stride];
             // Above the bridge the nose can recede sharply. Let the lens
             // reclaim space there without following every visibility hit.
             // Fade back to the regular fit at gaze height and over the brow.
             var (x, y) = MathF.SinCos(k * MathF.Tau / Knots);
             float bridge = Math.Clamp(-x * 2 - .5f, 0, 1) * Math.Clamp(y * 4, 0, 1);
-            stiffness[k] = float.Lerp(FullStiffness / 100f, bridgeWeight, bridge);
             float influence = float.Lerp(.72f, .16f, bridge);
-            knots[k] = targets[k] = float.Lerp(cap, Math.Min(view, cap), influence) + .5f;
+            float target = float.Lerp(cap, Math.Min(visible[k], cap), influence);
+            stiffness[k] = bendScale * weights.Weight(x * target, y * target - dipY);
+            // Give the upper bridge 1 mm more outward bias so the stiffer
+            // brow still reaches past the nose. All hard caps apply below.
+            knots[k] = targets[k] = target + .5f + bridge;
         }
         float At(int i) => knots[(i + Knots) % Knots];
         float Bend(int k) => stiffness[(k + Knots) % Knots] * (At(k - 1) - 2 * At(k) + At(k + 1));
         float Radius(int k, Vector4 weights) =>
             Vector4.Dot(weights, new(At(k - 1), At(k), At(k + 1), At(k + 2)));
-        for (int pass = 0; pass < 64; pass++)
+        // The second-difference penalty has spectral bound 16 * max weight.
+        // At 200% the step must stay below 2 / (1 + 16 * 3 * bendScale).
+        for (int pass = 0; pass < 384; pass++)
         {
             // Descend squared distance to targets plus squared second differences.
             for (int k = 0; k < Knots; k++)
             {
                 float bend = Bend(k - 1) - 2 * Bend(k) + Bend(k + 1);
-                next[k] = At(k) + .06f * (targets[k] - At(k) - bend);
+                next[k] = At(k) + .01f * (targets[k] - At(k) - bend);
             }
             (knots, next) = (next, knots);
             // Orthogonal projection onto each violated half-space. All basis

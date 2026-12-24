@@ -60,8 +60,8 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask. Adjust **Gaze** and **Bridge stiffness** here without
-   rescanning. Turn your head to see the gap in profile. **Scan again**
+   the fitted mask. Adjust **Gaze**, **Nose stiffness** and **Brow stiffness**
+   without rescanning. Turn your head to see the gap in profile. **Scan again**
    starts a fresh capture with the defaults. Leaving the example stops the
    camera and cancels outstanding work.
 
@@ -99,10 +99,12 @@ both kinds of constraint. Unconstrained samples are hidden.
   green markers show the outline at 45° intervals. The fit favors a
   wide opening and penalizes abrupt changes in curvature. Sightlines
   influence the brow shape but do not force a cut at every blue dot.
-  Above the bridge the spline can turn more sharply and gives less weight
-  to sightline obstructions. Physical limits apply throughout.
+  Above the bridge the fit gives less weight to sightline obstructions
+  and pushes the target radius out by up to 1 mm to preserve space under
+  a stiffer brow. Physical limits apply throughout.
 
-The preview samples the spline at 384 angles. For each adjacent pair,
+The spline has one knot per sightline (48 per lens). The preview samples
+it at 384 angles. For each adjacent pair,
 the clearance check sweeps the sector bisector with an extra margin
 equal to the distance to the sector edges at each radius. Both endpoints
 stay within the resulting limit, so the filled triangle back to the
@@ -128,11 +130,15 @@ updated** appear when the new pair replaces the preview. Returning to
 a cached setting can skip the wait. If the new plane is blocked, both
 lenses disappear and the sliders remain available to try another angle.
 
-**Bridge stiffness** varies the upper nasal smoothing weight from zero
-to the regular lens weight of 1.5. The default 13.3% corresponds to 0.2.
-Lower values let the spline turn more tightly. The slider reuses the
-current angle's measurements. It does not change the visibility weights,
-the 1 mm clearance or the fitted mask.
+**Nose stiffness** starts at 15% for the inner rim at and below the dip.
+**Brow stiffness** starts at 200% to smooth the upper transition from the
+bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
+to the original curvature penalty of 1.5. The split follows the projected
+dip as gaze changes. The spline keeps the nose weight for 4 mm above
+the dip, blends into the brow weight over the next 6 mm and returns to
+regular stiffness at the temple and lower cheek. The sliders refit the
+outline and remeasure its proximity to the scan. They reuse the current
+gaze's sightlines and 1 mm clearance bounds.
 
 The filled red dot marks the nose dip on the scan. The red ring is its
 orthogonal projection onto the shared back plane, even when that point
@@ -374,7 +380,8 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
 `MaskGazePreview.png` shows the immediate rotation before the fit completes.
 Compare `MaskGaze5.png` and `MaskGaze15.png` at the default stiffness.
-Compare the latter with `MaskBridgeStiff.png` at 100% stiffness.
+Compare the latter with `MaskNoseStiff.png` at 200% nose stiffness and
+`MaskBrowSoft.png` at 0% brow stiffness.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek

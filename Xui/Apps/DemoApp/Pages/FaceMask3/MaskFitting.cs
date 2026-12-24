@@ -25,12 +25,12 @@ internal sealed class MaskFitting
         Lenses = new(plan, token);
     }
 
-    internal async Task<MaskLenses> AdjustLenses(int gaze, int bridge, MaskLenses? cached,
+    internal async Task<MaskLenses> AdjustLenses(int gaze, MaskLenses.Stiffness weights, MaskLenses? cached,
         CancellationToken superseded, Action<float> progress)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, superseded);
-        return await Task.Run(() => cached is null ? new MaskLenses(Plan, linked.Token, gaze, bridge, progress)
-            : new MaskLenses(cached, bridge, linked.Token), linked.Token).ConfigureAwait(false);
+        return await Task.Run(() => cached is null ? new MaskLenses(Plan, linked.Token, gaze, weights, progress)
+            : new MaskLenses(cached, weights, linked.Token), linked.Token).ConfigureAwait(false);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

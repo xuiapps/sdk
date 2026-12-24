@@ -396,11 +396,15 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
         Assert.NotEqual(module, Render(doc, "MaskOpticsTurn"));
         Assert.Contains("10° down", module);
-        Assert.Contains("Bridge stiffness", module);
+        Assert.Contains("Nose stiffness", module);
+        Assert.Contains("Brow stiffness", module);
+        Assert.Contains("15%", module);
+        Assert.Contains("200%", module);
+        Assert.Equal(new MaskLenses.Stiffness(15, 200), scan.Lenses.Weights);
         Assert.Null(stages.LensWork);
         void Slide(int index, int value, int maximum)
         {
-            var slider = stages[1][index];
+            var slider = index == 0 ? stages[1][0] : stages[1][1][index - 1];
             var middle = slider.LocalToGlobal(slider.Frame.Center);
             var x = middle.X + (slider.Frame.Width - 24) * (2 * value - maximum) / (2 * maximum);
             void Send(TouchPhase phase)
@@ -457,18 +461,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.NotEqual(five.Eyes[0].Limits, fifteen.Eyes[0].Limits);
         CheckOptics(fifteen, viewer.Optics!);
         Assert.Contains("15° down", Render(doc, "MaskGaze15"));
-        Slide(1, 100, 100);
+        Slide(1, 200, 200);
         var stiff = await FinishLensChange();
-        Assert.Equal(MaskLenses.FullStiffness, stiff.Bridge);
-        Assert.Contains("100%", Render(doc, "MaskBridgeStiff"));
-        Slide(1, 0, 100);
+        Assert.Equal(new MaskLenses.Stiffness(200, 200), stiff.Weights);
+        Assert.Contains("200%", Render(doc, "MaskNoseStiff"));
+        Slide(1, 15, 200);
+        var restored = await FinishLensChange();
+        Assert.Equal(fifteen.Eyes[0].Outline, restored.Eyes[0].Outline);
+        Slide(2, 0, 200);
         var soft = await FinishLensChange();
-        Assert.Equal(0, soft.Bridge);
+        Assert.Equal(new MaskLenses.Stiffness(15, 0), soft.Weights);
+        Assert.Contains("0%", Render(doc, "MaskBrowSoft"));
         for (int i = 0; i < 2; i++)
         {
             Assert.Same(fifteen.Eyes[i].Limits, stiff.Eyes[i].Limits);
             Assert.Same(fifteen.Eyes[i].Visible, soft.Eyes[i].Visible);
-            Assert.NotEqual(stiff.Eyes[i].Outline, soft.Eyes[i].Outline);
+            Assert.NotEqual(fifteen.Eyes[i].Outline, stiff.Eyes[i].Outline);
+            Assert.NotEqual(fifteen.Eyes[i].Outline, soft.Eyes[i].Outline);
+            Assert.True(BrowBend(fifteen.Eyes[i]) < BrowBend(soft.Eyes[i]));
             CheckLensClearance(plan, stiff, i);
             CheckLensClearance(plan, soft, i);
         }
@@ -486,7 +496,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Same(lastOptics, viewer.Optics);
         var returned = await FinishLensChange();
         Assert.Equal(5, returned.Gaze);
-        Assert.Equal(0, returned.Bridge);
+        Assert.Equal(soft.Weights, returned.Weights);
         Assert.Same(five.Eyes[0].Limits, returned.Eyes[0].Limits);
         Assert.Null(stages.LensWork);
         CheckOptics(returned, viewer.Optics!);
@@ -527,6 +537,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Null(contacts[3]);
         Assert.All(MaskLenses.MeasureContacts(new SurfaceProfile(new HeadSurface()), rim, Vector3.UnitZ, default),
             c => Assert.Null(c));
+    }
+
+    [Fact]
+    public void LensStiffnessBlendsAboveTheDipAndLeavesTheTemporalRimAlone()
+    {
+        var weights = MaskLenses.Stiffness.Default;
+        Assert.Equal(.225f, weights.Weight(-20, -12), 4);
+        Assert.Equal(.225f, weights.Weight(-20, 0), 4);
+        Assert.Equal(1.6125f, weights.Weight(-20, 7), 4);
+        Assert.Equal(3, weights.Weight(-20, 10), 4);
+        Assert.Equal(3, weights.Weight(0, 20), 4);
+        Assert.Equal(1.5f, weights.Weight(27, 16), 4);
+        Assert.Equal(1.5f, weights.Weight(0, -20), 4);
     }
 
     [Fact]
@@ -618,6 +641,20 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.All(edges, e => Assert.Contains((e.Item2, e.Item1), edges));
     }
 
+    // Compare the radial second differences on the finished inner brow,
+    // from just above the nose to twelve o'clock.
+    private static float BrowBend(MaskLenses.Lens lens)
+    {
+        float Radius(int i) => Vector3.Distance(lens.Outline[i % MaskLenses.Steps], lens.Center);
+        float sum = 0;
+        for (int i = MaskLenses.Steps * 13 / 16; i < MaskLenses.Steps; i++)
+        {
+            float bend = Radius(i - 1) - 2 * Radius(i) + Radius(i + 1);
+            sum += bend * bend;
+        }
+        return sum;
+    }
+
     private static void CheckLensClearance(MaskContours plan, MaskLenses lenses, int eye)
     {
         int sign = eye == 0 ? -1 : 1;
@@ -647,6 +684,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         foreach (int angle in new[] { 5, 10, 15 })
         {
             var lenses = new MaskLenses(plan, default, angle);
+            var soft = new MaskLenses(lenses, lenses.Weights with { Brow = 0 }, default);
             for (int eye = 0; eye < 2; eye++)
             {
                 CheckLensClearance(plan, lenses, eye);
@@ -659,7 +697,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                         lens.Outline[(i + 1) % lens.Outline.Length] - lens.Center).Length();
                 log.WriteLine($"Upper rays at {angle}°, eye {eye}: visibility {upper.Count(p => p.Brow.HasValue)}, " +
                     $"physical {upper.Count(p => p.Skin.HasValue)}, highest physical limit {highest:F1} mm above gaze. " +
-                    $"Lens area {area:F0} mm².");
+                    $"Lens area {area:F0} mm². Brow bend vs 0% {BrowBend(lens) / BrowBend(soft.Eyes[eye]):P1}.");
             }
             CheckOptics(lenses, new MaskOptics(lenses));
         }
