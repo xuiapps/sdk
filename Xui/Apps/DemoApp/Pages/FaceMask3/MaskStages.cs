@@ -46,6 +46,10 @@ internal sealed class MaskStages : FlexBox
     private readonly MaskFitting? scan;
     internal Task<TempleMesh>? Pending { get; private set; }
     internal Task<MaskLenses>? LensWork { get; private set; }
+    private CancellationTokenSource? lensCancel;
+    private volatile float lensProgress;
+    private int workingGaze;
+    private MaskOptics? lastFit;
     private readonly MaskLenses?[] angles = new MaskLenses[MaskLenses.MaxGaze + 1];
     private int gaze = MaskLenses.DefaultGaze, bridge = MaskLenses.DefaultBridge;
     private float elapsed;
@@ -107,21 +111,7 @@ internal sealed class MaskStages : FlexBox
         bool tracing = viewer.Revealing;
         viewer.Advance(seconds, pose);
         if (tracing) TraceStatus();
-        if (LensWork is { IsCompleted: true } lenses)
-        {
-            LensWork = null;
-            if (lenses.IsCompletedSuccessfully)
-            {
-                angles[lenses.Result.Gaze] = lenses.Result;
-                UpdateLenses();
-            }
-            else if (lenses.IsFaulted)
-            {
-                _ = lenses.Exception;
-                viewer.ShowOptics(null);
-                footer.Update(1, "Lens fit failed", "Scan again", again, retry: true);
-            }
-        }
+        if (LensWork is { } lenses) AdvanceLenses(lenses);
         if (Pending is not { } work) return;
         elapsed += seconds;
         if (elapsed < 1f / 15) return;
@@ -155,24 +145,80 @@ internal sealed class MaskStages : FlexBox
         controls.Add(new BridgeSlider(value => { bridge = value; UpdateLenses(); }));
         controls.Move(0, 2);
         angles[scan!.Lenses.Gaze] = scan.Lenses;
-        UpdateLenses();
+        ApplyLenses(scan.Lenses, "Mask and lenses");
     }
 
-    // One worker per preview. While dragging, keep the last complete pair
-    // visible and coalesce all intermediate requests into the latest setting.
+    private void ApplyLenses(MaskLenses lenses, string caption)
+    {
+        bool clear = lenses.Eyes.All(lens => lens.Outline.Length > 0);
+        if (clear) lastFit = new MaskOptics(lenses);
+        viewer.ShowOptics(clear ? lastFit : null);
+        footer.Update(1, clear ? caption : "Try another angle", "Scan again", again, retry: !clear);
+    }
+
     private void UpdateLenses()
     {
+        if (workingGaze != gaze) lensCancel?.Cancel();
         var cached = angles[gaze];
-        if (cached is null || cached.Bridge != bridge)
+        if (cached?.Bridge == bridge)
         {
-            footer.Update(1, "Updating lenses…", "Scan again", again);
-            LensWork ??= scan!.AdjustLenses(gaze, bridge, cached);
+            lensCancel?.Cancel();
+            ApplyLenses(cached, "Lenses updated");
             return;
         }
 
-        bool clear = cached.Eyes.All(lens => lens.Outline.Length > 0);
-        viewer.ShowOptics(clear ? new MaskOptics(cached) : null);
-        footer.Update(1, clear ? "Mask and lenses" : "Try another angle", "Scan again", again, retry: !clear);
+        // Slider input moves the glass immediately, even when tracking
+        // has paused. This temporary pose has not yet passed clearance.
+        lastFit?.PreviewGaze(gaze);
+        viewer.ShowOptics(lastFit);
+        if (LensWork is not null)
+        {
+            ShowLensProgress();
+            return;
+        }
+        workingGaze = gaze;
+        lensProgress = 0;
+        lensCancel = new();
+        ShowLensProgress();
+        LensWork = scan!.AdjustLenses(gaze, bridge, cached, lensCancel.Token, p => lensProgress = p);
+    }
+
+    private void ShowLensProgress()
+    {
+        // Reserve the green check for the frame that installs the new shape.
+        float progress = lensCancel!.IsCancellationRequested ? 0 : lensProgress;
+        bool shaping = angles[gaze] is not null || progress >= 1;
+        footer.Update(shaping ? .99f : Math.Min(.99f, progress),
+            shaping ? "Fitting lenses" : "Checking clearance", "Scan again", again, allowEarlyAction: true);
+    }
+
+    private void AdvanceLenses(Task<MaskLenses> work)
+    {
+        if (!work.IsCompleted)
+        {
+            if (angles[gaze]?.Bridge != bridge) ShowLensProgress();
+            return;
+        }
+
+        bool superseded = lensCancel!.IsCancellationRequested;
+        lensCancel.Dispose();
+        lensCancel = null;
+        LensWork = null;
+        if (work.IsFaulted)
+        {
+            _ = work.Exception;
+            if (!superseded)
+            {
+                viewer.ShowOptics(null);
+                footer.Update(1, "Lens fit failed", "Scan again", again, retry: true);
+                return;
+            }
+        }
+        if (work.IsCanceled && !superseded) return; // Left the scan.
+        if (!superseded) angles[workingGaze] = work.Result;
+        // A new angle cancels obsolete hit tests. Changes to stiffness alone
+        // can reuse a just-completed set of measurements.
+        if (!superseded || angles[gaze]?.Bridge != bridge) UpdateLenses();
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

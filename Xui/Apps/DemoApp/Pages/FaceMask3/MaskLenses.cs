@@ -24,8 +24,10 @@ internal sealed class MaskLenses
     internal LensPlane Plane { get; }
     internal Lens[] Eyes { get; } = new Lens[2];
 
-    internal MaskLenses(MaskContours plan, CancellationToken token, int gazeDegrees = DefaultGaze, int bridge = DefaultBridge)
+    internal MaskLenses(MaskContours plan, CancellationToken token, int gazeDegrees = DefaultGaze,
+        int bridge = DefaultBridge, Action<float>? progress = null)
     {
+        token.ThrowIfCancellationRequested();
         Gaze = gazeDegrees;
         Bridge = bridge;
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
@@ -41,6 +43,8 @@ internal sealed class MaskLenses
 
         for (int eye = 0; eye < 2; eye++)
         {
+            const int checks = Rays + Steps;
+            void Report(int completed) => progress?.Invoke((eye * checks + completed) / (2f * checks));
             int side = eye == 0 ? -1 : 1;
             float half = mesh.EyeHalfSpan;
             var center = new Vector3(side * half, 0, 0);
@@ -92,10 +96,12 @@ internal sealed class MaskLenses
                 float clear = ClearRadius(plan.Profile, origin, ray, cap, 0);
                 samples[i] = new(clear < cap ? origin + ray * clear : null, r < cap ? origin + ray * r : null);
                 visible[i] = r;
+                Report(i + 1);
             }
 
             var outward = side * Plane.Across;
-            var limits = MeasureLimits(plan.Profile, origin, outward, Plane.Up, half, token);
+            var limits = MeasureLimits(plan.Profile, origin, outward, Plane.Up, half, token,
+                completed => Report(Rays + completed));
             var outline = FitOutline(origin, outward, Plane.Up, limits, visible, bridge);
             Eyes[eye] = new(origin, samples, outline, limits, visible);
         }
@@ -124,7 +130,7 @@ internal sealed class MaskLenses
         FitOutline(origin, outward, up, MeasureLimits(face, origin, outward, up, half, token), visible, DefaultBridge);
 
     private static float[] MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
-        float half, CancellationToken token)
+        float half, CancellationToken token, Action<int>? progress = null)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
         var limits = new float[Steps];
@@ -140,10 +146,11 @@ internal sealed class MaskLenses
         float spread = 2 * MathF.Sin(MathF.PI / (2 * Steps));
         for (int i = 0; i < Steps; i++)
         {
-            if (i % 16 == 0) token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             var ray = Direction((i + .5f) * MathF.Tau / Steps);
             float cap = Math.Max(limits[i], limits[(i + 1) % Steps]);
             sectors[i] = ClearRadius(face, origin, ray, cap, spread);
+            progress?.Invoke(i + 1);
         }
         for (int i = 0; i < Steps; i++)
             limits[i] = Math.Min(limits[i], Math.Min(sectors[(i + Steps - 1) % Steps], sectors[i]));

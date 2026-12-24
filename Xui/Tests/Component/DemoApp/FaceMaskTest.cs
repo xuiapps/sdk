@@ -404,12 +404,30 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             return changed;
         }
 
+        // The changed angle must be visible before the next worker poll,
+        // including when no further camera pose arrives.
+        stages.Advance(.05f, front);
+        var original = optics.Glass.ToArray();
         Slide(0, 5, 15);
         Assert.Same(optics, viewer.Optics);
+        var tilt = Matrix4x4.CreateRotationX(-5 * MathF.PI / 180);
+        for (int i = 0; i < original.Length; i++)
+            Assert.InRange(Vector3.Distance(Vector3.Transform(original[i], tilt), optics.Glass[i]), 0, .001f);
+        Assert.True(optics.Glass[0].Y > original[0].Y + 1);
+        var preview = Render(doc, "MaskGazePreview");
+        Assert.Contains("Checking clearance", preview);
+        Assert.Contains("0%", preview);
+        Assert.DoesNotContain("Lenses updated", preview);
+        Assert.NotNull(next.Clicked);
         var five = await FinishLensChange();
         Assert.Equal(5, five.Gaze);
         CheckOptics(five, viewer.Optics!);
-        Assert.Contains("5° down", Render(doc, "MaskGaze5"));
+        Assert.NotSame(optics, viewer.Optics);
+        Assert.NotEqual(optics.Glass, viewer.Optics!.Glass);
+        var complete = Render(doc, "MaskGaze5");
+        Assert.Contains("5° down", complete);
+        Assert.Contains("Lenses updated", complete);
+        Assert.DoesNotContain("Checking clearance", complete);
         Slide(0, 15, 15);
         var fifteen = await FinishLensChange();
         Assert.Equal(15, fifteen.Gaze);
@@ -436,9 +454,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // A slow angle calculation must never replace a newer choice.
         var lastOptics = viewer.Optics;
         Slide(0, 0, 15);
+        var obsolete = stages.LensWork!;
+        Assert.InRange(Math.Abs(viewer.Optics!.Glass[0].Y), 0, .001f);
         Slide(0, 5, 15);
-        var level = await FinishLensChange();
-        Assert.Equal(Vector3.UnitZ, level.Plane.Normal);
+        Assert.InRange(Vector3.Distance(five.Eyes[0].Center, viewer.Optics.Glass[0]), 0, .001f);
+        try { await obsolete; }
+        catch (OperationCanceledException) when (obsolete.IsCanceled) { }
+        stages.Advance(.05f, null);
         Assert.Same(lastOptics, viewer.Optics);
         var returned = await FinishLensChange();
         Assert.Equal(5, returned.Gaze);
@@ -446,6 +468,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Same(five.Eyes[0].Limits, returned.Eyes[0].Limits);
         Assert.Null(stages.LensWork);
         CheckOptics(returned, viewer.Optics!);
+
+        // A cache hit needs no new measurements or pending progress ring.
+        Slide(0, 15, 15);
+        Assert.Null(stages.LensWork);
+        CheckOptics(soft, viewer.Optics!);
+        Assert.Contains("Lenses updated", doc.ToSVG());
         next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
@@ -456,6 +484,29 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void LensProgressCountsSightlinesAndClearanceForBothEyes()
+    {
+        var plan = ColoredPhantom();
+        int checks = 2 * (MaskLenses.Rays + MaskLenses.Steps);
+        int completed = 0;
+        var level = new MaskLenses(plan, default, 0, progress: fraction =>
+        {
+            completed++;
+            Assert.Equal((float)completed / checks, fraction);
+        });
+        Assert.Equal(checks, completed);
+        Assert.Equal(Vector3.UnitZ, level.Plane.Normal);
+
+        using var cancel = new CancellationTokenSource();
+        int reported = 0;
+        Assert.Throws<OperationCanceledException>(() => new MaskLenses(plan, cancel.Token, 15, progress: fraction =>
+        {
+            if (++reported == checks / 4) cancel.Cancel();
+        }));
+        Assert.Equal(checks / 4, reported);
     }
 
     [Fact]

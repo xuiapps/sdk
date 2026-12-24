@@ -116,11 +116,17 @@ or a validated optical field of view.
 ## Lens solids
 
 **Gaze** moves from straight ahead (0°) to 15° down in 1° steps.
-Changing it rotates the plane about the eye centers, keeping the 12 mm
-pupil relief. A worker recomputes both sightlines and physical limits
-for a new angle. Returning to an angle reuses its measurements for this
-scan. The last completed pair remains visible during an update. If a
-new plane is blocked, the preview hides both lenses until a fit is available.
+Moving the slider immediately rotates the last fitted lens pair about
+the eye centers, keeping the 12 mm pupil relief. This initial preview
+uses the previous outlines and can temporarily intersect the face.
+
+**Checking clearance** shows the percentage of 864 completed checks
+across both eyes (48 sightline samples and 384 sectors per eye). The
+worker stops testing a superseded angle. **Fitting lenses** uses the
+measurements to update both outlines. The green check and **Lenses
+updated** appear when the new pair replaces the preview. Returning to
+a cached setting can skip the wait. If the new plane is blocked, both
+lenses disappear and the sliders remain available to try another angle.
 
 **Bridge stiffness** varies the upper nasal smoothing weight from zero
 to the regular lens weight of 1.5. The default 13.3% corresponds to 0.2.
@@ -351,6 +357,7 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
+`MaskGazePreview.png` shows the immediate rotation before the fit completes.
 Compare `MaskGaze5.png` and `MaskGaze15.png` at the default stiffness.
 Compare the latter with `MaskBridgeStiff.png` at 100% stiffness.
 The tests also exercise the distance boundaries,

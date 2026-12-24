@@ -7,7 +7,10 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskOptics
 {
     internal const float Thickness = 2;
-    internal Vector3[] Glass { get; }
+    private readonly Vector3[] fitted;
+    private readonly int fittedGaze;
+    private Vector3[]? preview;
+    internal Vector3[] Glass { get; private set; }
     internal List<Triangle> Caps { get; } = [];
     internal List<Triangle> Edges { get; } = [];
 
@@ -16,7 +19,24 @@ internal sealed class MaskOptics
         var glass = new List<Vector3>();
         for (int i = 0; i < lenses.Eyes.Length; i++)
             Extrude(glass, lenses.Eyes[i], i == 0 ? -1 : 1, lenses.Plane.Normal);
-        Glass = glass.ToArray();
+        fittedGaze = lenses.Gaze;
+        Glass = fitted = glass.ToArray();
+    }
+
+    // Both eye centers lie on the X axis. Rotate the last fitted solid
+    // about that axis directly from its original pose, never cumulatively.
+    internal void PreviewGaze(int degrees)
+    {
+        if (degrees == fittedGaze)
+        {
+            Glass = fitted;
+            return;
+        }
+        var rotation = Matrix4x4.CreateRotationX((degrees - fittedGaze) * MathF.PI / 180);
+        preview ??= new Vector3[fitted.Length];
+        for (int i = 0; i < fitted.Length; i++)
+            preview[i] = Vector3.Transform(fitted[i], rotation);
+        Glass = preview;
     }
 
     private void Extrude(List<Vector3> points, MaskLenses.Lens lens, int side, Vector3 normal)
