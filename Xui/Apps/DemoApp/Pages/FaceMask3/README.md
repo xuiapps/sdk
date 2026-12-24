@@ -187,11 +187,15 @@ Use **Next** from the raw mesh to start refinement. All four views
 share the same 372 quads. The back buttons preserve rotation,
 zoom and slider values.
 
-1. **Relax quads** fixes the outer rim and both eye openings. Each
-   quad proposes a square with the same center, using equal perpendicular
-   diagonals. Interior vertices average the proposals from adjacent quads
-   and move along their tangent planes. The slider limits travel from
-   the raw mesh to 0–6 mm in 0.1 mm steps. It starts at 3 mm.
+1. **Relax quads** starts at 3 mm. The slider sets a travel limit from
+   0 to 20 mm in 0.1 mm steps. Each of 80 passes averages the square
+   positions proposed by adjacent quads. Interior vertices move along
+   their tangent planes. Boundary vertices slide along the green rim
+   or their own purple eye opening. Travel on these curves is measured
+   by arc length from the original position. Neighbors retain at least
+   a quarter of their original spacing and keep their order.
+   The readout shows the largest straight-line shift from the raw mesh
+   across all vertices and separately for the boundary vertices.
 2. **Face fit** searches for the closest measured triangle within 5 mm
    of each relaxed vertex. Each step balances attraction to that point
    with the motion of neighboring vertices and the original edge lengths.
@@ -220,12 +224,13 @@ free cubic geometry, gaps in the projected outline, perpendicular pad
 guides, slider travel, shared temple rows, rotation and zoom. At sixteen
 slider combinations check the two poles, winding, three boundary loops,
 yellow ridge, both red junctions and all four attachments.
-The refinement test runs four bridge and pad combinations at 0, 3 and
-6 mm of relaxation. It checks every vertex, edge and diagonal after
+The refinement test runs four bridge and pad combinations at 0, 3, 6
+and 20 mm of relaxation. It checks that all three boundaries slide on
+their original curves in order. It checks every vertex, edge and diagonal after
 fitting and at 75% and 100% smoothing, including on the optional local
 replay. A single spike fails the test even if average stretch is low.
 Inspect `MaskOnFace.png`, `MaskOnFaceNose.png`, `MaskOnFaceClipped.png`,
-`MaskRelax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
+`MaskRelax.png`, `MaskRelaxMax.png`, `MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
 `MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
 alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
 `MaskOutlinesNose.png` among the synthetic

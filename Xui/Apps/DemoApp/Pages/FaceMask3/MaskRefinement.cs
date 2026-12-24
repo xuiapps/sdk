@@ -8,19 +8,19 @@ internal sealed class MaskRefinement
 {
     private readonly TempleMesh raw;
     private readonly SurfaceProfile face;
-    private readonly bool[] boundary;
+    private readonly Slide?[] slides;
     private readonly List<int>[] neighbors;
     private readonly List<TempleMesh.Quad>[] incident;
     internal sealed record FaceFit(TempleMesh Relaxed, TempleMesh Mesh, int Outside);
     private FaceFit? lastFit;
     private TempleMesh? fullySmoothed;
 
-    internal MaskRefinement(TempleMesh mesh, SurfaceProfile face)
+    internal MaskRefinement(TempleMesh mesh, SurfaceProfile face, MaskTrim trim)
     {
         raw = mesh;
         this.face = face;
         int n = mesh.Points.Length;
-        boundary = new bool[n];
+        slides = new Slide?[n];
         neighbors = new List<int>[n];
         incident = new List<TempleMesh.Quad>[n];
         for (int i = 0; i < n; i++)
@@ -34,7 +34,27 @@ internal sealed class MaskRefinement
             Add(a, b, q); Add(b, c, q); Add(c, d, q); Add(d, a, q);
         }
         // On a boundary the fan of incident faces has one fewer face than edges.
-        for (int i = 0; i < n; i++) boundary[i] = neighbors[i].Count != incident[i].Count;
+        var boundary = Enumerable.Range(0, n).Where(i => neighbors[i].Count != incident[i].Count).ToArray();
+        foreach (var curve in trim.Eyes.Prepend(trim.Outer))
+        {
+            var loop = new Outline(curve);
+            var anchors = new List<(int Index, float Arc)>();
+            foreach (int i in boundary)
+                if (loop.Locate(mesh.Points[i]) is { } arc)
+                    anchors.Add((i, arc));
+            anchors.Sort((a, b) => a.Arc.CompareTo(b.Arc));
+            for (int k = 0; k < anchors.Count; k++)
+            {
+                var (i, start) = anchors[k];
+                var before = anchors[k == 0 ? ^1 : k - 1];
+                var after = anchors[(k + 1) % anchors.Count];
+                float left = start - before.Arc + (k == 0 ? loop.Length : 0);
+                float right = after.Arc - start + (k == anchors.Count - 1 ? loop.Length : 0);
+                slides[i] = new(loop, start, before.Index, after.Index, left, right);
+            }
+        }
+        if (boundary.Any(i => slides[i] is null))
+            throw new InvalidDataException("A mask boundary vertex is missing its outline.");
 
         void Add(int a, int b, TempleMesh.Quad quad)
         {
@@ -44,15 +64,84 @@ internal sealed class MaskRefinement
         }
     }
 
-    internal const int MaxRelaxMm = 6;
+    // Parameterize the original sampled contour once. Re-projecting to the
+    // closest segment each pass could jump across a narrow nose pad.
+    private sealed class Outline
+    {
+        private readonly Vector3[] points;
+        private readonly float[] arcs;
+        internal float Length => arcs[^1];
+
+        internal Outline(Vector3?[] curve)
+        {
+            points = Array.ConvertAll(curve, p => p!.Value);
+            arcs = new float[points.Length];
+            for (int k = 1; k < points.Length; k++)
+                arcs[k] = arcs[k - 1] + Vector3.Distance(points[k - 1], points[k]);
+        }
+
+        internal float? Locate(Vector3 p)
+        {
+            for (int k = 1; k < points.Length; k++)
+            {
+                var edge = points[k] - points[k - 1];
+                if (edge.LengthSquared() < 1e-10f) continue;
+                float t = Math.Clamp(Vector3.Dot(p - points[k - 1], edge) / edge.LengthSquared(), 0, 1);
+                if (Vector3.DistanceSquared(p, points[k - 1] + t * edge) < 1e-8f)
+                    return float.Lerp(arcs[k - 1], arcs[k], t);
+            }
+            return null;
+        }
+
+        internal Vector3 At(float arc)
+        {
+            arc %= Length;
+            if (arc < 0) arc += Length;
+            int k = Array.BinarySearch(arcs, arc);
+            if (k >= 0) return points[k];
+            k = ~k;
+            return Vector3.Lerp(points[k - 1], points[k], (arc - arcs[k - 1]) / (arcs[k] - arcs[k - 1]));
+        }
+    }
+
+    private sealed record Slide(Outline Loop, float Start, int Before, int After, float Left, float Right)
+    {
+        internal float Offset(float[] offsets, int i, Vector3 step, float limit)
+        {
+            float s = Start + offsets[i];
+            var tangent = Vector3.Normalize(Loop.At(s + .25f) - Loop.At(s - .25f));
+            float requested = offsets[i] + Vector3.Dot(step, tangent);
+            // Keep at least a quarter of each initial gap even at the wrap.
+            float min = Math.Max(-limit, offsets[Before] - .75f * Left);
+            float max = Math.Min(limit, offsets[After] + .75f * Right);
+            return Math.Clamp(requested, min, max);
+        }
+    }
+
+    internal const int MaxRelaxMm = 20;
+
+    internal (float All, float Boundary) MaxShift(TempleMesh mesh)
+    {
+        float all = 0, boundary = 0;
+        for (int i = 0; i < slides.Length; i++)
+        {
+            float d = Vector3.DistanceSquared(raw.Points[i], mesh.Points[i]);
+            all = Math.Max(all, d);
+            if (slides[i] is not null) boundary = Math.Max(boundary, d);
+        }
+        return (MathF.Sqrt(all), MathF.Sqrt(boundary));
+    }
 
     internal TempleMesh Relax(float limitMm)
     {
         if (limitMm <= 0) return raw;
         limitMm = Math.Min(MaxRelaxMm, limitMm);
         var points = raw.Points.ToArray();
+        var offsets = new float[points.Length];
         var targets = new Vector3[points.Length];
-        for (int pass = 0; pass < 16; pass++)
+        // Sliding edges need several passes to redistribute spacing around
+        // a closed loop. Always start from the raw mesh when the limit changes.
+        for (int pass = 0; pass < 80; pass++)
         {
             Array.Clear(targets);
             foreach (var (a, b, c, d) in raw.Quads)
@@ -72,9 +161,14 @@ internal sealed class MaskRefinement
             }
             for (int i = 0; i < points.Length; i++)
             {
-                if (boundary[i]) continue;
-                var delta = targets[i] / incident[i].Count - points[i];
-                var candidate = points[i] + .7f * Tangent(delta, raw.Normals[i]);
+                var step = .7f * (targets[i] / incident[i].Count - points[i]);
+                if (slides[i] is { } slide)
+                {
+                    float distance = slide.Offset(offsets, i, step, limitMm);
+                    if (Move(points, i, slide.Loop.At(slide.Start + distance))) offsets[i] = distance;
+                    continue;
+                }
+                var candidate = points[i] + Tangent(step, raw.Normals[i]);
                 var offset = Limit(candidate - raw.Points[i], limitMm);
                 Move(points, i, raw.Points[i] + offset);
             }
@@ -188,7 +282,7 @@ internal sealed class MaskRefinement
         var points = fit.Mesh.Points.ToArray();
         for (int i = 0; i < points.Length; i++)
         {
-            if (boundary[i]) continue;
+            if (slides[i] is not null) continue;
             var target = Vector3.Lerp(points[i], fullySmoothed!.Points[i], amount);
             Constrain(points, fit.Relaxed.Points, i, target);
         }
@@ -203,7 +297,7 @@ internal sealed class MaskRefinement
         {
             for (int i = 0; i < points.Length; i++)
             {
-                if (boundary[i]) continue;
+                if (slides[i] is not null) continue;
                 var sum = Vector3.Zero;
                 foreach (int j in neighbors[i]) sum += points[j];
                 var step = Tangent(sum / neighbors[i].Count - points[i], fit.Mesh.Normals[i]);
@@ -211,7 +305,7 @@ internal sealed class MaskRefinement
             }
             for (int i = 0; i < points.Length; i++)
             {
-                if (boundary[i]) continue;
+                if (slides[i] is not null) continue;
                 var candidate = targets[i];
                 // Do not jump back onto a distant surface after fitting.
                 var local = face.Closest(candidate, .35f) ?? candidate;
@@ -234,15 +328,20 @@ internal sealed class MaskRefinement
         return product < 1e-8f ? -1 : Vector3.Dot(u, v) / MathF.Sqrt(product);
     }
 
-    private void Move(Vector3[] points, int i, Vector3 candidate)
+    private bool Move(Vector3[] points, int i, Vector3 candidate)
     {
         var old = points[i];
         points[i] = candidate;
         foreach (var quad in incident[i])
         {
-            if (Alignment(points, quad) > .1f) continue;
+            var (a, b, c, d) = quad;
+            var p = raw.Points;
+            if (Alignment(points, quad) > .1f &&
+                Vector3.Dot(Vector3.Cross(points[c] - points[a], points[d] - points[b]),
+                    Vector3.Cross(p[c] - p[a], p[d] - p[b])) > 0) continue;
             points[i] = old;
-            break;
+            return false;
         }
+        return true;
     }
 }

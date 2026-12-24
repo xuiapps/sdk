@@ -17,7 +17,7 @@ internal sealed class MaskStages : FlexBox
     private sealed class RelaxSlider(int initial, Action<int> changed)
         : ScanSlider(MaskRefinement.MaxRelaxMm * 10, initial, changed)
     {
-        protected override string Caption => "Relax quads";
+        protected override string Caption => "Relax quads · travel limit";
         protected override string Readout => $"{Value / 10:0.#} mm";
     }
 
@@ -111,7 +111,7 @@ internal sealed class MaskStages : FlexBox
         controls.Add(Text($"Mask surface · {mesh.Quads.Count} quads", 15));
         controls.Add(Text("Drag to rotate · Pinch to zoom", 13, color: Muted));
         Actions("Back to bands", () => Topology(curves), () =>
-            Relax(new MaskRefinement(mesh, plan.Profile), () => Polygons(curves, bands)));
+            Relax(new MaskRefinement(mesh, plan.Profile, curves), () => Polygons(curves, bands)));
     }
 
     private void Relax(MaskRefinement solver, Action back)
@@ -119,11 +119,18 @@ internal sealed class MaskStages : FlexBox
         var mesh = solver.Relax(relaxTenths / 10f);
         viewer.Show(mesh: mesh);
         controls.Clear();
-        controls.Add(Text("Outer rim and both eye openings locked", 14));
+        string Movement()
+        {
+            var (all, boundary) = solver.MaxShift(mesh);
+            return $"Max shift {all:0.0} mm · Rim and eyes {boundary:0.0} mm";
+        }
+        var movement = Text(Movement(), 14);
+        controls.Add(movement);
         controls.Add(new RelaxSlider(relaxTenths, value =>
         {
             relaxTenths = value;
             mesh = solver.Relax(value / 10f);
+            movement.Text = Movement();
             viewer.Show(mesh: mesh);
         }));
         Actions("Raw mesh", back, () => Fit(solver, solver.Fit(mesh), () => Relax(solver, back)));

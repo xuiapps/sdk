@@ -471,6 +471,58 @@ public sealed class FaceMaskTest
             CheckRefinement(MaskContours.Build(FaceModelFile.Load(file)));
     }
 
+    // Measure against the original dense curves, independently of the solver's
+    // vertex bindings. Unwrap the arc coordinates around each starting vertex.
+    private static void CheckSliding(MaskTrim trim, HashSet<int> boundary, TempleMesh raw, TempleMesh relaxed, float limit)
+    {
+        int count = 0;
+        foreach (var curve in trim.Eyes.Prepend(trim.Outer))
+        {
+            float length = 0;
+            for (int k = 1; k < curve.Length; k++)
+                length += Vector3.Distance(curve[k - 1]!.Value, curve[k]!.Value);
+
+            float? Arc(Vector3 p)
+            {
+                float arc = 0;
+                for (int k = 1; k < curve.Length; k++)
+                {
+                    var a = curve[k - 1]!.Value;
+                    var edge = curve[k]!.Value - a;
+                    float size = edge.Length();
+                    if (size < 1e-6f) continue;
+                    float s = Math.Clamp(Vector3.Dot(p - a, edge / size), 0, size);
+                    if (Vector3.Distance(a + edge * (s / size), p) < .0002f)
+                        return arc + s;
+                    arc += size;
+                }
+                return null;
+            }
+
+            var stations = new List<(float Start, float End)>();
+            foreach (int i in boundary)
+            {
+                if (Arc(raw.Points[i]) is not { } start) continue;
+                var end = Arc(relaxed.Points[i]);
+                Assert.NotNull(end);
+                float shift = MathF.IEEERemainder(end.Value - start, length);
+                Assert.InRange(Math.Abs(shift), 0, limit + .001f);
+                stations.Add((start, start + shift));
+            }
+            count += stations.Count;
+            if (limit > 0) Assert.Contains(stations, s => Math.Abs(s.End - s.Start) > .1f);
+            stations.Sort();
+            for (int k = 0; k < stations.Count; k++)
+            {
+                var a = stations[k];
+                var b = stations[(k + 1) % stations.Count];
+                float wrap = k + 1 == stations.Count ? length : 0;
+                Assert.True(b.End - a.End + wrap >= .25f * (b.Start - a.Start + wrap) - .001f);
+            }
+        }
+        Assert.Equal(boundary.Count, count);
+    }
+
     private static void CheckRefinement(MaskContours plan)
     {
         foreach (var (cut, pad) in new[] { (.5f, .75f), (.98f, .76f), (0f, 0f), (1f, 1f) })
@@ -478,7 +530,7 @@ public sealed class FaceMaskTest
             var trim = MaskTrim.Create(plan, cut, pad);
             var bands = new MaskBands(plan, trim, plan.Spine!.Fit(trim));
             var raw = new TempleMesh(plan, bands);
-            var solver = new MaskRefinement(raw, plan.Profile);
+            var solver = new MaskRefinement(raw, plan.Profile, trim);
             var edges = new HashSet<(int A, int B)>();
             foreach (var (a, b, c, d) in raw.Quads)
             {
@@ -524,9 +576,11 @@ public sealed class FaceMaskTest
             }
 
             Assert.Same(raw, solver.Relax(0));
-            foreach (var strength in new[] { 3f, 6f, 0f })
+            Assert.Equal(solver.Relax(20).Points, solver.Relax(25).Points);
+            foreach (var strength in new[] { 3f, 6f, 20f, 0f })
             {
                 var relaxed = solver.Relax(strength);
+                CheckSliding(trim, boundary, raw, relaxed, strength);
                 var fit = solver.Fit(relaxed);
                 var fitted = fit.Mesh;
                 Assert.Same(fitted, solver.Smooth(fit, 0));
@@ -546,11 +600,12 @@ public sealed class FaceMaskTest
                     $"max edge change={edges.Max(e => Math.Abs(Ratio(fitted, e.A, e.B) - 1)):P1}, " +
                     $"shape={Shape(raw):F3} -> {Shape(relaxed):F3}, stretch={Error(projected):F3} -> {Error(fitted):F3}, " +
                     $"roughness={Roughness(fitted):F1} -> {Roughness(smooth):F1}");
+                var shift = solver.MaxShift(relaxed);
+                Assert.Equal(raw.Points.Zip(relaxed.Points, Vector3.Distance).Max(), shift.All, 4);
+                Assert.Equal(boundary.Max(i => Vector3.Distance(raw.Points[i], relaxed.Points[i])), shift.Boundary, 4);
+                Console.WriteLine($"Relax max {shift.All:F2} mm, rim max {shift.Boundary:F2} mm");
                 foreach (int i in boundary)
-                {
-                    Assert.Equal(raw.Points[i], relaxed.Points[i]);
                     Assert.Equal(fitted.Points[i], smooth.Points[i]);
-                }
                 if (strength > 0) Assert.True(Shape(relaxed) < Shape(raw));
                 Assert.True(Error(fitted) < Error(projected));
                 Assert.True(Roughness(smooth) < Roughness(fitted));
@@ -817,8 +872,11 @@ public sealed class FaceMaskTest
         var relaxed = Render(doc, "MaskRelax");
         Assert.Contains("Relax quads", relaxed);
         Assert.Contains("3 mm", relaxed);
+        Assert.Contains("Rim and eyes", relaxed);
         SetSlider(1, 100);
-        Assert.Contains("6 mm", doc.ToSVG());
+        var maximum = Render(doc, "MaskRelaxMax");
+        Assert.Contains("20 mm", maximum);
+        Assert.Contains("Max shift", maximum);
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFit"));
         void TapButton(string label)
@@ -867,7 +925,7 @@ public sealed class FaceMaskTest
         TapButton("Back to fit");
         Assert.Contains("within 0.5 mm", doc.ToSVG());
         Click(0);
-        Assert.Contains("6 mm", doc.ToSVG());
+        Assert.Contains("20 mm", doc.ToSVG());
         Click(0);
         Assert.Contains("372 quads", doc.ToSVG());
         Touch(TouchPhase.Start, cx - 40, cy);
@@ -922,7 +980,7 @@ public sealed class FaceMaskTest
         Click(1);
         Assert.Contains("372 quads", Render(doc, "MaskQuadsNose"));
         Click(1);
-        Assert.Contains("6 mm", doc.ToSVG());
+        Assert.Contains("20 mm", doc.ToSVG());
         Click(1);
         Assert.Contains("within 0.5 mm", Render(doc, "MaskFitNose"));
         TapButton("Smooth mesh");
