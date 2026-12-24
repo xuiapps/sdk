@@ -225,16 +225,35 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (Optics is { } glass)
         {
-            // The annotations sit over the fitted patch, but the nose can
-            // still hide a contact on the far side of the face.
+            // The red dots are the direct 1 mm stops in the lens plane,
+            // before the spline fit. Hide old hits during a gaze change.
             if (!glass.IsPreview)
             {
-                ctx.LineCap = LineCap.Round;
-                foreach (var lens in glass.Eyes) DrawContacts(lens.Contacts);
+                foreach (var lens in glass.Eyes)
+                {
+                    if (ShowLensDiagnostics) DrawContacts(lens.Contacts);
+                    Point? previous = null;
+                    foreach (var hit in lens.Limits.Hits)
+                    {
+                        if (Visible(hit, skin: true) is not { } point) continue;
+                        // Leave space between dots on densely sampled runs.
+                        if (previous is { } last)
+                        {
+                            var dx = last.X - point.X;
+                            var dy = last.Y - point.Y;
+                            if (dx * dx + dy * dy < 36) continue;
+                        }
+                        ctx.BeginPath(); ctx.Arc(point, 2, 0, MathF.Tau);
+                        ctx.SetFill(new Color(0xFF414BFF)); ctx.Fill();
+                        ctx.SetStroke(Colors.White); ctx.LineWidth = .7f; ctx.Stroke();
+                        previous = point;
+                    }
+                }
             }
 
             void DrawContacts(MaskLenses.Contact?[] contacts)
             {
+                ctx.LineCap = LineCap.Round;
                 for (int i = 0; i < contacts.Length; i++)
                 {
                     if (contacts[i] is not { } hit || Visible(hit.Skin, skin: true) is not { } point) continue;

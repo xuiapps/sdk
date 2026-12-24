@@ -97,17 +97,9 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-Before fitting, the planner makes a separate set of radial limits for
-the spline. It finds the upward tangent on the nasal side near the
-projected red dip and the downward tangent at the temple. The upper
-arc between them includes both sides of twelve o’clock. Intersecting
-250 mm disks there removes reverse turns from the limit, giving it
-a minimum convex curvature of 1/250 per mm. The nose cut and lower
-rim retain their measured limits. The direct hit markers stay unchanged.
-
-The periodic cubic B-spline fits inside those limits at all 384 samples.
-The finished spline can still bend inward around the nose. There is no
-cut after fitting. A blocked center suppresses that lens outline.
+The periodic cubic B-spline fits directly inside the measured limits
+at all 384 samples. It can bend inward around the nose and brow. A
+blocked center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
@@ -135,9 +127,9 @@ bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
 to the original curvature penalty of 1.5. Each lens uses its own direction
 from the optical center to the projected nose dip. Within 15° of that
 direction the bending penalty is zero. It returns to the selected local
-weight with cubic easing between 15° and 30°. The clearance and curvature
-limits still apply at zero stiffness. Both sliders reuse the measured limits for
-this gaze, refit the spline and remeasure the finished rim.
+weight with cubic easing between 15° and 30°. The clearance limits
+still apply at zero stiffness. Both sliders reuse the measured limits
+for this gaze, refit the spline and remeasure the finished rim.
 
 The filled red dot marks the nose dip on the scan. The red ring is its
 orthogonal projection onto the shared back plane, even when that point
@@ -145,7 +137,15 @@ lies between the two lenses. A fine line connects them. Both stay visible
 as the preview tilts. On a shallow bridge the dip uses the same measured
 ridge sample nearest the eye midpoint as the mask anchors.
 
-After fitting, the preview marks the closest points **on the scan** for
+On **Mask and lenses**, small red dots with white borders show direct
+ray hits on the lens plane where the clearance to the scanned face
+reaches 1 mm. They stay at the measured locations even if the fitted
+lens pulls farther inward. Only spaced samples are drawn so dense hits
+stay distinct. The dots disappear while the gaze preview is moving and
+return with the new measurements.
+
+With `ShowLensDiagnostics` enabled, the preview also shows the closest
+points **on the scan** for
 the 384 rim samples per lens. Each sample checks the 2 mm wall from back
 to front every 0.25 mm. Orange marks a gap of 1 mm or less, with the
 fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
