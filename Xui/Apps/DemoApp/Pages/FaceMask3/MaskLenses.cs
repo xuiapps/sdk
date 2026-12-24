@@ -208,8 +208,24 @@ internal sealed class MaskLenses
             float run = .4f * span;
             if (brow.Slope > 0) run = Math.Min(run, (crest.Y - start.Y) / brow.Slope);
             if (brow.Slope < 0) run = Math.Min(run, -.5f * start.Y / brow.Slope);
-            Clip(start, start + run * new Vector2(1, brow.Slope),
-                crest - .34f * span * Vector2.UnitX, crest, extendToNose: true);
+
+            // Turn from the measured nose wall into the same fitted line
+            // that leaves the anchor. Estimate the wall tangent over 7.5°.
+            const int nasal = 3 * Steps / 4, stride = Steps / Rays;
+            var nose = new Vector2(-hard[nasal], 0);
+            var (sin, cos) = MathF.SinCos(MathF.Tau / Rays);
+            var below = -hard[nasal - stride] * new Vector2(cos, sin);
+            float lean = Math.Clamp((nose.X - below.X) / Math.Max(.01f, -below.Y), -.75f, 0);
+            var tangent = new Vector2(1, brow.Slope);
+            // The projected brow can already be inboard of the nose wall.
+            // Avoid pulling it deeper into the nose. Keep one angular sample
+            // of tangent there and open up the handle as room increases.
+            float sample = start.Length() * MathF.Tau / Steps;
+            float reach = Math.Min(.5f * start.Y, Math.Max(sample, .5f * (start.X - nose.X)));
+            Clip(nose, nose + .25f * start.Y * new Vector2(lean, 1),
+                start - reach * Vector2.Normalize(tangent), start, extendToNose: false);
+            Clip(start, start + run * tangent,
+                crest - .34f * span * Vector2.UnitX, crest, extendToNose: false);
 
             // Round the shoulder from a horizontal tangent to the vertical
             // tangent at the temple. The lower half retains its full envelope.

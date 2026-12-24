@@ -31,7 +31,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal MaskOptics? Optics { get; private set; }
 
     private float roll;
-    private bool Rolling => roll < 1 && Optics is { IsPreview: false } glass &&
+    private bool Rolling => ShowLensDiagnostics && roll < 1 && Optics is { IsPreview: false } glass &&
         (glass.Eyes[0].Probe is not null || glass.Eyes[1].Probe is not null);
 
     internal void ShowOptics(MaskOptics? optics)
@@ -229,7 +229,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
             }
         }
-        if (Optics is { } glass)
+        if (ShowLensDiagnostics && Optics is { } glass)
         {
             // The red dots are the direct 1 mm stops in the lens plane,
             // before the spline fit. Hide old hits during a gaze change.
@@ -255,7 +255,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         ctx.LineWidth = 1.25f - .2f * level;
                         ctx.Stroke();
                     }
-                    if (ShowLensDiagnostics) DrawContacts(lens.Contacts);
+                    DrawContacts(lens.Contacts);
                     Point? previous = null;
                     foreach (var hit in lens.Limits.Hits)
                     {

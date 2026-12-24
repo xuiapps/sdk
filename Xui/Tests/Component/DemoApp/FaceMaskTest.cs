@@ -376,20 +376,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
-        Assert.Contains("stroke-width=\"1.25\"", module);
         foreach (var lens in scan.Lenses.Eyes)
             Assert.All(lens.Sections, section => Assert.NotEmpty(section));
-        Assert.Contains("fill=\"#F41D35\"", module);
-        Assert.Contains("stroke=\"#F41D35\"", module);
-        Assert.Contains("fill=\"#FF414B\"", module);
-        // The brow regression also has a 2.8-wide dark backing stroke.
-        // Only the colored clearance traces are controlled by diagnostics.
-        const string clearanceStroke = "stroke=\"#(?!0F1E2E)[A-F0-9]{6}\" stroke-width=\"2[.]8\"";
-        Assert.Contains("#43CCFF", module);
-        Assert.DoesNotMatch(clearanceStroke, module);
         viewer.ShowLensDiagnostics = true;
         viewer.InvalidateRender();
-        Assert.Matches(clearanceStroke, doc.ToSVG());
+        var diagnostics = doc.ToSVG();
+        foreach (var mark in new[] { "stroke-width=\"1.25\"", "#F41D35", "#FF414B", "#43CCFF", "stroke-width=\"2.8\"" })
+        {
+            Assert.DoesNotContain(mark, module);
+            Assert.Contains(mark, diagnostics);
+        }
         viewer.ShowLensDiagnostics = false;
         viewer.InvalidateRender();
         var dip = plan.NoseDip!.Value;
@@ -451,7 +447,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var preview = Render(doc, "MaskGazePreview");
         Assert.Contains("Checking clearance", preview);
         Assert.True(optics.IsPreview);
-        Assert.Contains("stroke=\"#F41D35\"", preview);
+        Assert.DoesNotContain("#F41D35", preview);
         Assert.DoesNotContain("#FFBD27", preview);
         Assert.DoesNotContain("#43CCFF", preview);
         Assert.DoesNotContain("#FF414B", preview);
@@ -470,8 +466,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.NotEqual(optics.Glass, viewer.Optics!.Glass);
         var complete = Render(doc, "MaskGaze5");
         Assert.Contains("5° down", complete);
-        Assert.Contains("stroke-width=\"1.25\"", complete);
-        Assert.Contains("fill=\"#FF414B\"", complete);
+        Assert.DoesNotContain("stroke-width=\"1.25\"", complete);
+        Assert.DoesNotContain("#FF414B", complete);
         Assert.Contains("Lenses updated", complete);
         Assert.DoesNotContain("Checking clearance", complete);
         Slide(0, 15, 15);
@@ -590,6 +586,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.ShowOptics(optics);
         using var window = new Window(services) { DisplayArea = new(0, 0, 520, 520), Content = viewer };
         var doc = new SVGDocument { Content = window.RootView, Size = (520, 520), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var clean = Render(doc, "MaskLensClean");
+        foreach (var mark in new[] { "#FFBD27", "#36FCCC", "#43CCFF", "#FF414B", "#F41D35", "stroke-width=\"1.25\"" })
+            Assert.DoesNotContain(mark, clean);
+        viewer.ShowLensDiagnostics = true;
         viewer.Advance(.3f, null);
         var rolling = Render(doc, "MaskProbeRolling");
         Assert.Contains("#FFBD27", rolling);
@@ -869,6 +869,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var (sin, cos) = MathF.SinCos(i * MathF.Tau / n);
             return new Vector2(sin, cos) * arch.Fit[i];
         }
+        // A nasal ray used to hit the horizontal extension at y = 11.
+        // Its new limit is below the anchor and follows the contact height.
+        int inner = n * 3 / 4 + 16;
+        Assert.InRange(At(inner).Y, 1, 10.99f);
+        Assert.True(raised.Fit[inner] > arch.Fit[inner]);
+        var outline = MaskLenses.FitOutline(default, Vector3.UnitX, Vector3.UnitY, arch, MaskLenses.Stiffness.Default);
+        Assert.All(Enumerable.Range(0, n), i => Assert.True(outline[i].Length() <= arch.Fit[i] + .001f));
         var crest = Enumerable.Range(0, n / 4).Select(At).MaxBy(p => p.Y);
         Assert.InRange(crest.X, 13.9f, 14.9f);
         Assert.InRange(crest.Y, 26.1f, 26.3f);

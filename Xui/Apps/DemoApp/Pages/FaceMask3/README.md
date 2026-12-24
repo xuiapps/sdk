@@ -97,12 +97,14 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-With at least four usable brow contacts, each lens uses two cubic Bézier
-segments. The first starts 1 mm above the inner end of the blue regression
-line in the lens plane and follows its slope. The crest lies 45% of the
+With at least four usable brow contacts, each lens uses three cubic Bézier
+segments. The first starts at the horizontal nose clearance limit. Its
+tangent follows the measured nose wall over the preceding 7.5°. It turns
+to meet the second segment 1 mm above the inner end of the fitted brow
+line. Both handles at that join follow the measured slope. The crest lies 45% of the
 way from the optical center to the temple and 80% of the way from the
-starting height to the 30 mm ceiling. Both segments meet horizontally.
-The second rounds down to the vertical tangent at the temple. The lower
+starting height to the 30 mm ceiling. The last two segments meet horizontally.
+The third rounds down to the vertical tangent at the temple. The lower
 half keeps its original limits.
 
 With fewer contacts or an unusable brow anchor, the guide starts
@@ -145,6 +147,12 @@ direction the bending penalty is zero. It returns to the selected local
 weight with cubic easing between 15° and 30°. The clearance limits
 still apply at zero stiffness. Both sliders reuse the measured limits
 for this gaze, refit the spline and remeasure the finished rim.
+
+### Optional lens diagnostics
+
+The normal **Mask and lenses** view shows the face, fitted mask and glass.
+Set `MaskReview.ShowLensDiagnostics` to true to see the overlays described
+below. Hiding them leaves the contact measurements and spline limits intact.
 
 The filled red dot marks the nose dip on the scan. The red ring is its
 orthogonal projection onto the shared back plane, even when that point
