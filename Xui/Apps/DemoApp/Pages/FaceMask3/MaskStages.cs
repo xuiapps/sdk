@@ -105,7 +105,7 @@ internal sealed class MaskStages : FlexBox
 
     private void Polygons(MaskTrim curves, MaskBands bands)
     {
-        var mesh = new TempleMesh(plan, curves, bands);
+        var mesh = new TempleMesh(plan, bands);
         viewer.Show(mesh: mesh);
         controls.Clear();
         controls.Add(Text($"Mask surface · {mesh.Quads.Count} quads", 15));

@@ -145,25 +145,28 @@ outlines at right angles. These angles are measured in head space
 and can look different when projected onto the screen. The gray
 oval connections remain on the landmark screen.
 
-Five bands run around each temple. The divider two fifths of the way
-out from each eye meets both red junctions. At each junction the left and
-right halves share a position. Each has its own tangent halfway between
-the red arm on that side and the yellow segment toward the outer rim.
-The other two green dividers stay smooth across the ridge. The three
-outer bands continue around the whole mask. The two inner bands turn around
-each purple opening. The second purple ring uses the selected bridge
-cutout and the shape at 0% nose pads. It passes through the Bézier
-midpoints of the red branches at that setting and returns along the
-bridge on its side of the yellow ridge. Moving the pad slider changes
-the opening and can move the lower red junction while this ring stays
-fixed.
+Five bands run around each temple. The two bands next to each eye
+turn down the bridge. The other three continue around the outer rim.
+From brow to temple to cheek, each row divides the straight segment
+between matching arc-length samples of the purple and green outlines
+into fifths.
 
-Above each eye, a single cubic carries the second purple ring from
-the brow to the upper red branch. Its first handle reaches 46% of
-the straight distance between those points, keeping the brow flatter
-before the turn toward the bridge. The nearest green divider has its
-own arc into the red junction. The bands follow the free curves in 3D,
-so the scan only determines which parts are visible.
+At each end of that sweep, a cubic takes the two-fifths divider to
+the red junction. Its handle at the junction blends the unit tangents
+of the purple eye opening and the green outer rim where the red arm
+and the yellow stem meet them. Both tangents point toward the same
+side of the face. The direction is 60% purple and 40% green, normalized
+after blending. The other handle uses the same blend at the brow or
+cheek. Each handle reaches one third of the divider's endpoint distance.
+
+The two outer dividers split the remaining distance to the rim into
+thirds. The inner divider follows the midpoint between the eye opening
+and the two-fifths divider, passing through the midpoint of each red
+arm. The small offset from the straight midpoint tapers to zero at
+the cheek and brow. Along the bridge the inner divider runs between
+the eye opening and the yellow ridge. The bands follow the current
+cutout and nose pad settings. The preview and the raw mesh share
+the same rows, including a row through each pad apex.
 
 Tap **Next** again to inspect the mask by itself. The 372 quads follow
 the five bands on each side. The three outer bands meet across the

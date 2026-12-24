@@ -418,7 +418,7 @@ public sealed class FaceMaskTest
             var trim = MaskTrim.Create(plan, cut, pad);
             var joins = plan.Spine!.Fit(trim);
             var bands = new MaskBands(plan, trim, joins);
-            var mesh = new TempleMesh(plan, trim, bands);
+            var mesh = new TempleMesh(plan, bands);
             Assert.Equal(372, mesh.Quads.Count);
             Assert.Equal(joins[0].Point, mesh.Points[mesh.ForeheadPole]);
             Assert.Equal(joins[1].Point, mesh.Points[mesh.NosePole]);
@@ -477,7 +477,7 @@ public sealed class FaceMaskTest
         {
             var trim = MaskTrim.Create(plan, cut, pad);
             var bands = new MaskBands(plan, trim, plan.Spine!.Fit(trim));
-            var raw = new TempleMesh(plan, trim, bands);
+            var raw = new TempleMesh(plan, bands);
             var solver = new MaskRefinement(raw, plan.Profile);
             var edges = new HashSet<(int A, int B)>();
             foreach (var (a, b, c, d) in raw.Quads)
@@ -606,17 +606,13 @@ public sealed class FaceMaskTest
         Console.WriteLine($"Green rim intersections (degrees): forehead {foreheadAngle:F1}, nose {noseAngle:F1}");
         Assert.InRange(foreheadAngle, 75, 105);
         Assert.InRange(noseAngle, 75, 105);
-        MaskBands? noPad = null;
         foreach (float cut in new[] { 0f, .5f, .98f, 1f })
         foreach (float pad in new[] { 0f, .5f, .76f, 1f })
         {
             var trim = MaskTrim.Create(plan, cut, pad);
             var joins = spine.Fit(trim);
             Assert.Equal(2, joins.Length);
-            var bands = CheckBands(plan, trim, joins);
-            if (pad == 0) noPad = bands;
-            else for (int i = 0; i < 2; i++)
-                Assert.Equal(noPad!.AroundEyes[i].Curve, bands.AroundEyes[i].Curve);
+            CheckBands(plan, trim, joins);
             for (int j = 0; j < joins.Length; j++)
             {
                 var join = joins[j];
@@ -643,7 +639,7 @@ public sealed class FaceMaskTest
         }
     }
 
-    private static MaskBands CheckBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
+    private static void CheckBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
     {
         var bands = new MaskBands(plan, trim, joins);
         Assert.Equal(3, bands.AroundMask.Length);
@@ -656,60 +652,56 @@ public sealed class FaceMaskTest
                 Assert.InRange(Vector3.Distance(line.Curve[k - 1]!.Value, line.Curve[k]!.Value), 0, 3);
         }
 
-        var seam = bands.AroundMask[0].Curve;
-        for (int j = 0; j < joins.Length; j++)
-        {
-            var join = joins[j];
-            int k = Array.IndexOf(seam, join.Point);
-            Assert.True(k >= 0);
-            var rim = j == 0 ? plan.Spine!.Forehead : plan.Spine!.Nose;
-            var stem = Vector3.Normalize(rim - join.Point);
-            var before = Vector3.Normalize(seam[k == 0 ? ^2 : k - 1]!.Value - join.Point);
-            var after = Vector3.Normalize(seam[k + 1]!.Value - join.Point);
-            // Both sides point toward the rim, not through the dot.
-            Assert.InRange(Vector3.Dot(before, after), -.60f, -.40f);
-            for (int side = 0; side < 2; side++)
-            {
-                var arm = join.Branches[side].Curve;
-                var bisector = Vector3.Normalize(stem + Vector3.Normalize(arm.B - arm.A));
-                var outward = side == j ? before : after;
-                Assert.True(Vector3.Dot(bisector, outward) > .995f);
-            }
-        }
+        var mesh = new TempleMesh(plan, bands);
+        var vertices = mesh.Points.ToHashSet();
         for (int i = 0; i < 2; i++)
         {
-            var eye = bands.AroundEyes[i].Curve;
-            foreach (var join in joins)
-            {
-                // The live lower arm moves with the pads. Its zero-pad
-                // crossing is checked above for every slider setting.
-                if (join == joins[1] && trim.PadAmount != 0) continue;
-                var (first, last) = join.Branches[i].Curve.Split(.5f);
-                int k = Array.IndexOf(eye, first.D);
-                Assert.True(k >= 0);
-                var incoming = Vector3.Normalize(first.D - eye[k == 0 ? ^2 : k - 1]!.Value);
-                var outgoing = Vector3.Normalize(eye[k + 1]!.Value - first.D);
-                Assert.True(Vector3.Dot(incoming, outgoing) > .98f);
-                Assert.InRange(Math.Abs(Vector3.Dot(incoming, Vector3.Normalize(last.B - first.C))), 0, .15f);
-            }
-            // The first sample estimates the cubic's incoming handle at the brow.
             int side = plan.Eyes[i].Side;
-            int brow = side > 0 ? 3 : 4;
-            var browPoint = Vector3.Lerp(plan.Inner.Marks[brow]!.Value, plan.Outer.Marks[brow]!.Value, .2f);
-            int start = Array.FindIndex(eye, p => Vector3.Distance(p!.Value, browPoint) < .001f);
-            int end = Array.IndexOf(eye, joins[0].Branches[i].Curve.Split(.5f).Left.D);
-            Assert.InRange(start, 1, end - 2);
-            var across = eye[end]!.Value - browPoint;
-            var direction = Vector3.Normalize(browPoint - eye[start - 1]!.Value);
-            var handle = (eye[start + 1]!.Value - browPoint) * ((end - start) / 3f);
-            Assert.True(Vector3.Dot(direction, Vector3.Normalize(handle)) > .995f);
-            Assert.InRange(handle.Length() / across.Length(), .43f, .49f);
-            // Each eye has a clear path under the green forehead divider.
-            int pole = Array.IndexOf(seam, joins[0].Point);
-            for (int k = start + 1; k < end; k++)
+            var eye = bands.AroundEyes[i].Curve;
+            var rows = bands.Rows[i];
+            int top = rows.Count - MaskBands.Bridge;
+            Assert.Equal(joins[1].Point, rows[0][2]);
+            Assert.Equal(joins[0].Point, rows[top][2]);
+            Assert.Equal(joins[1].Branches[i].Curve.Split(.5f).Left.D, rows[0][1]);
+            Assert.Equal(joins[0].Branches[i].Curve.Split(.5f).Left.D, rows[top][1]);
+            // Compare the actual polygon vertices to the preview at every row.
+            foreach (var row in rows)
             {
-                var green = seam[pole - side * (end - k)]!.Value;
-                Assert.True(green.Y > eye[k]!.Value.Y);
+                Assert.All(row, p => Assert.Contains(p, vertices));
+                Assert.Contains(row[1], eye);
+                if (row.Length == 3) continue;
+                for (int rail = 0; rail < 3; rail++)
+                    Assert.Contains(row[rail + 2], bands.AroundMask[rail].Curve);
+                for (int col = 3; col <= 4; col++)
+                    Assert.Equal(Vector3.Lerp(row[2], row[5], (col - 2) / 3f), row[col]);
+            }
+            int cheek = rows.FindIndex(r => r[0] == plan.Inner.Marks[side > 0 ? 1 : 6]);
+            int brow = rows.FindIndex(r => r[0] == plan.Inner.Marks[side > 0 ? 3 : 4]);
+            Assert.True(0 < cheek && cheek < brow && brow < top);
+            for (int k = cheek; k <= brow; k++)
+            {
+                var row = rows[k];
+                for (int col = 1; col < 5; col++)
+                    Assert.InRange(Vector3.Distance(row[col], Vector3.Lerp(row[0], row[5], col / 5f)), 0, .001f);
+            }
+            // Check the outgoing tangent on both sides of each pole against
+            // the two original boundary tangents at the red attachments.
+            int crown = Array.IndexOf(trim.Outer, plan.Outer.Marks[3]);
+            while (trim.Outer[crown + 1]!.Value.X > 0) crown++;
+            var foreheadTangent = trim.Outer[crown]!.Value - trim.Outer[crown + 1]!.Value;
+            foreach (var (pole, mark, step) in new[] { (0, cheek, 1), (top, brow, -1) })
+            {
+                var loop = trim.Eyes[i];
+                int index = Array.IndexOf(loop, rows[pole][0]);
+                var purple = Vector3.Normalize(loop[index + step]!.Value - loop[index]!.Value);
+                var green = pole == 0 ? side * Vector3.UnitX : side * Vector3.Normalize(foreheadTangent);
+                var direction = Vector3.Normalize(3 * purple + 2 * green);
+                var rail = bands.AroundMask[0].Curve;
+                int at = pole == 0 ? (i == 0 ? 0 : rail.Length - 1) : (rail.Length - 1) / 2;
+                var first = rail[at + side * step]!.Value - rows[pole][2];
+                Assert.True(Vector3.Dot(Vector3.Normalize(first), direction) > .99f);
+                float span = Vector3.Distance(rows[pole][2], rows[mark][2]);
+                Assert.InRange(first.Length() * Math.Abs(mark - pole) * 8 / span, .90f, 1.10f);
             }
             // In front view each bridge divider must stay between the
             // ridge and its eye opening, including at the narrowest cut.
@@ -743,7 +735,6 @@ public sealed class FaceMaskTest
                 Assert.Contains(line, p => Vector3.Distance(station, p!.Value) < .001f);
             }
         }
-        return bands;
     }
 
     [Fact]

@@ -60,9 +60,7 @@ internal sealed class MaskSpine
     }
 
     internal Join[] Fit(MaskTrim trim) =>
-        [Fit(trim, Brow, Forehead, true), FitLower(trim)];
-
-    internal Join FitLower(MaskTrim trim) => Fit(trim, Bridge.D, Nose, false);
+        [Fit(trim, Brow, Forehead, true), Fit(trim, Bridge.D, Nose, false)];
 
     private readonly record struct Target(Vector3 Point, Vector3 Tangent);
 
