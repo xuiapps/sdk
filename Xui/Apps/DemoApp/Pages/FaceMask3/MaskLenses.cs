@@ -197,47 +197,64 @@ internal sealed class MaskLenses
         if (projected is not { X: < 0, Y: > 0 and < HalfHeight } dip || width <= 0)
             return hard;
 
-        // Follow the measured tangent from the projected dip. Meet
-        // (x/width)^4 + (y/height)^4 = 1 on its upper shoulder.
-        // The second handle is the intercept of the squircle tangent at x=0.
-        const float u = .45f;
-        float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
-        var end = new Vector2(width * u, HalfHeight * v);
-        float slope = brow?.Slope ?? 0;
-        float run = -dip.X;
-        if (slope > 0) run = Math.Min(run, (end.Y - dip.Y) / slope);
-        if (slope < 0) run = Math.Min(run, -.5f * dip.Y / slope);
-        var first = dip + run * new Vector2(1, slope);
-        var second = new Vector2(0, HalfHeight / (v * v * v));
-        Vector2 Point(float t)
+        var limits = (float[])hard.Clone();
+        if (brow is { Used: >= 4, Anchor: { X: < 0, Y: > 0 and < HalfHeight - 1 } })
         {
-            float s = 1 - t;
-            return s * s * s * dip + 3 * s * s * t * first + 3 * s * t * t * second + t * t * t * end;
+            // Trace just above the inner brow contacts. Keep the tangent
+            // inside the rise to the crest even for steep, short hit runs.
+            var start = brow.Anchor + Vector2.UnitY;
+            var crest = new Vector2(.45f * width, float.Lerp(start.Y, HalfHeight, .8f));
+            float span = crest.X - start.X;
+            float run = .4f * span;
+            if (brow.Slope > 0) run = Math.Min(run, (crest.Y - start.Y) / brow.Slope);
+            if (brow.Slope < 0) run = Math.Min(run, -.5f * start.Y / brow.Slope);
+            Clip(start, start + run * new Vector2(1, brow.Slope),
+                crest - .34f * span * Vector2.UnitX, crest, extendToNose: true);
+
+            // Round the shoulder from a horizontal tangent to the vertical
+            // tangent at the temple. The lower half retains its full envelope.
+            var side = new Vector2(width, 0);
+            Clip(crest, crest + .75f * (width - crest.X) * Vector2.UnitX,
+                new(width, .75f * crest.Y), side, extendToNose: false);
+        }
+        else
+        {
+            // Sparse brow. Start horizontally at the red dip and meet the
+            // fourth-power squircle at its original tangent.
+            const float u = .45f;
+            float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
+            Clip(dip, new(0, dip.Y), new(0, HalfHeight / (v * v * v)),
+                new(width * u, HalfHeight * v), extendToNose: true);
         }
 
-        var limits = (float[])hard.Clone();
-        for (int i = 0; i < Steps; i++)
+        void Clip(Vector2 start, Vector2 first, Vector2 second, Vector2 end, bool extendToNose)
         {
-            var (x, y) = MathF.SinCos(i * MathF.Tau / Steps);
-            if (y <= 0 || x * end.Y >= y * end.X) continue;
-            if (x * dip.Y <= y * dip.X)
+            Vector2 Point(float t)
             {
-                // An asymmetric dip can fall just short of the midplane.
-                limits[i] = Math.Min(hard[i], dip.Y / y);
-                continue;
+                float s = 1 - t;
+                return s * s * s * start + 3 * s * s * t * first + 3 * s * t * t * second + t * t * t * end;
             }
 
-            // The curve sweeps clockwise across twelve. Intersect the ray
-            // with the cubic before the periodic spline sees any constraints.
-            float lo = 0, hi = 1;
-            for (int j = 0; j < 20; j++)
+            // Intersect each upper spoke with the guide before spline fitting.
+            for (int i = 0; i < Steps; i++)
             {
-                float t = (lo + hi) / 2;
-                var p = Point(t);
-                if (p.X * y < p.Y * x) lo = t;
-                else hi = t;
+                var (x, y) = MathF.SinCos(i * MathF.Tau / Steps);
+                if (y <= 0 || x * end.Y >= y * end.X) continue;
+                if (x * start.Y < y * start.X)
+                {
+                    if (extendToNose) limits[i] = Math.Min(limits[i], start.Y / y);
+                    continue;
+                }
+                float lo = 0, hi = 1;
+                for (int j = 0; j < 20; j++)
+                {
+                    float t = (lo + hi) / 2;
+                    var p = Point(t);
+                    if (p.X * y < p.Y * x) lo = t;
+                    else hi = t;
+                }
+                limits[i] = Math.Min(limits[i], Point((lo + hi) / 2).Length());
             }
-            limits[i] = Math.Min(hard[i], Point((lo + hi) / 2).Length());
         }
         return limits;
     }

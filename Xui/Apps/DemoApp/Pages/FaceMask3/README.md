@@ -97,15 +97,19 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-A cubic Bézier guide starts at the projected nose dip. Its first handle
-follows the direction estimated from the brow contacts below. It reaches
-the vertical through the optical center unless it would rise past the
-join or drop below half the dip height. Without a reliable direction
-the handle stays level. The guide meets the squircle 45% of the way from the optical
-center to the temple edge. Its second handle lies on the vertical
-through that center and the tangent at the join. A missing dip or a
-projection outside the inner upper region leaves the measured limits
-unchanged.
+With at least four usable brow contacts, each lens uses two cubic Bézier
+segments. The first starts 1 mm above the inner end of the blue regression
+line in the lens plane and follows its slope. The crest lies 45% of the
+way from the optical center to the temple and 80% of the way from the
+starting height to the 30 mm ceiling. Both segments meet horizontally.
+The second rounds down to the vertical tangent at the temple. The lower
+half keeps its original limits.
+
+With fewer contacts or an unusable brow anchor, the guide starts
+horizontally at the projected red nose dip and joins the original
+squircle tangentially. The two eyes can choose different guides. A
+missing dip or a dip outside the inner upper region leaves the measured
+limits unchanged.
 
 At each of the 384 samples the periodic cubic B-spline fits within the
 tighter of the guide and the measured clearance limit. The guide does
@@ -171,8 +175,8 @@ more. It uses up to eight of the remaining contacts nearest the nose.
 Blue dots and a blue line show the samples and least-squares direction.
 Gray dots show excluded shots. Fewer than three samples, less than
 3 mm of outward travel or less than 1 mm horizontal standard deviation
-leaves the guide level at the dip. The direction changes the guide
-before spline fitting. The measured 1 mm clearance limits still apply.
+suppresses the blue line. A three-point line is diagnostic only.
+The measured 1 mm clearance limits still apply.
 
 On **Mask and lenses**, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face

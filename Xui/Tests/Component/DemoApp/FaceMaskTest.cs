@@ -843,6 +843,41 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public void LensBrowFollowsContactHeightRoundsTheTempleAndFallsBackOnSparseHits()
+    {
+        const int n = MaskLenses.Steps;
+        var hard = Enumerable.Repeat(50f, n).ToArray();
+        var hits = new Vector3?[n];
+        var dip = new Vector2(-33, 17);
+        MaskLenses.Bounds Guide(float height, int count)
+        {
+            var points = Enumerable.Range(0, count).Select(i =>
+                new LensProbe.Hit(default, new(-20 + 2 * i, height + .6f * i, 0))).ToArray();
+            return new(hard, hits, dip, 33, LensProbe.Fit(points, default, Vector3.UnitX, Vector3.UnitY));
+        }
+
+        var fallback = new MaskLenses.Bounds(hard, hits, dip, 33);
+        Assert.Equal(fallback.Fit, Guide(10, 3).Fit);
+        var arch = Guide(10, 8);
+        var raised = Guide(14, 8);
+        Assert.InRange(arch.Fit[0], 20, 26);
+        Assert.True(raised.Fit[0] > arch.Fit[0]);
+        Assert.True(arch.Fit[0] < fallback.Fit[0]);
+
+        Vector2 At(int i)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / n);
+            return new Vector2(sin, cos) * arch.Fit[i];
+        }
+        var crest = Enumerable.Range(0, n / 4).Select(At).MaxBy(p => p.Y);
+        Assert.InRange(crest.X, 13.9f, 14.9f);
+        Assert.InRange(crest.Y, 26.1f, 26.3f);
+        Assert.InRange(At(n / 4 - 1).X, 31.95f, 32);
+        for (int i = n / 4; i <= n * 3 / 4; i++)
+            Assert.Equal(hard[i], arch.Fit[i]);
+    }
+
+    [Fact]
     public void LensBrowStartsAtTheProjectedDipAndRejoinsTheSquircleBeforeFitting()
     {
         const int n = MaskLenses.Steps;

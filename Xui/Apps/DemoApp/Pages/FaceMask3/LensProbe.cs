@@ -12,7 +12,7 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
     private readonly record struct Constraint(Vector3 Point, Vector3 Normal, float Gap);
 
     internal readonly record struct Hit(Vector3 Skin, Vector3 Projected);
-    internal sealed record Fan(Hit[] Hits, int First, int Used, float Slope, Vector3 A, Vector3 B);
+    internal sealed record Fan(Hit[] Hits, int First, int Used, float Slope, Vector2 Anchor, Vector3 A, Vector3 B);
 
     // Shoot straight from the optical center. Unlike the rolling seed these
     // balls stop on first contact, so they cannot all slide to the same spot.
@@ -65,10 +65,12 @@ internal sealed record LensProbe(Vector3[] Path, Vector3[] Contacts)
         }
         // A short or nearly vertical set of contacts gives no reliable brow tangent.
         if (count < 3 || xx < count || Local(first + count - 1).X - Local(first).X < 3)
-            return new(hits, first, 0, 0, default, default);
+            return new(hits, first, 0, 0, default, default, default);
         float slope = xy / xx;
-        Vector3 Line(float x) => origin + x * outward + (mean.Y + slope * (x - mean.X)) * up;
-        return new(hits, first, count, slope, Line(Local(first).X), Line(Local(first + count - 1).X));
+        Vector2 Line(float x) => new(x, mean.Y + slope * (x - mean.X));
+        Vector3 World(Vector2 p) => origin + p.X * outward + p.Y * up;
+        var anchor = Line(Local(first).X);
+        return new(hits, first, count, slope, anchor, World(anchor), World(Line(Local(first + count - 1).X)));
     }
 
     private static Vector3? FirstContact(SurfaceProfile face, Vector3 start, Vector3 ray, float cap)
