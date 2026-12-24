@@ -165,7 +165,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensFitClearsAnObstacleBetweenKnotsWithoutReverseCurvature()
+    public void LensSplineClearsAnObstacleBetweenKnots()
     {
         // A narrow triangle at 3.75 degrees falls between two clear diagnostic
         // spokes. It crosses the plane inside the lens, far from its perimeter.
@@ -595,7 +595,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // Recover radial room without requiring the brow to bulge back
         // toward the centerline after the nose has limited the lens.
         Assert.True(edge[40 * stride].Length() > edge[36 * stride].Length() + 1);
-        CheckCurvature(edge.Select(p => new Vector2(p.X, p.Y)).ToArray());
+        CheckBrowLimits(limits);
         for (int i = 0; i < edge.Length; i++)
         {
             Assert.True(edge[i].X >= -33.001f);
@@ -605,7 +605,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensCurvatureRoundsFlatAndReentrantEdgesInBothDirectionsFromTheDip()
+    public void LensCurvatureLimitsOnlyTheBrowBeforeFitting()
     {
         const int n = MaskLenses.Steps;
         var radii = new float[n];
@@ -614,31 +614,49 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var (x, y) = MathF.SinCos(i * MathF.Tau / n);
             radii[i] = MaskLenses.Envelope(33, x, y);
         }
-        // A deep local contraction beside the bridge and a second one
-        // across the wrap at twelve. Neither can be filled outwards.
-        radii[n - 65] = 21;
-        radii[0] = 26;
+        // A brow obstruction and a concave cut lower on the nose.
+        radii[n - 48] = 29;
+        radii[n - 115] = 19;
         var original = radii.ToArray();
-        LensCurvature.Apply(radii, new(-29, 13));
-        Assert.True(radii[n - 60] < original[n - 60] - 3);
-        Assert.True(radii[6] < original[6] - 2);
-        Assert.InRange(radii[n / 4], 29, 32);
-        var rim = new Vector2[n];
-        for (int i = 0; i < n; i++)
-        {
-            Assert.InRange(radii[i], 1, original[i]);
-            var (x, y) = MathF.SinCos(i * MathF.Tau / n);
-            rim[i] = radii[i] * new Vector2(x, y);
-        }
-        CheckCurvature(rim);
+        var dip = new Vector2(-33, 6);
+        var limits = LensCurvature.Limit(radii, dip);
+        Assert.Equal(original, radii);
+        var (start, end) = LensCurvature.Brow(radii, dip);
+        Assert.InRange(start, -88, -82);
+        Assert.InRange(end, -2, 2);
+        Assert.True(limits[n - 42] < radii[n - 42] - 3);
+        Assert.True(limits[n - 54] < radii[n - 54] - 3);
+        Assert.Equal(19, limits[n - 115]);
+        var bounds = new MaskLenses.Bounds(radii, limits, new Vector3?[n], dip);
+        CheckBrowLimits(bounds);
+
+        var edge = MaskLenses.FitOutline(default, Vector3.UnitX, Vector3.UnitY, bounds, MaskLenses.Stiffness.Default);
+        Assert.Equal(n, edge.Length);
+        for (int i = 0; i < n; i++) Assert.InRange(edge[i].Length(), 0, limits[i] + .001f);
+        // The fit can bend inward at the nose.
+        var a = edge[n - 115] - edge[n - 116];
+        var b = edge[n - 114] - edge[n - 115];
+        Assert.True(Vector3.Cross(a, b).Z > 0);
     }
 
-    private static void CheckCurvature(Vector2[] rim)
+    private static void CheckBrowLimits(MaskLenses.Bounds bounds)
     {
-        for (int i = 0; i < rim.Length; i++)
+        const int n = MaskLenses.Steps;
+        var (start, end) = LensCurvature.Brow(bounds.Hard, bounds.Dip);
+        Vector2 At(int i)
         {
-            var a = rim[i] - rim[(i + rim.Length - 1) % rim.Length];
-            var b = rim[(i + 1) % rim.Length] - rim[i];
+            i = (i + n) % n;
+            var (x, y) = MathF.SinCos(i * MathF.Tau / n);
+            return bounds.Fit[i] * new Vector2(x, y);
+        }
+        for (int i = -n / 2; i < n / 2; i++)
+        {
+            int index = (i + n) % n;
+            Assert.InRange(bounds.Fit[index], 0, bounds.Hard[index]);
+            if (i < start || i > end) Assert.Equal(bounds.Hard[index], bounds.Fit[index]);
+            if (i <= start || i >= end) continue;
+            var a = At(i) - At(i - 1);
+            var b = At(i + 1) - At(i);
             // Signed inverse circumradius of each consecutive triple.
             float curvature = 2 * (a.Y * b.X - a.X * b.Y) / (a.Length() * b.Length() * (a + b).Length());
             Assert.True(curvature >= 1f / LensCurvature.Radius - .0003f, $"Sample {i}: {curvature} / mm");
@@ -709,13 +727,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var plane = lenses.Plane;
         Assert.Equal(MaskLenses.Steps, lens.Outline.Length);
         var origin = plane.Origin + sign * plan.Surface.EyeHalfSpan * Vector3.UnitX;
-        CheckCurvature(lens.Outline.Select(point => new Vector2(
-            sign * Vector3.Dot(point - origin, plane.Across), Vector3.Dot(point - origin, plane.Up))).ToArray());
+        CheckBrowLimits(lens.Limits);
         for (int i = 0; i < lens.Outline.Length; i++)
         {
             var point = lens.Outline[i];
             float radius = Vector3.Distance(origin, point);
-            Assert.True(radius <= lens.Limits.Hard[i] + .001f);
+            Assert.True(radius <= lens.Limits.Fit[i] + .001f);
             var p = plane.Project(point);
             Assert.InRange(sign * p.X, -.001f, 65.001f);
             Assert.InRange(Math.Abs(p.Y), 0, 30.001f);

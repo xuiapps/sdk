@@ -97,17 +97,17 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-After fitting the cubic B-spline, the fitter finds the rim sample nearest
-the projected nose dip. It walks in both directions from that sample in
-the lens plane, using mirrored coordinates for the other eye. At each
-sample it moves a 70 mm enclosing arc inward to touch the rim. A smooth
-intersection of these disks rounds out flat areas and removes reverse
-bends. The resulting curvature is at least 1/70 per mm, so tighter convex
-turns remain possible. A 10 mm circle rolls inside the intersection to
-round the joins tangentially. It shrinks for very narrow openings.
+Before fitting, the planner makes a separate set of radial limits for
+the spline. It finds the upward tangent on the nasal side near the
+projected red dip and the level tangent at the top. Only the brow
+between them gets tighter limits. Intersecting 70 mm disks there
+removes reverse turns from the limit, giving it a minimum convex
+curvature of 1/70 per mm. The nose cut, lower rim and temple retain
+their measured limits. The direct hit markers also stay unchanged.
 
-Each corrected radius stays within the fitted radius and the measured
-clearance limit. A blocked center suppresses that lens outline.
+The periodic cubic B-spline fits inside those limits at all 384 samples.
+The finished spline can still bend inward around the nose. There is no
+cut after fitting. A blocked center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all

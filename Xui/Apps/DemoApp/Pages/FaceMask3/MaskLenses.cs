@@ -46,7 +46,7 @@ internal sealed class MaskLenses
     }
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
-    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip);
+    internal sealed record Bounds(float[] Hard, float[] Fit, Vector3?[] Hits, Vector2? Dip);
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
@@ -96,7 +96,7 @@ internal sealed class MaskLenses
         }
     }
 
-    // Measure the finished rim after rounding the fitted spline.
+    // Measure the finished rim after fitting the spline.
     // Keep the triangle foot on the face even when the nearest spot is partway
     // through the 2 mm lens wall. A null sample breaks the trace.
     internal static Contact?[] MeasureContacts(SurfaceProfile face, Vector3[] rim, Vector3 normal, CancellationToken token)
@@ -165,7 +165,7 @@ internal sealed class MaskLenses
         }
         Vector2? projected = dip is { } p
             ? new Vector2(Vector3.Dot(p - origin, outward), Vector3.Dot(p - origin, up)) : null;
-        return new(limits, hits, projected);
+        return new(limits, LensCurvature.Limit(limits, projected), hits, projected);
     }
 
     internal static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
@@ -183,7 +183,7 @@ internal sealed class MaskLenses
     // per angle keeps the cut simple and makes each clearance bound linear.
     private static float[] Fit(Bounds bounds, Stiffness weights)
     {
-        var limits = bounds.Hard;
+        var limits = bounds.Fit;
         if (limits.Min() <= 0) return [];
         float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
         const int stride = Steps / Knots;
@@ -242,8 +242,6 @@ internal sealed class MaskLenses
         var radii = new float[Steps];
         for (int i = 0; i < Steps; i++)
             radii[i] = Radius(i / stride, basis[i % stride]);
-        if (radii.Min() <= 0) return [];
-        LensCurvature.Apply(radii, bounds.Dip);
         return radii.Min() > 0 ? radii : [];
     }
 
