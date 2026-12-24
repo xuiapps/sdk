@@ -17,9 +17,9 @@ internal sealed class MaskReveal : Button
     private readonly float[] distances = new float[HeadSurface.Count];
     private readonly byte[] pixels = new byte[Side * Side * 4];
     private readonly float[] depth = new float[Side * Side];
-    private const int Side = 320;
+    internal const int Side = 320;
     private HeadSurface? surface;
-    private Matrix4x4? projection;
+    internal Matrix4x4? Projection { get; private set; }
     private float target, extent;
     internal float Progress { get; private set; }
 
@@ -50,14 +50,14 @@ internal sealed class MaskReveal : Button
 
     internal void Advance(float seconds, Matrix4x4? pose)
     {
-        if (pose.HasValue) projection = pose;
+        if (pose.HasValue) Projection = pose;
         // Interpolate between completed milestones, never past the worker.
         float old = Progress;
         Progress = Math.Min(target, old + seconds * Math.Max(.10f, (target - old) * 2));
         if (old != Progress || pose.HasValue) InvalidateRender();
     }
 
-    private Vector3 Project(Vector3 point)
+    internal static Vector3 Project(Vector3 point, Matrix4x4? projection)
     {
         if (projection is not { } transform)
             return new(Side / 2 - point.X * 1.8f, Side / 2 - (point.Y - 8) * 1.8f, point.Z);
@@ -80,7 +80,7 @@ internal sealed class MaskReveal : Button
             MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
             // Spend most of the sweep on the central face, then reach the ears.
             float frontier = 100 * Progress + Math.Max(0, extent + 8 - 100) * MathF.Pow(Progress, 6);
-            raster.Draw(surface, Matrix4x4.Identity, Project, Side, Side, pixels, depth,
+            raster.Draw(surface, Matrix4x4.Identity, p => Project(p, Projection), Side, Side, pixels, depth,
                 Progress < 1 ? distances : null, frontier);
             image.LoadPixels(Side, Side, pixels);
             ctx.DrawImage(image, rect);

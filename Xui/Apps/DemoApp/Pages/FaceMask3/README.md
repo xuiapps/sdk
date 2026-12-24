@@ -44,15 +44,20 @@ less visible eye wins, with total coverage as the tiebreaker. Missing
 color there falls back to shaded geometry. Elsewhere color blends
 across the accepted views as before.
 
-1. Tap **Next** on the completed mirror to stop the camera. White
-   sections extend outward at eye level and vertically through the
-   eyes, followed by the ridge and the teal and purple outlines.
-2. Tap **Next** again to see the finished mask. The automatic path
-   uses 50% bridge cutout, 75% nose pads, 3 mm relaxation, face fit
-   and 75% smoothing. Drag to rotate, pinch to zoom or use **Show on face**.
-   Incomplete coverage offers a rescan.
-3. **Edit mask** opens the detailed stages below. **Scan again**
-   starts a fresh capture.
+1. Tap **Next** to see the contours in the same live mirror. White
+   sections extend through the eyes for one second. The ridge takes
+   half a second, then the teal and purple outlines take one second.
+2. Tap **Next** again. The mesh appears over the scan while a background
+   worker relaxes the quads, fits them to the surface and smooths them.
+   The mirror shows intermediate passes with the quad edges visible.
+   The automatic path uses 50% bridge cutout, 75% nose pads, 3 mm
+   relaxation and 75% smoothing. Incomplete coverage offers a rescan.
+3. Turn your head to inspect the result. **Mask only** hides the scan
+   and **Show on face** brings it back. If tracking drops out, the
+   mirror holds the last pose while fitting continues.
+4. **Edit mask** stops tracking and opens the detailed editor with drag
+   and pinch controls. **Scan again** starts a fresh capture. Leaving
+   the example stops the camera and cancels outstanding work.
 
 ## Detailed editor
 
@@ -262,8 +267,9 @@ Inspect `MaskUp.png`, `MaskDown.png`, `MaskLeft.png` and `MaskRight.png`
 for pose guidance. The synthetic four-pose test gives each exposure
 a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
-`MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png` and
-`MaskFinished.png`. The tests also exercise the distance boundaries,
+`MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
+`MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png` and
+`MaskFinishedTurn.png`. The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
 and brow tangents, vertical temple handles, eye loop closure and tangents,

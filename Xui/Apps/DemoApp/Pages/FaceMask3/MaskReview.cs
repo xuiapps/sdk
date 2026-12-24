@@ -25,42 +25,47 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private TempleMesh? strips;
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
+    private bool mirror, fitting;
+    private Matrix4x4? projection;
+    protected override bool CanOrbit => !mirror;
     private float? revealTime;
-    internal bool Revealing => revealTime is < 2.8f;
+    internal bool Revealing => revealTime is < 2.5f;
 
-    internal void Reveal(MaskTrim? curves)
+    internal void Reveal(MaskFitting scan, Matrix4x4? pose)
     {
-        Show(curves);
+        mirror = true;
+        projection = pose;
+        trim = scan.Curves;
+        projections = scan.Projections;
         revealTime = 0;
-        RequestAnimationFrame();
-    }
-
-    internal void Advance(float seconds)
-    {
-        if (!Revealing) return;
-        revealTime += seconds;
         InvalidateRender();
     }
 
-    protected override void AnimateCore(TimeSpan previous, TimeSpan current)
+    internal void Advance(float seconds, Matrix4x4? pose)
     {
-        base.AnimateCore(previous, current);
-        if (!Revealing) return;
-        Advance(Math.Clamp((float)(current - previous).TotalSeconds, 0, .1f));
-        if (Revealing) RequestAnimationFrame();
+        if (pose.HasValue) projection = pose;
+        if (!Revealing && !pose.HasValue) return;
+        if (Revealing) revealTime += seconds;
+        InvalidateRender();
+    }
+
+    internal void EndMirror()
+    {
+        mirror = false;
+        projection = null;
     }
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
-        FaceDisplay face = FaceDisplay.Hidden)
+        FaceDisplay face = FaceDisplay.Hidden, bool fitting = false)
     {
         revealTime = null;
+        this.fitting = fitting;
         this.preview = preview;
         faceDisplay = face;
         trim = curves;
         joins = preview && curves is not null && plan.Spine is { } spine ? spine.Fit(curves) : [];
         Bands = joins.Length == 2 && joins.All(j => j.Branches.Length == 2) ? new(plan, curves!, joins) : null;
-        projections = mesh is not null ? [] : curves?.Eyes.Select(loop => loop.Select(p =>
-            p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray() ?? [];
+        projections = mesh is not null ? [] : curves?.ProjectEyes(plan) ?? [];
         strips = mesh;
         displayTriangles.Clear();
         if (mesh is not null)
@@ -76,9 +81,12 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
     protected override void RenderCore(IContext ctx)
     {
-        int w = (int)NFloat.Ceiling(Frame.Width), h = (int)NFloat.Ceiling(Frame.Height);
-        if (w <= 0 || h <= 0) return;
-        int density = !Revealing && w * h < 450000 ? 2 : 1;
+        var side = NFloat.Floor(NFloat.Min(Frame.Width, Frame.Height));
+        var rect = mirror ? new Rect(Frame.Center.X - side / 2, Frame.Top, side, side) : Frame;
+        if (rect.Width <= 0 || rect.Height <= 0) return;
+        int w = mirror ? MaskReveal.Side : (int)NFloat.Ceiling(rect.Width);
+        int h = mirror ? MaskReveal.Side : (int)NFloat.Ceiling(rect.Height);
+        int density = !mirror && w * h < 450000 ? 2 : 1;
         w *= density;
         h *= density;
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
@@ -86,6 +94,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         float scale = (float)Zoom * Math.Min(w / 185f, h / 180f);
         Vector3 Project(Vector3 point)
         {
+            if (mirror) return MaskReveal.Project(point, projection);
             var p = Vector3.Transform(point + new Vector3(0, -8, 24), rotation);
             return new(w * .5f + p.X * scale, h * .5f - p.Y * scale, p.Z);
         }
@@ -104,19 +113,22 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             // inspect intersections, keep the scan depth instead.
             if (faceDisplay == FaceDisplay.Overlay) Array.Fill(depth, float.NegativeInfinity);
             raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
-                w, h, pixels, depth, quadEdges: faceDisplay == FaceDisplay.Hidden);
+                w, h, pixels, depth, quadEdges: faceDisplay == FaceDisplay.Hidden || (mirror && fitting));
         }
         image.LoadPixels(w, h, pixels);
 
-        ctx.Save(); ctx.BeginPath(); ctx.Rect(Frame); ctx.Clip();
-        ctx.DrawImage(image, Frame);
+        ctx.Save();
+        if (mirror) FaceGuide.Squircle(ctx, rect);
+        else { ctx.BeginPath(); ctx.Rect(rect); }
+        ctx.Clip();
+        ctx.DrawImage(image, rect);
         Point? Visible(Vector3? point, bool handle = false)
         {
             if (point is not { } p) return null;
             var q = Project(p);
             int x = (int)MathF.Round(q.X), y = (int)MathF.Round(q.Y);
             if ((uint)x >= w || (uint)y >= h || (!handle && depth[y * w + x] > q.Z + 2)) return null;
-            return new(Frame.Left + q.X / density, Frame.Top + q.Y / density);
+            return new(rect.Left + q.X * rect.Width / w, rect.Top + q.Y * rect.Height / h);
         }
         // A free span and its junction can dip below the skin. Hide the far
         // side only when both the sample and its projection are occluded.
@@ -210,18 +222,18 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 float t = Math.Clamp((time - start) / duration, 0, 1);
                 return t >= 1 ? float.PositiveInfinity : span * t * t * (3 - 2 * t);
             }
-            float horizontal = Sweep(0, .9f, 160);
-            float vertical = Sweep(.25f, .8f, 82);
+            float horizontal = Sweep(0, 1, 160);
+            float vertical = Sweep(0, 1, 82);
             ctx.BeginPath();
             Section(plan.EyeLevel, horizontal);
             Section(plan.LeftEye, vertical, true);
             Section(plan.RightEye, vertical, true);
             ctx.SetStroke(Colors.White); ctx.LineWidth = 1.2f; ctx.Stroke();
-            if (time > .95f)
-                Trace(plan.Ridge, Colors.White, 1, reach: Sweep(.95f, .85f, 80), vertical: true);
-            if (time > 1.65f && trim is not null)
+            if (time > 1)
+                Trace(plan.Ridge, Colors.White, 1, reach: Sweep(1, .5f, 80), vertical: true);
+            if (time > 1.5f && trim is not null)
             {
-                float reach = Sweep(1.65f, 1.15f, 140);
+                float reach = Sweep(1.5f, 1, 140);
                 Trace(trim.Outer, new Color(0x3FEAD6FF), 2, plan.Outer.Snapped, reach: reach);
                 for (int i = 0; i < trim.Eyes.Length; i++)
                     Trace(trim.Eyes[i], new Color(0xFAA8FFFF), 2, projections[i], reach: reach);

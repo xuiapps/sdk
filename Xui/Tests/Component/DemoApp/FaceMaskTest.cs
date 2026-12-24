@@ -116,7 +116,7 @@ public sealed class FaceMaskTest
     }
 
     [Fact]
-    public void GuidedMirrorUsesOneEyeExposureAndShowsTheFinishedMesh()
+    public async Task GuidedMirrorUsesOneEyeExposureAndShowsTheFinishedMesh()
     {
         var source = HeadFit.Phantom.Create();
         var frames = source.Frames.Take(5).Concat(source.Frames).Select((f, index) =>
@@ -178,37 +178,90 @@ public sealed class FaceMaskTest
         Assert.NotEqual(middle, Render(doc, "MaskMirror"));
         reveal.Update(1, surface);
         reveal.Advance(1, null);
-        Assert.Contains("Next", Render(doc, "MaskCaptured"));
+        var captured = Render(doc, "MaskCaptured");
+        Assert.Contains("Next", captured);
+        string squircle = captured[captured.IndexOf("<path d=", StringComparison.Ordinal)..captured.IndexOf(" clip-rule", StringComparison.Ordinal)];
         reveal.Clicked!();
         Assert.True(tapped);
 
         var plan = new MaskContours(surface);
         Assert.True(plan.Complete);
-        var stages = new MaskStages(image, plan, () => { }, guided: true);
+        bool stopped = false;
+        var scan = new MaskFitting(plan, default);
+        var stages = new MaskStages(image, scan, () => { }, () => stopped = true, reveal.Projection);
         body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
             Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
         var viewer = Assert.IsType<MaskReview>(stages[0]);
-        viewer.Advance(.7f);
+        stages.Advance(1, null);
         var sections = Render(doc, "MaskSections");
         Assert.Contains("Face contours", sections);
+        Assert.Contains(squircle, sections);
         Assert.DoesNotContain("#3FEAD6", sections);
-        viewer.Advance(.9f);
-        Assert.NotEqual(sections, Render(doc, "MaskBridgeTrace"));
-        viewer.Advance(.65f);
+        Assert.DoesNotContain("Drag to rotate", sections);
+        stages.Advance(.5f, null);
+        var ridge = Render(doc, "MaskBridgeTrace");
+        Assert.NotEqual(sections, ridge);
+        Assert.DoesNotContain("#FAA8FF", ridge);
+        stages.Advance(.5f, null);
         Assert.Contains("#FAA8FF", Render(doc, "MaskRimTrace"));
-        viewer.Advance(1);
+        Assert.True(viewer.Revealing);
+        stages.Advance(.5f, null);
         var lines = Render(doc, "MaskContoursReady");
         Assert.Contains("#3FEAD6", lines);
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
+        var front = Matrix4x4.CreateScale(-.01f, .01f, -.001f);
+        stages.Advance(.1f, front);
+        Assert.NotEqual(lines, doc.ToSVG());
         var next = Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][2][1]);
         Assert.Equal("Next", next.Text);
         next.Clicked!();
+        var pending = Assert.IsAssignableFrom<Task<TempleMesh>>(stages.Pending);
+        Assert.Contains("Building the mesh", doc.ToSVG());
+        var result = await pending;
+        // A fast worker must not skip the live correction preview. Drive its
+        // display clock independently of the speed of the test machine.
+        stages.Advance(.1f, null);
+        Assert.Contains("Relaxing the mesh", Render(doc, "MaskRelaxing"));
+        for (int i = 0; i < 7; i++) stages.Advance(.1f, null);
+        var fitting = Render(doc, "MaskFitting");
+        Assert.Contains("Fitting to your face", fitting);
+        Assert.Contains(squircle, fitting);
+        for (int i = 0; i < 6; i++) stages.Advance(.1f, null);
+        Assert.Contains("Smoothing the mask", doc.ToSVG());
+        for (int i = 0; i < 10 && stages.Pending != null; i++) stages.Advance(.1f, null);
+        Assert.Null(stages.Pending);
+        Assert.False(stopped);
         var final = Render(doc, "MaskFinished");
         Assert.Contains("Your fitted mask", final);
-        Assert.Contains("Show on face", final);
+        Assert.Contains(squircle, final);
+        Assert.Contains("Mask only", final);
         Assert.DoesNotContain("Relax quads", final);
         Assert.DoesNotContain("#FAA8FF", final);
+        stages.Advance(.1f, reveal.Projection);
+        Assert.NotEqual(final, Render(doc, "MaskFinishedTurn"));
+        var curves = scan.Curves!;
+        var raw = new TempleMesh(plan, new MaskBands(plan, curves, plan.Spine!.Fit(curves)));
+        var solver = new MaskRefinement(raw, plan.Profile, curves);
+        Assert.Equal(solver.Smooth(solver.Fit(solver.Relax(3)), .75f).Points, result.Points);
+        Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][1][1]).Clicked!();
+        var maskOnly = doc.ToSVG();
+        Assert.Contains("Show on face", maskOnly);
+        Assert.Contains(squircle, maskOnly);
+        stages.Advance(.1f, front);
+        Assert.NotEqual(maskOnly, doc.ToSVG());
+        Assert.False(stopped);
+        Assert.IsType<Xui.ToolKit.UI.Widgets.Button>(stages[1][1][0]).Clicked!();
+        Assert.True(stopped);
+        Assert.Contains("Pinch for labels", doc.ToSVG());
+        using var cancel = new CancellationTokenSource();
+        int received = 0;
+        Assert.Throws<OperationCanceledException>(() => solver.Relax(3, _ =>
+        {
+            received++;
+            cancel.Cancel();
+        }, cancel.Token));
+        Assert.Equal(1, received);
     }
 
     [Fact]

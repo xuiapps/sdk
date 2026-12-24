@@ -41,6 +41,9 @@ internal sealed record MaskTrim(Vector3?[] Outer, Vector3?[][] Eyes, float CutAm
         return new(junction, 2 * junction - exit, Vector3.Lerp(cheek, handle.Control, 2f / 3), cheek);
     }
 
+    internal Vector3?[][] ProjectEyes(MaskContours plan) => Eyes.Select(loop => loop.Select(p =>
+        p is { } v ? plan.Profile.Snap(v) : null).ToArray()).ToArray();
+
     internal static MaskTrim Create(MaskContours plan, float cut, float pad)
     {
         Vector3?[] Loop(MaskContours.EyeOpening eye)

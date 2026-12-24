@@ -18,6 +18,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
     private RawDepthCapture? capture;
     private MaskGuide? guide;
     private MaskReveal? reveal;
+    private MaskStages? stages;
     private TimeSpan lastRender;
     private CancellationTokenSource? processing;
     private (int View, int Progress, bool Armed) lastState;
@@ -52,7 +53,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
     protected override void AnimateCore(TimeSpan previous, TimeSpan current)
     {
         base.AnimateCore(previous, current);
-        if (reveal is not null)
+        if (reveal is not null || stages is not null)
         {
             // Tracking is optional after the shutter. A lost session should
             // never discard the complete set of captured frames.
@@ -63,7 +64,10 @@ public sealed class FaceMaskExample : Example, INavigationAware
             }
             if ((current - lastRender).TotalSeconds >= 1.0 / 30)
             {
-                reveal.Advance(Math.Min(.1f, (float)(current - lastRender).TotalSeconds), capture?.MirrorPose());
+                float seconds = (float)(current - lastRender).TotalSeconds;
+                var pose = capture?.MirrorPose();
+                reveal?.Advance(Math.Min(.1f, seconds), pose);
+                stages?.Advance(seconds, pose);
                 lastRender = current;
             }
             RequestAnimationFrame();
@@ -79,12 +83,13 @@ public sealed class FaceMaskExample : Example, INavigationAware
             capture.TrackOnly();
             lastRender = current;
             processing = new();
-            MaskContours? completed = null;
+            MaskFitting? completed = null;
             reveal = new MaskReveal(image, () =>
             {
-                if (completed is null) return;
-                Stop();
-                body.Content = new MaskStages(image, completed, Start, guided: true);
+                if (completed is null || reveal is null) return;
+                stages = new MaskStages(image, completed, Start, Stop, reveal.Projection);
+                reveal = null;
+                body.Content = stages;
             });
             body.Content = reveal;
             _ = Review(model, processing.Token, plan => completed = plan);
@@ -100,7 +105,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
         RequestAnimationFrame();
     }
 
-    private async Task Review(FaceModel model, CancellationToken token, Action<MaskContours> done)
+    private async Task Review(FaceModel model, CancellationToken token, Action<MaskFitting> done)
     {
         try
         {
@@ -112,17 +117,17 @@ public sealed class FaceMaskExample : Example, INavigationAware
                     if (!token.IsCancellationRequested) reveal?.Update(fraction, surface);
                 });
             }
-            var plan = await Task.Run(() =>
+            var scan = await Task.Run(() =>
             {
                 var surface = RegisteredFrame.FuseBursts(model, token, Progress);
                 token.ThrowIfCancellationRequested();
-                return new MaskContours(surface);
+                return new MaskFitting(new MaskContours(surface), token);
             }, token).ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
                 if (token.IsCancellationRequested) return;
-                done(plan);
-                reveal?.Update(1, plan.Surface);
+                done(scan);
+                reveal?.Update(1, scan.Plan.Surface);
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -154,6 +159,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
         capture = null;
         guide = null;
         reveal = null;
+        stages = null;
         processing?.Cancel();
         processing?.Dispose();
         processing = null;

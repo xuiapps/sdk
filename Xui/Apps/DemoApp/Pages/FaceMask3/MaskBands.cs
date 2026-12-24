@@ -14,7 +14,7 @@ internal sealed class MaskBands
     internal const int Bridge = 8;
     private const int Density = 8;
 
-    internal MaskBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins)
+    internal MaskBands(MaskContours plan, MaskTrim trim, MaskSpine.Join[] joins, bool traceGuides = true)
     {
         var spine = plan.Spine!;
         var upper = joins[0];
@@ -24,7 +24,7 @@ internal sealed class MaskBands
             lower.Point];
         var center = TempleMesh.Sample(ridge, 0, ridge.Length - 1, Bridge * Density);
         var halves = new List<Vector3?>[2][];
-        AroundEyes = new MaskSpine.Path[2];
+        AroundEyes = traceGuides ? new MaskSpine.Path[2] : [];
 
         for (int i = 0; i < 2; i++)
         {
@@ -101,10 +101,10 @@ internal sealed class MaskBands
                 eye.Add(mid);
                 if (k % Density == 0) Rows[i].Add([border[k], mid, center[k]]);
             }
-            AroundEyes[i] = spine.Trace([.. eye, eye[0]]);
+            if (traceGuides) AroundEyes[i] = spine.Trace([.. eye, eye[0]]);
         }
 
-        AroundMask = new MaskSpine.Path[3];
+        AroundMask = traceGuides ? new MaskSpine.Path[3] : [];
         for (int j = 0; j < AroundMask.Length; j++)
             AroundMask[j] = spine.Trace([.. halves[0][j], .. halves[1][j].AsEnumerable().Reverse().Skip(1)]);
     }

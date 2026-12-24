@@ -195,7 +195,7 @@ internal sealed class MaskRefinement
         return (MathF.Sqrt(all), MathF.Sqrt(boundary));
     }
 
-    internal TempleMesh Relax(float limitMm)
+    internal TempleMesh Relax(float limitMm, Action<TempleMesh>? progress = null, CancellationToken token = default)
     {
         if (limitMm <= 0) return raw;
         limitMm = Math.Min(MaxRelaxMm, limitMm);
@@ -207,6 +207,7 @@ internal sealed class MaskRefinement
         // a closed loop. Always start from the raw mesh when the limit changes.
         for (int pass = 0; pass < 80; pass++)
         {
+            token.ThrowIfCancellationRequested();
             Array.Clear(targets);
             Array.Clear(weights);
             foreach (var (a, b, c, d) in raw.Quads)
@@ -251,6 +252,7 @@ internal sealed class MaskRefinement
                 var offset = Limit(candidate - raw.Points[i], limitMm);
                 Move(points, i, raw.Points[i] + offset);
             }
+            if (pass is 0 or 2 or 5 or 10 or 20 or 40) progress?.Invoke(new(raw, points.ToArray()));
         }
         return new(raw, points);
     }
@@ -260,17 +262,21 @@ internal sealed class MaskRefinement
     internal const float MaxTravel = 3;
     internal const float MaxStrain = .12f;
 
-    internal FaceFit Fit(TempleMesh relaxed)
+    internal FaceFit Fit(TempleMesh relaxed, Action<TempleMesh>? progress = null, CancellationToken token = default)
     {
         var rest = relaxed.Points;
         var points = rest.ToArray();
         var targets = new Vector3[points.Length];
         for (int i = 0; i < points.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
             targets[i] = face.Closest(rest[i], 5) ?? rest[i];
+        }
 
         var forces = new Vector3[points.Length];
         for (int pass = 0; pass < 16; pass++)
         {
+            token.ThrowIfCancellationRequested();
             Array.Clear(forces);
             foreach (var (a, b, c, d) in raw.Quads)
             {
@@ -288,6 +294,7 @@ internal sealed class MaskRefinement
                     + .18f * forces[i] / incident[i].Count - .035f * offset;
                 Constrain(points, rest, i, points[i] + Limit(step, .45f));
             }
+            if (pass is 0 or 1 or 3 or 7 or 15) progress?.Invoke(new(raw, points.ToArray()));
         }
 
         // Close only small remaining gaps. Every final move, including a
@@ -295,6 +302,7 @@ internal sealed class MaskRefinement
         int outside = 0;
         for (int i = 0; i < points.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             if (face.Closest(points[i], .5f) is { } hit)
                 Constrain(points, rest, i, hit);
             else outside++;
@@ -349,26 +357,30 @@ internal sealed class MaskRefinement
                 Vector3.Cross(rest[c] - rest[a], rest[d] - rest[b])) > 0;
     }
 
-    internal TempleMesh Smooth(FaceFit fit, float amount)
+    internal TempleMesh Smooth(FaceFit fit, float amount, Action<TempleMesh>? progress = null, CancellationToken token = default)
     {
         if (amount <= 0) return fit.Mesh;
         if (!ReferenceEquals(lastFit, fit))
         {
-            fullySmoothed = SmoothQuads(fit);
+            fullySmoothed = SmoothQuads(fit, progress, amount, token);
             lastFit = fit;
         }
-        if (amount >= 1) return fullySmoothed!;
+        return amount >= 1 ? fullySmoothed! : Blend(fit, fullySmoothed!.Points, amount);
+    }
+
+    private TempleMesh Blend(FaceFit fit, Vector3[] smoothed, float amount)
+    {
         var points = fit.Mesh.Points.ToArray();
         for (int i = 0; i < points.Length; i++)
         {
             if (IsBoundary(i)) continue;
-            var target = Vector3.Lerp(points[i], fullySmoothed!.Points[i], amount);
+            var target = Vector3.Lerp(points[i], smoothed[i], amount);
             Constrain(points, fit.Relaxed.Points, i, target);
         }
         return new(raw, points);
     }
 
-    private TempleMesh SmoothQuads(FaceFit fit)
+    private TempleMesh SmoothQuads(FaceFit fit, Action<TempleMesh>? progress, float amount, CancellationToken token)
     {
         var points = fit.Mesh.Points.ToArray();
         var targets = new Vector3[points.Length];
@@ -385,11 +397,14 @@ internal sealed class MaskRefinement
             for (int i = 0; i < points.Length; i++)
             {
                 if (IsBoundary(i)) continue;
+                token.ThrowIfCancellationRequested();
                 var candidate = targets[i];
                 // Do not jump back onto a distant surface after fitting.
                 var local = face.Closest(candidate, .35f) ?? candidate;
                 Constrain(points, fit.Relaxed.Points, i, local);
             }
+            if (pass < 4)
+                progress?.Invoke(amount >= 1 ? new(raw, points.ToArray()) : Blend(fit, points, amount));
         }
         return new(raw, points);
     }

@@ -1,0 +1,50 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+
+namespace Xui.Apps.DemoApp.Pages.FaceMask3;
+
+/// <summary>One scan's automatic path. Only complete, independent meshes cross to the renderer.</summary>
+internal sealed class MaskFitting
+{
+    internal const int Cut = 50, Pad = 75, RelaxTenths = 30, Smoothing = 75;
+    internal MaskContours Plan { get; }
+    internal MaskTrim? Curves { get; }
+    internal Vector3?[][] Projections { get; }
+    private readonly CancellationToken token;
+    internal readonly record struct Step(string Caption, TempleMesh Mesh);
+    private readonly ConcurrentQueue<Step> steps = new();
+
+    // Prepare visibility samples on the reconstruction worker before enabling Next.
+    internal MaskFitting(MaskContours plan, CancellationToken token)
+    {
+        Plan = plan;
+        this.token = token;
+        Curves = plan.Complete ? MaskTrim.Create(plan, Cut / 100f, Pad / 100f) : null;
+        Projections = Curves?.ProjectEyes(plan) ?? [];
+    }
+
+    internal bool TryRead(out Step step) => steps.TryDequeue(out step);
+    internal Task<TempleMesh> Start() => Task.Run(Fit, token);
+
+    private TempleMesh Fit()
+    {
+        var curves = Curves!;
+        var joins = Plan.Spine!.Fit(curves);
+        if (joins.Length != 2 || joins.Any(j => j.Branches.Length != 2))
+            throw new InvalidDataException("More depth is needed around the bridge.");
+        token.ThrowIfCancellationRequested();
+        var raw = new TempleMesh(Plan, new MaskBands(Plan, curves, joins, traceGuides: false));
+        // A fixed number of snapshots, sampled more often during the first
+        // passes where most of the movement occurs. No UI work on this thread.
+        void Relaxing(TempleMesh mesh) => steps.Enqueue(new("Relaxing the mesh", mesh));
+        void Fitting(TempleMesh mesh) => steps.Enqueue(new("Fitting to your face", mesh));
+        void SmoothingMesh(TempleMesh mesh) => steps.Enqueue(new("Smoothing the mask", mesh));
+        Relaxing(raw);
+        var solver = new MaskRefinement(raw, Plan.Profile, curves);
+        var relaxed = solver.Relax(RelaxTenths / 10f, Relaxing, token);
+        Fitting(relaxed);
+        var fit = solver.Fit(relaxed, Fitting, token);
+        SmoothingMesh(fit.Mesh);
+        return solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
+    }
+}
