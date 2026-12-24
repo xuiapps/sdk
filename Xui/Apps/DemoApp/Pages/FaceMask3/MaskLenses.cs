@@ -46,7 +46,7 @@ internal sealed class MaskLenses
     }
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
-    internal sealed record Bounds(float[] Hard, float[] Wave, Vector3?[] Hits, Vector2? Dip);
+    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip);
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
@@ -81,7 +81,7 @@ internal sealed class MaskLenses
         return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token));
     }
 
-    // Both sliders reuse the measured limits and waves for this gaze.
+    // Both sliders reuse the measured limits for this gaze.
     internal MaskLenses(MaskLenses source, Stiffness weights, CancellationToken token)
     {
         profile = source.profile;
@@ -96,7 +96,7 @@ internal sealed class MaskLenses
         }
     }
 
-    // Measure the finished rim after fitting to both limits.
+    // Measure the finished rim after rounding the fitted spline.
     // Keep the triangle foot on the face even when the nearest spot is partway
     // through the 2 mm lens wall. A null sample breaks the trace.
     internal static Contact?[] MeasureContacts(SurfaceProfile face, Vector3[] rim, Vector3 normal, CancellationToken token)
@@ -147,44 +147,25 @@ internal sealed class MaskLenses
             sectors[i] = ClearRadius(face, origin, ray, cap, spread);
             progress?.Invoke(i + 1);
         }
-        var envelope = (float[])limits.Clone();
         var hits = new Vector3?[Steps];
-        var waves = (float[])envelope.Clone();
         for (int i = 0; i < Steps; i++)
         {
             token.ThrowIfCancellationRequested();
-            float cap = envelope[i];
+            float cap = limits[i];
             limits[i] = Math.Min(cap, Math.Min(sectors[(i + Steps - 1) % Steps], sectors[i]));
             // A sector that cleared the full envelope needs no second sweep.
-            // A conservative sector margin alone must never start a wave.
+            // Only mark a direct hit after checking without the sector margin.
             if (limits[i] < cap)
             {
                 var ray = Direction(i * MathF.Tau / Steps);
                 float r = ClearRadius(face, origin, ray, cap, 0);
-                if (r < cap)
-                {
-                    hits[i] = origin + r * ray;
-                    ApplyWave(waves, envelope, i, r);
-                }
+                if (r < cap) hits[i] = origin + r * ray;
             }
             progress?.Invoke(Steps + i + 1);
         }
         Vector2? projected = dip is { } p
             ? new Vector2(Vector3.Dot(p - origin, outward), Vector3.Dot(p - origin, up)) : null;
-        return new(limits, waves, hits, projected);
-    }
-
-    // Every measured hit relaxes back to the original envelope over 45°
-    // on either side. Overlap takes the tighter limit, independent of order.
-    internal static void ApplyWave(float[] waves, float[] envelope, int hit, float radius)
-    {
-        const int span = Steps / 8;
-        for (int offset = -span + 1; offset < span; offset++)
-        {
-            int i = (hit + offset + Steps) % Steps;
-            float t = Smooth(Math.Abs(offset) / (float)span);
-            waves[i] = Math.Min(waves[i], float.Lerp(radius, envelope[i], t));
-        }
+        return new(limits, hits, projected);
     }
 
     internal static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
@@ -202,12 +183,8 @@ internal sealed class MaskLenses
     // per angle keeps the cut simple and makes each clearance bound linear.
     private static float[] Fit(Bounds bounds, Stiffness weights)
     {
-        var limits = new float[Steps];
-        for (int i = 0; i < Steps; i++)
-        {
-            limits[i] = Math.Min(bounds.Hard[i], bounds.Wave[i]);
-            if (limits[i] <= 0) return [];
-        }
+        var limits = bounds.Hard;
+        if (limits.Min() <= 0) return [];
         float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
         const int stride = Steps / Knots;
         var knots = new float[Knots];
@@ -265,6 +242,8 @@ internal sealed class MaskLenses
         var radii = new float[Steps];
         for (int i = 0; i < Steps; i++)
             radii[i] = Radius(i / stride, basis[i % stride]);
+        if (radii.Min() <= 0) return [];
+        LensCurvature.Apply(radii, bounds.Dip);
         return radii.Min() > 0 ? radii : [];
     }
 

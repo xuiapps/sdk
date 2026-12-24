@@ -78,7 +78,7 @@ Both eyes use a common plane perpendicular to the gaze, initially 10° down.
 The estimated pupil is 11 mm ahead of the tracked eye center, with
 another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
 IPD that leaves 31.95 mm from each optical center to the temple edge.
-The outer halves follow a fourth-power superellipse. The inner halves
+A fourth-power superellipse bounds the outer halves. The inner halves
 can extend to the centerline but never cross it.
 
 The animated green outline shows each fitted lens. A white circle marks
@@ -97,12 +97,17 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-Each direct hit starts a second limit at its measured radius. Over 45°
-in each direction it eases back to the original envelope using
-`3t² − 2t³`, where t is the angular distance divided by 45°. Overlapping
-waves take the smallest radius. A wave never starts another wave.
-The fitted cubic B-spline stays inside both limits at all 384 samples.
-A blocked center suppresses that lens outline.
+After fitting the cubic B-spline, the fitter finds the rim sample nearest
+the projected nose dip. It walks in both directions from that sample in
+the lens plane, using mirrored coordinates for the other eye. At each
+sample it moves a 70 mm enclosing arc inward to touch the rim. A smooth
+intersection of these disks rounds out flat areas and removes reverse
+bends. The resulting curvature is at least 1/70 per mm, so tighter convex
+turns remain possible. A 10 mm circle rolls inside the intersection to
+round the joins tangentially. It shrinks for very narrow openings.
+
+Each corrected radius stays within the fitted radius and the measured
+clearance limit. A blocked center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
@@ -130,8 +135,8 @@ bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
 to the original curvature penalty of 1.5. Each lens uses its own direction
 from the optical center to the projected nose dip. Within 15° of that
 direction the bending penalty is zero. It returns to the selected local
-weight with cubic easing between 15° and 30°. The physical and wave limits
-still apply at zero stiffness. Both sliders reuse the measured limits for
+weight with cubic easing between 15° and 30°. The clearance and curvature
+limits still apply at zero stiffness. Both sliders reuse the measured limits for
 this gaze, refit the spline and remeasure the finished rim.
 
 The filled red dot marks the nose dip on the scan. The red ring is its

@@ -162,11 +162,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Vector3.UnitY, 33, null, default);
         Assert.All(limits.Hits, hit => Assert.Null(hit));
         Assert.Equal(30, limits.Hard[0], 4);
-        Assert.Equal(30, limits.Wave[0], 4);
     }
 
     [Fact]
-    public void LensFitClearsAnObstacleBetweenKnotsAndPropagatesItsWave()
+    public void LensFitClearsAnObstacleBetweenKnotsWithoutReverseCurvature()
     {
         // A narrow triangle at 3.75 degrees falls between two clear diagnostic
         // spokes. It crosses the plane inside the lens, far from its perimeter.
@@ -187,7 +186,6 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var limits = Limits();
         Assert.Null(limits.Hits[0]);
         Assert.NotNull(limits.Hits[4]);
-        Assert.InRange(limits.Wave[0], 20, 21);
         var edge = Fit(limits);
         Assert.InRange(edge[MaskLenses.Steps / (2 * MaskLenses.Rays)].Length(), 15, 20);
         Assert.Empty(Fit(Limits(point)));
@@ -594,35 +592,57 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var edge = MaskLenses.FitOutline(default, Vector3.UnitX, Vector3.UnitY, limits, MaskLenses.Stiffness.Default);
         const int stride = MaskLenses.Steps / MaskLenses.Rays;
         Assert.InRange(-edge[36 * stride].X, 20, 23);
-        Assert.True(-edge[40 * stride].X > -edge[36 * stride].X);
+        // Recover radial room without requiring the brow to bulge back
+        // toward the centerline after the nose has limited the lens.
+        Assert.True(edge[40 * stride].Length() > edge[36 * stride].Length() + 1);
+        CheckCurvature(edge.Select(p => new Vector2(p.X, p.Y)).ToArray());
         for (int i = 0; i < edge.Length; i++)
         {
             Assert.True(edge[i].X >= -33.001f);
-            Assert.True(edge[i].Length() <= limits.Wave[i] + .001f);
+            Assert.True(edge[i].Length() <= limits.Hard[i] + .001f);
             Assert.Null(profile.Closest(edge[i], .999f));
         }
     }
 
     [Fact]
-    public void LensWavesEaseInBothDirectionsAndOverlapWithoutCascading()
+    public void LensCurvatureRoundsFlatAndReentrantEdgesInBothDirectionsFromTheDip()
     {
-        const int n = MaskLenses.Steps, span = n / 8;
-        var envelope = Enumerable.Repeat(30f, n).ToArray();
-        var wave = envelope.ToArray();
-        MaskLenses.ApplyWave(wave, envelope, 0, 20);
-        Assert.Equal(20, wave[0]);
-        Assert.Equal(21.5625f, wave[span / 4]);
-        Assert.Equal(25, wave[span / 2]);
-        Assert.Equal(28.4375f, wave[3 * span / 4]);
-        Assert.Equal(30, wave[span]);
-        for (int i = 1; i <= span; i++) Assert.Equal(wave[i], wave[n - i]);
-        var reverse = envelope.ToArray();
-        MaskLenses.ApplyWave(wave, envelope, span / 2, 18);
-        MaskLenses.ApplyWave(reverse, envelope, span / 2, 18);
-        MaskLenses.ApplyWave(reverse, envelope, 0, 20);
-        Assert.Equal(wave, reverse);
-        Assert.Equal(18, wave[span / 2]);
-        Assert.Equal(30, wave[span * 2]);
+        const int n = MaskLenses.Steps;
+        var radii = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            var (x, y) = MathF.SinCos(i * MathF.Tau / n);
+            radii[i] = MaskLenses.Envelope(33, x, y);
+        }
+        // A deep local contraction beside the bridge and a second one
+        // across the wrap at twelve. Neither can be filled outwards.
+        radii[n - 65] = 21;
+        radii[0] = 26;
+        var original = radii.ToArray();
+        LensCurvature.Apply(radii, new(-29, 13));
+        Assert.True(radii[n - 60] < original[n - 60] - 3);
+        Assert.True(radii[6] < original[6] - 2);
+        Assert.InRange(radii[n / 4], 29, 32);
+        var rim = new Vector2[n];
+        for (int i = 0; i < n; i++)
+        {
+            Assert.InRange(radii[i], 1, original[i]);
+            var (x, y) = MathF.SinCos(i * MathF.Tau / n);
+            rim[i] = radii[i] * new Vector2(x, y);
+        }
+        CheckCurvature(rim);
+    }
+
+    private static void CheckCurvature(Vector2[] rim)
+    {
+        for (int i = 0; i < rim.Length; i++)
+        {
+            var a = rim[i] - rim[(i + rim.Length - 1) % rim.Length];
+            var b = rim[(i + 1) % rim.Length] - rim[i];
+            // Signed inverse circumradius of each consecutive triple.
+            float curvature = 2 * (a.Y * b.X - a.X * b.Y) / (a.Length() * b.Length() * (a + b).Length());
+            Assert.True(curvature >= 1f / LensCurvature.Radius - .0003f, $"Sample {i}: {curvature} / mm");
+        }
     }
 
     [Fact]
@@ -689,12 +709,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var plane = lenses.Plane;
         Assert.Equal(MaskLenses.Steps, lens.Outline.Length);
         var origin = plane.Origin + sign * plan.Surface.EyeHalfSpan * Vector3.UnitX;
+        CheckCurvature(lens.Outline.Select(point => new Vector2(
+            sign * Vector3.Dot(point - origin, plane.Across), Vector3.Dot(point - origin, plane.Up))).ToArray());
         for (int i = 0; i < lens.Outline.Length; i++)
         {
             var point = lens.Outline[i];
             float radius = Vector3.Distance(origin, point);
             Assert.True(radius <= lens.Limits.Hard[i] + .001f);
-            Assert.True(radius <= lens.Limits.Wave[i] + .001f);
             var p = plane.Project(point);
             Assert.InRange(sign * p.X, -.001f, 65.001f);
             Assert.InRange(Math.Abs(p.Y), 0, 30.001f);
