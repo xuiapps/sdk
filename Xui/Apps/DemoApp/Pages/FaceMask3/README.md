@@ -50,7 +50,9 @@ ring tracks the current stage and the next action lights up when ready.
 1. Tap **Next · Trace contours** to see the contours in the same live mirror. White
    sections extend through the eyes for one second. The ridge takes
    half a second, then the teal and purple outlines and lens guides
-   take one second.
+   take one second. Thin white contours on the face mark each millimeter
+   of distance to the nearer lens, from 1 to 20 mm. Every fifth line is
+   heavier. Red marks 0 mm where the lens intersects the scan.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
@@ -83,6 +85,15 @@ another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
 IPD that leaves 31.95 mm from each optical center to the temple edge.
 A fourth-power superellipse bounds the outer halves. The inner halves
 can extend to the centerline but never cross it.
+
+The outlines screen measures from each scanned vertex to the nearest
+point on either bounded, face-facing lens surface at the initial gaze.
+Inside a projected lens outline the distance is perpendicular to the
+plane. Beyond it the shortest path ends on the rim. The reconstruction
+worker interpolates the distances across each measured triangle, so the
+white lines follow the face as it turns. It clips the zero-distance
+plane intersection to the lens outlines. The lines are diagnostic only
+and disappear when mask fitting starts.
 
 The animated green outline shows each fitted lens. A white circle marks
 a nominal 4 mm pupil. A green plus marks the gaze intersection 12 mm

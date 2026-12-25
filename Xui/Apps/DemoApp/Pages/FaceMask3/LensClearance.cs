@@ -5,7 +5,7 @@ using static Xui.Apps.DemoApp.Pages.FaceMask3.MaskContours;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
-/// <summary>Sections of the 3, 6, 9 and 12 mm face offsets in the back lens plane.</summary>
+/// <summary>Clearance sections on the scan and on the face-facing lens plane.</summary>
 internal sealed class LensClearance
 {
     internal const int Step = 3, Levels = 4;
@@ -120,6 +120,111 @@ internal sealed class LensClearance
                     ? Vector3.Lerp(a, b, (target - da) / (db - da))
                     : Vector3.Lerp(b, c, (target - db) / (dc - db));
                 if (Vector3.DistanceSquared(p, q) > 1e-10f) lines[level].Add(new(p, q));
+            }
+        }
+    }
+
+    // Reverse the measurement for the outlines view. Under either lens the
+    // distance is perpendicular to its plane. Beyond the rim (especially
+    // between the lenses) include the sideways distance to the nearest edge.
+    internal static Segment[][] OnFace(HeadSurface mesh, LensPlane plane, Vector3[][] rims, CancellationToken token)
+    {
+        const int last = 20;
+        var lines = Enumerable.Range(0, last + 1).Select(_ => new List<Segment>()).ToArray();
+        var polygons = rims.Where(r => r.Length >= 3).Select(r => r.Select(plane.Project).ToArray()).ToArray();
+        if (polygons.Length == 0) return lines.Select(l => l.ToArray()).ToArray();
+
+        float GapSquared(Vector2 p)
+        {
+            float best = float.PositiveInfinity;
+            foreach (var polygon in polygons)
+            {
+                bool inside = false;
+                var a = polygon[^1];
+                foreach (var b in polygon)
+                {
+                    var ab = b - a;
+                    if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < a.X + (p.Y - a.Y) * ab.X / ab.Y)
+                        inside = !inside;
+                    float t = Math.Clamp(Vector2.Dot(p - a, ab) / Math.Max(1e-12f, ab.LengthSquared()), 0, 1);
+                    best = Math.Min(best, Vector2.DistanceSquared(p, a + t * ab));
+                    a = b;
+                }
+                if (inside) return 0;
+            }
+            return best;
+        }
+
+        var gap = new float[mesh.Nodes.Length];
+        Array.Fill(gap, -1);
+        float Distance(int i, Vector3 p, float z)
+        {
+            if (gap[i] < 0)
+                gap[i] = MathF.Sqrt(z * z + GapSquared(plane.Project(p)));
+            return gap[i];
+        }
+
+        foreach (var (i, j, k) in mesh.Faces)
+        {
+            token.ThrowIfCancellationRequested();
+            var a = mesh.Nodes[i].Point;
+            var b = mesh.Nodes[j].Point;
+            var c = mesh.Nodes[k].Point;
+            float za = Vector3.Dot(a - plane.Origin, plane.Normal);
+            float zb = Vector3.Dot(b - plane.Origin, plane.Normal);
+            float zc = Vector3.Dot(c - plane.Origin, plane.Normal);
+            if (Math.Min(za, Math.Min(zb, zc)) > last || Math.Max(za, Math.Max(zb, zc)) < -last) continue;
+            // Unsigned distance has no sign change at zero. Intersect the
+            // actual lens plane separately, keeping only the part under glass.
+            Cut(a, za, b, zb, c, zc, 0, 0);
+            Cut(a, Distance(i, a, za), b, Distance(j, b, zb), c, Distance(k, c, zc), 1, last);
+        }
+        return lines.Select(Join).ToArray();
+
+        void Cut(Vector3 a, float da, Vector3 b, float db, Vector3 c, float dc, int first, int end)
+        {
+            if (da > db) { (a, b) = (b, a); (da, db) = (db, da); }
+            if (db > dc) { (b, c) = (c, b); (db, dc) = (dc, db); }
+            if (da > db) { (a, b) = (b, a); (da, db) = (db, da); }
+            if (dc <= da) return;
+            for (int level = Math.Max(first, (int)MathF.Ceiling(da)); level <= end && level <= dc; level++)
+            {
+                var p = Vector3.Lerp(a, c, (level - da) / (dc - da));
+                var q = level < db ? Vector3.Lerp(a, b, (level - da) / (db - da))
+                    : db == dc ? b : Vector3.Lerp(b, c, (level - db) / (dc - db));
+                if (Vector3.DistanceSquared(p, q) <= 1e-10f) continue;
+                if (level > 0) lines[level].Add(new(p, q));
+                else Contact(p, q);
+            }
+        }
+
+        void Contact(Vector3 p, Vector3 q)
+        {
+            var start = plane.Project(p);
+            var delta = plane.Project(q) - start;
+            var cuts = new List<float> { 0, 1 };
+            static float Cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+            foreach (var polygon in polygons)
+            {
+                var a = polygon[^1];
+                foreach (var b in polygon)
+                {
+                    float det = Cross(delta, b - a);
+                    if (Math.Abs(det) > 1e-9f)
+                    {
+                        float t = Cross(a - start, b - a) / det;
+                        float u = Cross(a - start, delta) / det;
+                        if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.Add(t);
+                    }
+                    a = b;
+                }
+            }
+            cuts.Sort();
+            for (int i = 1; i < cuts.Count; i++)
+            {
+                float lo = cuts[i - 1], hi = cuts[i];
+                if (hi > lo && GapSquared(start + .5f * (lo + hi) * delta) < 1e-9f)
+                    lines[0].Add(new(Vector3.Lerp(p, q, lo), Vector3.Lerp(p, q, hi)));
             }
         }
     }

@@ -27,6 +27,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private Vector3?[][] projections = [];
     private bool mirror;
     private MaskLenses? lenses;
+    private MaskContours.Segment[][] faceClearance = [];
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
 
@@ -54,6 +55,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         mirror = true;
         projection = pose;
         lenses = scan.Lenses;
+        faceClearance = scan.FaceClearance;
         trim = scan.Curves;
         projections = scan.Projections;
         revealTime = 0;
@@ -408,6 +410,19 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 float t = Math.Clamp((time - start) / duration, 0, 1);
                 return t >= 1 ? float.PositiveInfinity : span * t * t * (3 - 2 * t);
             }
+            if (time > 1.5f)
+            {
+                float span = Sweep(1.5f, 1, 140);
+                for (int mm = 1; mm < faceClearance.Length; mm++)
+                {
+                    if (faceClearance[mm].Length == 0) continue;
+                    ctx.BeginPath();
+                    Section(faceClearance[mm], span);
+                    ctx.SetStroke(Colors.White);
+                    ctx.LineWidth = mm % 5 == 0 ? .85f : .45f;
+                    ctx.Stroke();
+                }
+            }
             float horizontal = Sweep(0, 1, 160);
             float vertical = Sweep(0, 1, 82);
             ctx.BeginPath();
@@ -472,6 +487,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     for (int i = 0; i < (int)(progress * MaskLenses.Steps); i++)
                         if (lens.Limits.Hits[i] is { } hit) Dot(hit, new Color(0xFF414BFF), 1.6f);
                 }
+            }
+            // Contact stays readable even when it coincides with the green rim.
+            if (time > 1.5f && faceClearance[0].Length > 0)
+            {
+                ctx.BeginPath();
+                Section(faceClearance[0], Sweep(1.5f, 1, 140));
+                ctx.SetStroke(new Color(0xFF2020FF)); ctx.LineWidth = 2; ctx.Stroke();
             }
             ctx.Restore();
             return;

@@ -313,6 +313,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(viewer.Revealing);
         stages.Advance(.5f, null);
         var lines = Render(doc, "MaskContoursReady");
+        Assert.Equal(21, scan.FaceClearance.Length);
+        Assert.Empty(scan.FaceClearance[0]);
+        Assert.Contains(scan.FaceClearance[1..], level => level.Length > 0);
+        Assert.Contains("stroke-width=\"0.45\"", lines);
+        Assert.Contains("stroke-width=\"0.85\"", lines);
+        Assert.DoesNotContain("stroke-width=\"0.45\"", ridge);
         Assert.Contains("#3FEAD6", lines);
         Assert.Contains("#FAA8FF", lines);
         Assert.False(viewer.Revealing);
@@ -331,6 +337,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
         Assert.NotEqual(lines, Render(doc, "MaskLensFront"));
+        Assert.DoesNotContain("stroke=\"#FF2020\"", lines);
+        // Force an intersection for this render only. A correctly fitted
+        // lens typically has no zero contour anywhere on the face.
+        var inset = plane with { Origin = plane.Origin - 6 * plane.Normal };
+        var forced = LensClearance.OnFace(surface, inset, scan.Lenses.Eyes.Select(l => l.Outline).ToArray(), default);
+        Assert.NotEmpty(forced[0]);
+        var initialClearance = scan.FaceClearance.ToArray();
+        forced.CopyTo(scan.FaceClearance, 0);
+        viewer.InvalidateRender();
+        var contact = Render(doc, "MaskLensContact");
+        Assert.Contains("stroke=\"#FF2020\"", contact);
+        initialClearance.CopyTo(scan.FaceClearance, 0);
+        viewer.InvalidateRender();
         Assert.True(MaskReveal.Project(new(-73, 0, 0), front).X < MaskReveal.Side / 2);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), null).X < MaskReveal.Side / 2);
         Assert.Contains("Next · Fit mask", lines);
@@ -757,6 +776,44 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.NotNull(probe);
         Assert.Equal(plane.Origin - 4 * plane.Normal, probe.Path[^1]);
         Assert.Empty(probe.Contacts);
+    }
+
+    [Fact]
+    public void LensClearanceOnSkinMeasuresTheFiniteLensAndClipsContactToTheRim()
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        Vector3 P(float x, float y, float gap) => plane.ToHead(new(x, y)) - gap * plane.Normal;
+        Vector3[] rim = [P(-2, -2, 0), P(2, -2, 0), P(2, 2, 0), P(-2, 2, 0)];
+        var mesh = new HeadSurface();
+        void Triangle(int i, Vector3 a, Vector3 b, Vector3 c)
+        {
+            mesh.Nodes[i] = new(a, default, 1, 1, 0, 0);
+            mesh.Nodes[i + 1] = new(b, default, 1, 1, 0, 0);
+            mesh.Nodes[i + 2] = new(c, default, 1, 1, 0, 0);
+            mesh.Faces.Add(new(i, i + 1, i + 2));
+        }
+        // One sloping strip under the glass, a second one past the rim
+        // in the plane itself. Both should cross all twenty positive levels.
+        Triangle(0, P(-1, -1, 0), P(1, -1, 0), P(0, 1, 21));
+        Triangle(3, P(2, 0, 0), P(23, -1, 0), P(23, 1, 0));
+        var lines = LensClearance.OnFace(mesh, plane, [rim], default);
+        Assert.Equal(21, lines.Length);
+        var zero = Assert.Single(lines[0]);
+        Assert.Equal(2, Vector3.Distance(zero.A, zero.B), 4);
+        for (int mm = 1; mm <= 20; mm++)
+        {
+            Assert.Equal(2, lines[mm].Length);
+            foreach (var p in lines[mm].SelectMany(s => new[] { s.A, s.B }))
+                Assert.Equal(mm, p.X > 2 ? p.X - 2 : 23 - p.Z, 4);
+        }
+
+        // Crossing the infinite plane outside the two lenses is not contact.
+        mesh.Faces.Clear();
+        Triangle(0, P(-6, 0, 1), P(6, 0, 1), P(0, 1, -1));
+        var clipped = Assert.Single(LensClearance.OnFace(mesh, plane, [rim], default)[0]);
+        Assert.Equal(4, Vector3.Distance(clipped.A, clipped.B), 4);
+        Assert.All(LensClearance.OnFace(mesh, plane, [], default), level => Assert.Empty(level));
     }
 
     [Fact]
