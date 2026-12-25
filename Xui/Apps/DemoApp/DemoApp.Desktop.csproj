@@ -7,6 +7,9 @@
 
   <Import Project="Xui.targets" />
   <Import Project="DemoApp.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xui.Tests.Component" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(XuiReleasePackage)' == 'true'">
     <PublishAot>true</PublishAot>
     <OutputType Condition="'$(XuiWindows)' == 'true'">WinExe</OutputType>

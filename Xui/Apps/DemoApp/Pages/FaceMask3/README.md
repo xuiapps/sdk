@@ -1,0 +1,513 @@
+# Face Mask 3
+
+Open **Device Info → Face Mask 3** on a TrueDepth iPhone. Hold the phone
+upright, keep your face centered and stay 18–25 cm from the front camera.
+Move the cyan ring onto the single white target. Tap anywhere when the
+guide turns green, then hold still until the bottom strip advances.
+
+| Head target in the guide | Yaw | Pitch |
+| --- | --- | --- |
+| Up | 0° | 10° up |
+| Down | 0° | 15° down |
+| Left | 32° left | 10° up |
+| Right | 32° right | 10° up |
+
+Look at the camera for **Up**. Each tap collects five distinct depth
+frames and samples camera color at the corresponding pixels. A gap in
+depth delivery, lost tracking or moving outside the allowed pose pauses
+the count. The first burst also requires camera color. The 20 frames
+stay in memory. The separate Face model capture library still uses
+three poses and the original v1 file format.
+
+## From scan to mask
+
+After the last tap the camera image disappears. ARKit keeps tracking
+the head while the squircle shows a 320 × 320 mirror of the growing
+mesh. The app requests the lowest pixel rate available at or below
+the capture resolution and frame rate. Some phones offer only one
+format. The app reads head pose at most 15 times per second and stops
+reading image and depth buffers.
+
+The app aligns each burst internally, registers each new surface to
+the first on the rigid upper face and applies those corrections to
+the original frames. It caches the corrected measurements and emits
+provisional meshes during fusion. The ring interpolates between
+processing milestones. At 94% the fused surface is ready. Contours,
+curve projection and each lens sweep report progress through 99%.
+The handoff to the viewer completes the ring. A triangle appears when the sweep reaches
+its nearest vertex by 3D distance to either eye. A white leading edge
+fades into color. Only measured triangles participate, so gaps remain
+visible.
+
+Geometry uses all accepted depth observations. Within 17 mm of each
+eye center (12 mm eyeball radius plus 5 mm), color comes from one
+shared chin-up exposure. The frame with the best coverage of the
+less visible eye wins, with total coverage as the tiebreaker. Missing
+color there falls back to shaded geometry. Elsewhere color blends
+across the accepted views as before.
+
+All live stages use the capture camera's horizontal orientation. The
+ring tracks the current stage and the next action lights up when ready.
+
+1. Tap **Next · Trace contours** to see the contours in the same live mirror. White
+   sections extend through the eyes for one second. The ridge takes
+   half a second, then the teal and purple outlines and lens guides
+   take one second. Thin white contours on the face mark each millimeter
+   of perpendicular distance to the shared lens plane from 1 to 30 mm.
+   Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
+2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
+   worker relaxes the quads, fits them to the surface and smooths them.
+   The mirror shows intermediate passes with the quad edges visible.
+   The automatic path uses 50% bridge cutout, 75% nose pads, 3 mm
+   relaxation and 75% smoothing. Incomplete coverage offers a rescan.
+3. Turn your head to inspect the result. Thin white lines outline the
+   quads throughout fitting and on the finished mask. If tracking drops out, the
+   mirror holds the last pose while fitting continues.
+4. Tap **Next · Add lenses** to inspect the translucent lenses over
+   the fitted mask. Turn your head to see the gap in profile. **Scan again**
+   starts a fresh capture. Leaving the example stops the
+   camera and cancels outstanding work.
+
+The mask samples color within 3 mm of each red junction and halfway
+between the inner and outer landmarks above and below each eye. Each
+patch contributes one color. Averaging the lightness and chroma vectors
+in Oklab handles hue wraparound and reduces the influence of outliers.
+The tint stays fixed while the quads move. If no patch has color, the
+mask uses neutral gray. Back-facing triangles on the scan and mask
+are black. In the overlay the front of the mask stays visible during
+fitting. Its back still tests against the scan depth, so the far temple
+disappears behind the face as the wearer turns.
+
+## Lens outline and clearance
+
+Both eyes use a common plane perpendicular to the gaze, 10° down.
+The estimated pupil is 11 mm ahead of the tracked eye center, with
+another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
+IPD that leaves 31.95 mm from each optical center to the temple edge.
+A fourth-power superellipse bounds the outer halves. The inner halves
+can extend to the centerline but never cross it.
+
+The outlines screen slices the scan with planes parallel to the shared
+face-facing lens plane at the fixed gaze. White lines mark the same
+distances on either side, including beyond the lens outlines and across
+the nose cutout. The red line shows where the scan crosses the infinite
+plane. It can therefore appear even when the fitted lenses clear the face.
+The lines disappear when mask fitting starts.
+
+The animated green outline shows each fitted lens. A white circle marks
+a nominal 4 mm pupil. A green plus marks the gaze intersection 12 mm
+farther along the same axis. They separate in a turned view.
+
+Face Mask 3 uses physical clearance in the lens plane. A brow that only
+blocks an eye-to-lens sightline no longer changes the outline. Set
+`MaskReview.ShowLensDiagnostics` to true to see the direct hits in red
+and the 45° reference markers in green.
+
+Each lens has 48 spline controls (7.5° apart) and 384 radial samples
+(0.9375° apart). For each pair of adjacent samples, a sweep along the
+sector bisector adds enough margin to cover both edges of the sector.
+That hard limit protects the filled lens between samples. If a sector
+limits the opening, the fitter also checks its radial edges without the
+extra margin to find actual approaches to the 1 mm clearance threshold.
+
+Each lens follows its own 1 mm clearance limit along the nose. To find the
+brow, the fitter samples three vertical lines spaced 1 mm apart, centered
+6 mm outward from the nasal limit. It targets 2.5 mm of clearance at
+the inner brow and requires support from at least two lines. The hard
+1 mm limit still applies everywhere.
+
+When the scan does not reach that distance, the fitter looks for a turn
+from the nose wall into the brow on the 7 mm section behind the lens
+plane, then tries 8 mm and 6 mm. It uses the height near the outward end
+of the turn. A rolling probe or the projected dip supplies the estimate
+when no usable section turns toward the temple.
+
+The fitter averages the two height estimates, caps the result at 0.5 mm
+above the lower estimate and keeps it within 5–28 mm above the optical
+center. Each nose wall turns through a quarter circle of up to 5 mm
+radius. The wider opening can continue
+horizontally until the two curves match. One shared cubic Bézier then
+rises to the squircle at 45% of the distance from the optical center to
+the temple. Its first handle is horizontal and its last handle follows
+the tangent of the squircle.
+
+If neither side has a nasal limit or a usable contour, the fitter can
+still use a rolling probe. With four usable contacts it uses three cubic
+Bézier segments. The first starts at the horizontal nose clearance limit. Its
+tangent follows the measured nose wall over the preceding 7.5°. Both
+handles at the join with the second segment follow the slope measured
+by the 8 mm balls.
+
+The initial join sits 1 mm above the inner end of the fitted brow line.
+Three rays 0.9375° apart aim at and around that join. They first check
+the 1 mm clearance directly in the lens plane. If needed, they try balls
+of 2 to 7 mm diameter in 1 mm increments, each tangent to the lens on
+the face side. The center stop projected onto the plane can extend the
+join by up to 4 mm when both neighboring stops lie within 2 mm of it.
+Without that support the initial join stays in place. These probes
+ignore the same 16 mm eye region as the larger balls. The hard clearance
+test still covers the full scan.
+
+The crest lies 45% of the
+way from the optical center to the temple and 80% of the way from the
+starting height to the 30 mm ceiling. The last two segments meet horizontally.
+The third rounds down to the vertical tangent at the temple. The lower
+half keeps its original limits.
+
+With fewer contacts or an unusable brow anchor, the guide starts
+horizontally at the projected red nose dip and joins the original
+squircle tangentially. Each eye supplies its own guide. A
+missing dip or a dip outside the inner upper region leaves the measured
+limits unchanged.
+
+At each of the 384 samples the periodic cubic B-spline fits within the
+tighter of the guide and the measured clearance limit. The guide does
+not create direct hit markers. When both lenses are available the fitter
+shares the spline controls from the first knot after the horizontal join
+through the temple. Every iteration averages the relaxed controls and
+keeps the tighter of the two clearance corrections. This mirrors the
+brow while each nose wall can follow its own profile. A blocked
+center suppresses that lens outline.
+
+This models a flat lens against the available scan. Missing depth,
+measurement error, movement, lens thickness and the mounting rim can all
+affect real clearance. The outline is a design preview, not a cut file
+or a validated optical field of view.
+
+## Lens solids
+
+The live flow uses the fitted pair directly with a gaze of 10° down,
+12 mm pupil relief, 15% nose stiffness and 200% brow stiffness. The
+transparent solids extend 2 mm forward. If clearance is insufficient,
+the viewer offers **Scan again**.
+
+On the reconstruction worker, a shared 1 mm grid stores distances to
+skin triangles out to 5 mm. A clearance query can skip an exact 4 mm
+search only when the nearest grid sample still clears that radius
+after subtracting the distance to the sample. Near the scan the same
+triangle tests apply. Each surface row groups nearby triangles into
+runs of 16 with a bounding box so whole runs can be skipped.
+
+The base bending penalty falls to zero within 15° of the projected
+nose dip and returns to the local weight between 15° and 30°. The
+rounded corner phases in a minimum of 10% of the brow penalty approaching
+the shared curve. The clearance limits apply at every stiffness.
+
+### Optional lens diagnostics
+
+The normal **Mask and lenses** view shows the face, fitted mask and glass.
+Set `MaskReview.ShowLensDiagnostics` to true to see the overlays described
+below. The larger distance grid, offset sections and wall contacts are
+computed on first use and cached. They do not affect the fitted outlines.
+
+The filled red dot marks the nose dip on the scan. The red ring is its
+orthogonal projection onto the shared back plane, even when that point
+lies between the two lenses. A fine line connects them. Both stay visible
+as the preview tilts. On a shallow bridge the dip uses the same measured
+ridge sample nearest the eye midpoint as the mask anchors.
+
+When the dip is less than **6 mm** from the shared lens plane, a gold
+ball **8 mm in diameter** rolls from each optical center toward the red
+ring. Its center stays 4 mm toward the face so the ball touches the plane.
+The plane extends beyond the current outline to let the ball explore the
+bridge before the rim is shaped. Each step slides along the scanned
+triangles, ignoring skin within 16 mm of either eye center. Mint dots
+mark the resting contacts on the scan within 0.03 mm. The ball can
+settle against one surface, wedge between two, or reach its target
+without touching skin.
+
+From the optical center, a fan of 8 mm balls sweeps toward the temple
+in **3.75°** steps. The first shot aims at the highest rolling contact,
+or the direct red hit nearest the dip if there is no rolling contact.
+Each shot stops at the first face contact. The sweep ends on the first
+miss within the original lens envelope. The same 16 mm eye exclusion
+applies. Contact points project orthogonally onto the lens plane.
+
+The innermost projected contact starts the outward run. With at least
+five samples the fit skips the last one, or the last two with seven or
+more. It uses up to eight of the remaining contacts nearest the nose.
+Blue dots and a blue line show the samples and least-squares direction.
+Gray dots show excluded shots. Fewer than three samples, less than
+3 mm of outward travel or less than 1 mm horizontal standard deviation
+suppresses the blue line. A three-point line is diagnostic only.
+The measured 1 mm clearance limits still apply.
+
+On **Mask and lenses**, small red dots with white borders show direct
+ray hits on the lens plane where the clearance to the scanned face
+reaches 1 mm. They stay at the measured locations even if the fitted
+lens pulls farther inward. Only spaced samples are drawn so dense hits
+stay distinct.
+
+White lines on the face-facing lens plane trace gaps of **3, 6, 9 and
+12 mm**, from thickest to thinnest. Each line is a section of the
+corresponding outward offset of the scanned face. The viewer samples the
+shortest 3D distance to measured skin triangles on a 1 mm grid shared by
+both eyes. It interpolates those distances over subdivisions of the fitted
+lens triangles, so lines end at the lens boundary. A level that misses
+the lens produces no line. The gaps are estimates and do not change the
+fit.
+
+With `ShowLensDiagnostics` enabled, the preview also shows the closest
+points **on the scan** for
+the 384 rim samples per lens. Each sample checks the 2 mm wall from back
+to front every 0.25 mm. Orange marks a gap of 1 mm or less, with the
+fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
+5 mm. A single contact appears as a dot. Adjacent contacts form a line,
+with breaks at missing samples and jumps over 1.5 mm.
+A red diagnostic hit can have a larger gap after smoothing.
+
+The fitted mask and the two lens solids remain separate. No wall joins
+the mesh at the eye openings to the lens outlines.
+
+The back of the lens occupies the fitted plane. The front is 2 mm farther
+along the shared gaze normal. The two caps and perimeter form a closed solid.
+The translucent pass tests the opaque depth buffer and blends each covered
+pixel once, with a stronger tint on the perimeter. The extrusion has not
+been checked for mechanical fit or collisions.
+
+## Detailed editor in component tests
+
+The component tests retain the detailed editor to inspect intermediate
+geometry independently of the guided phone flow.
+
+Thin light gray lines trace three sections through the measured mesh.
+One runs around the head at the average eye height. The other two run
+vertically through the eyes. The fourth gray line follows the existing
+asymmetric nose ridge. Missing triangles leave gaps in the sections.
+
+Labels use the wearer's left and right, so **L** appears on the right in
+the front view. The center row follows the section around the temples.
+
+| Landmark | Left inner / outer | Right inner / outer |
+| --- | --- | --- |
+| Top | LTI / LTO | RTI / RTO |
+| Center | LCI / LCO | RCI / RCO |
+| Bottom | LBI / LBO | RBI / RBO |
+
+**NI** and **NO** mark the inner and outer nose anchors. Each oval has
+seven landmarks. A single span connects each cheek to its nose anchor.
+At 2× zoom, **NIL** and **NIR** identify the wearer's left and right inner
+nose handles. Other handles use the anchor name and a number. Labels
+move to avoid nearby points and text as the face rotates.
+
+- Blue points mark the brow, forehead and cheeks. Each green temple point
+  starts at the first outward crossing of the eye-height section at a
+  straight-line distance of 35 mm (inner) or 55 mm (outer) from its eye.
+  Each pair then shares its mean Z. The mesh supplies X independently on
+  each side at that depth, so final distances can differ on asymmetric faces.
+- Temple handles point straight up and down along Y. Each extends
+  two-thirds of the vertical gap to its brow or cheek.
+- The inner cheeks share a horizontal section 25 mm below eye height and
+  the outer cheeks share one 45 mm below. A pair can move together by up
+  to 3 mm to find coverage. Each cheek's handles share the tangent fitted
+  to its section within 4 mm either side of the anchor. The outward handle
+  covers two-thirds of the X gap to the temple. The inward handle measures
+  two-fifths of the 3D distance between the two cheeks on that oval.
+- **RTI** and **LTI** share a horizontal plane 25 mm above eye height.
+  At each anchor both handles lie along the intersection of this plane
+  and the face tangent plane, using the interpolated mesh normal.
+  **RTI1** and **LTI1** each measure one-third of the distance between
+  the two anchors. **RTI2** and **LTI2** extend
+  along their tangents by half the distance to the corresponding
+  inner temple (**RCI** or **LCI**) projected onto the horizontal XZ plane.
+- **RTO** and **LTO** share the average height of their two independent
+  hits near 60 mm above eye height. Each has its own section plane,
+  perpendicular to the line from that anchor to its inner brow. Both
+  handles follow the tangent where the plane cuts the face. The inward
+  length is one-quarter of the distance between **RTO** and **LTO**.
+  The outward length is half the distance to the matching outer temple
+  (**RCO** or **LCO**) projected into XZ.
+- Follow the measured ridge from the dip toward the tip for 5 mm to **NI**.
+  Continue to **NO** by the vertical gap between cheek rows plus 5 mm.
+  At the usual heights this puts **NO** 25 mm past **NI**. If the ridge
+  ends before an anchor, leave that anchor unplaced.
+  When there is no distinct dip, the ridge nearest the eye midpoint
+  supplies the root. A gap elsewhere on the ridge does not discard an
+  anchor that has its own measured support.
+- The teal outer oval surrounds two eye openings. Thick gray highlights
+  the original inner oval across **RTI–LTI** and **RJ–NI–LJ**.
+  The pink curves around the temples and cheeks belong to both layouts.
+- **RJ** and **LJ** mark the junctions at Bézier parameter 2/3 from each
+  inner cheek toward **NI**. Each eye loop follows the original oval from
+  its junction through the cheek and temple to the brow. The purple return
+  curve reuses the inward brow handle. At the junction, reflect the
+  retained cheek segment's last de Casteljau handle across the junction.
+  This matches direction and speed between the cheek segment and the
+  new link when both run from 0 to 1. The original oval stays intact.
+- Red shows an alternative cutout between the brows and the junctions.
+  One-third of the way from **NI** to the ridge at inner brow height,
+  offset 3 mm to either side along X for **RX** and **LX**. Their upper
+  handles extend 6 mm toward the brow and their lower handles extend
+  3 mm toward the nose, parallel to the slope of that line.
+- Green outlines possible nose pads. Start at **RJ** or **LJ** on the
+  red curve's tangent. The short S bends into the pad and a longer
+  return rejoins the pink curve at **RBI** or **LBI**. The two
+  handles at the pad share a tangent but have different lengths.
+  Split the original cubic at one third of its parameter range. The
+  tangent there is the normal of the pad construction plane. Intersect
+  a circle of radius 10 mm in that plane with the measured face and
+  choose the hit most closely aligned with the corresponding eye.
+  A thin white line connects the split point to **RNP** or **LNP**.
+  The white eye circles show the assumed 24 mm diameter. If a side has
+  no valid eye-facing hit, its curve stays purple. Zoom to 2× for
+  guide names and 3× for handles.
+- Small dots show the Bézier handles. Each matches its anchor color and
+  connects to it with a thin gray line. The yellow handles extend sideways
+  at the ridge anchor's height and depth. Each **NI** handle measures
+  one-sixth of the **RBI**–**LBI** span. Each **NO** handle measures
+  one-fifth of the **RBO**–**LBO** span. If one cheek is missing, the remaining
+  side uses the horizontal span between the eye columns. Pinch to inspect
+  the handles. The scan does not measure tissue stiffness or pressure.
+
+## Mask curves
+
+Tap **Next** to see only the outer oval, both eye openings and the white
+eye outlines on the scan. Bridge cutout starts at 50% and nose pads
+at 75%. The bridge slider blends the purple brow return toward red.
+The pad slider blends the junction-to-cheek section toward green,
+leaving the rest unchanged.
+Each original cubic is split to match the guide's two spans. Blending
+their corresponding handles keeps the joins tangent throughout the range.
+At 0% the purple shape is unchanged. At 100% the opening follows the guide.
+The pad vertex travels linearly along the white segment, so 50% means
+5 mm of travel in 3D.
+
+The yellow ridge joins the centers of the outer and inner forehead
+curves with a straight segment. A cubic Bézier connects the inner
+forehead to **NI**, then a straight segment continues to **NO**.
+The two handles follow those straight segments and each measures
+a quarter of the distance from the inner forehead to **NI**.
+The scan controls visibility during rotation. The free curve keeps
+its shape through the depression between the eyes.
+
+Tap **Next** to see the bands as thin colored lines without outlines
+or point markers. Two pairs of red branches meet the yellow ridge. The upper pair
+connects to the purple brow curves and the lower pair to the nose pad
+curves. Each search considers both eyes together. It favors short
+connections whose chords already approach the desired angles.
+At each junction the two red tangents and the yellow tangent toward
+the green rim are 120° apart. The red curves meet the sampled purple
+outlines at right angles. These angles are measured in head space
+and can look different when projected onto the screen. The gray
+oval connections remain on the landmark screen.
+
+Five bands run around each temple. The two bands next to each eye
+turn down the bridge. The other three continue around the outer rim.
+From brow to temple to cheek, each row divides the straight segment
+between matching arc-length samples of the purple and green outlines
+into fifths.
+
+At each end of that sweep, a cubic takes the two-fifths divider to
+the red junction. Its handle at the junction blends the unit tangents
+of the purple eye opening and the green outer rim where the red arm
+and the yellow stem meet them. Both tangents point toward the same
+side of the face. The direction is 60% purple and 40% green, normalized
+after blending. The other handle uses the same blend at the brow or
+cheek. Each handle reaches one third of the divider's endpoint distance.
+
+The two outer dividers split the remaining distance to the rim into
+thirds. The inner divider follows the midpoint between the eye opening
+and the two-fifths divider, passing through the midpoint of each red
+arm. The small offset from the straight midpoint tapers to zero at
+the cheek and brow. Along the bridge the inner divider runs between
+the eye opening and the yellow ridge. The bands follow the current
+cutout and nose pad settings. The preview and the raw mesh share
+the same rows, including a row through each pad apex.
+
+Tap **Next** again to inspect the mask by itself. The 372 quads follow
+the five bands on each side. The three outer bands meet across the
+forehead and nose. Two bands per eye continue down the yellow ridge,
+sharing vertices with the opposite side along the centerline. The
+forehead and nose junctions each have six edges. The outer rim and
+the two eye openings remain open.
+
+Drag to rotate and pinch to zoom. **Back to bands** shows the curves
+at the same angle and zoom. **Edit curves** returns to the slider
+settings. When the side anchors are available but the nose
+anchors are missing, **Next** skips trimming and shows the two open
+temple strips.
+
+## Refine the mesh
+
+Use **Next** from the raw mesh to start refinement. All four views
+share the same 372 quads. The back buttons preserve rotation,
+zoom and slider values.
+
+1. **Relax quads** starts at 3 mm. The slider sets a travel limit from
+   0 to 20 mm in 0.1 mm steps. Each of 80 passes fits a square to each
+   quad. Its error E is the sum of squared corner offsets divided by the
+   sum of squared distances to the centroid. Minimizing E + 5E² gives
+   small quads a say in how their shared corners move and penalizes
+   severe distortion. Interior vertices move in their tangent planes.
+
+   Vertices slide along the green rim and purple eye openings, including
+   the bridge trim and nose pads. The solver samples the change of
+   direction over a 4 mm window every 0.25 mm along each curve. It gives
+   a tight bend up to seven times the weight of an equal length of
+   straight outline when balancing neighboring gaps. This redistributes
+   the existing vertices. The four temple anchors stay fixed at eye
+   height and each temple row stays on its straight segment.
+   The travel limit uses physical arc length from the original position.
+   Neighbors retain at least a quarter of their original spacing and keep their order.
+   The readout shows the largest straight-line shift from the raw mesh
+   across all vertices and separately for the boundary vertices.
+2. **Face fit** searches for the closest measured triangle within 5 mm
+   of each relaxed vertex. Each step balances attraction to that point
+   with the motion of neighboring vertices and the original edge lengths.
+   The fit can move a vertex at most 3 mm from its relaxed position.
+   Edges and diagonals can change length by up to 12%. The screen reports
+   how many vertices land within 0.5 mm of the scan. A larger gap can
+   remain where following the scan would distort the mesh.
+3. **Mesh smooth** keeps the fitted outlines fixed. Five passes move
+   interior vertices toward their neighbors along the tangent plane,
+   using nearby scan samples within 0.35 mm. The same travel and length
+   limits apply throughout smoothing. The initial setting is 75%.
+4. **Preview on face** shows the shaded mask with white quad edges on
+   the color scan. Drag or pinch to inspect the fit. **Edit smoothing**
+   returns to the last slider setting. **Full overlay** keeps the front
+   of the mask visible over the scan. **Show clipping** also depth-tests
+   the front against the scan so buried parts disappear.
+   Neither view changes the mesh.
+
+## Verification
+
+Run the component tests with `--filter FullyQualifiedName~FaceMaskTest`.
+Inspect `MaskUp.png`, `MaskDown.png`, `MaskLeft.png` and `MaskRight.png`
+for pose guidance. The synthetic four-pose test gives each exposure
+a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
+`MaskDigitize.png`, `MaskMirror.png`, `MaskCaptured.png`, `MaskSections.png`,
+`MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
+`MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
+`MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
+The last view keeps just the viewer and the **Scan again** footer.
+Separate geometry tests check gaze and stiffness variations as well as
+agreement with the full clearance search.
+`MaskBrowJoin.png` isolates the mirrored upper curves and two synthetic
+nose walls whose offsets differ by 4 mm.
+The tests also exercise the distance boundaries,
+routed taps, interrupted bursts,
+registration of a synthetic asymmetric face, landmark placement, cheek
+and brow tangents, vertical temple handles, eye loop closure and tangents,
+free cubic geometry, gaps in the projected outline, perpendicular pad
+guides, slider travel, shared temple rows, rotation and zoom. At sixteen
+slider combinations check the two poles, winding, three boundary loops,
+yellow ridge, both red junctions and all four attachments.
+The refinement test runs four bridge and pad combinations at 0, 3, 6
+and 20 mm of relaxation. It checks that all three boundaries slide on
+their original curves in order, vertices move around the pads and cutout,
+and both temple rows remain straight at eye height. On the synthetic face
+the tightest eye bends must have shorter edges than the straightest runs,
+and the edges must stay within 0.4 mm of the sampled eye curves at the
+default trim and pad settings. The suite checks every vertex, edge and diagonal after
+fitting and at 75% and 100% smoothing, including on the optional local
+replay. A single spike fails the test even if average stretch is low.
+Inspect `MaskOnFace.png`, `MaskOnFaceNose.png`, `MaskOnFaceClipped.png`,
+`MaskRelax.png`, `MaskRelaxMax.png`, `MaskRelaxNose.png`,
+`MaskFit.png`, `MaskFitNose.png`, `MaskSmooth.png`,
+`MaskQuads.png`, `MaskQuadsSide.png` and `MaskQuadsNose.png`
+alongside `MaskOutlines.png`, `MaskOutlinesSide.png`, `MaskPadTrail.png` and
+`MaskOutlinesNose.png` among the synthetic
+`Mask*.png` and `Mask*.svg` files in the test output folder.
+The optional local replay reads `XUI_PRIVATE_FACE_MODEL`
+without writing any scan data. Live pose direction and tracking stability
+still require a physical TrueDepth session.

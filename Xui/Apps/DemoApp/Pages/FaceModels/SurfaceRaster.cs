@@ -1,0 +1,161 @@
+using System.Numerics;
+
+namespace Xui.Apps.DemoApp.Pages.FaceModels;
+
+/// <summary>Depth-buffered skin rendering shared by the device review and offline inspection.</summary>
+internal sealed class SurfaceRaster
+{
+    private Vector3[] vertices = new Vector3[HeadSurface.Count], colors = new Vector3[HeadSurface.Count];
+
+    internal void Draw(HeadSurface mesh, Matrix4x4 rot, Func<Vector3, Vector3> project,
+        int width, int height, byte[] pixels, float[] z, float[]? distances = null, float frontier = 0)
+    {
+        foreach (int k in mesh.Active)
+        {
+            var node = mesh.Nodes[k];
+            vertices[k] = project(node.Point);
+            var n = Vector3.TransformNormal(node.Normal, rot);
+            float light = Math.Max(0, Vector3.Dot(n, Vector3.Normalize(new Vector3(-.6f, .8f, 1))));
+            colors[k] = mesh.Colors?[k] is { W: > 0 } rgb
+                ? new Vector3(rgb.X, rgb.Y, rgb.Z) * (.8f + .2f * light)
+                : new Vector3(42, 63, 81) + light * new Vector3(171, 172, 164);
+            if (distances is not null)
+                colors[k] = Vector3.Lerp(colors[k], new Vector3(255), Math.Clamp(1 + (distances[k] - frontier) / 7, 0, 1));
+        }
+        DrawTriangles(mesh.Faces, width, height, pixels, z, distances: distances, frontier: frontier);
+    }
+
+    internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
+        Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
+        float[]? skinDepth = null)
+    {
+        if (vertices.Length < points.Length)
+        {
+            vertices = new Vector3[points.Length];
+            colors = new Vector3[points.Length];
+        }
+        var light = Vector3.Normalize(new Vector3(-.5f, .8f, 1));
+        var highlight = Vector3.Normalize(light + Vector3.UnitZ);
+        for (int i = 0; i < points.Length; i++)
+        {
+            vertices[i] = project(points[i]);
+            var n = Vector3.TransformNormal(normals[i], rotation);
+            float diffuse = Math.Max(0, Vector3.Dot(n, light));
+            float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
+            colors[i] = Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
+        }
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth);
+    }
+
+    private byte[] glassCoverage = [];
+
+    // Accumulate opacity once per pixel. The two planar faces overlap and
+    // share fan edges, so blending each triangle would leave radial seams.
+    // Test against opaque geometry without writing to its depth buffer.
+    internal void DrawGlass(Vector3[] points, List<HeadSurface.Triangle> caps, List<HeadSurface.Triangle> edges,
+        Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z)
+    {
+        if (glassCoverage.Length != z.Length) glassCoverage = new byte[z.Length];
+        else Array.Clear(glassCoverage);
+        for (int i = 0; i < points.Length; i++) vertices[i] = project(points[i]);
+        Cover(caps, 54);
+        Cover(edges, 175);
+        for (int i = 0; i < glassCoverage.Length; i++)
+        {
+            if (glassCoverage[i] == 0) continue;
+            // At a head-on angle the projected side wall can be subpixel.
+            // Keep a narrow highlight along the visible silhouette.
+            bool rim = i >= width && i < z.Length - width &&
+                (glassCoverage[i - 1] == 0 || glassCoverage[i + 1] == 0 ||
+                 glassCoverage[i - width] == 0 || glassCoverage[i + width] == 0);
+            float alpha = rim ? .8f : glassCoverage[i] / 255f;
+            int k = i * 4;
+            pixels[k] = (byte)float.Lerp(pixels[k], 255, alpha);
+            pixels[k + 1] = (byte)float.Lerp(pixels[k + 1], 241, alpha);
+            pixels[k + 2] = (byte)float.Lerp(pixels[k + 2], 147, alpha);
+        }
+
+        // The narrow fan triangles share enormous bounding boxes. Walk
+        // horizontal spans instead so the cost follows the projected area.
+        void Cover(List<HeadSurface.Triangle> triangles, byte opacity)
+        {
+            foreach (var (i, j, k) in triangles)
+            {
+                var a = vertices[i];
+                var b = vertices[j];
+                var c = vertices[k];
+                if (b.Y < a.Y) (a, b) = (b, a);
+                if (c.Y < b.Y) (b, c) = (c, b);
+                if (b.Y < a.Y) (a, b) = (b, a);
+                int first = Math.Max(0, (int)MathF.Ceiling(a.Y));
+                for (int y = first; y < c.Y && y < height; y++)
+                {
+                    var p = Vector3.Lerp(a, c, (y - a.Y) / (c.Y - a.Y));
+                    var q = y < b.Y ? Vector3.Lerp(a, b, (y - a.Y) / (b.Y - a.Y))
+                        : Vector3.Lerp(b, c, (y - b.Y) / (c.Y - b.Y));
+                    if (p.X > q.X) (p, q) = (q, p);
+                    for (int x = Math.Max(0, (int)MathF.Ceiling(p.X)); x < q.X && x < width; x++)
+                    {
+                        int id = y * width + x;
+                        if (float.Lerp(p.Z, q.Z, (x - p.X) / (q.X - p.X)) > z[id])
+                            glassCoverage[id] = opacity;
+                    }
+                }
+            }
+        }
+    }
+
+    private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null)
+    {
+        foreach (var (i, j, k) in faces)
+        {
+            if (distances is not null && distances[i] > frontier && distances[j] > frontier && distances[k] > frontier)
+                continue;
+            var a = vertices[i];
+            var b = vertices[j];
+            var c = vertices[k];
+            float det = Cross(b - a, c - a);
+            if (Math.Abs(det) < 1e-5f)
+                continue;
+            // Both sheets wind toward the viewer in head space. Projecting
+            // to screen flips Y, so visible fronts have negative signed area.
+            bool back = det > 0;
+            // A barycentric coordinate times the corresponding altitude
+            // is the screen-space distance to the opposite edge.
+            // Quad halves are submitted as ABC and CDA. Their shared
+            // diagonal is always CA, so only outline AB and BC.
+            Vector2 heights = default;
+            if (!back && edgeWidth > 0)
+            {
+                float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
+                heights = new(Height(b - a), Height(c - b));
+            }
+            for (int y = Math.Max(0, (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y <= MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) && y < height; y++)
+                for (int x = Math.Max(0, (int)MathF.Min(a.X, MathF.Min(b.X, c.X))); x <= MathF.Max(a.X, MathF.Max(b.X, c.X)) && x < width; x++)
+                {
+                    var offset = new Vector3(x, y, 0) - a;
+                    float u = Cross(offset, c - a) / det, v = Cross(b - a, offset) / det, w = 1 - u - v;
+                    if (Math.Min(w, Math.Min(u, v)) < -1e-5f)
+                        continue;
+                    int id = y * width + x;
+                    float depth = w * a.Z + u * b.Z + v * c.Z;
+                    if (depth <= z[id] || (back && skinDepth is not null && depth <= skinDepth[id]))
+                        continue;
+                    z[id] = depth;
+                    var color = back ? Vector3.Zero : w * colors[i] + u * colors[j] + v * colors[k];
+                    if (!back && edgeWidth > 0)
+                    {
+                        float edge = Math.Min(v * heights.X, w * heights.Y);
+                        // Shared edges get half the stroke from each quad.
+                        float coverage = Math.Clamp(.5f + .5f * edgeWidth - edge, 0, 1);
+                        color = Vector3.Lerp(color, new Vector3(255), coverage);
+                    }
+                    pixels[4 * id] = (byte)color.Z;
+                    pixels[4 * id + 1] = (byte)color.Y;
+                    pixels[4 * id + 2] = (byte)color.X;
+                }
+        }
+        static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
+    }
+}
