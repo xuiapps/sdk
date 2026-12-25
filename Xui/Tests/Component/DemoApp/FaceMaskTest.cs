@@ -269,10 +269,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         reveal.Clicked!();
         Assert.True(tapped);
 
-        var plan = new MaskContours(surface);
+        var milestones = new List<float>();
+        var scan = MaskFitting.Prepare(surface, default, milestones.Add);
+        Assert.Equal(new[] { .96f, .97f, .98f, .99f }, milestones);
+        var plan = scan.Plan;
         Assert.True(plan.Complete);
         bool restarted = false;
-        var scan = new MaskFitting(plan, default);
         var plane = scan.Lenses.Plane;
         Assert.Equal(23, plane.Origin.Length(), 3);
         Assert.Equal(-10, MathF.Asin(plane.Normal.Y) * 180 / MathF.PI, 3);
@@ -384,7 +386,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
         foreach (var lens in scan.Lenses.Eyes)
-            Assert.All(lens.Sections, section => Assert.NotEmpty(section));
+        {
+            Assert.False(lens.WallContacts.IsValueCreated);
+            Assert.False(lens.OffsetSections.IsValueCreated);
+        }
         viewer.ShowLensDiagnostics = true;
         viewer.InvalidateRender();
         var diagnostics = doc.ToSVG();
@@ -399,6 +404,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.InRange(Vector3.Distance(plane.ToHead(plane.Project(dip)), optics.ProjectDip(dip)), 0, .001f);
         foreach (var lens in scan.Lenses.Eyes)
         {
+            Assert.True(lens.WallContacts.IsValueCreated);
+            Assert.True(lens.OffsetSections.IsValueCreated);
+            Assert.All(lens.Sections, section => Assert.NotEmpty(section));
             Assert.Equal(lens.Outline.Length, lens.Contacts.Length);
             Assert.Contains(lens.Contacts, c => c is { AtLimit: false });
             Assert.Contains(lens.Contacts, c => c is null);
@@ -425,124 +433,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         stages.Advance(.1f, Matrix4x4.CreateRotationY(.85f) * front);
         Assert.NotEqual(module, Render(doc, "MaskOpticsTurn"));
-        Assert.Contains("10° down", module);
-        Assert.Contains("Nose stiffness", module);
-        Assert.Contains("Brow stiffness", module);
-        Assert.Contains("15%", module);
-        Assert.Contains("200%", module);
+        Assert.DoesNotContain("Gaze", module);
+        Assert.DoesNotContain("Nose stiffness", module);
+        Assert.DoesNotContain("Brow stiffness", module);
+        Assert.Equal(10, scan.Lenses.Gaze);
         Assert.Equal(new MaskLenses.Stiffness(15, 200), scan.Lenses.Weights);
-        Assert.Null(stages.LensWork);
-        void Slide(int index, int value, int maximum)
-        {
-            var slider = index == 0 ? stages[1][0] : stages[1][1][index - 1];
-            var middle = slider.LocalToGlobal(slider.Frame.Center);
-            var x = middle.X + (slider.Frame.Width - 24) * (2 * value - maximum) / (2 * maximum);
-            void Send(TouchPhase phase)
-            {
-                var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = new(x, middle.Y) }]);
-                window.OnTouch(ref touch);
-            }
-            Send(TouchPhase.Start);
-            Send(TouchPhase.End);
-        }
-
-        async Task<MaskLenses> FinishLensChange()
-        {
-            var task = Assert.IsAssignableFrom<Task<MaskLenses>>(stages.LensWork);
-            var changed = await task;
-            stages.Advance(.05f, front);
-            return changed;
-        }
-
-        // The changed angle must be visible before the next worker poll,
-        // including when no further camera pose arrives.
-        stages.Advance(.05f, front);
-        var original = optics.Glass.ToArray();
-        Slide(0, 5, 15);
-        Assert.Same(optics, viewer.Optics);
-        var tilt = Matrix4x4.CreateRotationX(-5 * MathF.PI / 180);
-        for (int i = 0; i < original.Length; i++)
-            Assert.InRange(Vector3.Distance(Vector3.Transform(original[i], tilt), optics.Glass[i]), 0, .001f);
-        Assert.True(optics.Glass[0].Y > original[0].Y + 1);
-        var preview = Render(doc, "MaskGazePreview");
-        Assert.Contains("Checking clearance", preview);
-        Assert.True(optics.IsPreview);
-        Assert.DoesNotContain("#F41D35", preview);
-        Assert.DoesNotContain("#FFBD27", preview);
-        Assert.DoesNotContain("#43CCFF", preview);
-        Assert.DoesNotContain("#FF414B", preview);
-        Assert.DoesNotContain("stroke-width=\"1.25\"", preview);
-        Assert.DoesNotContain("#FF6700", preview);
-        Assert.DoesNotContain("stroke-width=\"2.8\"", preview);
-        Assert.Contains("0%", preview);
-        Assert.DoesNotContain("Lenses updated", preview);
-        Assert.NotNull(next.Clicked);
-        var five = await FinishLensChange();
-        Assert.Equal(5, five.Gaze);
-        Assert.False(viewer.Optics!.IsPreview);
-        Assert.InRange(Vector3.Distance(five.Plane.ToHead(five.Plane.Project(dip)), optics.ProjectDip(dip)), 0, .001f);
-        CheckOptics(five, viewer.Optics!);
-        Assert.NotSame(optics, viewer.Optics);
-        Assert.NotEqual(optics.Glass, viewer.Optics!.Glass);
-        var complete = Render(doc, "MaskGaze5");
-        Assert.Contains("5° down", complete);
-        Assert.DoesNotContain("stroke-width=\"1.25\"", complete);
-        Assert.DoesNotContain("#FF414B", complete);
-        Assert.Contains("Lenses updated", complete);
-        Assert.DoesNotContain("Checking clearance", complete);
-        Slide(0, 15, 15);
-        var fifteen = await FinishLensChange();
-        Assert.Equal(15, fifteen.Gaze);
-        Assert.Equal(-15, MathF.Asin(fifteen.Plane.Normal.Y) * 180 / MathF.PI, 3);
-        Assert.NotEqual(five.Eyes[0].Limits.Hard, fifteen.Eyes[0].Limits.Hard);
-        CheckOptics(fifteen, viewer.Optics!);
-        Assert.Contains("15° down", Render(doc, "MaskGaze15"));
-        Slide(1, 200, 200);
-        var stiff = await FinishLensChange();
-        Assert.Equal(new MaskLenses.Stiffness(200, 200), stiff.Weights);
-        Assert.Contains("200%", Render(doc, "MaskNoseStiff"));
-        Slide(1, 15, 200);
-        var restored = await FinishLensChange();
-        Assert.Equal(fifteen.Eyes[0].Outline, restored.Eyes[0].Outline);
-        Slide(2, 0, 200);
-        var soft = await FinishLensChange();
-        Assert.Equal(new MaskLenses.Stiffness(15, 0), soft.Weights);
-        Assert.Contains("0%", Render(doc, "MaskBrowSoft"));
-        for (int i = 0; i < 2; i++)
-        {
-            Assert.Same(fifteen.Eyes[i].Limits, stiff.Eyes[i].Limits);
-            Assert.Same(fifteen.Eyes[i].Limits, soft.Eyes[i].Limits);
-            Assert.NotEqual(fifteen.Eyes[i].Outline, stiff.Eyes[i].Outline);
-            Assert.NotEqual(fifteen.Eyes[i].Outline, soft.Eyes[i].Outline);
-            Assert.True(BrowBend(fifteen.Eyes[i]) < BrowBend(soft.Eyes[i]));
-            Assert.True(BrowBend(fifteen.Eyes[i], includeJoin: true) < BrowBend(soft.Eyes[i], includeJoin: true));
-            CheckLensClearance(plan, stiff, i);
-            CheckLensClearance(plan, soft, i);
-        }
-
-        // A slow angle calculation must never replace a newer choice.
-        var lastOptics = viewer.Optics;
-        Slide(0, 0, 15);
-        var obsolete = stages.LensWork!;
-        Assert.InRange(Math.Abs(viewer.Optics!.Glass[0].Y), 0, .001f);
-        Slide(0, 5, 15);
-        Assert.InRange(Vector3.Distance(five.Eyes[0].Center, viewer.Optics.Glass[0]), 0, .001f);
-        try { await obsolete; }
-        catch (OperationCanceledException) when (obsolete.IsCanceled) { }
-        stages.Advance(.05f, null);
-        Assert.Same(lastOptics, viewer.Optics);
-        var returned = await FinishLensChange();
-        Assert.Equal(5, returned.Gaze);
-        Assert.Equal(soft.Weights, returned.Weights);
-        Assert.Same(five.Eyes[0].Limits, returned.Eyes[0].Limits);
-        Assert.Null(stages.LensWork);
-        CheckOptics(returned, viewer.Optics!);
-
-        // A cache hit needs no new measurements or pending progress ring.
-        Slide(0, 15, 15);
-        Assert.Null(stages.LensWork);
-        CheckOptics(soft, viewer.Optics!);
-        Assert.Contains("Lenses updated", doc.ToSVG());
+        Assert.Same(next, stages[1][0]);
         next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
@@ -553,6 +449,30 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             cancel.Cancel();
         }, cancel.Token));
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public void LensFittingRetainsClearanceAcrossGazeAndStiffnessSettings()
+    {
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        var five = new MaskLenses(plan, default, 5);
+        var fifteen = new MaskLenses(plan, default, 15);
+        Assert.NotEqual(five.Eyes[0].Limits.Hard, fifteen.Eyes[0].Limits.Hard);
+        var stiff = new MaskLenses(fifteen, new(200, 200), default);
+        var soft = new MaskLenses(fifteen, new(15, 0), default);
+        foreach (var lenses in new[] { five, fifteen, stiff, soft })
+        {
+            CheckOptics(lenses, new MaskOptics(lenses));
+            for (int i = 0; i < 2; i++) CheckLensClearance(plan, lenses, i);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Same(fifteen.Eyes[i].Limits, stiff.Eyes[i].Limits);
+            Assert.Same(fifteen.Eyes[i].Limits, soft.Eyes[i].Limits);
+            Assert.NotEqual(fifteen.Eyes[i].Outline, stiff.Eyes[i].Outline);
+            Assert.True(BrowBend(fifteen.Eyes[i]) < BrowBend(soft.Eyes[i]));
+            Assert.True(BrowBend(fifteen.Eyes[i], includeJoin: true) < BrowBend(soft.Eyes[i], includeJoin: true));
+        }
     }
 
     [Fact]
@@ -873,6 +793,23 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(0, Weight(300), 4);
         Assert.Equal(.225f, weights.Weight(-20, -12, -95 * degree, -60 * degree), 4);
         Assert.Equal(1.5f, weights.Weight(27, 16, 1, null), 4);
+    }
+
+    [Fact]
+    public void LensGridSkipsOnlyClearSpaceAndPreservesTheExactStops()
+    {
+        var plan = ColoredPhantom();
+        var lenses = new MaskLenses(plan, default);
+        var plane = lenses.Plane;
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var lens = lenses.Eyes[eye];
+            var outward = eye == 0 ? -plane.Across : plane.Across;
+            var exact = MaskLenses.MeasureLimits(plan.Profile, lens.Center, outward,
+                plane.Up, plan.Surface.EyeHalfSpan, plan.NoseDip, default);
+            Assert.Equal(exact.Hard, lens.Limits.Hard);
+            Assert.Equal(exact.Hits, lens.Limits.Hits);
+        }
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Numerics;
+using Xui.Apps.DemoApp.Pages.FaceModels;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
@@ -16,22 +17,29 @@ internal sealed class MaskFitting
     internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh);
     private readonly ConcurrentQueue<Step> steps = new();
 
-    // Prepare visibility samples on the reconstruction worker before enabling Next.
-    internal MaskFitting(MaskContours plan, CancellationToken token)
+    // Fusion publishes its final surface at 94%. Keep the ring moving
+    // through the remaining work, reserving 100% for the UI handoff.
+    internal static MaskFitting Prepare(HeadSurface surface, CancellationToken token, Action<float> progress)
+    {
+        token.ThrowIfCancellationRequested();
+        var plan = new MaskContours(surface);
+        progress(.96f);
+        return new(plan, token, progress);
+    }
+
+    internal MaskFitting(MaskContours plan, CancellationToken token, Action<float>? progress = null)
     {
         Plan = plan;
         this.token = token;
         Curves = plan.Complete ? MaskTrim.Create(plan, Cut / 100f, Pad / 100f) : null;
         Projections = Curves?.ProjectEyes(plan) ?? [];
-        Lenses = new(plan, token);
-    }
-
-    internal async Task<MaskLenses> AdjustLenses(int gaze, MaskLenses.Stiffness weights, MaskLenses? cached,
-        CancellationToken superseded, Action<float> progress)
-    {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, superseded);
-        return await Task.Run(() => cached is null ? new MaskLenses(Plan, linked.Token, gaze, weights, progress)
-            : new MaskLenses(cached, weights, linked.Token), linked.Token).ConfigureAwait(false);
+        progress?.Invoke(.97f);
+        // Dispatch at eye boundaries, not on all 1,536 clearance checks.
+        Lenses = new(plan, token, progress: fraction =>
+        {
+            if (fraction == .5f) progress?.Invoke(.98f);
+            if (fraction == 1) progress?.Invoke(.99f);
+        });
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

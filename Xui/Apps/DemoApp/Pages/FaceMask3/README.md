@@ -32,7 +32,9 @@ The app aligns each burst internally, registers each new surface to
 the first on the rigid upper face and applies those corrections to
 the original frames. It caches the corrected measurements and emits
 provisional meshes during fusion. The ring interpolates between
-processing milestones. A triangle appears when the sweep reaches
+processing milestones. At 94% the fused surface is ready. Contours,
+curve projection and each lens sweep report progress through 99%.
+The handoff to the viewer completes the ring. A triangle appears when the sweep reaches
 its nearest vertex by 3D distance to either eye. A white leading edge
 fades into color. Only measured triangles participate, so gaps remain
 visible.
@@ -62,9 +64,8 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask. Adjust **Gaze**, **Nose stiffness** and **Brow stiffness**
-   without rescanning. Turn your head to see the gap in profile. **Scan again**
-   starts a fresh capture with the defaults. Leaving the example stops the
+   the fitted mask. Turn your head to see the gap in profile. **Scan again**
+   starts a fresh capture. Leaving the example stops the
    camera and cancels outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
@@ -79,7 +80,7 @@ disappears behind the face as the wearer turns.
 
 ## Lens outline and clearance
 
-Both eyes use a common plane perpendicular to the gaze, initially 10° down.
+Both eyes use a common plane perpendicular to the gaze, 10° down.
 The estimated pupil is 11 mm ahead of the tracked eye center, with
 another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
 IPD that leaves 31.95 mm from each optical center to the temple edge.
@@ -87,7 +88,7 @@ A fourth-power superellipse bounds the outer halves. The inner halves
 can extend to the centerline but never cross it.
 
 The outlines screen slices the scan with planes parallel to the shared
-face-facing lens plane at the initial gaze. White lines mark the same
+face-facing lens plane at the fixed gaze. White lines mark the same
 distances on either side, including beyond the lens outlines and across
 the nose cutout. The red line shows where the scan crosses the infinite
 plane. It can therefore appear even when the fitted lenses clear the face.
@@ -175,37 +176,29 @@ or a validated optical field of view.
 
 ## Lens solids
 
-**Gaze** moves from straight ahead (0°) to 15° down in 1° steps.
-Moving the slider immediately rotates the last fitted lens pair about
-the eye centers, keeping the 12 mm pupil relief. This initial preview
-uses the previous outlines and can temporarily intersect the face.
+The live flow uses the fitted pair directly with a gaze of 10° down,
+12 mm pupil relief, 15% nose stiffness and 200% brow stiffness. The
+transparent solids extend 2 mm forward. If clearance is insufficient,
+the viewer offers **Scan again**.
 
-**Checking clearance** counts 384 sector checks and 384 radial decisions
-per lens, skipping redundant sweeps in fully clear sectors. The
-worker stops testing a superseded angle. **Fitting lenses** uses the
-measurements to update both outlines. The green check and **Lenses
-updated** appear when the new pair replaces the preview. Returning to
-a cached setting can skip the wait. If the new plane is blocked, both
-lenses disappear and the sliders remain available to try another angle.
+On the reconstruction worker, a shared 1 mm grid stores distances to
+skin triangles out to 5 mm. A clearance query can skip an exact 4 mm
+search only when the nearest grid sample still clears that radius
+after subtracting the distance to the sample. Near the scan the same
+triangle tests apply. Each surface row groups nearby triangles into
+runs of 16 with a bounding box so whole runs can be skipped.
 
-**Nose stiffness** starts at 15% for the inner rim at and below the dip.
-**Brow stiffness** starts at 200% to smooth the upper transition from the
-bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
-to the original curvature penalty of 1.5. Each lens uses its own direction
-from the optical center to the projected nose dip. Within 15° of that
-direction the base bending penalty is zero. It returns to the selected
-local weight with cubic easing between 15° and 30°. The rounded corner
-also phases in a minimum of 10% of the brow penalty approaching the
-shared curve. This keeps the dip exemption from introducing a kink at
-the join. The clearance limits still apply at zero stiffness. Both sliders
-reuse the measured limits for this gaze, refit the spline and remeasure
-the finished rim.
+The base bending penalty falls to zero within 15° of the projected
+nose dip and returns to the local weight between 15° and 30°. The
+rounded corner phases in a minimum of 10% of the brow penalty approaching
+the shared curve. The clearance limits apply at every stiffness.
 
 ### Optional lens diagnostics
 
 The normal **Mask and lenses** view shows the face, fitted mask and glass.
 Set `MaskReview.ShowLensDiagnostics` to true to see the overlays described
-below. Hiding them leaves the contact measurements and spline limits intact.
+below. The larger distance grid, offset sections and wall contacts are
+computed on first use and cached. They do not affect the fitted outlines.
 
 The filled red dot marks the nose dip on the scan. The red ring is its
 orthogonal projection onto the shared back plane, even when that point
@@ -243,18 +236,16 @@ On **Mask and lenses**, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face
 reaches 1 mm. They stay at the measured locations even if the fitted
 lens pulls farther inward. Only spaced samples are drawn so dense hits
-stay distinct. The dots disappear while the gaze preview is moving and
-return with the new measurements.
+stay distinct.
 
 White lines on the face-facing lens plane trace gaps of **3, 6, 9 and
 12 mm**, from thickest to thinnest. Each line is a section of the
-corresponding outward offset of the scanned face. The worker samples the
+corresponding outward offset of the scanned face. The viewer samples the
 shortest 3D distance to measured skin triangles on a 1 mm grid shared by
 both eyes. It interpolates those distances over subdivisions of the fitted
 lens triangles, so lines end at the lens boundary. A level that misses
 the lens produces no line. The gaps are estimates and do not change the
-fit. Stiffness changes reuse the distance grid and retrace the sections.
-Changing gaze hides the old lines until the new plane is ready.
+fit.
 
 With `ShowLensDiagnostics` enabled, the preview also shows the closest
 points **on the scan** for
@@ -262,8 +253,7 @@ the 384 rim samples per lens. Each sample checks the 2 mm wall from back
 to front every 0.25 mm. Orange marks a gap of 1 mm or less, with the
 fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
 5 mm. A single contact appears as a dot. Adjacent contacts form a line,
-with breaks at missing samples and jumps over 1.5 mm. The marks disappear
-while refitting. They show estimated clearance at the finished rim.
+with breaks at missing samples and jumps over 1.5 mm.
 A red diagnostic hit can have a larger gap after smoothing.
 
 The fitted mask and the two lens solids remain separate. No wall joins
@@ -489,12 +479,11 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
-`MaskGazePreview.png` shows the immediate rotation before the fit completes.
-Compare `MaskGaze5.png` and `MaskGaze15.png` at the default stiffness.
+The last view keeps just the viewer and the **Scan again** footer.
+Separate geometry tests check gaze and stiffness variations as well as
+agreement with the full clearance search.
 `MaskBrowJoin.png` isolates the mirrored upper curves and two synthetic
 nose walls whose offsets differ by 4 mm.
-Compare `MaskGaze15.png` with `MaskNoseStiff.png` at 200% nose stiffness and
-`MaskBrowSoft.png` at 0% brow stiffness.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek

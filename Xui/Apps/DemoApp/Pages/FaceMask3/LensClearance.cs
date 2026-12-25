@@ -17,10 +17,9 @@ internal sealed class LensClearance
     // Sample the shortest distance to the measured triangles on a 1 mm
     // grid. Only triangles within range of the plane can affect a contour.
     // Two extra millimeters cover interpolation at the last level.
-    internal LensClearance(HeadSurface mesh, LensPlane plane, CancellationToken token)
+    internal LensClearance(HeadSurface mesh, LensPlane plane, CancellationToken token, float reach = Step * Levels + 2)
     {
         this.plane = plane;
-        const float reach = Step * Levels + 2;
         Array.Fill(distances, reach * reach);
         Vector3 Local(int index)
         {
@@ -54,6 +53,18 @@ internal sealed class LensClearance
             }
         }
         for (int i = 0; i < distances.Length; i++) distances[i] = MathF.Sqrt(distances[i]);
+    }
+
+    // Distance to the scan can decrease by at most the distance traveled.
+    // Use one known grid sample as a conservative bound. Never interpolate
+    // a collision decision across a nose edge or a gap in the scan.
+    internal bool ClearsSearch(Vector3 point, float radius)
+    {
+        var uv = plane.Project(point);
+        int x = Math.Clamp((int)MathF.Round(uv.X), -X, X);
+        int y = Math.Clamp((int)MathF.Round(uv.Y), -Y, Y);
+        float gap = distances[(y + Y) * Width + x + X];
+        return gap > radius + .001f + Vector3.Distance(point, plane.ToHead(new(x, y)));
     }
 
     private float Distance(Vector3 p)

@@ -16,20 +16,6 @@ internal sealed class MaskStages : FlexBox
         protected override string Readout => $"{Value:F0}%";
     }
 
-    private sealed class LensGazeSlider(Action<int> changed)
-        : ScanSlider(MaskLenses.MaxGaze, MaskLenses.DefaultGaze, changed)
-    {
-        protected override string Caption => "Gaze";
-        protected override string Readout => Value == 0 ? "0° straight ahead" : $"{Value:F0}° down";
-    }
-
-    private sealed class StiffnessSlider(string caption, int initial, Action<int> changed)
-        : ScanSlider(MaskLenses.Stiffness.Maximum, initial, changed)
-    {
-        protected override string Caption => caption;
-        protected override string Readout => $"{Value:F0}%";
-    }
-
     private sealed class RelaxSlider(int initial, Action<int> changed)
         : ScanSlider(MaskRefinement.MaxRelaxMm * 10, initial, changed)
     {
@@ -45,14 +31,6 @@ internal sealed class MaskStages : FlexBox
     private int relaxTenths = MaskFitting.RelaxTenths, smoothing = MaskFitting.Smoothing;
     private readonly MaskFitting? scan;
     internal Task<TempleMesh>? Pending { get; private set; }
-    internal Task<MaskLenses>? LensWork { get; private set; }
-    private CancellationTokenSource? lensCancel;
-    private volatile float lensProgress;
-    private int workingGaze;
-    private MaskOptics? lastFit;
-    private readonly MaskLenses?[] angles = new MaskLenses[MaskLenses.MaxGaze + 1];
-    private int gaze = MaskLenses.DefaultGaze;
-    private MaskLenses.Stiffness weights = MaskLenses.Stiffness.Default;
     private float elapsed;
     private readonly MaskFooter footer = new();
 
@@ -112,7 +90,6 @@ internal sealed class MaskStages : FlexBox
         bool tracing = viewer.Revealing;
         viewer.Advance(seconds, pose);
         if (tracing) TraceStatus();
-        if (LensWork is { } lenses) AdvanceLenses(lenses);
         if (Pending is not { } work) return;
         elapsed += seconds;
         if (elapsed < 1f / 15) return;
@@ -140,98 +117,10 @@ internal sealed class MaskStages : FlexBox
 
     private void BeginLenses()
     {
-        controls[Basis] = 256;
-        viewer[Shrink] = 1;
-        controls.Add(new LensGazeSlider(value => { gaze = value; UpdateLenses(); }));
-        var pair = new FlexBox { ColumnGap = 8, MinimumHeight = 50 };
-        void AddSlider(string caption, int initial, Action<int> changed)
-        {
-            var slider = new StiffnessSlider(caption, initial, changed);
-            slider[Grow] = 1;
-            slider[Basis] = 0;
-            pair.Add(slider);
-        }
-        AddSlider("Nose stiffness", weights.Nose,
-            value => { weights = weights with { Nose = value }; UpdateLenses(); });
-        AddSlider("Brow stiffness", weights.Brow,
-            value => { weights = weights with { Brow = value }; UpdateLenses(); });
-        controls.Add(pair);
-        controls.Move(0, 2);
-        angles[scan!.Lenses.Gaze] = scan.Lenses;
-        ApplyLenses(scan.Lenses, "Mask and lenses");
-    }
-
-    private void ApplyLenses(MaskLenses lenses, string caption)
-    {
+        var lenses = scan!.Lenses;
         bool clear = lenses.Eyes.All(lens => lens.Outline.Length > 0);
-        if (clear) lastFit = new MaskOptics(lenses);
-        viewer.ShowOptics(clear ? lastFit : null);
-        footer.Update(1, clear ? caption : "Try another angle", "Scan again", again, retry: !clear);
-    }
-
-    private void UpdateLenses()
-    {
-        if (workingGaze != gaze) lensCancel?.Cancel();
-        var cached = angles[gaze];
-        if (cached?.Weights == weights)
-        {
-            lensCancel?.Cancel();
-            ApplyLenses(cached, "Lenses updated");
-            return;
-        }
-
-        // Slider input moves the glass immediately, even when tracking
-        // has paused. This temporary pose has not yet passed clearance.
-        lastFit?.PreviewGaze(gaze);
-        viewer.ShowOptics(lastFit);
-        if (LensWork is not null)
-        {
-            ShowLensProgress();
-            return;
-        }
-        workingGaze = gaze;
-        lensProgress = 0;
-        lensCancel = new();
-        ShowLensProgress();
-        LensWork = scan!.AdjustLenses(gaze, weights, cached, lensCancel.Token, p => lensProgress = p);
-    }
-
-    private void ShowLensProgress()
-    {
-        // Reserve the green check for the frame that installs the new shape.
-        float progress = lensCancel!.IsCancellationRequested ? 0 : lensProgress;
-        bool shaping = angles[gaze] is not null || progress >= 1;
-        footer.Update(shaping ? .99f : Math.Min(.99f, progress),
-            shaping ? "Fitting lenses" : "Checking clearance", "Scan again", again, allowEarlyAction: true);
-    }
-
-    private void AdvanceLenses(Task<MaskLenses> work)
-    {
-        if (!work.IsCompleted)
-        {
-            if (angles[gaze]?.Weights != weights) ShowLensProgress();
-            return;
-        }
-
-        bool superseded = lensCancel!.IsCancellationRequested;
-        lensCancel.Dispose();
-        lensCancel = null;
-        LensWork = null;
-        if (work.IsFaulted)
-        {
-            _ = work.Exception;
-            if (!superseded)
-            {
-                viewer.ShowOptics(null);
-                footer.Update(1, "Lens fit failed", "Scan again", again, retry: true);
-                return;
-            }
-        }
-        if (work.IsCanceled && !superseded) return; // Left the scan.
-        if (!superseded) angles[workingGaze] = work.Result;
-        // A new angle cancels obsolete hit tests. Changes to stiffness alone
-        // can reuse a just-completed set of measurements.
-        if (!superseded || angles[gaze]?.Weights != weights) UpdateLenses();
+        viewer.ShowOptics(clear ? new MaskOptics(lenses) : null);
+        footer.Update(1, clear ? "Mask and lenses" : "Insufficient lens clearance", "Scan again", again, retry: !clear);
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

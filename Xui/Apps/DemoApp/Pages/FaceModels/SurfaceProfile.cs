@@ -12,7 +12,11 @@ internal class SurfaceProfile
     internal Dictionary<string, Hit> Marks { get; } = [];
     internal List<Guide> Paths { get; } = [];
     protected readonly HeadSurface mesh;
-    private readonly float maxReach;
+    // Triangulation emits adjacent faces in scan-line order. Bound small
+    // runs so repeated clearance queries can skip whole stretches of skin.
+    private const int RunSize = 16;
+    private readonly record struct Run(Vector3 Min, Vector3 Max);
+    private readonly Run[][] runs = new Run[Top - Bottom + 1][];
     private readonly List<Triangle>[] rows = Enumerable.Range(0, Top - Bottom + 1).Select(_ => new List<Triangle>()).ToArray();
 
     internal SurfaceProfile(HeadSurface surface)
@@ -20,10 +24,28 @@ internal class SurfaceProfile
         mesh = surface;
         foreach (var t in mesh.Faces)
         {
-            maxReach = Math.Max(maxReach, Math.Max(Vector3.Distance(P(t.A), P(t.B)), Vector3.Distance(P(t.A), P(t.C))));
             float a = P(t.A).Y, b = P(t.B).Y, c = P(t.C).Y;
             for (int j = (int)MathF.Floor(Math.Min(a, Math.Min(b, c))); j <= Math.Max(a, Math.Max(b, c)); j++)
                 rows[j - Bottom].Add(t);
+        }
+        for (int row = 0; row < rows.Length; row++)
+        {
+            var faces = rows[row];
+            var bounds = runs[row] = new Run[(faces.Count + RunSize - 1) / RunSize];
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                var min = new Vector3(float.PositiveInfinity);
+                var max = new Vector3(float.NegativeInfinity);
+                int end = Math.Min((i + 1) * RunSize, faces.Count);
+                for (int j = i * RunSize; j < end; j++)
+                {
+                    var t = faces[j];
+                    var a = P(t.A); var b = P(t.B); var c = P(t.C);
+                    min = Vector3.Min(min, Vector3.Min(a, Vector3.Min(b, c)));
+                    max = Vector3.Max(max, Vector3.Max(a, Vector3.Max(b, c)));
+                }
+                bounds[i] = new(min, max);
+            }
         }
         FindNose();
     }
@@ -51,29 +73,36 @@ internal class SurfaceProfile
     internal Vector3? Closest(Vector3 point, float radius, float excludeEyes = 0)
     {
         float best = radius * radius;
-        // Every point of a measured triangle is at most maxReach from A.
-        // Reject distant faces before fetching the other vertices on each sweep.
-        float reachSquared = (radius + maxReach) * (radius + maxReach);
         Vector3? result = null;
         int first = Math.Max(Bottom, (int)MathF.Floor(point.Y - radius));
         int last = Math.Min(Top, (int)MathF.Floor(point.Y + radius));
         for (int row = first; row <= last; row++)
-        foreach (var t in rows[row - Bottom])
         {
-            var a = P(t.A);
-            if (Vector3.DistanceSquared(a, point) > reachSquared) continue;
-            var b = P(t.B);
-            var c = P(t.C);
-            // Each triangle may occur in multiple rows. Visit only its first
-            // row in the search interval.
-            if (row > first && Math.Min(a.Y, Math.Min(b.Y, c.Y)) < row) continue;
-            var min = Vector3.Min(a, Vector3.Min(b, c));
-            var max = Vector3.Max(a, Vector3.Max(b, c));
-            if (Vector3.DistanceSquared(point, Vector3.Clamp(point, min, max)) > best) continue;
-            var nearest = ClosestOnTriangle(point, a, b, c);
-            float distance = Vector3.DistanceSquared(point, nearest);
-            if (distance <= best && (excludeEyes <= 0 || mesh.EyeDistance(nearest) > excludeEyes))
-                (best, result) = (distance, nearest);
+            var faces = rows[row - Bottom];
+            var bounds = runs[row - Bottom];
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                var run = bounds[i];
+                if (Vector3.DistanceSquared(point, Vector3.Clamp(point, run.Min, run.Max)) > best) continue;
+                int end = Math.Min((i + 1) * RunSize, faces.Count);
+                for (int j = i * RunSize; j < end; j++)
+                {
+                    var t = faces[j];
+                    var a = P(t.A);
+                    var b = P(t.B);
+                    var c = P(t.C);
+                    // Each triangle may occur in multiple rows. Visit only its first
+                    // row in the search interval.
+                    if (row > first && Math.Min(a.Y, Math.Min(b.Y, c.Y)) < row) continue;
+                    var min = Vector3.Min(a, Vector3.Min(b, c));
+                    var max = Vector3.Max(a, Vector3.Max(b, c));
+                    if (Vector3.DistanceSquared(point, Vector3.Clamp(point, min, max)) > best) continue;
+                    var nearest = ClosestOnTriangle(point, a, b, c);
+                    float distance = Vector3.DistanceSquared(point, nearest);
+                    if (distance <= best && (excludeEyes <= 0 || mesh.EyeDistance(nearest) > excludeEyes))
+                        (best, result) = (distance, nearest);
+                }
+            }
         }
         return result;
     }
@@ -114,27 +143,41 @@ internal class SurfaceProfile
         Hit? hit = null;
         float best = float.NegativeInfinity;
         float X(Vector3 p) => Vector3.Dot(p, across);
-        foreach (var t in rows[(int)MathF.Floor(y) - Bottom])
+        int row = (int)MathF.Floor(y) - Bottom;
+        var faces = rows[row];
+        var bounds = runs[row];
+        for (int i = 0; i < bounds.Length; i++)
         {
-            var a = P(t.A);
-            if (Math.Abs(X(a) - x) > 6)
-                continue;
-            var b = P(t.B) - a;
-            var c = P(t.C) - a;
-            float dx = x - X(a), dy = y - a.Y;
-            float det = X(b) * c.Y - X(c) * b.Y;
-            if (Math.Abs(det) < 1e-6f)
-                continue;
-            float u = (dx * c.Y - dy * X(c)) / det;
-            float v = (dy * X(b) - dx * b.Y) / det;
-            if (u < -1e-5f || v < -1e-5f || u + v > 1.00001f)
-                continue;
-            var p = a + u * b + v * c;
-            float depth = Vector3.Dot(p, forward);
-            if (depth <= best || depth < minimum)
-                continue;
-            best = depth;
-            hit = new(p, t, new(1 - u - v, u, v));
+            // Project the whole box onto the same horizontal axis used
+            // below. Keep the edge tolerance of the barycentric test.
+            var run = bounds[i];
+            var lo = Vector3.Min(across * run.Min, across * run.Max);
+            var hi = Vector3.Max(across * run.Min, across * run.Max);
+            if (x < lo.X + lo.Z - .001f || x > hi.X + hi.Z + .001f) continue;
+            int end = Math.Min((i + 1) * RunSize, faces.Count);
+            for (int j = i * RunSize; j < end; j++)
+            {
+                var t = faces[j];
+                var a = P(t.A);
+                if (Math.Abs(X(a) - x) > 6)
+                    continue;
+                var b = P(t.B) - a;
+                var c = P(t.C) - a;
+                float dx = x - X(a), dy = y - a.Y;
+                float det = X(b) * c.Y - X(c) * b.Y;
+                if (Math.Abs(det) < 1e-6f)
+                    continue;
+                float u = (dx * c.Y - dy * X(c)) / det;
+                float v = (dy * X(b) - dx * b.Y) / det;
+                if (u < -1e-5f || v < -1e-5f || u + v > 1.00001f)
+                    continue;
+                var p = a + u * b + v * c;
+                float depth = Vector3.Dot(p, forward);
+                if (depth <= best || depth < minimum)
+                    continue;
+                best = depth;
+                hit = new(p, t, new(1 - u - v, u, v));
+            }
         }
         return hit;
     }

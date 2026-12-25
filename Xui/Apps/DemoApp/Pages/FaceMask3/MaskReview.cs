@@ -32,7 +32,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal MaskOptics? Optics { get; private set; }
 
     private float roll;
-    private bool Rolling => ShowLensDiagnostics && roll < 1 && Optics is { IsPreview: false } glass &&
+    private bool Rolling => ShowLensDiagnostics && roll < 1 && Optics is { } glass &&
         (glass.Eyes[0].Probe is not null || glass.Eyes[1].Probe is not null);
 
     internal void ShowOptics(MaskOptics? optics)
@@ -231,47 +231,42 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         }
         if (ShowLensDiagnostics && Optics is { } glass)
         {
-            // The red dots are the direct 1 mm stops in the lens plane,
-            // before the spline fit. Hide old hits during a gaze change.
-            if (!glass.IsPreview)
+            foreach (var lens in glass.Eyes)
             {
-                foreach (var lens in glass.Eyes)
+                ctx.SetStroke(Colors.White);
+                ctx.LineCap = LineCap.Round;
+                for (int level = 0; level < lens.Sections.Length; level++)
                 {
-                    ctx.SetStroke(Colors.White);
-                    ctx.LineCap = LineCap.Round;
-                    for (int level = 0; level < lens.Sections.Length; level++)
+                    if (lens.Sections[level].Length == 0) continue;
+                    ctx.BeginPath();
+                    Vector3? lastEnd = null;
+                    foreach (var segment in lens.Sections[level])
                     {
-                        if (lens.Sections[level].Length == 0) continue;
-                        ctx.BeginPath();
-                        Vector3? lastEnd = null;
-                        foreach (var segment in lens.Sections[level])
-                        {
-                            if (Visible(segment.A, skin: true) is not { } a ||
-                                Visible(segment.B, skin: true) is not { } b) continue;
-                            if (lastEnd != segment.A) ctx.MoveTo(a);
-                            ctx.LineTo(b);
-                            lastEnd = segment.B;
-                        }
-                        ctx.LineWidth = 1.25f - .2f * level;
-                        ctx.Stroke();
+                        if (Visible(segment.A, skin: true) is not { } a ||
+                            Visible(segment.B, skin: true) is not { } b) continue;
+                        if (lastEnd != segment.A) ctx.MoveTo(a);
+                        ctx.LineTo(b);
+                        lastEnd = segment.B;
                     }
-                    DrawContacts(lens.Contacts);
-                    Point? previous = null;
-                    foreach (var hit in lens.Limits.Hits)
+                    ctx.LineWidth = 1.25f - .2f * level;
+                    ctx.Stroke();
+                }
+                DrawContacts(lens.Contacts);
+                Point? previous = null;
+                foreach (var hit in lens.Limits.Hits)
+                {
+                    if (Visible(hit, skin: true) is not { } point) continue;
+                    // Leave space between dots on densely sampled runs.
+                    if (previous is { } last)
                     {
-                        if (Visible(hit, skin: true) is not { } point) continue;
-                        // Leave space between dots on densely sampled runs.
-                        if (previous is { } last)
-                        {
-                            var dx = last.X - point.X;
-                            var dy = last.Y - point.Y;
-                            if (dx * dx + dy * dy < 36) continue;
-                        }
-                        ctx.BeginPath(); ctx.Arc(point, 2, 0, MathF.Tau);
-                        ctx.SetFill(new Color(0xFF414BFF)); ctx.Fill();
-                        ctx.SetStroke(Colors.White); ctx.LineWidth = .7f; ctx.Stroke();
-                        previous = point;
+                        var dx = last.X - point.X;
+                        var dy = last.Y - point.Y;
+                        if (dx * dx + dy * dy < 36) continue;
                     }
+                    ctx.BeginPath(); ctx.Arc(point, 2, 0, MathF.Tau);
+                    ctx.SetFill(new Color(0xFF414BFF)); ctx.Fill();
+                    ctx.SetStroke(Colors.White); ctx.LineWidth = .7f; ctx.Stroke();
+                    previous = point;
                 }
             }
 
@@ -373,12 +368,11 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.SetStroke(Colors.White); ctx.LineWidth = 3; ctx.Stroke();
                 ctx.SetStroke(red); ctx.LineWidth = 1.7f; ctx.Stroke();
             }
-            if (!glass.IsPreview)
-                foreach (var lens in glass.Eyes)
-                {
-                    if (lens.Probe is { } ball) DrawProbe(ball);
-                    if (!Rolling && lens.Limits.Brow is { } fan) DrawBrow(fan);
-                }
+            foreach (var lens in glass.Eyes)
+            {
+                if (lens.Probe is { } ball) DrawProbe(ball);
+                if (!Rolling && lens.Limits.Brow is { } fan) DrawBrow(fan);
+            }
         }
         if (strips is not null)
         {

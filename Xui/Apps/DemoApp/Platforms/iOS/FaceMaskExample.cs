@@ -120,8 +120,7 @@ public sealed class FaceMaskExample : Example, INavigationAware
             var scan = await Task.Run(() =>
             {
                 var surface = RegisteredFrame.FuseBursts(model, token, Progress);
-                token.ThrowIfCancellationRequested();
-                return new MaskFitting(new MaskContours(surface), token);
+                return MaskFitting.Prepare(surface, token, fraction => Progress(fraction, null));
             }, token).ConfigureAwait(false);
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {

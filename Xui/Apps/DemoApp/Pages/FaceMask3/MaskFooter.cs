@@ -19,19 +19,19 @@ internal sealed class MaskFooter : Button
         VerticalAlignment = VerticalAlignment.Stretch;
     }
 
-    internal void Update(float amount, string status, string action, Action click, bool retry = false, bool allowEarlyAction = false)
+    internal void Update(float amount, string status, string action, Action click, bool retry = false)
     {
         this.retry = retry;
         progress = amount;
         caption = status;
         next = action;
-        Clicked = amount >= 1 || allowEarlyAction ? click : null;
+        Clicked = amount >= 1 ? click : null;
         InvalidateRender();
     }
 
-    protected override void RenderCore(IContext ctx) => Draw(ctx, Frame, progress, caption, next, retry, Clicked is not null);
+    protected override void RenderCore(IContext ctx) => Draw(ctx, Frame, progress, caption, next, retry);
 
-    internal static void Draw(IContext ctx, Rect frame, float progress, string status, string next, bool retry = false, bool allowEarlyAction = false)
+    internal static void Draw(IContext ctx, Rect frame, float progress, string status, string next, bool retry = false)
     {
         bool ready = progress >= 1;
         var x = frame.Center.X;
@@ -66,8 +66,8 @@ internal sealed class MaskFooter : Button
         ctx.SetFont(new Font(18, "Inter", FontWeight.SemiBold));
         ctx.SetFill(Ink); ctx.FillText(status, new(x, center.Y + 45));
         ctx.BeginPath(); ctx.RoundRect(new(x - 100, center.Y + 65, 200, 44), 22);
-        ctx.SetFill(ready || allowEarlyAction ? Blue : PaleBlue); ctx.Fill();
+        ctx.SetFill(ready ? Blue : PaleBlue); ctx.Fill();
         ctx.SetFont(new Font(15, "Inter", FontWeight.SemiBold));
-        ctx.SetFill(ready || allowEarlyAction ? Colors.White : Muted); ctx.FillText(next, new(x, center.Y + 87));
+        ctx.SetFill(ready ? Colors.White : Muted); ctx.FillText(next, new(x, center.Y + 87));
     }
 }

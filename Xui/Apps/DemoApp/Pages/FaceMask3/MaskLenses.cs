@@ -8,10 +8,9 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 internal sealed class MaskLenses
 {
     internal const int Rays = 48;
-    internal const int DefaultGaze = 10, MaxGaze = 15;
+    internal const int DefaultGaze = 10;
     internal readonly record struct Stiffness(int Nose, int Brow)
     {
-        internal const int Maximum = 200;
         internal static readonly Stiffness Default = new(15, 200);
 
         // Angles are measured in each lens plane from up toward the temple.
@@ -46,15 +45,19 @@ internal sealed class MaskLenses
     }
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
-    private readonly LensClearance clearance;
+    private readonly Lazy<LensClearance> diagnostics;
     internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd,
         LensProbe.Fan? Brow = null, BrowContour? Contour = null, BrowTurn? Turn = null)
     {
         private float[]? fit;
         internal float[] Fit => fit ??= BrowLimits(Hard, Dip, HalfIpd, Brow, Turn);
     }
-    internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
-        MaskContours.Segment[][] Sections, LensProbe? Probe);
+    internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, LensProbe? Probe,
+        Lazy<Contact?[]> WallContacts, Lazy<MaskContours.Segment[][]> OffsetSections)
+    {
+        internal Contact?[] Contacts => WallContacts.Value;
+        internal MaskContours.Segment[][] Sections => OffsetSections.Value;
+    }
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
@@ -71,7 +74,10 @@ internal sealed class MaskLenses
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
         var gaze = new Vector3(0, -sin, cos);
         Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
-        clearance = new(plan.Surface, Plane, token);
+        // The fit uses a 4 mm search and a 2.5 mm brow target. Reserve the
+        // larger grid for the optional 3, 6, 9 and 12 mm diagnostic lines.
+        var clearance = new LensClearance(plan.Surface, Plane, token, reach: 5);
+        diagnostics = new(() => new(plan.Surface, Plane, token));
         FaceClearance = LensClearance.OnFace(plan.Surface, Plane, token);
         var bounds = new Bounds[2];
         var probes = new LensProbe?[2];
@@ -84,7 +90,7 @@ internal sealed class MaskLenses
             probes[eye] = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
             bounds[eye] = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
                 completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)), Plane, probes[eye],
-                BrowContour.Find(FaceClearance, Plane, origin, outward, half));
+                BrowContour.Find(FaceClearance, Plane, origin, outward, half), clearance);
         }
         MatchBrows(bounds, (eye, x) => clearance.BrowHeight(Plane.Origin +
             (eye == 0 ? -1 : 1) * (bounds[eye].HalfIpd + x) * Plane.Across));
@@ -99,16 +105,18 @@ internal sealed class MaskLenses
             var outward = eye == 0 ? -Plane.Across : Plane.Across;
             var center = Plane.Origin + bounds[eye].HalfIpd * outward;
             var outline = Outline(center, outward, Plane.Up, radii[eye]);
-            Eyes[eye] = new(center, bounds[eye], outline, MeasureContacts(profile, outline, Plane.Normal, token),
-                clearance.Trace(center, outline, token), probes[eye]);
+            // These overlays are only requested by the diagnostic viewer.
+            Eyes[eye] = new(center, bounds[eye], outline, probes[eye],
+                new(() => MeasureContacts(profile, outline, Plane.Normal, token)),
+                new(() => diagnostics.Value.Trace(center, outline, token)));
         }
     }
 
-    // Both sliders reuse the measured limits for this gaze.
+    // Offline comparisons reuse the measured limits for this gaze.
     internal MaskLenses(MaskLenses source, Stiffness weights, CancellationToken token)
     {
         profile = source.profile;
-        clearance = source.clearance;
+        diagnostics = source.diagnostics;
         Gaze = source.Gaze;
         Weights = weights;
         Plane = source.Plane;
@@ -147,7 +155,7 @@ internal sealed class MaskLenses
 
     internal static Bounds MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
         float half, Vector3? dip, CancellationToken token, Action<int>? progress = null,
-        LensPlane? plane = null, LensProbe? probe = null, BrowContour? contour = null)
+        LensPlane? plane = null, LensProbe? probe = null, BrowContour? contour = null, LensClearance? grid = null)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
         var limits = new float[Steps];
@@ -166,7 +174,7 @@ internal sealed class MaskLenses
             token.ThrowIfCancellationRequested();
             var ray = Direction((i + .5f) * MathF.Tau / Steps);
             float cap = Math.Max(limits[i], limits[(i + 1) % Steps]);
-            sectors[i] = ClearRadius(face, origin, ray, cap, spread);
+            sectors[i] = ClearRadius(face, origin, ray, cap, spread, grid);
             progress?.Invoke(i + 1);
         }
         var hits = new Vector3?[Steps];
@@ -180,7 +188,7 @@ internal sealed class MaskLenses
             if (limits[i] < cap)
             {
                 var ray = Direction(i * MathF.Tau / Steps);
-                float r = ClearRadius(face, origin, ray, cap, 0);
+                float r = ClearRadius(face, origin, ray, cap, 0, grid);
                 if (r < cap) hits[i] = origin + r * ray;
             }
             progress?.Invoke(Steps + i + 1);
@@ -502,13 +510,15 @@ internal sealed class MaskLenses
 
     // Distance to the nearest measured triangle can decrease by at most the
     // step length. The required margin also grows by spread times that step.
-    internal static float ClearRadius(SurfaceProfile face, Vector3 origin, Vector3 ray, float cap, float spread)
+    internal static float ClearRadius(SurfaceProfile face, Vector3 origin, Vector3 ray, float cap, float spread,
+        LensClearance? grid = null)
     {
         float r = 0;
         while (r < cap)
         {
             var point = origin + r * ray;
-            float gap = face.Closest(point, 4) is { } hit ? Vector3.Distance(point, hit) : 4;
+            float gap = grid?.ClearsSearch(point, 4) != true && face.Closest(point, 4) is { } hit
+                ? Vector3.Distance(point, hit) : 4;
             float free = gap - Clearance - spread * r;
             if (free <= Tolerance) break;
             r = Math.Min(cap, r + free / (1 + spread));
