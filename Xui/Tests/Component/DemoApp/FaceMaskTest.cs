@@ -922,6 +922,61 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public void LensBrowRegistersTheMeasuredTurnAtThreeMillimeters()
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
+            Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        var origin = plane.Origin + 32 * plane.Across;
+        var sections = Enumerable.Range(0, 31).Select(_ => Array.Empty<MaskContours.Segment>()).ToArray();
+        Vector3 P(float x, float y, int mm) => origin + x * plane.Across + y * plane.Up - mm * plane.Normal;
+        BrowContour? Find() => BrowContour.Find(sections, plane, origin, plane.Across, 32);
+
+        sections[3] = [new(P(-25, -2, 3), P(-25, 10, 3))];
+        sections[7] = [new(P(-22, -3, 7), P(-22, 30, 7))];
+        Assert.Null(Find()); // The nose wall alone cannot supply the brow tangent.
+        foreach (int mm in new[] { 6, 8, 7 })
+        {
+            sections[mm] = [
+                new(P(-8, -3, -mm), P(-8, 20, -mm)), // Ignore the front side of the plane.
+                new(P(-22, -3, mm), P(-22, 8, mm)),
+                new(P(-22, 8, mm), P(-20, 11, mm)),
+                new(P(-20, 11, mm), P(-14, 13, mm)),
+                new(P(-14, 13, mm), P(-4, 15, mm))];
+            var guide = Assert.IsType<BrowContour>(Find());
+            Assert.Equal(mm, guide.Level);
+            Assert.Equal(new Vector2(-25, 0), guide.Points[0]);
+            Assert.True(guide.Points[^1].X > -20);
+            var hard = Enumerable.Repeat(30f, MaskLenses.Steps).ToArray();
+            var bounds = new MaskLenses.Bounds(hard, new Vector3?[hard.Length], new(-32, 14), 32, Contour: guide);
+            Assert.True(bounds.Fit[3 * MaskLenses.Steps / 4 + 16] < 28);
+            Assert.Equal(hard[MaskLenses.Steps / 12], bounds.Fit[MaskLenses.Steps / 12]);
+            Assert.Equal(hard[96..288], bounds.Fit[96..288]);
+        }
+        sections[3] = [];
+        Assert.Null(Find());
+    }
+
+    [Fact]
+    public void LensUpperTurnMirrorsTheTighterClearanceAndLeavesTheLowerNoseIndependent()
+    {
+        var hard = Enumerable.Repeat(30f, MaskLenses.Steps).ToArray();
+        var other = (float[])hard.Clone();
+        other[330] = 17;
+        Array.Fill(other, 19, 224, 31);
+        var hits = new Vector3?[hard.Length];
+        MaskLenses.Bounds[] eyes = [new(hard, hits, new(-32, 14), 32), new(other, hits, new(-32, 16), 32)];
+        var pair = MaskLenses.Fit(eyes, MaskLenses.Stiffness.Default);
+        Assert.True(pair[0][240] > pair[1][240] + 5);
+        for (int i = 0; i < MaskLenses.Steps; i++)
+        {
+            if (i <= MaskLenses.Steps / 4 || i >= 3 * MaskLenses.Steps / 4)
+                Assert.Equal(pair[0][i], pair[1][i]);
+            for (int eye = 0; eye < 2; eye++)
+                Assert.InRange(pair[eye][i], 0, eyes[eye].Fit[i] + .001f);
+        }
+    }
+
+    [Fact]
     public void LensBrowFollowsContactHeightRoundsTheTempleAndFallsBackOnSparseHits()
     {
         const int n = MaskLenses.Steps;
@@ -1051,6 +1106,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
 
     private static void CheckOptics(MaskLenses lenses, MaskOptics optics)
     {
+        for (int i = 0; i < MaskLenses.Steps; i++)
+        {
+            if (i > MaskLenses.Steps / 4 && i < 3 * MaskLenses.Steps / 4) continue;
+            var p = lenses.Eyes[0].Outline[i];
+            Assert.InRange(Vector3.Distance(new(-p.X, p.Y, p.Z), lenses.Eyes[1].Outline[i]), 0, .0001f);
+        }
         int offset = 0;
         foreach (var lens in lenses.Eyes)
         {

@@ -109,7 +109,18 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-With at least four usable brow contacts, each lens uses three cubic Bézier
+The fitter first looks for a turn from the nose wall into the brow on
+the 7 mm contour behind the lens plane, then tries 8 mm and 6 mm. It
+samples from the nasal horizontal upward in 3.75° steps. The turn needs
+at least 5 mm of outward travel and a usable brow tangent. The fitter
+slides this arc toward the bridge until its start meets the 3 mm contour
+at the height of the lens center. It rejects shifts over 6 mm. Cubic
+segments follow the smoothed samples and blend into the squircle at
+45% of the distance from the optical center to the temple, matching
+the squircle tangent there.
+
+If the contours lack a usable turn, the fitter falls back to the rolling
+probe. With at least four usable brow contacts it uses three cubic Bézier
 segments. The first starts at the horizontal nose clearance limit. Its
 tangent follows the measured nose wall over the preceding 7.5°. Both
 handles at the join with the second segment follow the slope measured
@@ -133,14 +144,18 @@ half keeps its original limits.
 
 With fewer contacts or an unusable brow anchor, the guide starts
 horizontally at the projected red nose dip and joins the original
-squircle tangentially. The two eyes can choose different guides. A
+squircle tangentially. Each eye supplies its own guide. A
 missing dip or a dip outside the inner upper region leaves the measured
 limits unchanged.
 
 At each of the 384 samples the periodic cubic B-spline fits within the
 tighter of the guide and the measured clearance limit. The guide does
-not create direct hit markers. A blocked center suppresses that lens
-outline.
+not create direct hit markers. When both lenses are available the fitter
+shares all spline controls contributing to the upper semicircle. Every
+iteration averages their targets after relaxation and keeps the tighter
+of the two clearance corrections. This mirrors the brow and upper bridge
+turn while the lower nose cuts can follow different profiles. A blocked
+center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all

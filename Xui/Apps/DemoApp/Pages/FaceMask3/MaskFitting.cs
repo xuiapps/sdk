@@ -10,7 +10,7 @@ internal sealed class MaskFitting
     internal MaskContours Plan { get; }
     internal MaskTrim? Curves { get; }
     internal MaskLenses Lenses { get; }
-    internal MaskContours.Segment[][] FaceClearance { get; }
+    internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
     internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh);
@@ -24,7 +24,6 @@ internal sealed class MaskFitting
         Curves = plan.Complete ? MaskTrim.Create(plan, Cut / 100f, Pad / 100f) : null;
         Projections = Curves?.ProjectEyes(plan) ?? [];
         Lenses = new(plan, token);
-        FaceClearance = LensClearance.OnFace(plan.Surface, Lenses.Plane, token);
     }
 
     internal async Task<MaskLenses> AdjustLenses(int gaze, MaskLenses.Stiffness weights, MaskLenses? cached,

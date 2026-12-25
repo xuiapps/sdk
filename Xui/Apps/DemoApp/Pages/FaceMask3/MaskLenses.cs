@@ -47,15 +47,17 @@ internal sealed class MaskLenses
     private const float Tolerance = .02f;
     private readonly SurfaceProfile profile;
     private readonly LensClearance clearance;
-    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd, LensProbe.Fan? Brow = null)
+    internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd,
+        LensProbe.Fan? Brow = null, BrowContour? Contour = null)
     {
-        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd, Brow);
+        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd, Brow, Contour);
     }
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
         MaskContours.Segment[][] Sections, LensProbe? Probe);
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
+    internal MaskContours.Segment[][] FaceClearance { get; }
     internal Lens[] Eyes { get; } = new Lens[2];
 
     internal MaskLenses(MaskContours plan, CancellationToken token, int gazeDegrees = DefaultGaze,
@@ -69,24 +71,34 @@ internal sealed class MaskLenses
         var gaze = new Vector3(0, -sin, cos);
         Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
         clearance = new(plan.Surface, Plane, token);
+        FaceClearance = LensClearance.OnFace(plan.Surface, Plane, token);
+        var bounds = new Bounds[2];
+        var probes = new LensProbe?[2];
         for (int eye = 0; eye < 2; eye++)
         {
             int side = eye == 0 ? -1 : 1;
             var outward = side * Plane.Across;
             float half = plan.Surface.EyeHalfSpan;
             var origin = Plane.Origin + half * outward;
-            var probe = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
-            var limits = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
-                completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)), Plane, probe);
-            Eyes[eye] = FitLens(origin, outward, limits, probe, token);
+            probes[eye] = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
+            bounds[eye] = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,
+                completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)), Plane, probes[eye],
+                BrowContour.Find(FaceClearance, Plane, origin, outward, half));
         }
+        FitPair(bounds, probes, token);
     }
 
-    private Lens FitLens(Vector3 origin, Vector3 outward, Bounds limits, LensProbe? probe, CancellationToken token)
+    private void FitPair(Bounds[] bounds, LensProbe?[] probes, CancellationToken token)
     {
-        var outline = FitOutline(origin, outward, Plane.Up, limits, Weights);
-        return new(origin, limits, outline, MeasureContacts(profile, outline, Plane.Normal, token),
-            clearance.Trace(origin, outline, token), probe);
+        var radii = Fit(bounds, Weights);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var outward = eye == 0 ? -Plane.Across : Plane.Across;
+            var center = Plane.Origin + bounds[eye].HalfIpd * outward;
+            var outline = Outline(center, outward, Plane.Up, radii[eye]);
+            Eyes[eye] = new(center, bounds[eye], outline, MeasureContacts(profile, outline, Plane.Normal, token),
+                clearance.Trace(center, outline, token), probes[eye]);
+        }
     }
 
     // Both sliders reuse the measured limits for this gaze.
@@ -97,12 +109,9 @@ internal sealed class MaskLenses
         Gaze = source.Gaze;
         Weights = weights;
         Plane = source.Plane;
-        for (int eye = 0; eye < Eyes.Length; eye++)
-        {
-            var lens = source.Eyes[eye];
-            var outward = eye == 0 ? -Plane.Across : Plane.Across;
-            Eyes[eye] = FitLens(lens.Center, outward, lens.Limits, lens.Probe, token);
-        }
+        FaceClearance = source.FaceClearance;
+        FitPair([source.Eyes[0].Limits, source.Eyes[1].Limits],
+            [source.Eyes[0].Probe, source.Eyes[1].Probe], token);
     }
 
     // Measure the finished rim after fitting the spline.
@@ -135,7 +144,7 @@ internal sealed class MaskLenses
 
     internal static Bounds MeasureLimits(SurfaceProfile face, Vector3 origin, Vector3 outward, Vector3 up,
         float half, Vector3? dip, CancellationToken token, Action<int>? progress = null,
-        LensPlane? plane = null, LensProbe? probe = null)
+        LensPlane? plane = null, LensProbe? probe = null, BrowContour? contour = null)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
         var limits = new float[Steps];
@@ -186,19 +195,42 @@ internal sealed class MaskLenses
             if (seed is { } point)
                 brow = LensProbe.Sweep(face, lens, origin, outward, half, point, token);
         }
-        return new(limits, hits, projected, half, brow);
+        return new(limits, hits, projected, half, brow, contour);
     }
 
     // Coordinates in each lens plane are relative to the gaze center,
     // positive toward the temple. Keep direct hits independent of the guide.
-    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd, LensProbe.Fan? brow)
+    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd, LensProbe.Fan? brow, BrowContour? contour)
     {
         float width = HalfWidth - halfIpd;
         if (projected is not { X: < 0, Y: > 0 and < HalfHeight } dip || width <= 0)
             return hard;
 
         var limits = (float[])hard.Clone();
-        if (brow is { Used: >= 4, Anchor: { X: < 0, Y: > 0 and < HalfHeight - 1 } })
+        // The contour supplies the curvature around the nasal corner.
+        // Leave the bottom half alone and rejoin the exact superellipse
+        // with its analytic tangent at 45% of the temporal half-width.
+        const float u = .45f;
+        float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
+        var shoulder = new Vector2(width * u, HalfHeight * v);
+        var handle = new Vector2(0, HalfHeight / (v * v * v));
+        if (contour is { Points: var arc })
+        {
+            var last = arc[^1] - arc[^3];
+            float slope = Math.Max(0, last.Y / last.X);
+            var tangent = new Vector2(1, slope);
+            var incoming = (arc[1] - arc[0]) / 3;
+            for (int i = 1; i < arc.Length; i++)
+            {
+                var outgoing = i + 1 < arc.Length ? (arc[i + 1] - arc[i - 1]) / 6 : last.X / 6 * tangent;
+                Clip(arc[i - 1], arc[i - 1] + incoming, arc[i] - outgoing, arc[i], extendToNose: false);
+                incoming = outgoing;
+            }
+            float run = .4f * (shoulder.X - arc[^1].X);
+            if (slope > 0) run = Math.Min(run, (shoulder.Y - arc[^1].Y) / slope);
+            Clip(arc[^1], arc[^1] + run * tangent, handle, shoulder, extendToNose: false);
+        }
+        else if (brow is { Used: >= 4, Anchor: { X: < 0, Y: > 0 and < HalfHeight - 1 } })
         {
             // The broad contact run controls the tangent even when finer
             // measurements have moved the join closer to the brow.
@@ -237,10 +269,7 @@ internal sealed class MaskLenses
         {
             // Sparse brow. Start horizontally at the red dip and meet the
             // fourth-power squircle at its original tangent.
-            const float u = .45f;
-            float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
-            Clip(dip, new(0, dip.Y), new(0, HalfHeight / (v * v * v)),
-                new(width * u, HalfHeight * v), extendToNose: true);
+            Clip(dip, new(0, dip.Y), handle, shoulder, extendToNose: true);
         }
 
         void Clip(Vector2 start, Vector2 first, Vector2 second, Vector2 end, bool extendToNose)
@@ -276,10 +305,11 @@ internal sealed class MaskLenses
     }
 
     internal static Vector3[] FitOutline(Vector3 origin, Vector3 outward, Vector3 up,
-        Bounds bounds, Stiffness weights)
+        Bounds bounds, Stiffness weights) => Outline(origin, outward, up, Fit([bounds], weights)[0]);
+
+    private static Vector3[] Outline(Vector3 origin, Vector3 outward, Vector3 up, float[] radii)
     {
         Vector3 Direction(float angle) => outward * MathF.Sin(angle) + up * MathF.Cos(angle);
-        var radii = Fit(bounds, weights);
         var outline = new Vector3[radii.Length];
         for (int i = 0; i < radii.Length; i++)
             outline[i] = origin + Direction(i * MathF.Tau / Steps) * radii[i];
@@ -288,68 +318,112 @@ internal sealed class MaskLenses
 
     // Periodic cubic B-spline in polar coordinates. A single positive radius
     // per angle keeps the cut simple and makes each clearance bound linear.
-    private static float[] Fit(Bounds bounds, Stiffness weights)
+    internal static float[][] Fit(Bounds[] eyes, Stiffness weights)
     {
-        var limits = bounds.Fit;
-        if (limits.Min() <= 0) return [];
-        float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
-        const int stride = Steps / Knots;
-        var knots = new float[Knots];
-        var next = new float[Knots];
-        var targets = new float[Knots];
-        var stiffness = new float[Knots];
-        var basis = new Vector4[stride];
-        for (int j = 0; j < stride; j++)
+        // The two curves use outward-positive coordinates. Share every knot
+        // contributing to the upper semicircle, including one extra knot
+        // beyond each horizontal tangent for the cubic basis. Lower knots
+        // stay independent so each nose wall can keep its own shape.
+        var splines = eyes.Select(b => new Spline(b, weights)).ToArray();
+        bool pair = splines.Length == 2 && splines.All(s => !s.Blocked);
+        void Share(bool projected)
         {
-            float t = (float)j / stride, u = 1 - t;
-            basis[j] = new Vector4(u * u * u, 4 - 6 * t * t + 3 * t * t * t, 4 - 6 * u * u + 3 * u * u * u, t * t * t) / 6;
+            if (!pair) return;
+            var a = splines[0].Controls;
+            var b = splines[1].Controls;
+            for (int k = 0; k < Knots; k++)
+            {
+                if (k > Knots / 4 + 1 && k < 3 * Knots / 4 - 1) continue;
+                a[k] = b[k] = projected ? Math.Min(a[k], b[k]) : .5f * (a[k] + b[k]);
+            }
         }
-        // One knot per 7.5 degrees. The integral of squared second
-        // derivatives scales with inverse angular spacing cubed. Preserve
-        // the penalty calibrated on the original 32-knot ring.
-        const float density = Knots / 32f;
-        const float bendScale = density * density * density;
-        for (int k = 0; k < Knots; k++)
-        {
-            float cap = limits[k * stride];
-            float angle = k * MathF.Tau / Knots;
-            var (x, y) = MathF.SinCos(angle);
-            stiffness[k] = bendScale * weights.Weight(x * cap, y * cap - (bounds.Dip?.Y ?? 0), angle, dipAngle);
-            knots[k] = targets[k] = cap + .5f;
-        }
-        float At(int i) => knots[(i + Knots) % Knots];
-        float Bend(int k) => stiffness[(k + Knots) % Knots] * (At(k - 1) - 2 * At(k) + At(k + 1));
-        float Radius(int k, Vector4 weights) =>
-            Vector4.Dot(weights, new(At(k - 1), At(k), At(k + 1), At(k + 2)));
-        // The second-difference penalty has spectral bound 16 * max weight.
-        // At 200% the step must stay below 2 / (1 + 16 * 3 * bendScale).
+
         for (int pass = 0; pass < 384; pass++)
         {
-            // Descend squared distance to targets plus squared second differences.
+            foreach (var s in splines) s.Relax();
+            Share(false);
+            foreach (var s in splines) s.Project(pass);
+            // Basis weights are nonnegative. Taking the tighter correction
+            // cannot violate either scan's clearance, even at the joins.
+            Share(true);
+        }
+        return splines.Select(s => s.Sample()).ToArray();
+    }
+
+    private sealed class Spline
+    {
+        private const int Stride = Steps / Knots;
+        private readonly float[] limits;
+        private readonly float[] targets = new float[Knots], stiffness = new float[Knots];
+        private readonly Vector4[] basis = new Vector4[Stride];
+        private float[] next = new float[Knots];
+        internal float[] Controls { get; private set; } = new float[Knots];
+        internal bool Blocked { get; }
+
+        internal Spline(Bounds bounds, Stiffness weights)
+        {
+            limits = bounds.Fit;
+            Blocked = limits.Min() <= 0;
+            float? dipAngle = bounds.Dip is { } dip ? MathF.Atan2(dip.X, dip.Y) : null;
+            for (int j = 0; j < Stride; j++)
+            {
+                float t = (float)j / Stride, u = 1 - t;
+                basis[j] = new Vector4(u * u * u, 4 - 6 * t * t + 3 * t * t * t, 4 - 6 * u * u + 3 * u * u * u, t * t * t) / 6;
+            }
+            // Preserve the second-derivative penalty calibrated on 32 knots.
+            const float density = Knots / 32f;
+            const float bendScale = density * density * density;
+            for (int k = 0; k < Knots; k++)
+            {
+                float cap = limits[k * Stride];
+                float angle = k * MathF.Tau / Knots;
+                var (x, y) = MathF.SinCos(angle);
+                stiffness[k] = bendScale * weights.Weight(x * cap, y * cap - (bounds.Dip?.Y ?? 0), angle, dipAngle);
+                Controls[k] = targets[k] = cap + .5f;
+            }
+        }
+
+        private float At(int i) => Controls[(i + Knots) % Knots];
+        private float Bend(int k) => stiffness[(k + Knots) % Knots] * (At(k - 1) - 2 * At(k) + At(k + 1));
+        private float Radius(int k, Vector4 weights) =>
+            Vector4.Dot(weights, new(At(k - 1), At(k), At(k + 1), At(k + 2)));
+
+        internal void Relax()
+        {
+            if (Blocked) return;
+            // At 200% stiffness the step must stay below 2 / (1 + 16 * 3 * bendScale).
             for (int k = 0; k < Knots; k++)
             {
                 float bend = Bend(k - 1) - 2 * Bend(k) + Bend(k + 1);
                 next[k] = At(k) + .01f * (targets[k] - At(k) - bend);
             }
-            (knots, next) = (next, knots);
-            // Orthogonal projection onto each violated half-space. All basis
-            // weights are nonnegative so corrections preserve earlier bounds.
+            (Controls, next) = (next, Controls);
+        }
+
+        internal void Project(int pass)
+        {
+            if (Blocked) return;
             for (int n = 0; n < Steps; n++)
             {
                 int i = pass % 2 == 0 ? n : Steps - 1 - n;
-                int k = i / stride;
-                var w = basis[i % stride];
+                int k = i / Stride;
+                var w = basis[i % Stride];
                 float excess = Radius(k, w) - limits[i];
                 if (excess <= 0) continue;
                 var correction = w * (excess / w.LengthSquared());
                 for (int j = 0; j < 4; j++)
-                    knots[(k + j + Knots - 1) % Knots] -= correction[j];
+                    Controls[(k + j + Knots - 1) % Knots] -= correction[j];
             }
         }
-        var radii = new float[Steps];
-        for (int i = 0; i < Steps; i++)
-            radii[i] = Radius(i / stride, basis[i % stride]);
-        return radii.Min() > 0 ? radii : [];
+
+        internal float[] Sample()
+        {
+            if (Blocked) return [];
+            var radii = new float[Steps];
+            for (int i = 0; i < Steps; i++)
+                radii[i] = Radius(i / Stride, basis[i % Stride]);
+            return radii.Min() > 0 ? radii : [];
+        }
     }
 
     // Half a fourth-power superellipse at the temple. Toward the nose the
