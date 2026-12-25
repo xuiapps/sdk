@@ -48,9 +48,10 @@ internal sealed class MaskLenses
     private readonly SurfaceProfile profile;
     private readonly LensClearance clearance;
     internal sealed record Bounds(float[] Hard, Vector3?[] Hits, Vector2? Dip, float HalfIpd,
-        LensProbe.Fan? Brow = null, BrowContour? Contour = null)
+        LensProbe.Fan? Brow = null, BrowContour? Contour = null, BrowTurn? Turn = null)
     {
-        internal float[] Fit { get; } = BrowLimits(Hard, Dip, HalfIpd, Brow, Contour);
+        private float[]? fit;
+        internal float[] Fit => fit ??= BrowLimits(Hard, Dip, HalfIpd, Brow, Turn);
     }
     internal sealed record Lens(Vector3 Center, Bounds Limits, Vector3[] Outline, Contact?[] Contacts,
         MaskContours.Segment[][] Sections, LensProbe? Probe);
@@ -85,6 +86,8 @@ internal sealed class MaskLenses
                 completed => progress?.Invoke((eye * 2 * Steps + completed) / (4f * Steps)), Plane, probes[eye],
                 BrowContour.Find(FaceClearance, Plane, origin, outward, half));
         }
+        MatchBrows(bounds, (eye, x) => clearance.BrowHeight(Plane.Origin +
+            (eye == 0 ? -1 : 1) * (bounds[eye].HalfIpd + x) * Plane.Across));
         FitPair(bounds, probes, token);
     }
 
@@ -198,37 +201,91 @@ internal sealed class MaskLenses
         return new(limits, hits, projected, half, brow, contour);
     }
 
+    internal readonly record struct BrowTurn(Vector2 Wall, float Radius, Vector2 Join)
+    {
+        // First knot at or above the shared horizontal tangent.
+        internal int FirstShared => Knots + (int)MathF.Ceiling(MathF.Atan2(Join.X, Join.Y) * Knots / MathF.Tau);
+    }
+
+    // Keep the 1 mm wall independent until it turns into a common brow.
+    // The deeper contour supplies a height estimate, never a row of knots.
+    internal static void MatchBrows(Bounds[] eyes, Func<int, float, float?> heightAt)
+    {
+        const int nasal = 3 * Steps / 4;
+        if (eyes.Any(b => b.Dip is not { X: < 0, Y: > 0 and < HalfHeight } ||
+            b.Hard[nasal] < 10 || b.HalfIpd >= HalfWidth)) return;
+        if (eyes.All(b => b.Hard[nasal] >= b.HalfIpd && b.Contour is null)) return;
+
+        float Height(int eye)
+        {
+            var b = eyes[eye];
+            if (heightAt(eye, 6 - b.Hard[nasal]) is { } measured) return measured;
+            if (b.Contour is { Points: var arc }) return arc[^2].Y;
+            if (b.Brow is { Used: >= 4, Join.Y: > 0 and < HalfHeight } fan) return fan.Join.Y;
+            return b.Dip!.Value.Y;
+        }
+
+        // Split small discrepancies, but move at most half a millimeter
+        // above the lower of the two measured 2.5 mm clearance targets.
+        float a = Height(0), b = Height(1);
+        float height = Math.Clamp(Math.Min((a + b) / 2, Math.Min(a, b) + .5f), 5, HalfHeight - 2);
+        float radius = Math.Min(5, height * .48f);
+        Vector2 Wall(Bounds lens)
+        {
+            float y = height - radius;
+            float x = -lens.Hard[nasal];
+            // Track the actual nose until the turn. If the measured wall
+            // runs out, limit how far it can flare into the empty bridge.
+            for (int i = 1; i < Steps / 4; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i * MathF.Tau / Steps);
+                float r = lens.Hard[nasal + i];
+                if (r * sin >= y) return new(Math.Clamp(-r * cos, x - .55f * y, x + 1), y);
+            }
+            return new(x, y);
+        }
+
+        var left = Wall(eyes[0]);
+        var right = Wall(eyes[1]);
+        var join = new Vector2(Math.Max(left.X, right.X) + radius, height);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var limits = eyes[eye];
+            eyes[eye] = new(limits.Hard, limits.Hits, limits.Dip, limits.HalfIpd, limits.Brow,
+                limits.Contour, new(eye == 0 ? left : right, radius, join));
+        }
+    }
+
     // Coordinates in each lens plane are relative to the gaze center,
     // positive toward the temple. Keep direct hits independent of the guide.
-    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd, LensProbe.Fan? brow, BrowContour? contour)
+    private static float[] BrowLimits(float[] hard, Vector2? projected, float halfIpd, LensProbe.Fan? brow, BrowTurn? turn)
     {
         float width = HalfWidth - halfIpd;
         if (projected is not { X: < 0, Y: > 0 and < HalfHeight } dip || width <= 0)
             return hard;
 
         var limits = (float[])hard.Clone();
-        // The contour supplies the curvature around the nasal corner.
         // Leave the bottom half alone and rejoin the exact superellipse
         // with its analytic tangent at 45% of the temporal half-width.
         const float u = .45f;
         float v = MathF.Sqrt(MathF.Sqrt(1 - u * u * u * u));
         var shoulder = new Vector2(width * u, HalfHeight * v);
         var handle = new Vector2(0, HalfHeight / (v * v * v));
-        if (contour is { Points: var arc })
+        if (turn is { } corner)
         {
-            var last = arc[^1] - arc[^3];
-            float slope = Math.Max(0, last.Y / last.X);
-            var tangent = new Vector2(1, slope);
-            var incoming = (arc[1] - arc[0]) / 3;
-            for (int i = 1; i < arc.Length; i++)
-            {
-                var outgoing = i + 1 < arc.Length ? (arc[i + 1] - arc[i - 1]) / 6 : last.X / 6 * tangent;
-                Clip(arc[i - 1], arc[i - 1] + incoming, arc[i] - outgoing, arc[i], extendToNose: false);
-                incoming = outgoing;
-            }
-            float run = .4f * (shoulder.X - arc[^1].X);
-            if (slope > 0) run = Math.Min(run, (shoulder.Y - arc[^1].Y) / slope);
-            Clip(arc[^1], arc[^1] + run * tangent, handle, shoulder, extendToNose: false);
+            var (wall, radius, join) = corner;
+            var nose = new Vector2(-hard[3 * Steps / 4], 0);
+            var end = wall + new Vector2(radius, radius);
+            // Follow the independent nasal limit up to the fillet. The
+            // quarter circle has vertical and horizontal end tangents.
+            Clip(nose, Vector2.Lerp(nose, wall, 1f / 3), wall - wall.Y / 3 * Vector2.UnitY,
+                wall, extendToNose: false);
+            float reach = .55228475f * radius;
+            Clip(wall, wall + reach * Vector2.UnitY, end - reach * Vector2.UnitX, end, extendToNose: false);
+            if (end.X < join.X) Clip(end, end, join, join, extendToNose: false);
+            // One S-curve to the squircle. No intermediate samples of the
+            // brow are used as controls along this broad, shared sweep.
+            Clip(join, join + .36f * (shoulder.X - join.X) * Vector2.UnitX, handle, shoulder, extendToNose: false);
         }
         else if (brow is { Used: >= 4, Anchor: { X: < 0, Y: > 0 and < HalfHeight - 1 } })
         {
@@ -320,12 +377,11 @@ internal sealed class MaskLenses
     // per angle keeps the cut simple and makes each clearance bound linear.
     internal static float[][] Fit(Bounds[] eyes, Stiffness weights)
     {
-        // The two curves use outward-positive coordinates. Share every knot
-        // contributing to the upper semicircle, including one extra knot
-        // beyond each horizontal tangent for the cubic basis. Lower knots
-        // stay independent so each nose wall can keep its own shape.
+        // Share the brow from the horizontal join. Include one extra
+        // control on either side for the support of the cubic basis.
         var splines = eyes.Select(b => new Spline(b, weights)).ToArray();
         bool pair = splines.Length == 2 && splines.All(s => !s.Blocked);
+        int first = eyes[0].Turn?.FirstShared ?? 3 * Knots / 4;
         void Share(bool projected)
         {
             if (!pair) return;
@@ -333,7 +389,7 @@ internal sealed class MaskLenses
             var b = splines[1].Controls;
             for (int k = 0; k < Knots; k++)
             {
-                if (k > Knots / 4 + 1 && k < 3 * Knots / 4 - 1) continue;
+                if (k > Knots / 4 + 1 && k < first - 1) continue;
                 a[k] = b[k] = projected ? Math.Min(a[k], b[k]) : .5f * (a[k] + b[k]);
             }
         }
@@ -378,7 +434,16 @@ internal sealed class MaskLenses
                 float cap = limits[k * Stride];
                 float angle = k * MathF.Tau / Knots;
                 var (x, y) = MathF.SinCos(angle);
-                stiffness[k] = bendScale * weights.Weight(x * cap, y * cap - (bounds.Dip?.Y ?? 0), angle, dipAngle);
+                float penalty = weights.Weight(x * cap, y * cap - (bounds.Dip?.Y ?? 0), angle, dipAngle);
+                // The old dip exemption can cover the entire fillet. Ease in
+                // a light brow penalty over the last part of the turn
+                // so the shared sweep cannot push a kink into the join.
+                if (bounds.Turn is { } turn && x < 0 && y > 0)
+                {
+                    float blend = Smooth((k - turn.FirstShared + 3) / 3f);
+                    penalty = Math.Max(penalty, .0015f * weights.Brow * blend);
+                }
+                stiffness[k] = bendScale * penalty;
                 Controls[k] = targets[k] = cap + .5f;
             }
         }

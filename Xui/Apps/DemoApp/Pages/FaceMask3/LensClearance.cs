@@ -68,6 +68,33 @@ internal sealed class LensClearance
         return float.Lerp(a, b, y - j);
     }
 
+    // Sample the clearance field above the inner corner in three adjacent
+    // columns. An isolated return cannot set the height of both brows.
+    internal float? BrowHeight(Vector3 start)
+    {
+        const float gap = 2.5f;
+        Span<float> stops = stackalloc float[3];
+        int n = 0;
+        for (int i = -1; i <= 1; i++)
+        {
+            var p = start + i * plane.Across;
+            float prior = Distance(p);
+            for (int y = 1; y <= Y; y++)
+            {
+                float d = Distance(p + y * plane.Up);
+                if (prior > gap && d <= gap && y > 4)
+                {
+                    stops[n++] = y - 1 + (prior - gap) / (prior - d);
+                    break;
+                }
+                prior = d;
+            }
+        }
+        if (n < 2) return null;
+        stops[..n].Sort();
+        return n == 3 ? stops[1] : (stops[0] + stops[1]) / 2;
+    }
+
     // Subdivide the actual lens fan. March each small triangle separately
     // so closed loops and multiple crossings on one spoke are preserved.
     internal Segment[][] Trace(Vector3 center, Vector3[] outline, CancellationToken token)

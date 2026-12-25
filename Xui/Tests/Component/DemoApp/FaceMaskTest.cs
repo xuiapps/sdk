@@ -733,6 +733,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 23),
             Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
         Vector3 start = new(20, 0, 23);
+        var field = new LensClearance(face, plane, default);
+        Assert.InRange(field.BrowHeight(start)!.Value, 9.49f, 9.51f);
         LensProbe? Probe(float z) => LensProbe.Roll(face, plane, start, new(0, 10, z), default);
         Assert.Null(Probe(17));
         Assert.Null(Probe(29));
@@ -947,13 +949,78 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.Equal(new Vector2(-25, 0), guide.Points[0]);
             Assert.True(guide.Points[^1].X > -20);
             var hard = Enumerable.Repeat(30f, MaskLenses.Steps).ToArray();
-            var bounds = new MaskLenses.Bounds(hard, new Vector3?[hard.Length], new(-32, 14), 32, Contour: guide);
-            Assert.True(bounds.Fit[3 * MaskLenses.Steps / 4 + 16] < 28);
+            var eye = new MaskLenses.Bounds(hard, new Vector3?[hard.Length], new(-32, 14), 32, Contour: guide);
+            MaskLenses.Bounds[] pair = [eye, eye];
+            MaskLenses.MatchBrows(pair, (_, _) => null);
+            var bounds = pair[0];
+            Assert.Equal(guide.Points[^2].Y, bounds.Turn!.Value.Join.Y);
+            Assert.Equal(hard[3 * MaskLenses.Steps / 4], bounds.Fit[3 * MaskLenses.Steps / 4], 3);
             Assert.Equal(hard[MaskLenses.Steps / 12], bounds.Fit[MaskLenses.Steps / 12]);
             Assert.Equal(hard[96..288], bounds.Fit[96..288]);
         }
         sections[3] = [];
         Assert.Null(Find());
+    }
+
+    [Fact]
+    public void LensNoseWallsStayIndependentUntilTheRoundedBrowJoin()
+    {
+        const int n = MaskLenses.Steps, nasal = 3 * n / 4;
+        MaskLenses.Bounds Wall(float offset)
+        {
+            var hard = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                var (x, y) = MathF.SinCos(i * MathF.Tau / n);
+                hard[i] = MaskLenses.Envelope(32, x, y);
+                if (x < 0) hard[i] = Math.Min(hard[i], offset / -x);
+            }
+            return new(hard, new Vector3?[n], new(-32, 16), 32);
+        }
+
+        MaskLenses.Bounds[] eyes = [Wall(22), Wall(26)];
+        MaskLenses.MatchBrows(eyes, (eye, _) => 14 + eye);
+        var pair = MaskLenses.Fit(eyes, MaskLenses.Stiffness.Default);
+        var view = new BrowPreview(pair);
+        var svg = Render(new SVGDocument { Content = view, Size = (840, 240) }, "MaskBrowJoin");
+        Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
+        var turn = eyes[0].Turn!.Value;
+        Assert.InRange(Vector2.Distance(new(-17, 14.5f), turn.Join), 0, .001f);
+        Assert.Equal(turn.Join, eyes[1].Turn!.Value.Join);
+        int start = turn.FirstShared * n / MaskLenses.Rays;
+        for (int i = start; i < n + n / 4; i++) Assert.Equal(pair[0][i % n], pair[1][i % n]);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            for (int i = nasal; i <= nasal + 16; i++)
+                Assert.InRange(eyes[eye].Hard[i] - pair[eye][i], -.001f, .25f);
+            for (int i = 0; i < n; i++)
+                Assert.InRange(pair[eye][i], 0, eyes[eye].Hard[i] + .001f);
+        }
+    }
+
+    private sealed class BrowPreview(float[][] pair) : View
+    {
+        protected override void RenderCore(Xui.Core.Canvas.IContext ctx)
+        {
+            ctx.SetFill(new Xui.Core.Canvas.Color(0x0F1E2EFF));
+            ctx.FillRect(new(0, 0, 840, 240));
+            for (int eye = 0; eye < 2; eye++)
+            {
+                var rim = pair[eye];
+                int sign = eye == 0 ? -1 : 1;
+                ctx.BeginPath();
+                for (int i = -rim.Length / 4 - 8; i <= rim.Length / 4; i++)
+                {
+                    float r = rim[(i + rim.Length) % rim.Length];
+                    var (x, y) = MathF.SinCos(i * MathF.Tau / rim.Length);
+                    var p = new Xui.Core.Math2D.Point(420 + sign * 6 * (32 + x * r), 208 - 6 * y * r);
+                    if (i == -rim.Length / 4 - 8) ctx.MoveTo(p); else ctx.LineTo(p);
+                }
+                ctx.SetStroke(new Xui.Core.Canvas.Color(0x25ED76FF));
+                ctx.LineWidth = 3;
+                ctx.Stroke();
+            }
+        }
     }
 
     [Fact]
@@ -1106,9 +1173,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
 
     private static void CheckOptics(MaskLenses lenses, MaskOptics optics)
     {
+        int shared = lenses.Eyes[0].Limits.Turn?.FirstShared ?? 3 * MaskLenses.Rays / 4;
         for (int i = 0; i < MaskLenses.Steps; i++)
         {
-            if (i > MaskLenses.Steps / 4 && i < 3 * MaskLenses.Steps / 4) continue;
+            if (i > MaskLenses.Steps / 4 && i < shared * MaskLenses.Steps / MaskLenses.Rays) continue;
             var p = lenses.Eyes[0].Outline[i];
             Assert.InRange(Vector3.Distance(new(-p.X, p.Y, p.Z), lenses.Eyes[1].Outline[i]), 0, .0001f);
         }

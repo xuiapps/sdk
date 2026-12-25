@@ -109,19 +109,30 @@ That hard limit protects the filled lens between samples. If a sector
 limits the opening, the fitter also checks its radial edges without the
 extra margin to find actual approaches to the 1 mm clearance threshold.
 
-The fitter first looks for a turn from the nose wall into the brow on
-the 7 mm contour behind the lens plane, then tries 8 mm and 6 mm. It
-samples from the nasal horizontal upward in 3.75° steps. The turn needs
-at least 5 mm of outward travel and a usable brow tangent. The fitter
-slides this arc toward the bridge until its start meets the 3 mm contour
-at the height of the lens center. It rejects shifts over 6 mm. Cubic
-segments follow the smoothed samples and blend into the squircle at
-45% of the distance from the optical center to the temple, matching
-the squircle tangent there.
+Each lens follows its own 1 mm clearance limit along the nose. To find the
+brow, the fitter samples three vertical lines spaced 1 mm apart, centered
+6 mm outward from the nasal limit. It targets 2.5 mm of clearance at
+the inner brow and requires support from at least two lines. The hard
+1 mm limit still applies everywhere.
 
-If the contours lack a usable turn, the fitter falls back to the rolling
-probe. With at least four usable brow contacts it uses three cubic Bézier
-segments. The first starts at the horizontal nose clearance limit. Its
+When the scan does not reach that distance, the fitter looks for a turn
+from the nose wall into the brow on the 7 mm section behind the lens
+plane, then tries 8 mm and 6 mm. It uses the height near the outward end
+of the turn. A rolling probe or the projected dip supplies the estimate
+when no usable section turns toward the temple.
+
+The fitter averages the two height estimates, caps the result at 0.5 mm
+above the lower estimate and keeps it within 5–28 mm above the optical
+center. Each nose wall turns through a quarter circle of up to 5 mm
+radius. The wider opening can continue
+horizontally until the two curves match. One shared cubic Bézier then
+rises to the squircle at 45% of the distance from the optical center to
+the temple. Its first handle is horizontal and its last handle follows
+the tangent of the squircle.
+
+If neither side has a nasal limit or a usable contour, the fitter can
+still use a rolling probe. With four usable contacts it uses three cubic
+Bézier segments. The first starts at the horizontal nose clearance limit. Its
 tangent follows the measured nose wall over the preceding 7.5°. Both
 handles at the join with the second segment follow the slope measured
 by the 8 mm balls.
@@ -151,10 +162,10 @@ limits unchanged.
 At each of the 384 samples the periodic cubic B-spline fits within the
 tighter of the guide and the measured clearance limit. The guide does
 not create direct hit markers. When both lenses are available the fitter
-shares all spline controls contributing to the upper semicircle. Every
-iteration averages their targets after relaxation and keeps the tighter
-of the two clearance corrections. This mirrors the brow and upper bridge
-turn while the lower nose cuts can follow different profiles. A blocked
+shares the spline controls from the first knot after the horizontal join
+through the temple. Every iteration averages the relaxed controls and
+keeps the tighter of the two clearance corrections. This mirrors the
+brow while each nose wall can follow its own profile. A blocked
 center suppresses that lens outline.
 
 This models a flat lens against the available scan. Missing depth,
@@ -182,10 +193,13 @@ lenses disappear and the sliders remain available to try another angle.
 bridge across each eyebrow. Both range from 0% to 200%, with 100% equal
 to the original curvature penalty of 1.5. Each lens uses its own direction
 from the optical center to the projected nose dip. Within 15° of that
-direction the bending penalty is zero. It returns to the selected local
-weight with cubic easing between 15° and 30°. The clearance limits
-still apply at zero stiffness. Both sliders reuse the measured limits
-for this gaze, refit the spline and remeasure the finished rim.
+direction the base bending penalty is zero. It returns to the selected
+local weight with cubic easing between 15° and 30°. The rounded corner
+also phases in a minimum of 10% of the brow penalty approaching the
+shared curve. This keeps the dip exemption from introducing a kink at
+the join. The clearance limits still apply at zero stiffness. Both sliders
+reuse the measured limits for this gaze, refit the spline and remeasure
+the finished rim.
 
 ### Optional lens diagnostics
 
@@ -477,7 +491,9 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
 `MaskGazePreview.png` shows the immediate rotation before the fit completes.
 Compare `MaskGaze5.png` and `MaskGaze15.png` at the default stiffness.
-Compare the latter with `MaskNoseStiff.png` at 200% nose stiffness and
+`MaskBrowJoin.png` isolates the mirrored upper curves and two synthetic
+nose walls whose offsets differ by 4 mm.
+Compare `MaskGaze15.png` with `MaskNoseStiff.png` at 200% nose stiffness and
 `MaskBrowSoft.png` at 0% brow stiffness.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
