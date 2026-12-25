@@ -129,7 +129,7 @@ internal sealed class LensClearance
     // between the lenses) include the sideways distance to the nearest edge.
     internal static Segment[][] OnFace(HeadSurface mesh, LensPlane plane, Vector3[][] rims, CancellationToken token)
     {
-        const int last = 20;
+        const int last = 30;
         var lines = Enumerable.Range(0, last + 1).Select(_ => new List<Segment>()).ToArray();
         var polygons = rims.Where(r => r.Length >= 3).Select(r => r.Select(plane.Project).ToArray()).ToArray();
         if (polygons.Length == 0) return lines.Select(l => l.ToArray()).ToArray();

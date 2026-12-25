@@ -51,7 +51,7 @@ ring tracks the current stage and the next action lights up when ready.
    sections extend through the eyes for one second. The ridge takes
    half a second, then the teal and purple outlines and lens guides
    take one second. Thin white contours on the face mark each millimeter
-   of distance to the nearer lens, from 1 to 20 mm. Every fifth line is
+   of distance to the nearer lens, from 1 to 30 mm. Every fifth line is
    heavier. Red marks 0 mm where the lens intersects the scan.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.

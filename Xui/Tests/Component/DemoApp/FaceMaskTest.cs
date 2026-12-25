@@ -313,7 +313,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(viewer.Revealing);
         stages.Advance(.5f, null);
         var lines = Render(doc, "MaskContoursReady");
-        Assert.Equal(21, scan.FaceClearance.Length);
+        Assert.Equal(31, scan.FaceClearance.Length);
         Assert.Empty(scan.FaceClearance[0]);
         Assert.Contains(scan.FaceClearance[1..], level => level.Length > 0);
         Assert.Contains("stroke-width=\"0.45\"", lines);
@@ -794,14 +794,14 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             mesh.Faces.Add(new(i, i + 1, i + 2));
         }
         // One sloping strip under the glass, a second one past the rim
-        // in the plane itself. Both should cross all twenty positive levels.
-        Triangle(0, P(-1, -1, 0), P(1, -1, 0), P(0, 1, 21));
-        Triangle(3, P(2, 0, 0), P(23, -1, 0), P(23, 1, 0));
+        // in the plane itself. Both should cross all thirty positive levels.
+        Triangle(0, P(-1, -1, 0), P(1, -1, 0), P(0, 1, 31));
+        Triangle(3, P(2, 0, 0), P(33, -1, 0), P(33, 1, 0));
         var lines = LensClearance.OnFace(mesh, plane, [rim], default);
-        Assert.Equal(21, lines.Length);
+        Assert.Equal(31, lines.Length);
         var zero = Assert.Single(lines[0]);
         Assert.Equal(2, Vector3.Distance(zero.A, zero.B), 4);
-        for (int mm = 1; mm <= 20; mm++)
+        for (int mm = 1; mm <= 30; mm++)
         {
             Assert.Equal(2, lines[mm].Length);
             foreach (var p in lines[mm].SelectMany(s => new[] { s.A, s.B }))
