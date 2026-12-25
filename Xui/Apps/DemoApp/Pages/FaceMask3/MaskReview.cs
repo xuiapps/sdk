@@ -488,7 +488,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         if (lens.Limits.Hits[i] is { } hit) Dot(hit, new Color(0xFF414BFF), 1.6f);
                 }
             }
-            // Contact stays readable even when it coincides with the green rim.
+            // The zero plane stays readable even when it coincides with the green rim.
             if (time > 1.5f && faceClearance[0].Length > 0)
             {
                 ctx.BeginPath();

@@ -51,8 +51,8 @@ ring tracks the current stage and the next action lights up when ready.
    sections extend through the eyes for one second. The ridge takes
    half a second, then the teal and purple outlines and lens guides
    take one second. Thin white contours on the face mark each millimeter
-   of distance to the nearer lens, from 1 to 30 mm. Every fifth line is
-   heavier. Red marks 0 mm where the lens intersects the scan.
+   of perpendicular distance to the shared lens plane from 1 to 30 mm.
+   Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
@@ -86,14 +86,12 @@ IPD that leaves 31.95 mm from each optical center to the temple edge.
 A fourth-power superellipse bounds the outer halves. The inner halves
 can extend to the centerline but never cross it.
 
-The outlines screen measures from each scanned vertex to the nearest
-point on either bounded, face-facing lens surface at the initial gaze.
-Inside a projected lens outline the distance is perpendicular to the
-plane. Beyond it the shortest path ends on the rim. The reconstruction
-worker interpolates the distances across each measured triangle, so the
-white lines follow the face as it turns. It clips the zero-distance
-plane intersection to the lens outlines. The lines are diagnostic only
-and disappear when mask fitting starts.
+The outlines screen slices the scan with planes parallel to the shared
+face-facing lens plane at the initial gaze. White lines mark the same
+distances on either side, including beyond the lens outlines and across
+the nose cutout. The red line shows where the scan crosses the infinite
+plane. It can therefore appear even when the fitted lenses clear the face.
+The lines disappear when mask fitting starts.
 
 The animated green outline shows each fitted lens. A white circle marks
 a nominal 4 mm pupil. A green plus marks the gaze intersection 12 mm

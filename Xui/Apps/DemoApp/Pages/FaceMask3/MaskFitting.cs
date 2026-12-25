@@ -24,8 +24,7 @@ internal sealed class MaskFitting
         Curves = plan.Complete ? MaskTrim.Create(plan, Cut / 100f, Pad / 100f) : null;
         Projections = Curves?.ProjectEyes(plan) ?? [];
         Lenses = new(plan, token);
-        FaceClearance = LensClearance.OnFace(plan.Surface, Lenses.Plane,
-            Lenses.Eyes.Select(lens => lens.Outline).ToArray(), token);
+        FaceClearance = LensClearance.OnFace(plan.Surface, Lenses.Plane, token);
     }
 
     internal async Task<MaskLenses> AdjustLenses(int gaze, MaskLenses.Stiffness weights, MaskLenses? cached,
