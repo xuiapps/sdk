@@ -77,7 +77,7 @@ internal sealed class MaskFitting
         SmoothingMesh(fit.Mesh);
         var mask = solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
         if (Rims.All(l => l.Outline.Length == MaskLenses.Steps))
-            Loft = new LensLoft(mask, Lenses.Plane, Rims, token);
+            Loft = new LensLoft(mask, this, token);
         return mask;
     }
 }

@@ -487,7 +487,8 @@ internal sealed partial class LensLoft
         return MathF.Sqrt(best);
     }
 
-    private static Vector3 Clear(SurfaceProfile face, Vector3 point, Vector3 normal, Vector3[] pink, Vector3[] green, Section section)
+    private static Vector3 Clear(SurfaceProfile face, Vector3 point, Vector3 normal, Vector3[] pink, Vector3[] green, Section section,
+        float? target = null)
     {
         point = section.Align(point);
         // First recover the outside of the skin if the chord went through
@@ -496,7 +497,7 @@ internal sealed partial class LensLoft
             point = section.Align(surface);
         for (int pass = 0; pass < 8; pass++)
         {
-            float gap = Math.Max(Wall, Gap(Distance(point, pink, 5), Distance(point, green, 8)));
+            float gap = target ?? Math.Max(Wall, Gap(Distance(point, pink, 5), Distance(point, green, 8)));
             if (face.Closest(point, gap) is not { } nearest) break;
             var direction = Unit(point - nearest, Unit(normal, Vector3.UnitZ));
             if (Vector3.Dot(direction, normal) < 0) direction = Unit(normal, Vector3.UnitZ);

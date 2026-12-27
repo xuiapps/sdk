@@ -23,7 +23,7 @@ internal sealed class MaskOptics
         var glass = new List<Vector3>();
         for (int i = 0; i < Eyes.Length; i++)
         {
-            // The straight loft traverses each rim in mask order, opposite to the glass.
+            // The loft traverses each rim in mask order, opposite to the glass.
             var outline = loft?.Grids.Count == 2 ? loft.Grids[i].Rim.Reverse().ToArray() : Eyes[i].Outline;
             Extrude(glass, Eyes[i].Center, outline, i == 0 ? -1 : 1, lenses.Plane.Normal);
         }

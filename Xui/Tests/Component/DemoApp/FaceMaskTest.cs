@@ -1514,7 +1514,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var scan = new MaskFitting(plan, default);
         var fitted = await scan.Start();
-        // Keep the seat and fillet covered independently of the raw preview.
+        // Keep the seat and fillet covered independently of the four-row preview.
         var loft = new LensLoft(fitted, plan, scan.Lenses.Plane, scan.Rims, default);
         var points = loft.Points;
         Assert.Equal(loft.Faces.Count, loft.Outlines.Count);
@@ -1642,16 +1642,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= 8);
         Assert.Equal(Level(181), Level(194));
 
-        var raw = Assert.IsType<LensLoft>(scan.Loft);
-        Assert.Same(fitted, raw.Mask);
-        Assert.Empty(raw.Seats);
-        Assert.Empty(raw.Returns);
-        Assert.Equal(2, raw.Grids.Count);
-        Assert.Equal(raw.Grids.Sum(g => 2 * g.Rows * g.Rim.Length), raw.Faces.Count);
-        Assert.Equal(raw.Faces.Count, raw.Outlines.Count);
+        var finished = Assert.IsType<LensLoft>(scan.Loft);
+        Assert.NotSame(fitted, finished.Mask);
+        Assert.Empty(finished.Seats);
+        Assert.Empty(finished.Returns);
+        Assert.Equal(2, finished.Grids.Count);
+        Assert.Equal(finished.Grids.Sum(g => 2 * g.Rows * g.Rim.Length), finished.Faces.Count);
+        Assert.Equal(finished.Faces.Count, finished.Outlines.Count);
         for (int eye = 0; eye < 2; eye++)
         {
-            var grid = raw.Grids[eye];
+            var grid = finished.Grids[eye];
             var root = fitted.Openings[2 * eye - 1].Select(pair => fitted.Points[pair.Rim]).ToArray();
             int n = root.Length;
             Assert.Equal(n, grid.Rim.Distinct().Count());
@@ -1662,7 +1662,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             float Width(Vector3[] ring) => Vector3.Distance(ring[k], ring[(k + 1) % n]) +
                 Vector3.Distance(ring[k], ring[(k + n - 1) % n]);
             float columnWidth = (Width(root) + Width(grid.Rim)) / 4;
-            Assert.Equal(5, grid.Rows);
+            Assert.Equal(4, grid.Rows);
             float skew = 0;
             for (int i = 0; i < n; i++)
             {
@@ -1677,16 +1677,46 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             log.WriteLine($"Eye {eye} has {n} columns, {grid.Rows} rows, longest span {length[k]:F2} mm, " +
                 $"local width {columnWidth:F2} mm and mean absolute corner cosine {skew:F3}.");
             Assert.InRange(skew, 0, .4f);
-            for (int row = 0; row <= grid.Rows; row++)
+            var loop = fitted.Openings[2 * eye - 1];
+            var pad = plan.NoseGuides.Single(g => g.IsPad && g.Side == 2 * eye - 1).Center;
+            int displaced = 0;
+            int templeIndex = Array.IndexOf(root, root.MaxBy(p => (2 * eye - 1) * p.X));
             for (int i = 0; i < n; i++)
             {
-                var point = raw.Points[grid.Start + row * n + i];
-                var expected = Vector3.Lerp(root[i], grid.Rim[i], row / (float)grid.Rows);
-                Assert.InRange(Vector3.Distance(point, expected), 0, .0001f);
+                int start = grid.Start + i, edge = loop[i].Rim;
+                var join = finished.Points[start];
+                Assert.Equal(finished.Mask.Points[edge], join);
+                Assert.Equal(finished.Mask.Normals[edge], finished.Normals[start]);
+                float shift = Vector3.Distance(join, root[i]);
+                Assert.InRange(shift, 0, 2.501f);
+                float lateral = (2 * eye - 1) * (root[i].X - pad.X);
+                if (lateral <= 5) Assert.InRange(shift, 0, .501f);
+                if (i == templeIndex)
+                {
+                    var a = Vector3.Normalize(fitted.Points[loop[i].Band] - root[i]);
+                    var b = Vector3.Normalize(finished.Points[start + n] - root[i]);
+                    // Infer the reach of the quadratic from its midpoint.
+                    Assert.InRange(4 * shift / (a + b).Length(), 4.99f, 5.01f);
+                    Assert.NotEqual(fitted.Points[loop[i].Band], finished.Mask.Points[loop[i].Band]);
+                }
+                Assert.Equal(grid.Rim[i], finished.Points[start + grid.Rows * n]);
+                var axis = Vector3.Normalize(grid.Rim[i] - join);
+                for (int row = 1; row <= grid.Rows; row++)
+                {
+                    int index = start + row * n;
+                    var point = finished.Points[index];
+                    Assert.True(Vector3.Dot(point - finished.Points[index - n], axis) > 0,
+                        $"Reversed column {i}, row {row} in eye {eye}");
+                    if (row == grid.Rows) continue;
+                    var straight = Vector3.Lerp(root[i], grid.Rim[i], row / (float)grid.Rows);
+                    if (Vector3.Distance(point, straight) > .1f) displaced++;
+                    Assert.Null(plan.Profile.Closest(point, .999f));
+                }
             }
+            Assert.True(displaced > n);
         }
-        CheckLoftCrossings(raw);
-        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, raw));
+        CheckLoftCrossings(finished);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, finished));
         viewer.Inspect();
         void Touch(TouchPhase phase, int x, int y, int id = 1)
         {
