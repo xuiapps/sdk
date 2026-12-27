@@ -53,7 +53,7 @@ internal sealed partial class SkinCurves
     {
         // Intersect the normal plane's 10 mm circle with the measured
         // sheet. Choose the root on the eye side, never across the bridge.
-        var eye = new Vector3(side * mesh.EyeHalfSpan, 0, 0);
+        var eye = mesh.EyeCenter(side);
         var toward = eye - origin;
         var axis = Vector3.Normalize(toward - tangent * Vector3.Dot(toward, tangent));
         var across = Vector3.Normalize(Vector3.Cross(tangent, axis));

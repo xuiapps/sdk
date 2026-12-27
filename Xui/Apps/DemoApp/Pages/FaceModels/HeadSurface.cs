@@ -9,7 +9,8 @@ internal sealed class HeadSurface
     internal const int Half = 190, Bottom = -62, Top = 78, Width = 2 * Half + 1;
     internal const int Count = Width * (Top - Bottom + 1);
     internal const float Join = 50, Flat = 28;
-    private const float Axis = 62, Scale = 55;
+    internal const float Axis = 62;
+    private const float Scale = 55;
     // Project forward over the central face and radially around each temple.
     internal static Vector3 ProjectionOrigin(Vector3 p) => new(Math.Clamp(p.X, -Flat, Flat), p.Y, -Axis);
     internal static int Id(int u, int y) => (y - Bottom) * Width + u + Half;
@@ -55,6 +56,10 @@ internal sealed class HeadSurface
     // RGB in camera byte units. W is zero when no accepted observation supplied color.
     internal Vector4[]? Colors { get; private init; }
     internal float EyeHalfSpan { get; private init; }
+
+    private float leftDepth, rightDepth;
+    internal Vector3 EyeCenter(int side) => new(side * EyeHalfSpan, 0, side > 0 ? leftDepth : rightDepth);
+    internal float EyeMidDepth => (leftDepth + rightDepth) * .5f;
 
     private struct Accumulator
     {
@@ -180,6 +185,7 @@ internal sealed class HeadSurface
         private readonly Accumulator[][] grids = new Accumulator[capacity][];
         private readonly Vector4[][]? colors = captureColor ? new Vector4[capacity][] : null;
         private int count;
+        internal LidPatch? Lids { get; set; }
 
         internal void Append(RegisteredFrame[] burst, CancellationToken token)
         {
@@ -202,13 +208,13 @@ internal sealed class HeadSurface
                 EyeHalfSpan = Vector3.Distance(anchor.LeftEye, anchor.RightEye) / 2,
                 Colors = captureColor ? new Vector4[Count] : null
             };
-            mesh.Reconstruct(frames, grids, colors, draft, token);
+            mesh.Reconstruct(frames, grids, colors, draft, token, Lids);
             return mesh;
         }
     }
 
     private void Reconstruct(RegisteredFrame[] frames, Accumulator[][] grids, Vector4[][]? colors,
-        bool draft, CancellationToken token)
+        bool draft, CancellationToken token, LidPatch? lids)
     {
         var raw = new float[Count];
         for (int y = Bottom + 1; y < Top; y++)
@@ -225,9 +231,15 @@ internal sealed class HeadSurface
         }
         if (!draft) Fair(raw);
         token.ThrowIfCancellationRequested();
+        if (lids is not null)
+        {
+            leftDepth = lids.CenterDepth(EyeHalfSpan);
+            rightDepth = lids.CenterDepth(-EyeHalfSpan);
+            lids.Apply(this);
+        }
         Triangulate();
         if (!draft) Denoise();
-        if (frames.Length == FaceModel.PerView * FaceModel.MaskViews && colors is not null)
+        if (frames.Length == FaceModel.PerView * FaceModel.OpenViews && colors is not null)
             EyeColor(colors);
     }
 
@@ -259,7 +271,7 @@ internal sealed class HeadSurface
     }
 
     internal float EyeDistance(Vector3 p) =>
-        new Vector3(Math.Abs(p.X) - EyeHalfSpan, p.Y, p.Z).Length();
+        Vector3.Distance(p, EyeCenter(p.X > 0 ? 1 : -1));
 
     // Opposing pairs cancel the slope of a planar patch. Reject large second
     // differences across creases, and never synthesize an unobserved cell.

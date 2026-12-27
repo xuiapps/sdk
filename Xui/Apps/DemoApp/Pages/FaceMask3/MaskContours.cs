@@ -44,7 +44,7 @@ internal sealed class MaskContours
         // A shallow bridge may have no strict local minimum in forward depth.
         // On that shape use the observed ridge nearest the eye midpoint.
         NoseDip = profile.Marks.GetValueOrDefault("NoseRoot")?.Point ??
-            Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => p!.Value.LengthSquared());
+            Ridge.Where(p => p is { Y: >= -6 and <= 14 }).MinBy(p => Vector3.DistanceSquared(p!.Value, mesh.EyeMidDepth * Vector3.UnitZ));
         var half = mesh.EyeHalfSpan;
         EyeCircles = new[] { -half, half }.Select(x => Enumerable.Range(0, 129).Select(i =>
         {
@@ -189,7 +189,7 @@ internal sealed class MaskContours
     // a sphere about the eye. Solve on each edge, never across missing data.
     internal Vector3? EyeCrossing(int side, float radius)
     {
-        var eye = new Vector3(side * Surface.EyeHalfSpan, 0, 0);
+        var eye = Surface.EyeCenter(side);
         Vector3? first = null;
         float best = float.PositiveInfinity;
         foreach (var (a, b) in EyeLevel)

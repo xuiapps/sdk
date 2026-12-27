@@ -86,7 +86,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         for (int y = size / 2 - 14; y <= size / 2 + 14; y++)
             pixels.AsSpan(y * size + 38, 29).Fill(0xFFFF6040u);
         dots.Add(new(dots.Count, new(-73, 0, 0), 0));
-        foreach (var (yaw, pitch, name) in new[] { (0, 10, "Up"), (0, -15, "Down"), (-32, 10, "Left"), (32, 10, "Right") })
+        foreach (var (yaw, pitch, name) in new[] { (0, 10, "Up"), (0, 10, "Closed"), (0, -15, "Down"), (-32, 10, "Left"), (32, 10, "Right") })
         {
             Show(yaw == 0 ? 32 : -yaw, pitch, 205);
             Tap();
@@ -98,6 +98,22 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.Contains("Ready", svg);
             Tap();
             Assert.True(sequence.Armed);
+            if (name == "Up")
+            {
+                Assert.False(sequence.EyesReady(1, .9f, .9f));
+                Assert.True(sequence.EyesReady(2, .1f, .1f));
+            }
+            if (name == "Closed")
+            {
+                Assert.Contains("tap, then close your eyes", svg);
+                Assert.Contains("until the buzz", Render(doc, "MaskLidsArmed"));
+                Assert.True(sequence.CapturingLids);
+                Assert.False(sequence.EyesReady(3, .9f, .1f));
+                Assert.False(sequence.EyesReady(4, .9f, .9f));
+                Assert.False(sequence.EyesReady(4.1, .1f, .1f));
+                Assert.False(sequence.EyesReady(5, .9f, .9f));
+                Assert.True(sequence.EyesReady(5.25, .9f, .9f));
+            }
             var pose = guide.Pose!.Value;
             sequence.Add(pose, shot);
             sequence.Add(pose, shot);
@@ -107,7 +123,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             for (int j = 1; j < 5; j++) sequence.Add(pose, shot with { DepthTimestamp = ++time });
             Assert.False(sequence.Armed);
         }
-        Assert.Equal(20, sequence.Model.Frames.Length);
+        Assert.Equal(25, sequence.Model.Frames.Length);
         var rgba = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskUp.png"), out int width, out _);
         int Pixel(int x) => 4 * (195 * width + x);
         Assert.Equal(new byte[] { 255, 255, 255 }, rgba[Pixel(64)..(Pixel(64) + 3)]);
@@ -198,6 +214,66 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var b = edge[(i + 1) % edge.Length] - edge[i];
             Assert.True(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)) > .99f);
         }
+    }
+
+    [Fact]
+    public void LidBurstCorrectsRecessedEyesWithoutChangingIpdOrColor()
+    {
+        Assert.Equal(1, LidPatch.Weight(7.5f));
+        Assert.Equal(.5f, LidPatch.Weight(10));
+        Assert.Equal(0, LidPatch.Weight(12.5f));
+        var phantom = HeadFit.Phantom.Create();
+        var front = phantom.Frames.Take(5);
+        // Tracked eye centers are behind the actual ones. Give the two lids
+        // different depths and a distinct color to detect any cross-contamination.
+        var frames = front.Concat(front).Concat(phantom.Frames).Select((f, index) =>
+        {
+            bool closed = index is >= 5 and < 10;
+            return f with
+            {
+                LeftEye = new(32, 0, -16), RightEye = new(-32, 0, -16),
+                CameraToWorld = index < 10 ? Matrix4x4.CreateTranslation(0, -.035f, .20f) : f.CameraToWorld,
+                Timestamp = index + 1, DepthTimestamp = index + 1,
+                Samples = f.Samples.Select(sample =>
+                {
+                    var p = sample.Position;
+                    float r = new Vector2(Math.Abs(p.X) - 32, p.Y).Length();
+                    if (closed) p.Z = float.Lerp(p.Z, p.X > 0 ? 6 : 4, LidPatch.Weight(r));
+                    return sample with { Position = p, Color = closed ? 0xFFFF0000u : r < 6 ? 0xFF305090u : 0xFFE2A076u };
+                }).ToArray()
+            };
+        }).ToArray();
+        var surface = RegisteredFrame.FuseBursts(phantom with { Frames = frames }, default);
+        var plan = new MaskContours(surface);
+        var scan = new MaskFitting(plan, default);
+        var lenses = scan.Lenses;
+        foreach (int side in new[] { -1, 1 })
+        {
+            float expectedZ = side > 0 ? 8 : 6;
+            var eye = surface.EyeCenter(side);
+            Assert.Equal(32 * side, eye.X);
+            Assert.Equal(0, eye.Y);
+            Assert.InRange(eye.Z, expectedZ - .5f, expectedZ + .5f);
+            var iris = plan.Profile.Over(eye.X, 0)!;
+            Assert.InRange(iris.Point.Z - eye.Z, 10.7f, 11.3f);
+            Assert.Equal(48f, surface.Colors![iris.Face.A].X, 2);
+            Assert.True((surface.Nodes[iris.Face.A].Views & 2) != 0);
+            Assert.Equal(0, surface.Nodes[plan.Profile.Over(eye.X, 16)!.Face.A].Views & 2);
+            Assert.True(Vector3.Dot(lenses.Plane.Origin - iris.Point, lenses.Plane.Normal) > 10);
+        }
+        Assert.Equal(0, surface.Nodes[HeadSurface.Id(0, 0)].Views & 2);
+        Assert.Equal(64, 2 * surface.EyeHalfSpan);
+        Assert.Equal(23, Vector3.Dot(lenses.Plane.Origin - surface.EyeMidDepth * Vector3.UnitZ, lenses.Plane.Normal), 3);
+        Assert.Throws<InvalidDataException>(() => new LidPatch(new HeadSurface(), Matrix4x4.Identity).CenterDepth(32));
+
+        var viewer = new MaskReview(new SoftwareImagePipeline().CreateImage(), plan);
+        viewer.Reveal(scan, null);
+        viewer.Advance(2.5f, null);
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 480, 480), Content = viewer };
+        var doc = new SVGDocument { Content = window.RootView, Size = (480, 480), FontUris = Xui.Core.Fonts.Inter.URIs };
+        var lines = Render(doc, "MaskLidCorrection");
+        Assert.Equal(4, lines.AsSpan().Count("stroke=\"#25ED76\""));
     }
 
     [Fact]

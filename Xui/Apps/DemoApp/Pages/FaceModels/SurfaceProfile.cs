@@ -19,7 +19,7 @@ internal class SurfaceProfile
     private readonly Run[][] runs = new Run[Top - Bottom + 1][];
     private readonly List<Triangle>[] rows = Enumerable.Range(0, Top - Bottom + 1).Select(_ => new List<Triangle>()).ToArray();
 
-    internal SurfaceProfile(HeadSurface surface)
+    internal SurfaceProfile(HeadSurface surface, bool traceNose = true)
     {
         mesh = surface;
         foreach (var t in mesh.Faces)
@@ -47,7 +47,7 @@ internal class SurfaceProfile
                 bounds[i] = new(min, max);
             }
         }
-        FindNose();
+        if (traceNose) FindNose();
     }
 
     protected Vector3 P(int k) => mesh.Nodes[k].Point;

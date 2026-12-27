@@ -8,14 +8,20 @@ guide turns green, then hold still until the bottom strip advances.
 | Head target in the guide | Yaw | Pitch |
 | --- | --- | --- |
 | Up | 0° | 10° up |
+| Closed | 0° | 10° up |
 | Down | 0° | 15° down |
 | Left | 32° left | 10° up |
 | Right | 32° right | 10° up |
 
-Look at the camera for **Up**. Each tap collects five distinct depth
-frames and samples camera color at the corresponding pixels. A gap in
-depth delivery, lost tracking or moving outside the allowed pose pauses
-the count. The first burst also requires camera color. The 20 frames
+Look at the camera with both eyes open for **Up**. Keep the same pose
+for **Closed**. Tap first, then gently close both eyes and hold until
+the phone gives a haptic cue. Reopen your eyes for **Down**.
+
+Each tap collects five distinct depth frames. The first burst checks
+that both eyes are open. The second waits for both blink coefficients
+to reach 0.5 for 250 ms and skips camera color for those five frames.
+A gap in depth delivery, lost tracking or moving outside the allowed pose pauses
+the count. The first burst also requires camera color. The 25 frames
 stay in memory. The separate Face model capture library still uses
 three poses and the original v1 file format.
 
@@ -39,7 +45,20 @@ its nearest vertex by 3D distance to either eye. A white leading edge
 fades into color. Only measured triangles participate, so gaps remain
 visible.
 
-Geometry uses all accepted depth observations. Within 17 mm of each
+The closed burst registers to the open face independently. It contributes
+only inside a 25 mm diameter disc around each tracked eye. The central
+15 mm uses measured lid depth minus 3 mm. A cubic smoothstep fades back to
+the open surface by the outer edge. The patch is part of the same mesh
+before triangulation and denoising. Missing open samples in the core can
+use a measured lid triangle. A scan needs at least 15 of 29 depth samples
+within 3 mm of each eye axis to estimate its center.
+
+Each eye keeps its tracked X and Y. Its Z is the median central lid depth
+minus the assumed 3 mm lid offset and 11 mm eye radius. These are modeling
+assumptions. The common lens plane uses the mean of the two corrected
+depths, preserving the original IPD and tilt.
+
+Within 17 mm of each
 eye center (12 mm eyeball radius plus 5 mm), color comes from one
 shared chin-up exposure. The frame with the best coverage of the
 less visible eye wins, with total coverage as the tiebreaker. Missing
@@ -81,7 +100,7 @@ disappears behind the face as the wearer turns.
 ## Lens outline and clearance
 
 Both eyes use a common plane perpendicular to the gaze, 10° down.
-The estimated pupil is 11 mm ahead of the tracked eye center, with
+The estimated pupil is 11 mm ahead of the corrected eye center, with
 another 12 mm to the lens. The pair spans up to 130 × 60 mm. At 66.1 mm
 IPD that leaves 31.95 mm from each optical center to the temple edge.
 A fourth-power superellipse bounds the outer halves. The inner halves

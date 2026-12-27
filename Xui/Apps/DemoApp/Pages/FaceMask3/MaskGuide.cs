@@ -19,10 +19,10 @@ internal sealed class MaskGuide : FaceGuide
     // Use head angles throughout. FacePose.Elevation measures the camera above the eyes.
     internal static CaptureAngle Target(int step) => step switch
     {
-        0 => new(0, 10),
-        1 => new(0, -15),
-        2 => new(-32, 10),
-        3 => new(32, 10),
+        0 or FaceModel.LidView => new(0, 10),
+        2 => new(0, -15),
+        3 => new(-32, 10),
+        4 => new(32, 10),
         _ => throw new ArgumentOutOfRangeException(nameof(step))
     };
 
@@ -112,20 +112,24 @@ internal sealed class MaskGuide : FaceGuide
                 else if (Math.Abs(pose.Yaw - target.Yaw) > (sequence.Armed ? 10 : 6))
                     hint = pose.Yaw > target.Yaw ? "Turn a little left" : "Turn a little right";
                 else hint = -pose.Elevation > target.Pitch ? "Lower your chin" : "Raise your chin";
-                Line($"{pose.DistanceMm / 10:F1} cm", y + (step == 1 ? -1 : 1) * ry * .57f, 13, Colors.White, true);
+                Line($"{pose.DistanceMm / 10:F1} cm", y + (step == 2 ? -1 : 1) * ry * .57f, 13, Colors.White, true);
             }
             ctx.Restore();
         }
 
         var middle = (rect.Bottom + Frame.Bottom - 54) / 2;
-        Line(step switch { 0 => "Look at the camera", 1 => "Face forward", 2 => "Turn 32° left", _ => "Turn 32° right" },
+        Line(step switch { 0 => "Look at the camera", 1 => "Keep your chin up", 2 => "Face forward", 3 => "Turn 32° left", _ => "Turn 32° right" },
             middle - 34, 22, Ink, true);
-        Line(step == 1 ? "Keep the phone upright. Tilt your chin 15° down." : "Keep the phone upright. Tilt your chin 10° up.",
+        Line(step == FaceModel.LidView ? "Stay 10° up. Keep both eyes closed until the buzz." :
+            step == 2 ? "Keep the phone upright. Tilt your chin 15° down." : "Keep the phone upright. Tilt your chin 10° up.",
             middle - 4, Frame.Width < 360 ? 12 : 14, Muted);
+        if (ready && step == FaceModel.LidView)
+            hint = sequence.Armed ? "Close both eyes and hold" : "Ready · tap, then close your eyes";
+        else if (ready && step == 0 && sequence.Armed) hint = "Keep both eyes open";
         Line(hint, middle + 30, 17, ready ? Teal : Blue, true);
         if (sequence.Armed)
             Line($"{sequence.Progress} of 5", middle + 51, 13, Muted);
-        DrawProgress(ctx, x, Frame.Bottom - 46, sequence.View, i => i switch { 0 => "Up", 1 => "Down", 2 => "Left", _ => "Right" },
+        DrawProgress(ctx, x, Frame.Bottom - 46, sequence.View, i => i switch { 0 => "Up", 1 => "Closed", 2 => "Down", 3 => "Left", _ => "Right" },
             sequence.ViewCount, NFloat.Min(92, (Frame.Width - 24) / sequence.ViewCount));
     }
 }

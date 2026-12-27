@@ -134,6 +134,13 @@ internal sealed class RawDepthCapture : ARSessionDelegate
         return updated;
     }
 
+    private static bool EyesReady(FaceSequence sequence, ARFaceAnchor face, double time)
+    {
+        if (!sequence.CheckEyes) return true;
+        var shapes = face.BlendShapes;
+        return sequence.EyesReady(time, shapes.EyeBlinkLeft ?? 0, shapes.EyeBlinkRight ?? 0);
+    }
+
     internal bool Update(bool requested, CGSize viewport, out RawDepthShot? shot)
     {
         shot = null;
@@ -177,13 +184,19 @@ internal sealed class RawDepthCapture : ARSessionDelegate
                         {
                             var projection = RawPointCloudView.LiveProjection(headPose, cameraTransform, Projection(camera, viewport));
                             var pose = FacePose.Measure(cameraToHead.Translation * 1000, left, right, projection);
-                            if (sequence.Matches(pose))
+                            if (sequence.Matches(pose) && EyesReady(sequence, face!, frame.Timestamp))
                             {
                                 var model = ReadPoints(depth, camera, cameraToHead, left, right, angle, null, depthTime, metadata).Model;
                                 if (model is { Samples.Length: > 0 } &&
-                                    (ReadColor(frame, camera, null, cameraToHead, samples: model.Samples) || !sequence.RequireColor))
+                                    (sequence.CapturingLids || ReadColor(frame, camera, null, cameraToHead, samples: model.Samples) || !sequence.RequireColor))
                                 {
+                                    bool lids = sequence.CapturingLids;
                                     sequence.Add(pose, model);
+                                    if (lids && !sequence.Armed)
+                                    {
+                                        using var feedback = new UINotificationFeedbackGenerator();
+                                        feedback.NotificationOccurred(UINotificationFeedbackType.Success);
+                                    }
                                     return false;
                                 }
                             }

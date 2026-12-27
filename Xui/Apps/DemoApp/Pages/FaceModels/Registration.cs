@@ -14,10 +14,11 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
         Action<float, HeadSurface?>? progress = null)
     {
         int count = model.Frames.Length;
-        if (count != FaceModel.FrameCount && count != FaceModel.MaskViews * FaceModel.PerView)
+        bool hasLids = count == FaceModel.MaskViews * FaceModel.PerView;
+        if (count != FaceModel.FrameCount && count != FaceModel.OpenViews * FaceModel.PerView && !hasLids)
             throw new InvalidDataException("Incomplete face capture.");
         int views = count / FaceModel.PerView;
-        var fusion = new HeadSurface.Fusion(count, captureColor: true);
+        var fusion = new HeadSurface.Fusion(hasLids ? count - FaceModel.PerView : count, captureColor: true);
         PointCloudAlignment? center = null;
         for (int view = 0; view < views; view++)
         {
@@ -41,6 +42,12 @@ internal sealed record RegisteredFrame(FaceFrame Frame, int Index, Matrix4x4 ToL
                 var fit = center.Align(patch, token);
                 if (!fit.Accepted) throw new InvalidDataException("The scans didn’t overlap enough. Try again.");
                 var correction = fit.At(1);
+                if (hasLids && view == FaceModel.LidView)
+                {
+                    fusion.Lids = new LidPatch(fused, correction);
+                    progress?.Invoke((view + 1f) / (views + 1), fusion.Surface(draft: true, token));
+                    continue;
+                }
                 for (int i = 0; i < group.Length; i++)
                     group[i] = group[i] with { Index = offset + i, ToLocal = group[i].ToLocal * correction };
                 fusion.Append(group, token);

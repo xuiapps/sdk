@@ -35,7 +35,7 @@ internal sealed class MaskLenses
     }
 
     internal const float HalfWidth = 65, HalfHeight = 30;
-    internal const float EyeRadius = 11, Relief = 12;
+    internal const float EyeRadius = LidPatch.EyeRadius, Relief = 12;
     private const float Depth = EyeRadius + Relief;
     internal const float Clearance = 1, NearLimit = 5;
     internal readonly record struct Contact(Vector3 Skin, float Gap)
@@ -73,7 +73,7 @@ internal sealed class MaskLenses
         Weights = weights ?? Stiffness.Default;
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
         var gaze = new Vector3(0, -sin, cos);
-        Plane = new(Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
+        Plane = new(plan.Surface.EyeMidDepth * Vector3.UnitZ + Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
         // The fit uses a 4 mm search and a 2.5 mm brow target. Reserve the
         // larger grid for the optional 3, 6, 9 and 12 mm diagnostic lines.
         var clearance = new LensClearance(plan.Surface, Plane, token, reach: 5);
