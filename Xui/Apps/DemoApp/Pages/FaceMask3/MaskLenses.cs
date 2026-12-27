@@ -61,6 +61,11 @@ internal sealed class MaskLenses
     internal const int Steps = Rays * 8;
     private const int Knots = Rays;
     internal LensPlane Plane { get; }
+
+    // Use the two lid-corrected depths for gaze, including in the angular
+    // guides. Only the shared lens plane uses the midpoint of the eyes.
+    internal Vector3 Pupil(HeadSurface surface, int side) => surface.EyeCenter(side) + EyeRadius * Plane.Normal;
+
     internal MaskContours.Segment[][] FaceClearance { get; }
     internal Lens[] Eyes { get; } = new Lens[2];
 

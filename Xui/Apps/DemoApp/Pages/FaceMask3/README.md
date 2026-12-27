@@ -203,8 +203,8 @@ corners inward. This lets a cheek contact shorten a broad arc without
 copying a local dent to the other eye.
 
 The last pass checks how much room each direction has in the opposite
-eye. It transfers each point of the master to the other eye using
-the two estimated pupil depths. A point well inside the
+eye. It transfers each point of the master to the other eye using the
+same projection as the blue overlap guide. A point well inside the
 opposite opening means this lens can limit the binocular view. The
 preference for the independent fit rises smoothly from 4 mm outside to
 4 mm inside that opening. It is strongest toward the nose and fades
@@ -226,18 +226,20 @@ It also fades toward the shared temple arc.
 ### Angular overlap
 
 On **Face contours**, the heavy blue line encloses directions available
-through both apertures. Each eye uses its own estimated pupil, projected
+through both apertures. The pupil starts 11 mm along the gaze direction
+from the eye center corrected by the closed-eye burst. The lens fit, pupil
+marker and blue guides use this same point. Only the placement of the
+shared plane uses the average depth. The guide projects each pupil
 onto the common lens plane along the gaze direction. For each of 384 directions in
 the lens plane, the fitter intersects a ray from each projected pupil
-with the segments of its final lens outline. The overlay uses the same
-12 mm design relief for both eyes. It takes the smaller of the two radii
-and draws it from both gaze centers. This keeps the guide scale stable
-when the estimated pupil depths differ. The fit itself still uses the
-individual depths.
+with the segments of its final lens outline. It divides the two distances
+by the respective pupil-to-plane distances and keeps the smaller slope.
+Both eyes see the same angular boundary. If the pupils sit at different
+depths, the boundary spans fewer millimeters on the nearer lens.
 A temporal ray in one eye corresponds to a nasal ray in the other.
 
 A blue dot marks 0° on the gaze axis. Thin blue rings start at 5° and advance in 5° steps.
-Their radius is 12 mm times the tangent of that
+Their radius is the pupil-to-plane distance times the tangent of that
 angle. Each lens clips its own rings. The guides describe geometric
 aperture only. They omit Fresnel refraction, eye movement, and display
 size and placement.

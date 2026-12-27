@@ -19,10 +19,9 @@ internal sealed class LensRefinement
         this.source = source;
         face = plan.Profile;
         diagnostics = new(() => new(plan.Surface, source.Plane, token));
-        var offset = EyeRadius * source.Plane.Normal;
         shifts = Calculate(source.Eyes, face, [
-            LensField.FromPupil(source.Plane, plan.Surface.EyeCenter(-1) + offset),
-            LensField.FromPupil(source.Plane, plan.Surface.EyeCenter(1) + offset)
+            LensField.FromPupil(source.Plane, source.Pupil(plan.Surface, -1)),
+            LensField.FromPupil(source.Plane, source.Pupil(plan.Surface, 1))
         ], token);
     }
 

@@ -46,9 +46,7 @@ internal sealed class MaskFitting
         });
         Finish = new(plan, Lenses, token);
         Rims = Finish.At(100);
-        var offset = MaskLenses.EyeRadius * Lenses.Plane.Normal;
-        Fields = LensField.Build(Lenses.Plane, Rims,
-            plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset, commonRelief: MaskLenses.Relief);
+        Fields = LensField.Build(Lenses.Plane, Rims, Lenses.Pupil(plan.Surface, -1), Lenses.Pupil(plan.Surface, 1));
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

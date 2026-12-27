@@ -21,18 +21,13 @@ internal readonly record struct LensField(Vector3 Center, float Relief)
 
     internal readonly record struct Overlay(Vector3 Center, Vector3[] Overlap, Vector3[][] Rings);
 
-    internal static Overlay[] Build(LensPlane plane, MaskLenses.Lens[] lenses, Vector3 first, Vector3 second,
-        float? commonRelief = null)
+    internal static Overlay[] Build(LensPlane plane, MaskLenses.Lens[] lenses, Vector3 first, Vector3 second)
     {
         LensField[] fields = [FromPupil(plane, first), FromPupil(plane, second)];
-        // For a design overlay, keep the measured gaze intersections but draw
-        // both sets of angular guides at the same nominal eye relief.
-        if (commonRelief is float relief)
-            for (int i = 0; i < fields.Length; i++)
-                fields[i] = fields[i] with { Relief = relief };
         if (fields.Any(f => f.Relief <= 0) || lenses.Any(l => l.Outline.Length == 0)) return [];
         // Intersect the two finished openings once in angular space.
         // Each ray uses the same head-space direction for both eyes.
+        // Its limiting slope projects back to different mm at each pupil.
         var common = new Vector3[MaskLenses.Steps];
         for (int i = 0; i < common.Length; i++)
         {

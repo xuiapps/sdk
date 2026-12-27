@@ -543,8 +543,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         // A nominal 4 mm pupil and the lens cross share the
                         // gaze axis. Project in 3D so they separate in profile.
                         var plane = lenses.Plane;
-                        var eye = plan.Surface.EyeCenter(Math.Sign(lens.Center.X));
-                        var pupil = eye + MaskLenses.EyeRadius * plane.Normal;
+                        var pupil = lenses.Pupil(plan.Surface, Math.Sign(lens.Center.X));
                         ctx.BeginPath();
                         for (int i = 0; i <= 32; i++)
                         {

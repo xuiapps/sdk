@@ -260,6 +260,21 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True((surface.Nodes[iris.Face.A].Views & 2) != 0);
             Assert.Equal(0, surface.Nodes[plan.Profile.Over(eye.X, 16)!.Face.A].Views & 2);
             Assert.True(Vector3.Dot(lenses.Plane.Origin - iris.Point, lenses.Plane.Normal) > 10);
+            // The common plane is 12 mm from the average pupil, but the
+            // two synthetic lids differ by 2 mm. Check the actual overlay.
+            var field = scan.Fields[side < 0 ? 0 : 1];
+            var pupil = eye + 11 * lenses.Plane.Normal;
+            float relief = Vector3.Dot(lenses.Plane.Origin - pupil, lenses.Plane.Normal);
+            Assert.InRange(Vector3.Distance(field.Center, pupil + relief * lenses.Plane.Normal), 0, .0001f);
+            Assert.Equal(relief, Vector3.Distance(field.Rings[8][0], field.Center), 4);
+        }
+        var a = surface.EyeCenter(-1) + 11 * lenses.Plane.Normal;
+        var b = surface.EyeCenter(1) + 11 * lenses.Plane.Normal;
+        for (int i = 0; i < MaskLenses.Steps; i++)
+        {
+            var first = Vector3.Normalize(scan.Fields[0].Overlap[i] - a);
+            var second = Vector3.Normalize(scan.Fields[1].Overlap[i] - b);
+            Assert.InRange(Vector3.Distance(first, second), 0, .00001f);
         }
         Assert.Equal(0, surface.Nodes[HeadSurface.Id(0, 0)].Views & 2);
         Assert.Equal(64, 2 * surface.EyeHalfSpan);
@@ -504,7 +519,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.DoesNotContain("#49B6FF", module);
         var pupils = plane.Normal * MaskLenses.EyeRadius;
         var fields = LensField.Build(plane, optics.Eyes, plan.Surface.EyeCenter(-1) + pupils,
-            plan.Surface.EyeCenter(1) + pupils, commonRelief: MaskLenses.Relief);
+            plan.Surface.EyeCenter(1) + pupils);
         Assert.Equal(2, fields.Length);
         for (int eye = 0; eye < fields.Length; eye++)
         {
@@ -516,7 +531,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(field.Rings.Length >= 6);
             for (int i = 0; i < field.Rings.Length; i++)
             {
-                var ray = Vector3.Normalize(field.Rings[i][0] - field.Center + MaskLenses.Relief * plane.Normal);
+                var ray = Vector3.Normalize(field.Rings[i][0] - pupil);
                 float angle = MathF.Acos(Vector3.Dot(ray, plane.Normal)) * 180 / MathF.PI;
                 Assert.InRange(Math.Abs(angle - (i + 1) * 5), 0, .001f);
             }
@@ -1134,18 +1149,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(10, fit[0].Overlap[0].Y, 4);
         Assert.Equal(15, final[0].Overlap[0].Y, 4);
         Assert.Equal(18, final[1].Overlap[0].Y, 4);
-
-        var design = LensField.Build(plane, [Square(-32, 20), Square(32, 18)], a, b, commonRelief: MaskLenses.Relief);
-        Assert.Equal(18, design[0].Overlap[0].Y, 4);
-        Assert.Equal(-18, design[0].Overlap[MaskLenses.Steps / 2].Y, 4);
-        Assert.Equal(design[0].Rings[8][0].Y, design[1].Rings[8][0].Y);
-        Assert.Equal(12, design[0].Rings[8][0].Y, 4);
         for (int i = 0; i < MaskLenses.Steps; i++)
         {
-            var left = design[0].Overlap[i] - design[0].Center;
-            var right = design[1].Overlap[i] - design[1].Center;
-            Assert.InRange(Vector3.Distance(left, right), 0, .00001f);
-            Assert.Equal(18, Math.Max(Math.Abs(left.X), Math.Abs(left.Y)), 4);
             var first = Vector3.Normalize(final[0].Overlap[i] - a);
             var second = Vector3.Normalize(final[1].Overlap[i] - b);
             Assert.InRange(Vector3.Distance(first, second), 0, .00001f);
