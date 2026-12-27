@@ -55,8 +55,11 @@ within 3 mm of each eye axis to estimate its center.
 
 Each eye keeps its tracked X and Y. Its Z is the median central lid depth
 minus the assumed 3 mm lid offset and 11 mm eye radius. These are modeling
-assumptions. The common lens plane uses the mean of the two corrected
-depths, preserving the original IPD and tilt.
+assumptions. The line joining those corrected centers sets the horizontal
+axis of the common lens plane. A difference in depth turns the plane
+slightly about the vertical axis. The 10° downward tilt is applied around
+the corrected eye line. The lens centers are separated by the 3D distance
+between the eyes, with 12 mm of relief at both pupils.
 
 Within 17 mm of each
 eye center (12 mm eyeball radius plus 5 mm), color comes from one
@@ -228,14 +231,14 @@ It also fades toward the shared temple arc.
 On **Face contours**, the heavy blue line encloses directions available
 through both apertures. The pupil starts 11 mm along the gaze direction
 from the eye center corrected by the closed-eye burst. The lens fit, pupil
-marker and blue guides use this same point. Only the placement of the
-shared plane uses the average depth. The guide projects each pupil
+marker and blue guides use this same point. The guide projects each pupil
 onto the common lens plane along the gaze direction. For each of 384 directions in
 the lens plane, the fitter intersects a ray from each projected pupil
 with the segments of its final lens outline. It divides the two distances
 by the respective pupil-to-plane distances and keeps the smaller slope.
-Both eyes see the same angular boundary. If the pupils sit at different
-depths, the boundary spans fewer millimeters on the nearer lens.
+The aligned plane makes the two pupil distances equal, so both blue
+boundaries have the same size in lens coordinates. Perspective can
+still change their apparent size when the head turns.
 A temporal ray in one eye corresponds to a nasal ray in the other.
 
 A blue dot marks 0° on the gaze axis. Thin blue rings start at 5° and advance in 5° steps.
@@ -340,10 +343,9 @@ rim to favor right angles and similar widths at both ends of each quad.
 The glass uses those same vertices in the assembly. The contour and
 fitting screens retain the full 384 samples per lens.
 
-For each eye, divide the longest span by the average width of the two
-adjacent edges at both ends and round to the nearest whole row, with
-a minimum of one. All columns have this many evenly spaced intervals.
-White lines outline the quads. The raw preview leaves the mask intact
+Every column has five evenly spaced quads. The first edge belongs to
+the fitted mask and the last edge meets the back of the 2 mm lens.
+All five rows are loft. White lines outline the quads. The raw preview leaves the mask intact
 and skips the fillet, skin offsets, reinforcement, relaxation, smoothing,
 seat and lip. It is for inspecting the grid and may intersect the scan.
 

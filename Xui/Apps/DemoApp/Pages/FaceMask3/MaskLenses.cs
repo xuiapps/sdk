@@ -77,8 +77,18 @@ internal sealed class MaskLenses
         Gaze = gazeDegrees;
         Weights = weights ?? Stiffness.Default;
         var (sin, cos) = MathF.SinCos(Gaze * MathF.PI / 180);
-        var gaze = new Vector3(0, -sin, cos);
-        Plane = new(plan.Surface.EyeMidDepth * Vector3.UnitZ + Depth * gaze, Vector3.UnitX, new(0, cos, sin), gaze);
+        // The corrected eyes share Y but can differ in Z. Yaw the entire
+        // frame to their baseline, then pitch around that baseline. Both
+        // gaze rays now meet the plane normally at the same distance.
+        var right = plan.Surface.EyeCenter(-1);
+        var left = plan.Surface.EyeCenter(1);
+        var baseline = left - right;
+        float half = baseline.Length() / 2;
+        if (!(half > 0)) throw new InvalidDataException("Missing eye separation.");
+        var across = Vector3.Normalize(baseline);
+        var forward = Vector3.Cross(across, Vector3.UnitY);
+        var gaze = cos * forward - sin * Vector3.UnitY;
+        Plane = new((left + right) / 2 + Depth * gaze, across, Vector3.Cross(gaze, across), gaze);
         // The fit uses a 4 mm search and a 2.5 mm brow target. Reserve the
         // larger grid for the optional 3, 6, 9 and 12 mm diagnostic lines.
         var clearance = new LensClearance(plan.Surface, Plane, token, reach: 5);
@@ -90,7 +100,6 @@ internal sealed class MaskLenses
         {
             int side = eye == 0 ? -1 : 1;
             var outward = side * Plane.Across;
-            float half = plan.Surface.EyeHalfSpan;
             var origin = Plane.Origin + half * outward;
             probes[eye] = LensProbe.Roll(plan.Surface, Plane, origin, plan.NoseDip, token);
             bounds[eye] = MeasureLimits(profile, origin, outward, Plane.Up, half, plan.NoseDip, token,

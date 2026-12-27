@@ -21,16 +21,9 @@ internal sealed partial class LensLoft
             var root = mask.Openings[side].Select(pair => mask.Points[pair.Rim]).ToArray();
             var rim = Match(root, lenses[eye], plane, side);
             int n = root.Length;
-            int longest = 0;
-            for (int i = 1; i < n; i++)
-                if (Vector3.DistanceSquared(root[i], rim[i]) > Vector3.DistanceSquared(root[longest], rim[longest]))
-                    longest = i;
-
-            // Both adjacent columns, measured at both ends of the longest span.
-            float Width(Vector3[] loop) => (Vector3.Distance(loop[longest], loop[(longest + 1) % n]) +
-                Vector3.Distance(loop[longest], loop[(longest + n - 1) % n])) / 2;
-            float width = (Width(root) + Width(rim)) / 2;
-            int rows = Math.Max(1, (int)MathF.Round(Vector3.Distance(root[longest], rim[longest]) / width));
+            // Five equal intervals all the way to the glass. No additional
+            // rows for the fillet, extrusion or retaining lip in this preview.
+            const int rows = 5;
             Grids.Add(new(vertices.Count, rows, rim));
             vertices.AddRange(root);
             for (int row = 1; row <= rows; row++)
