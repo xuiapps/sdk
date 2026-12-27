@@ -85,7 +85,7 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask. The slider keeps its setting from the contour screen.
+   the fitted mask without the blue angular guides. The slider keeps its setting from the contour screen.
    Turn your head to see the gap in profile. **Scan again**
    starts a fresh capture. Leaving the example stops the
    camera and cancels outstanding work.
@@ -201,14 +201,13 @@ master fits. Smoothing reciprocal radii with a cosine window rounds the
 corners inward. This lets a cheek contact shorten a broad arc without
 copying a local dent to the other eye.
 
-Each eye recovers its own original opening within 15° of the nasal
-direction. A quintic blend returns to the common silhouette by 62° on
-either side. Moving the slider interpolates the final radii on the same
-384 rays, within the original clearance limits.
+The mirrored outline continues through the nose cut. Moving the slider
+interpolates each independent fit toward this common shape along the
+same 384 rays, within the original clearance limits.
 
 ### Angular overlap
 
-On **Mask and lenses**, the heavy blue line encloses directions available
+On **Face contours**, the heavy blue line encloses directions available
 through both apertures. Each eye uses its own estimated pupil, projected
 onto the common lens plane along the gaze direction. The opposite opening
 is transferred relative to these two projections and scaled by the ratio

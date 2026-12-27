@@ -33,7 +33,17 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         Rims = rims;
         if (Optics is not null) ShowOptics(new MaskOptics(lenses!, rims));
-        else InvalidateRender();
+        else
+        {
+            if (lenses is not null)
+            {
+                var plane = lenses.Plane;
+                var offset = MaskLenses.EyeRadius * plane.Normal;
+                fields = LensField.Build(plane, rims,
+                    plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
+            }
+            InvalidateRender();
+        }
     }
 
     private MaskContours.Segment[][] faceClearance = [];
@@ -49,14 +59,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         if (optics is not null && Optics?.Eyes[0].Probe != optics.Eyes[0].Probe) roll = 0;
         Optics = optics;
-        fields = [];
-        if (optics is not null && lenses is not null)
-        {
-            var plane = lenses.Plane;
-            var offset = MaskLenses.EyeRadius * plane.Normal;
-            fields = LensField.Build(plane, optics.Eyes,
-                plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
-        }
         InvalidateRender();
     }
 
@@ -73,7 +75,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         mirror = true;
         projection = pose;
         lenses = scan.Lenses;
-        Rims = lenses.Eyes;
+        ShowRims(lenses.Eyes);
         faceClearance = scan.FaceClearance;
         trim = scan.Curves;
         projections = scan.Projections;
@@ -249,7 +251,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
             }
         }
-        if (!ShowLensDiagnostics && Optics is { } module)
+        void DrawFields()
         {
             void ClipRim(Vector3[] rim)
             {
@@ -277,7 +279,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
 
             for (int eye = 0; eye < fields.Length; eye++)
             {
-                var rim = module.Eyes[eye].Outline;
+                var rim = Rims[eye].Outline;
                 var field = fields[eye];
                 ctx.Save();
                 ClipRim(rim);
@@ -520,6 +522,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     ctx.SetFill(color); ctx.Fill();
                     ctx.SetStroke(Colors.White); ctx.LineWidth = .55f; ctx.Stroke();
                 }
+                if (progress >= 1 && !ShowLensDiagnostics) DrawFields();
                 foreach (var lens in Rims)
                 {
                     var edge = lens.Outline;
@@ -543,9 +546,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         }
                         ctx.SetStroke(Colors.White); ctx.LineWidth = 1; ctx.Stroke();
                         var center = At(plane.ToHead(plane.Project(pupil)));
+                        // Leave the blue zero-degree marker visible inside the cross.
                         ctx.BeginPath();
-                        ctx.MoveTo(new(center.X - 3, center.Y)); ctx.LineTo(new(center.X + 3, center.Y));
-                        ctx.MoveTo(new(center.X, center.Y - 3)); ctx.LineTo(new(center.X, center.Y + 3));
+                        for (int sign = -1; sign <= 1; sign += 2)
+                        {
+                            ctx.MoveTo(new(center.X + sign, center.Y)); ctx.LineTo(new(center.X + 3 * sign, center.Y));
+                            ctx.MoveTo(new(center.X, center.Y + sign)); ctx.LineTo(new(center.X, center.Y + 3 * sign));
+                        }
                         ctx.SetStroke(green); ctx.LineWidth = 1.5f; ctx.Stroke();
                     }
                     if (!ShowLensDiagnostics) continue;

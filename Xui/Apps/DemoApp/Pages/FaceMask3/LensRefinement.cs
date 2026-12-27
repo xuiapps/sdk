@@ -84,14 +84,8 @@ internal sealed class LensRefinement
         for (int eye = 0; eye < 2; eye++)
         for (int i = 0; i < Steps; i++)
         {
-            // Recover the independent nasal aperture. A quintic transition
-            // joins the common crown and lower arc with zero slope and bend.
-            float angle = Math.Abs(i - Nose) * 360f / Steps;
-            float t = Math.Clamp((62 - angle) / 47, 0, 1);
-            float gain = t * t * t * (10 + t * (6 * t - 15));
             float r = radii[eye][i];
-            float finished = float.Lerp(master[i], r, gain);
-            shifts[eye][i] = (pair[eye].Outline[i] - pair[eye].Center) * ((finished - r) / r);
+            shifts[eye][i] = (pair[eye].Outline[i] - pair[eye].Center) * ((master[i] - r) / r);
         }
         return shifts;
     }

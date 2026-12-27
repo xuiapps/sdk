@@ -437,7 +437,11 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.ShowLensDiagnostics = false;
         var front = Matrix4x4.CreateScale(.01f, .01f, -.001f);
         stages.Advance(.1f, front);
-        Assert.NotEqual(lines, Render(doc, "MaskLensFront"));
+        var contours = Render(doc, "MaskLensFront");
+        Assert.NotEqual(lines, contours);
+        Assert.Equal(2, contours.AsSpan().Count("stroke=\"#1675FF\""));
+        Assert.Equal(2, contours.AsSpan().Count("stroke=\"#49B6FF\""));
+        Assert.Equal(2, contours.AsSpan().Count("fill=\"#49B6FF\""));
         Assert.Contains("stroke=\"#FF2020\"", lines);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), front).X < MaskReveal.Side / 2);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), null).X < MaskReveal.Side / 2);
@@ -456,7 +460,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("100%", lines);
         Finish(0);
         Assert.Same(scan.Lenses.Eyes, viewer.Rims);
-        Assert.Contains("0%", Render(doc, "MaskLensOriginal"));
+        var original = Render(doc, "MaskLensOriginal");
+        Assert.Contains("0%", original);
+        Assert.Equal(2, original.AsSpan().Count("stroke=\"#1675FF\""));
+        Assert.Equal(2, original.AsSpan().Count("stroke=\"#49B6FF\""));
         Finish(50);
         Assert.Equal(scan.Finish.At(50)[0].Outline, viewer.Rims[0].Outline);
         Assert.Contains("Next · Fit mask", lines);
@@ -500,7 +507,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Same(viewer.Rims, viewer.Optics!.Eyes);
         Finish(100);
         Assert.Equal(scan.Finish.At(100)[1].Outline, viewer.Optics!.Eyes[1].Outline);
-        Assert.Contains("100%", Render(doc, "MaskOpticsRefined"));
+        var glass = Render(doc, "MaskOpticsRefined");
+        Assert.Contains("100%", glass);
+        Assert.DoesNotContain("#1675FF", glass);
+        Assert.DoesNotContain("#49B6FF", glass);
         Finish(0);
         var optics = Assert.IsType<MaskOptics>(viewer.Optics);
         CheckOptics(scan.Lenses, optics);
@@ -508,9 +518,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
-        Assert.Equal(2, module.AsSpan().Count("stroke=\"#1675FF\""));
-        Assert.Equal(2, module.AsSpan().Count("stroke=\"#49B6FF\""));
-        Assert.Equal(2, module.AsSpan().Count("fill=\"#49B6FF\""));
+        Assert.DoesNotContain("#1675FF", module);
+        Assert.DoesNotContain("#49B6FF", module);
         var pupils = plane.Normal * MaskLenses.EyeRadius;
         var fields = LensField.Build(plane, optics.Eyes, plan.Surface.EyeCenter(-1) + pupils,
             plan.Surface.EyeCenter(1) + pupils);
@@ -1090,7 +1099,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensRefinementSharesTheSilhouetteAndRecoversNasalAperture()
+    public void LensRefinementSharesTheEntireSilhouetteIncludingTheNose()
     {
         const int n = MaskLenses.Steps;
         MaskLenses.Lens Eye(int side)
@@ -1131,14 +1140,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(Dent(finished) < .5f * initialDent);
             for (int i = 0; i < n; i++)
             {
-                if (i <= n / 2 || i >= n - 16) Assert.InRange(Difference(i), 0, .001f);
+                Assert.InRange(Difference(i), 0, .001f);
                 if (i >= n / 4 && i <= 3 * n / 4)
                     Assert.True(Vector3.Dot(pair[eye].Outline[i] - pair[eye].Center, delta[eye][i]) <= .001f);
                 Assert.InRange(Vector3.Distance(At(eye, i), pair[eye].Center), 0, pair[eye].Limits.Hard[i] + .001f);
             }
-            Assert.InRange(delta[eye][3 * n / 4].Length(), 0, .001f);
         }
-        Assert.True(Difference(3 * n / 4) > 1.9f);
+        Assert.True(delta[1][3 * n / 4].Length() > 1.9f);
         Assert.True(delta[0][n / 2].Length() > 2);
         // A brow triangle close to one rim must prevent outward movement.
         int peak = Enumerable.Range(3 * n / 4, n / 4).MaxBy(i =>
