@@ -281,9 +281,15 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 var field = fields[eye];
                 ctx.Save();
                 ClipRim(rim);
+                var blue = new Color(0x49B6FFFF);
+                if (Visible(field.Center) is { } center)
+                {
+                    ctx.BeginPath(); ctx.Arc(center, .85f, 0, MathF.Tau);
+                    ctx.SetFill(blue); ctx.Fill();
+                }
                 ctx.BeginPath();
                 foreach (var ring in field.Rings) Path(ring);
-                ctx.SetStroke(new Color(0x49B6FFFF)); ctx.LineWidth = .55f; ctx.Stroke();
+                ctx.SetStroke(blue); ctx.LineWidth = .55f; ctx.Stroke();
 
                 // The two clips intersect in angular space. Stroke both
                 // boundaries from inside so even the thick line stays in glass.

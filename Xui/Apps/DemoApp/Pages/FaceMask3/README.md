@@ -216,7 +216,7 @@ of the pupil distances to the plane. The renderer intersects the openings
 in the same viewing direction, so a temporal ray in one eye corresponds
 to a nasal ray in the other.
 
-Thin blue rings start at 30° off the gaze axis and advance in 5° steps.
+A blue dot marks 0° on the gaze axis. Thin blue rings start at 5° and advance in 5° steps.
 Their radius is the pupil-to-plane distance times the tangent of that
 angle. Each lens clips its own rings. The guides describe geometric
 aperture only. They omit Fresnel refraction, eye movement, and display

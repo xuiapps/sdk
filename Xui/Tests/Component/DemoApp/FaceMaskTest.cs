@@ -510,6 +510,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("Mask and lenses", module);
         Assert.Equal(2, module.AsSpan().Count("stroke=\"#1675FF\""));
         Assert.Equal(2, module.AsSpan().Count("stroke=\"#49B6FF\""));
+        Assert.Equal(2, module.AsSpan().Count("fill=\"#49B6FF\""));
+        var pupils = plane.Normal * MaskLenses.EyeRadius;
+        var fields = LensField.Build(plane, optics.Eyes, plan.Surface.EyeCenter(-1) + pupils,
+            plan.Surface.EyeCenter(1) + pupils);
+        Assert.Equal(2, fields.Length);
+        for (int eye = 0; eye < fields.Length; eye++)
+        {
+            var field = fields[eye];
+            var pupil = plan.Surface.EyeCenter(eye * 2 - 1) + pupils;
+            Assert.InRange(Vector3.Distance(field.Center, plane.ToHead(plane.Project(pupil))), 0, .001f);
+            Assert.True(field.Rings.Length >= 6);
+            for (int i = 0; i < field.Rings.Length; i++)
+            {
+                var ray = Vector3.Normalize(field.Rings[i][0] - pupil);
+                float angle = MathF.Acos(Vector3.Dot(ray, plane.Normal)) * 180 / MathF.PI;
+                Assert.InRange(Math.Abs(angle - (i + 1) * 5), 0, .001f);
+            }
+        }
         foreach (var lens in scan.Lenses.Eyes)
         {
             Assert.False(lens.WallContacts.IsValueCreated);

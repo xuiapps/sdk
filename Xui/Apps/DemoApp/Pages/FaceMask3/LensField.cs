@@ -19,7 +19,7 @@ internal readonly record struct LensField(Vector3 Center, float Relief)
 
     internal float Radius(int degrees) => Relief * MathF.Tan(degrees * MathF.PI / 180);
 
-    internal readonly record struct Overlay(Vector3[] Opposite, Vector3[][] Rings);
+    internal readonly record struct Overlay(Vector3 Center, Vector3[] Opposite, Vector3[][] Rings);
 
     internal static Overlay[] Build(LensPlane plane, MaskLenses.Lens[] lenses, Vector3 first, Vector3 second)
     {
@@ -40,7 +40,7 @@ internal readonly record struct LensField(Vector3 Center, float Relief)
             var transferred = lenses[1 - eye].Outline.Select(p => field.Transfer(other, p)).ToArray();
             float extent = lenses[eye].Outline.Max(p => Vector3.Distance(p, field.Center));
             var rings = new List<Vector3[]>();
-            for (int degrees = 30; degrees < 90; degrees += 5)
+            for (int degrees = 5; degrees < 90; degrees += 5)
             {
                 float radius = field.Radius(degrees);
                 if (radius > extent) break;
@@ -48,7 +48,7 @@ internal readonly record struct LensField(Vector3 Center, float Relief)
                 for (int i = 0; i < steps; i++) ring[i] = field.Center + radius * directions[i];
                 rings.Add(ring);
             }
-            result[eye] = new(transferred, rings.ToArray());
+            result[eye] = new(field.Center, transferred, rings.ToArray());
         }
         return result;
     }
