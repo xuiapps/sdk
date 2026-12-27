@@ -27,6 +27,15 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private Vector3?[][] projections = [];
     private bool mirror;
     private MaskLenses? lenses;
+    internal MaskLenses.Lens[] Rims { get; private set; } = [];
+
+    internal void ShowRims(MaskLenses.Lens[] rims)
+    {
+        Rims = rims;
+        if (Optics is not null) ShowOptics(new MaskOptics(lenses!, rims));
+        else InvalidateRender();
+    }
+
     private MaskContours.Segment[][] faceClearance = [];
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
@@ -55,6 +64,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         mirror = true;
         projection = pose;
         lenses = scan.Lenses;
+        Rims = lenses.Eyes;
         faceClearance = scan.FaceClearance;
         trim = scan.Curves;
         projections = scan.Projections;
@@ -448,7 +458,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     ctx.SetFill(color); ctx.Fill();
                     ctx.SetStroke(Colors.White); ctx.LineWidth = .55f; ctx.Stroke();
                 }
-                foreach (var lens in lenses.Eyes)
+                foreach (var lens in Rims)
                 {
                     var edge = lens.Outline;
                     int count = (int)(progress * edge.Length);

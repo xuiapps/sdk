@@ -74,6 +74,8 @@ ring tracks the current stage and the next action lights up when ready.
    take one second. Thin white contours on the face mark each millimeter
    of perpendicular distance to the shared lens plane from 1 to 30 mm.
    Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
+   Drag **Symmetry & aesthetics** to compare the independent fits at 0%
+   with the refined outlines at 100% (the default).
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
@@ -83,7 +85,8 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask. Turn your head to see the gap in profile. **Scan again**
+   the fitted mask. The slider keeps its setting from the contour screen.
+   Turn your head to see the gap in profile. **Scan again**
    starts a fresh capture. Leaving the example stops the
    camera and cancels outstanding work.
 
@@ -141,16 +144,14 @@ plane, then tries 8 mm and 6 mm. It uses the height near the outward end
 of the turn. A rolling probe or the projected dip supplies the estimate
 when no usable section turns toward the temple.
 
-The fitter averages the two height estimates, caps the result at 0.5 mm
-above the lower estimate and keeps it within 5–28 mm above the optical
-center. Each nose wall turns through a quarter circle of up to 5 mm
-radius. The wider opening can continue
-horizontally until the two curves match. One shared cubic Bézier then
+Each eye uses its own height estimate, clamped to 5–28 mm above its optical
+center. Its nose wall turns through a quarter circle of up to 5 mm
+radius. A cubic Bézier from the end of that turn
 rises to the squircle at 45% of the distance from the optical center to
 the temple. Its first handle is horizontal and its last handle follows
 the tangent of the squircle.
 
-If neither side has a nasal limit or a usable contour, the fitter can
+If an eye lacks a nasal limit or a usable contour, the fitter can
 still use a rolling probe. With four usable contacts it uses three cubic
 Bézier segments. The first starts at the horizontal nose clearance limit. Its
 tangent follows the measured nose wall over the preceding 7.5°. Both
@@ -181,12 +182,25 @@ limits unchanged.
 
 At each of the 384 samples the periodic cubic B-spline fits within the
 tighter of the guide and the measured clearance limit. The guide does
-not create direct hit markers. When both lenses are available the fitter
-shares the spline controls from the first knot after the horizontal join
-through the temple. Every iteration averages the relaxed controls and
-keeps the tighter of the two clearance corrections. This mirrors the
-brow while each nose wall can follow its own profile. A blocked
-center suppresses that lens outline.
+not create direct hit markers. Each eye has independent spline controls
+and clearance corrections. A blocked center suppresses that lens outline.
+
+### Optional refinement
+
+When both outlines are available, a second pass computes a displacement
+of up to 3 mm per sample. It leaves the nose walls in place. A direct hit
+on the inner brow keeps that eye's arch. With no hit beyond the nose turn,
+the pass lifts the hollow of the curve toward a straight line from the
+turn to the top of the lens. Outward movement requires at least 2 mm of
+clearance from the scanned triangles across both neighboring sectors
+in the lens plane throughout the move. Close brow contacts stay
+independent. Where both sides have room, the outer brows move toward a
+common radius. Under the eyes, the wider rim trims inward toward the
+tighter cheek cut. The effect fades toward the nose and temples.
+
+The worker computes these changes once. Moving the slider blends the
+original and refined positions on each ray, within the original hard
+limits. Both previews use the same blend.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
@@ -195,7 +209,7 @@ or a validated optical field of view.
 
 ## Lens solids
 
-The live flow uses the fitted pair directly with a gaze of 10° down,
+The live flow fits the pair with a gaze of 10° down,
 12 mm pupil relief, 15% nose stiffness and 200% brow stiffness. The
 transparent solids extend 2 mm forward. If clearance is insufficient,
 the viewer offers **Scan again**.
@@ -210,7 +224,7 @@ runs of 16 with a bounding box so whole runs can be skipped.
 The base bending penalty falls to zero within 15° of the projected
 nose dip and returns to the local weight between 15° and 30°. The
 rounded corner phases in a minimum of 10% of the brow penalty approaching
-the shared curve. The clearance limits apply at every stiffness.
+the brow curve. The clearance limits apply at every stiffness.
 
 ### Optional lens diagnostics
 
@@ -498,11 +512,13 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
-The last view keeps just the viewer and the **Scan again** footer.
+The last view keeps the viewer, refinement slider and **Scan again** footer.
 Separate geometry tests check gaze and stiffness variations as well as
 agreement with the full clearance search.
-`MaskBrowJoin.png` isolates the mirrored upper curves and two synthetic
-nose walls whose offsets differ by 4 mm.
+`MaskBrowJoin.png` isolates independent brow turns and two synthetic
+nose walls whose offsets differ by 4 mm. `MaskLensComparison.png` overlays
+the original rims in orange and refined rims in green. `MaskLensOriginal.png`
+and `MaskOpticsRefined.png` show the two ends of the slider.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek

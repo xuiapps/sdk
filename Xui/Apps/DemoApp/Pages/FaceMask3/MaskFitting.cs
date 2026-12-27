@@ -11,6 +11,7 @@ internal sealed class MaskFitting
     internal MaskContours Plan { get; }
     internal MaskTrim? Curves { get; }
     internal MaskLenses Lenses { get; }
+    internal LensRefinement Finish { get; }
     internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
@@ -40,6 +41,7 @@ internal sealed class MaskFitting
             if (fraction == .5f) progress?.Invoke(.98f);
             if (fraction == 1) progress?.Invoke(.99f);
         });
+        Finish = new(plan, Lenses, token);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

@@ -8,18 +8,19 @@ internal sealed class MaskOptics
 {
     internal const float Thickness = 2;
     private readonly MaskLenses lenses;
-    internal MaskLenses.Lens[] Eyes => lenses.Eyes;
+    internal MaskLenses.Lens[] Eyes { get; }
     internal Vector3 ProjectDip(Vector3 dip) =>
         lenses.Plane.ToHead(lenses.Plane.Project(dip));
     internal Vector3[] Glass { get; }
     internal List<Triangle> Caps { get; } = [];
     internal List<Triangle> Edges { get; } = [];
 
-    internal MaskOptics(MaskLenses lenses)
+    internal MaskOptics(MaskLenses lenses, MaskLenses.Lens[]? rims = null)
     {
+        Eyes = rims ?? lenses.Eyes;
         var glass = new List<Vector3>();
-        for (int i = 0; i < lenses.Eyes.Length; i++)
-            Extrude(glass, lenses.Eyes[i], i == 0 ? -1 : 1, lenses.Plane.Normal);
+        for (int i = 0; i < Eyes.Length; i++)
+            Extrude(glass, Eyes[i], i == 0 ? -1 : 1, lenses.Plane.Normal);
         this.lenses = lenses;
         Glass = glass.ToArray();
     }

@@ -369,6 +369,28 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             CheckLensClearance(plan, scan.Lenses, eye);
             Assert.InRange(sign * lens.Outline[MaskLenses.Steps / 4].X, 63, 65.001f);
         }
+        foreach (int percent in new[] { 25, 50, 75, 100 })
+        {
+            var refined = scan.Finish.At(percent);
+            for (int eye = 0; eye < 2; eye++)
+            {
+                var lens = scan.Lenses.Eyes[eye];
+                for (int i = 0; i < MaskLenses.Steps; i++)
+                {
+                    var point = refined[eye].Outline[i];
+                    float radius = Vector3.Distance(point, lens.Center);
+                    Assert.InRange(radius, 0, lens.Limits.Hard[i] + .001f);
+                    if (radius > Vector3.Distance(lens.Outline[i], lens.Center) + .001f)
+                        Assert.Null(plan.Profile.Closest(point, 1.999f));
+                    int neighbor = (i + 1) % MaskLenses.Steps;
+                    var mid = (point + refined[eye].Outline[neighbor]) * .5f;
+                    Assert.Null(plan.Profile.Closest(mid, .999f));
+                    if (Vector3.Distance(mid, lens.Center) >
+                        Vector3.Distance((lens.Outline[i] + lens.Outline[neighbor]) * .5f, lens.Center) + .001f)
+                        Assert.Null(plan.Profile.Closest(mid, 1.999f));
+                }
+            }
+        }
         var stages = new MaskStages(image, scan, () => restarted = true, reveal.Projection);
         body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
             Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
@@ -377,7 +399,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var sections = Render(doc, "MaskSections");
         Assert.Contains("Tracing face contours", sections);
         Assert.Contains("40%", sections);
-        var next = Assert.IsType<MaskFooter>(stages[1][0]);
+        var next = Assert.IsType<MaskFooter>(stages[1][1]);
         Assert.Null(next.Clicked);
         Assert.Contains(squircle, sections);
         Assert.DoesNotContain("#3FEAD6", sections);
@@ -418,6 +440,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains("stroke=\"#FF2020\"", lines);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), front).X < MaskReveal.Side / 2);
         Assert.True(MaskReveal.Project(new(-73, 0, 0), null).X < MaskReveal.Side / 2);
+        void Finish(int percent)
+        {
+            var slider = stages[1][0];
+            var middle = slider.LocalToGlobal(slider.Frame.Center);
+            var end = middle with { X = middle.X + (slider.Frame.Width - 24) * (percent - 50) / 100 };
+            foreach (var phase in new[] { TouchPhase.Start, TouchPhase.Move, TouchPhase.End })
+            {
+                var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = phase == TouchPhase.Start ? middle : end }]);
+                window.OnTouch(ref touch);
+            }
+        }
+        Assert.Contains("Symmetry", lines);
+        Assert.Contains("100%", lines);
+        Finish(0);
+        Assert.Same(scan.Lenses.Eyes, viewer.Rims);
+        Assert.Contains("0%", Render(doc, "MaskLensOriginal"));
+        Finish(50);
+        Assert.Equal(scan.Finish.At(50)[0].Outline, viewer.Rims[0].Outline);
         Assert.Contains("Next · Fit mask", lines);
         Assert.DoesNotContain("Scan again", lines);
         next.Clicked!();
@@ -455,6 +495,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(solver.Smooth(solver.Fit(solver.Relax(3)), .75f).Points, result.Points);
         next.Clicked!();
         Assert.False(restarted);
+        Assert.Contains("50%", doc.ToSVG());
+        Assert.Same(viewer.Rims, viewer.Optics!.Eyes);
+        Finish(100);
+        Assert.Equal(scan.Finish.At(100)[1].Outline, viewer.Optics!.Eyes[1].Outline);
+        Assert.Contains("100%", Render(doc, "MaskOpticsRefined"));
+        Finish(0);
         var optics = Assert.IsType<MaskOptics>(viewer.Optics);
         CheckOptics(scan.Lenses, optics);
         stages.Advance(.1f, front);
@@ -514,7 +560,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.DoesNotContain("Brow stiffness", module);
         Assert.Equal(10, scan.Lenses.Gaze);
         Assert.Equal(new MaskLenses.Stiffness(15, 200), scan.Lenses.Weights);
-        Assert.Same(next, stages[1][0]);
+        Assert.Same(next, stages[1][1]);
         next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
@@ -963,9 +1009,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(guide.Points[^1].X > -20);
             var hard = Enumerable.Repeat(30f, MaskLenses.Steps).ToArray();
             var eye = new MaskLenses.Bounds(hard, new Vector3?[hard.Length], new(-32, 14), 32, Contour: guide);
-            MaskLenses.Bounds[] pair = [eye, eye];
-            MaskLenses.MatchBrows(pair, (_, _) => null);
-            var bounds = pair[0];
+            var bounds = MaskLenses.TurnBrow(eye, _ => null);
             Assert.Equal(guide.Points[^2].Y, bounds.Turn!.Value.Join.Y);
             Assert.Equal(hard[3 * MaskLenses.Steps / 4], bounds.Fit[3 * MaskLenses.Steps / 4], 3);
             Assert.Equal(hard[MaskLenses.Steps / 12], bounds.Fit[MaskLenses.Steps / 12]);
@@ -976,7 +1020,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensNoseWallsStayIndependentUntilTheRoundedBrowJoin()
+    public void LensNoseWallsAndBrowJoinsFitIndependently()
     {
         const int n = MaskLenses.Steps, nasal = 3 * n / 4;
         MaskLenses.Bounds Wall(float offset)
@@ -991,23 +1035,117 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             return new(hard, new Vector3?[n], new(-32, 16), 32);
         }
 
-        MaskLenses.Bounds[] eyes = [Wall(22), Wall(26)];
-        MaskLenses.MatchBrows(eyes, (eye, _) => 14 + eye);
+        MaskLenses.Bounds[] eyes = [MaskLenses.TurnBrow(Wall(22), _ => 14), MaskLenses.TurnBrow(Wall(26), _ => 17)];
         var pair = MaskLenses.Fit(eyes, MaskLenses.Stiffness.Default);
         var view = new BrowPreview(pair);
         var svg = Render(new SVGDocument { Content = view, Size = (840, 240) }, "MaskBrowJoin");
         Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
         var turn = eyes[0].Turn!.Value;
-        Assert.InRange(Vector2.Distance(new(-17, 14.5f), turn.Join), 0, .001f);
-        Assert.Equal(turn.Join, eyes[1].Turn!.Value.Join);
-        int start = turn.FirstShared * n / MaskLenses.Rays;
-        for (int i = start; i < n + n / 4; i++) Assert.Equal(pair[0][i % n], pair[1][i % n]);
+        Assert.InRange(Vector2.Distance(new(-17, 14), turn.Join), 0, .001f);
+        Assert.InRange(Vector2.Distance(new(-21, 17), eyes[1].Turn!.Value.Join), 0, .001f);
         for (int eye = 0; eye < 2; eye++)
         {
             for (int i = nasal; i <= nasal + 16; i++)
                 Assert.InRange(eyes[eye].Hard[i] - pair[eye][i], -.001f, .25f);
             for (int i = 0; i < n; i++)
                 Assert.InRange(pair[eye][i], 0, eyes[eye].Hard[i] + .001f);
+        }
+    }
+
+    [Fact]
+    public void LensRefinementStraightensFreeBrowsAndMatchesTheCheekWithoutMovingTheNose()
+    {
+        const int n = MaskLenses.Steps;
+        MaskLenses.Lens Eye(int side)
+        {
+            var hard = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                var (x, y) = MathF.SinCos(i * MathF.Tau / n);
+                hard[i] = MaskLenses.Envelope(32, x, y);
+                if (x < 0) hard[i] = Math.Min(hard[i], (side < 0 ? 23 : 25) / -x);
+                if (side > 0 && y < 0) hard[i] -= 2.5f * MathF.Exp(-25 * x * x);
+            }
+            var bounds = MaskLenses.TurnBrow(new(hard, new Vector3?[n], new(-32, 12), 32), _ => side < 0 ? 11 : 15);
+            var center = 32 * side * Vector3.UnitX;
+            var edge = MaskLenses.FitOutline(center, side * Vector3.UnitX, Vector3.UnitY, bounds, MaskLenses.Stiffness.Default);
+            return new(center, bounds, edge, null, new(() => []), new(() => []));
+        }
+        MaskLenses.Lens[] pair = [Eye(-1), Eye(1)];
+        var face = new HeadSurface();
+        var delta = LensRefinement.Calculate(pair, Vector3.UnitY, new SurfaceProfile(face), default);
+        Vector3 At(int eye, int i) => pair[eye].Outline[i] + delta[eye][i];
+        float Difference(int i) => Math.Abs(Vector3.Distance(At(0, i), pair[0].Center) -
+            Vector3.Distance(At(1, i), pair[1].Center));
+        Assert.InRange(delta[0][n / 2].Length(), 2, 3);
+        Assert.InRange(Difference(n / 2), 0, .001f);
+        Assert.Contains(delta[0][(3 * n / 4)..], v => v.Length() > 1);
+        var brow = Enumerable.Range(n - n / 12, n / 12);
+        Assert.True(brow.Sum(Difference) < brow.Sum(i => Math.Abs(
+            Vector3.Distance(pair[0].Outline[i], pair[0].Center) -
+            Vector3.Distance(pair[1].Outline[i], pair[1].Center))));
+        for (int eye = 0; eye < 2; eye++)
+        {
+            for (int i = 5 * n / 8; i <= 3 * n / 4; i++) Assert.Equal(Vector3.Zero, delta[eye][i]);
+            for (int i = n / 4; i <= 3 * n / 4; i++)
+                Assert.True(Vector3.Dot(pair[eye].Outline[i] - pair[eye].Center, delta[eye][i]) <= 0);
+            for (int i = 0; i < n; i++)
+            {
+                Assert.InRange(delta[eye][i].Length(), 0, 3.001f);
+                Assert.InRange(Vector3.Distance(At(eye, i), pair[eye].Center), 0, pair[eye].Limits.Hard[i] + .001f);
+            }
+        }
+        var preview = new LensComparison(pair, delta);
+        var svg = Render(new SVGDocument { Content = preview, Size = (840, 420) }, "MaskLensComparison");
+        Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
+
+        // A direct brow hit preserves the arch even when the guide itself
+        // leaves room. Use identical rims to isolate this from symmetry.
+        var measured = Eye(-1);
+        measured.Limits.Hits[n - 12] = measured.Outline[n - 12];
+        var same = LensRefinement.Calculate([measured, measured], Vector3.UnitY, new SurfaceProfile(face), default);
+        Assert.All(same[0], v => Assert.InRange(v.Length(), 0, .001f));
+
+        // A brow triangle close to just one rim pins that side only.
+        int peak = Enumerable.Range(3 * n / 4, n / 4).MaxBy(i => delta[0][i].Length());
+        var point = pair[0].Outline[peak] - 1.5f * Vector3.UnitZ;
+        face.Nodes[0] = new(point - Vector3.UnitX, default, 1, 1, 0, 0);
+        face.Nodes[1] = new(point + Vector3.UnitX, default, 1, 1, 0, 0);
+        face.Nodes[2] = new(point + Vector3.UnitY, default, 1, 1, 0, 0);
+        face.Faces.Add(new(0, 1, 2));
+        var profile = new SurfaceProfile(face);
+        var constrained = LensRefinement.Calculate(pair, Vector3.UnitY, profile, default);
+        Assert.Equal(Vector3.Zero, constrained[0][peak]);
+        Assert.Contains(constrained[1][(3 * n / 4)..], v => v.Length() > .1f);
+        for (int i = 3 * n / 4; i < n; i++)
+        {
+            if (constrained[0][i].Length() < .001f) continue;
+            for (int j = 0; j <= 10; j++)
+                Assert.Null(profile.Closest(pair[0].Outline[i] + j * .1f * constrained[0][i], 1.999f));
+        }
+    }
+
+    private sealed class LensComparison(MaskLenses.Lens[] pair, Vector3[][] delta) : View
+    {
+        protected override void RenderCore(Xui.Core.Canvas.IContext ctx)
+        {
+            ctx.SetFill(new Xui.Core.Canvas.Color(0x0F1E2EFF));
+            ctx.FillRect(Frame);
+            for (int pass = 0; pass <= 1; pass++)
+            for (int eye = 0; eye < 2; eye++)
+            {
+                ctx.BeginPath();
+                for (int i = 0; i < pair[eye].Outline.Length; i++)
+                {
+                    var p = pair[eye].Outline[i] + pass * delta[eye][i];
+                    var point = new Xui.Core.Math2D.Point(420 + 6 * p.X, 210 - 6 * p.Y);
+                    if (i == 0) ctx.MoveTo(point); else ctx.LineTo(point);
+                }
+                ctx.ClosePath();
+                ctx.SetStroke(new Xui.Core.Canvas.Color(pass == 0 ? 0xFFA859FFu : 0x25ED76FFu));
+                ctx.LineWidth = pass == 0 ? 5 : 2;
+                ctx.Stroke();
+            }
         }
     }
 
@@ -1037,7 +1175,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensUpperTurnMirrorsTheTighterClearanceAndLeavesTheLowerNoseIndependent()
+    public void LensBaseFitNeverSharesBrowOrNoseConstraints()
     {
         var hard = Enumerable.Repeat(30f, MaskLenses.Steps).ToArray();
         var other = (float[])hard.Clone();
@@ -1047,10 +1185,11 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         MaskLenses.Bounds[] eyes = [new(hard, hits, new(-32, 14), 32), new(other, hits, new(-32, 16), 32)];
         var pair = MaskLenses.Fit(eyes, MaskLenses.Stiffness.Default);
         Assert.True(pair[0][240] > pair[1][240] + 5);
+        Assert.True(pair[0][330] > pair[1][330] + 1);
+        for (int eye = 0; eye < 2; eye++)
+            Assert.Equal(MaskLenses.Fit([eyes[eye]], MaskLenses.Stiffness.Default)[0], pair[eye]);
         for (int i = 0; i < MaskLenses.Steps; i++)
         {
-            if (i <= MaskLenses.Steps / 4 || i >= 3 * MaskLenses.Steps / 4)
-                Assert.Equal(pair[0][i], pair[1][i]);
             for (int eye = 0; eye < 2; eye++)
                 Assert.InRange(pair[eye][i], 0, eyes[eye].Fit[i] + .001f);
         }
@@ -1186,13 +1325,6 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
 
     private static void CheckOptics(MaskLenses lenses, MaskOptics optics)
     {
-        int shared = lenses.Eyes[0].Limits.Turn?.FirstShared ?? 3 * MaskLenses.Rays / 4;
-        for (int i = 0; i < MaskLenses.Steps; i++)
-        {
-            if (i > MaskLenses.Steps / 4 && i < shared * MaskLenses.Steps / MaskLenses.Rays) continue;
-            var p = lenses.Eyes[0].Outline[i];
-            Assert.InRange(Vector3.Distance(new(-p.X, p.Y, p.Z), lenses.Eyes[1].Outline[i]), 0, .0001f);
-        }
         int offset = 0;
         foreach (var lens in lenses.Eyes)
         {
