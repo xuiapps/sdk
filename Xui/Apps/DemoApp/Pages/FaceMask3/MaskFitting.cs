@@ -13,6 +13,7 @@ internal sealed class MaskFitting
     internal MaskLenses Lenses { get; }
     internal LensRefinement Finish { get; }
     internal MaskLenses.Lens[] Rims { get; }
+    internal LensField.Overlay[] Fields { get; }
     internal LensLoft? Loft { get; private set; }
     internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
@@ -45,6 +46,9 @@ internal sealed class MaskFitting
         });
         Finish = new(plan, Lenses, token);
         Rims = Finish.At(100);
+        var offset = MaskLenses.EyeRadius * Lenses.Plane.Normal;
+        Fields = LensField.Build(Lenses.Plane, Rims,
+            plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);

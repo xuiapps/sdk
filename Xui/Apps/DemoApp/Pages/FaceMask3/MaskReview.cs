@@ -30,6 +30,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal MaskLenses.Lens[] Rims { get; private set; } = [];
 
     private MaskContours.Segment[][] faceClearance = [];
+    internal bool ShowLoftEdges { get; set; } = true;
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
     private LensField.Overlay[] fields = [];
@@ -79,9 +80,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         projection = pose;
         lenses = scan.Lenses;
         Rims = scan.Rims;
-        var offset = MaskLenses.EyeRadius * lenses.Plane.Normal;
-        fields = LensField.Build(lenses.Plane, Rims,
-            plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
+        fields = scan.Fields;
         faceClearance = scan.FaceClearance;
         trim = scan.Curves;
         projections = scan.Projections;
@@ -180,7 +179,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
             if (optics.Loft is { } loft)
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
-                    w, h, pixels, depth, tint, 0, twoSided: pivot.HasValue);
+                    w, h, pixels, depth, tint, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
+                    twoSided: pivot.HasValue, outlines: loft.Outlines);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);
@@ -303,12 +303,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 foreach (var ring in field.Rings) Path(ring);
                 ctx.SetStroke(blue); ctx.LineWidth = .55f; ctx.Stroke();
 
-                // The two clips intersect in angular space. Stroke both
-                // boundaries from inside so even the thick line stays in glass.
-                ClipRim(field.Opposite);
+                // Keep the entire stroke inside the shared field.
+                ClipRim(field.Overlap);
                 ctx.BeginPath();
-                Path(rim);
-                Path(field.Opposite);
+                Path(field.Overlap);
                 ctx.SetStroke(new Color(0x1675FFFF)); ctx.LineWidth = 3.6f; ctx.Stroke();
                 ctx.Restore();
             }

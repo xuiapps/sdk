@@ -25,9 +25,14 @@ internal sealed class SurfaceRaster
         DrawTriangles(mesh.Faces, width, height, pixels, z, distances: distances, frontier: frontier);
     }
 
+    [Flags]
+    internal enum Edges : byte { None = 0, AB = 1, BC = 2, CA = 4, Quad = AB | BC }
+
+    private Vector3[] reverse = [];
+
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
         Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
-        float[]? skinDepth = null, bool twoSided = false)
+        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null)
     {
         if (vertices.Length < points.Length)
         {
@@ -36,16 +41,21 @@ internal sealed class SurfaceRaster
         }
         var light = Vector3.Normalize(new Vector3(-.5f, .8f, 1));
         var highlight = Vector3.Normalize(light + Vector3.UnitZ);
+        if (twoSided && reverse.Length < points.Length) reverse = new Vector3[points.Length];
+        Vector3 Shade(Vector3 n)
+        {
+            float diffuse = Math.Max(0, Vector3.Dot(n, light));
+            float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
+            return Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
+        }
         for (int i = 0; i < points.Length; i++)
         {
             vertices[i] = project(points[i]);
             var n = Vector3.TransformNormal(normals[i], rotation);
-            if (twoSided && n.Z < 0) n = -n;
-            float diffuse = Math.Max(0, Vector3.Dot(n, light));
-            float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
-            colors[i] = Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
+            colors[i] = Shade(n);
+            if (twoSided) reverse[i] = Shade(-n);
         }
-        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided, outlines: outlines);
     }
 
     private byte[] glassCoverage = [];
@@ -108,10 +118,11 @@ internal sealed class SurfaceRaster
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null)
     {
-        foreach (var (i, j, k) in faces)
+        for (int f = 0; f < faces.Count; f++)
         {
+            var (i, j, k) = faces[f];
             if (distances is not null && distances[i] > frontier && distances[j] > frontier && distances[k] > frontier)
                 continue;
             var a = vertices[i];
@@ -122,16 +133,20 @@ internal sealed class SurfaceRaster
                 continue;
             // Both sheets wind toward the viewer in head space. Projecting
             // to screen flips Y, so visible fronts have negative signed area.
+            // Select a single side per triangle. Flipping individual
+            // vertex normals creates a moving crease at grazing angles.
+            var shades = twoSided && det > 0 ? reverse : colors;
             bool back = det > 0 && !twoSided;
             // A barycentric coordinate times the corresponding altitude
             // is the screen-space distance to the opposite edge.
             // Quad halves are submitted as ABC and CDA. Their shared
             // diagonal is always CA, so only outline AB and BC.
-            Vector2 heights = default;
-            if (!back && edgeWidth > 0)
+            var edges = !back && edgeWidth > 0 ? outlines?[f] ?? Edges.Quad : Edges.None;
+            Vector3 heights = default;
+            if (edges != Edges.None)
             {
                 float Height(Vector3 edge) => Math.Abs(det) / new Vector2(edge.X, edge.Y).Length();
-                heights = new(Height(b - a), Height(c - b));
+                heights = new(Height(b - a), Height(c - b), Height(a - c));
             }
             for (int y = Math.Max(0, (int)MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y <= MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) && y < height; y++)
                 for (int x = Math.Max(0, (int)MathF.Min(a.X, MathF.Min(b.X, c.X))); x <= MathF.Max(a.X, MathF.Max(b.X, c.X)) && x < width; x++)
@@ -145,10 +160,12 @@ internal sealed class SurfaceRaster
                     if (depth <= z[id] || (back && skinDepth is not null && depth <= skinDepth[id]))
                         continue;
                     z[id] = depth;
-                    var color = back ? Vector3.Zero : w * colors[i] + u * colors[j] + v * colors[k];
-                    if (!back && edgeWidth > 0)
+                    var color = back ? Vector3.Zero : w * shades[i] + u * shades[j] + v * shades[k];
+                    if (edges != Edges.None)
                     {
-                        float edge = Math.Min(v * heights.X, w * heights.Y);
+                        float edge = (edges & Edges.AB) != 0 ? v * heights.X : float.PositiveInfinity;
+                        if ((edges & Edges.BC) != 0) edge = Math.Min(edge, w * heights.Y);
+                        if ((edges & Edges.CA) != 0) edge = Math.Min(edge, u * heights.Z);
                         // Shared edges get half the stroke from each quad.
                         float coverage = Math.Clamp(.5f + .5f * edgeWidth - edge, 0, 1);
                         color = Vector3.Lerp(color, new Vector3(255), coverage);

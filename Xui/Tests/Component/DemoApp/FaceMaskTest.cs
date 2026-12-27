@@ -509,6 +509,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         for (int eye = 0; eye < fields.Length; eye++)
         {
             var field = fields[eye];
+            Assert.Equal(field.Overlap, scan.Fields[eye].Overlap);
+            Assert.Equal(MaskLenses.Steps, field.Overlap.Length);
             var pupil = plan.Surface.EyeCenter(eye * 2 - 1) + pupils;
             Assert.InRange(Vector3.Distance(field.Center, plane.ToHead(plane.Project(pupil))), 0, .001f);
             Assert.True(field.Rings.Length >= 6);
@@ -1114,6 +1116,33 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public void LensFieldsShareDirectionsWhenOneFinishedRimOrEyeDepthChanges()
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 12), Vector3.UnitX,
+            Vector3.UnitY, Vector3.UnitZ);
+        Vector3 a = new(-32, 0, 2), b = new(32, 0, 0);
+        MaskLenses.Lens Square(float x, float half)
+        {
+            Vector3 center = new(x, 0, 12);
+            Vector3 u = Vector3.UnitX * half, v = Vector3.UnitY * half;
+            return new(center, new([], [], null, 32),
+                [center - u - v, center + u - v, center + u + v, center - u + v],
+                null, new(() => []), new(() => []));
+        }
+        var fit = LensField.Build(plane, [Square(-32, 20), Square(32, 12)], a, b);
+        var final = LensField.Build(plane, [Square(-32, 20), Square(32, 18)], a, b);
+        Assert.Equal(10, fit[0].Overlap[0].Y, 4);
+        Assert.Equal(15, final[0].Overlap[0].Y, 4);
+        Assert.Equal(18, final[1].Overlap[0].Y, 4);
+        for (int i = 0; i < MaskLenses.Steps; i++)
+        {
+            var first = Vector3.Normalize(final[0].Overlap[i] - a);
+            var second = Vector3.Normalize(final[1].Overlap[i] - b);
+            Assert.InRange(Vector3.Distance(first, second), 0, .00001f);
+        }
+    }
+
+    [Fact]
     public void LensRefinementProtectsStereoOverlapAndSharesTheOuterSilhouette()
     {
         const int n = MaskLenses.Steps;
@@ -1466,6 +1495,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var fitted = await scan.Start();
         var loft = Assert.IsType<LensLoft>(scan.Loft);
         var points = loft.Points;
+        Assert.Equal(loft.Faces.Count, loft.Outlines.Count);
         Assert.Equal(2, loft.Seats.Count);
         var boundary = new HashSet<(Vector3, Vector3)>();
         void Edge(Vector3 a, Vector3 b)
@@ -1487,6 +1517,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             {
                 int index = loop[i].Rim;
                 var a = loft.Mask.Points[index];
+                int root = loft.Returns[eye].Start.Value - LensLoft.Fillet * loop.Count;
+                Assert.Equal(loft.Mask.Normals[index], loft.Normals[root + i]);
                 var b = loft.Mask.Points[loop[(i + 1) % loop.Count].Rim];
                 Assert.InRange(Vector3.Distance(a, fitted.Points[index]), .001f, 2.501f);
                 Assert.True(boundary.Remove(side > 0 ? (a, b) : (b, a)));
@@ -1498,6 +1530,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             // departure ring. Compare against both independent sheets.
             var band = loft.Mask.Points;
             var span = loft.Returns[eye];
+            // The inner brow used to kink by over 80 degrees in one
+            // step between the fillet and the first wall row.
+            for (int i = MaskBands.BrowRow; i <= MaskBands.BrowRow + 7; i++)
+            {
+                var turn = points[span.Start.Value + i];
+                var before = points[span.Start.Value - loop.Count + i];
+                var after = points[span.Start.Value + loop.Count + 3 * i];
+                Assert.True(Vector3.Dot(Vector3.Normalize(turn - before), Vector3.Normalize(after - turn)) >
+                    MathF.Cos(20 * MathF.PI / 180));
+            }
             // From the brow through the temple to the cheek each
             // primary section lies in a plane through the gaze ray.
             for (int i = MaskBands.CheekRow; i <= MaskBands.BrowRow; i++)
@@ -1577,6 +1619,36 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains(Enumerable.Range(157, 7), x => Level(x) - Level(x + 1) >= 2);
         Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= 8);
         Assert.Equal(Level(181), Level(194));
+
+        viewer.Inspect();
+        void Touch(TouchPhase phase, int x, int y, int id = 1)
+        {
+            var touch = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = new(x, y) }]);
+            window.OnTouch(ref touch);
+        }
+        Touch(TouchPhase.Start, 155, 160);
+        Touch(TouchPhase.Start, 195, 160, 2);
+        Touch(TouchPhase.Move, 235, 160, 2);
+        Touch(TouchPhase.End, 235, 160, 2);
+        Touch(TouchPhase.Move, 194, 235);
+        Touch(TouchPhase.End, 194, 235);
+        Assert.Equal(2, (double)viewer.Zoom);
+        viewer.ShowLoftEdges = false;
+        var shaded = Render(doc, "MaskLoftBrow");
+        viewer.ShowLoftEdges = true;
+        Assert.NotEqual(shaded, Render(doc, "MaskLoftWire"));
+        byte[] Read(string name) => PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out _, out _);
+        var plain = Read("MaskLoftBrow");
+        var wire = Read("MaskLoftWire");
+        int brightened = 0;
+        for (int i = 0; i < wire.Length; i += 4)
+            if (wire[i] > plain[i] + 30 && wire[i + 1] > plain[i + 1] + 30 && wire[i + 2] > plain[i + 2] + 30)
+                brightened++;
+        Assert.True(brightened > 500);
+        Touch(TouchPhase.Start, 20, 200);
+        Touch(TouchPhase.Move, 238, 120);
+        Touch(TouchPhase.End, 238, 120);
+        Render(doc, "MaskLoftInside");
     }
 
     // Catch a wall returning through the mask, a neighboring loft span

@@ -227,11 +227,13 @@ It also fades toward the shared temple arc.
 
 On **Face contours**, the heavy blue line encloses directions available
 through both apertures. Each eye uses its own estimated pupil, projected
-onto the common lens plane along the gaze direction. The opposite opening
-is transferred relative to these two projections and scaled by the ratio
-of the pupil distances to the plane. The renderer intersects the openings
-in the same viewing direction, so a temporal ray in one eye corresponds
-to a nasal ray in the other.
+onto the common lens plane along the gaze direction. For each of 384 directions in
+the lens plane, the fitter intersects a ray from each projected pupil
+with the segments of its final lens outline. It divides the two distances
+by the respective pupil-to-plane distances and keeps the smaller slope.
+Both eyes see the same angular boundary. If the pupils sit at different
+depths, the boundary spans fewer millimeters on the nearer lens.
+A temporal ray in one eye corresponds to a nasal ray in the other.
 
 A blue dot marks 0° on the gaze axis. Thin blue rings start at 5° and advance in 5° steps.
 Their radius is the pupil-to-plane distance times the tangent of that
@@ -330,8 +332,10 @@ A red diagnostic hit can have a larger gap after smoothing.
 
 The fitting worker builds a loft for each opening. It pairs the fitted
 purple edge with the refined green rim in angular order around the eye.
-A quadratic blend rounds the join over 2.5 mm on each side, reduced to
-1 mm around the nose pad and shortened where the band is narrow.
+The rounded join starts up to 2.5 mm inside the mask, reduced to 1 mm
+around the nose pad and shortened where the band is narrow. On longer
+spans the cubic can run up to 3 mm farther toward the lens to spread
+the turn across the brow.
 The original fitted mask remains available for the preceding screen.
 
 Six spans run from the rounded join to the seat. From the brow around
@@ -340,11 +344,19 @@ the temple to the cheek, each section follows a plane through the
 rim point within 15° of the radial match, retaining the order around the
 opening. Each fitted edge gets at least three lens samples.
 
-The interior rows relax between fixed ends. For each sample the target
+For each sample the target
 skin clearance in millimeters is `min(5, distanceToPurple, 1 + distanceToGreen / 2)`.
-The offset uses the nearest scanned triangles. A return over the contact
+Distances to the boundaries use the nearest segments. The interior rows
+relax after the initial skin offset, carrying the lift into neighboring
+rows. The fitter then checks clearance against the scanned triangles again.
+A return over the contact
 band starts with at least 1 mm of lift. Keeping samples in order along
 each span takes priority over exact clearance on short turns.
+
+The rounded join leaves the mask with matching normals and its last
+handle follows the direction of the first loft span. The white grid
+shows the polygon boundaries in the buildup and inspection views.
+Internal triangulation edges stay hidden where the sample count changes.
 
 The seat follows every rim sample forward 2 mm. Its inward lip blends
 from 0.5 mm at tight contacts to 2 mm where the scan leaves room.
@@ -592,6 +604,8 @@ shows the same comparison with two asymmetric sloping nose cuts.
 The tests integrate the geometric stereo opening over a 60° sector
 centered on straight down as well as over the full rim. The loft test
 checks the mask seams, seat dimensions and triangle crossings.
+`MaskLoftBrow.png` and `MaskLoftWire.png` show the same oblique close-up
+without and with the loft grid, respectively. `MaskLoftInside.png` shows the reverse side.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek
