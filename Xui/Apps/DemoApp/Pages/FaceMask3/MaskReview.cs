@@ -487,6 +487,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                         ctx.SetStroke(green); ctx.LineWidth = 1.5f; ctx.Stroke();
                     }
                     if (!ShowLensDiagnostics) continue;
+                    ctx.BeginPath();
+                    for (int i = 0; i < count; i += 4)
+                    {
+                        ctx.MoveTo(At(edge[i]));
+                        ctx.LineTo(At(LensRefinement.CombTip(edge, i)));
+                    }
+                    ctx.SetStroke(new Color(0xFFCE62FF)); ctx.LineWidth = .65f; ctx.Stroke();
                     for (int i = 0; i < count; i += MaskLenses.Steps / 8)
                         Dot(edge[i], green, 2);
                     for (int i = 0; i < (int)(progress * MaskLenses.Steps); i++)

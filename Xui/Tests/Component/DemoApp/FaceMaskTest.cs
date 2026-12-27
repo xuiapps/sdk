@@ -430,6 +430,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.InvalidateRender();
         var debug = doc.ToSVG();
         Assert.DoesNotContain("#207AFF", debug);
+        Assert.Equal(2, debug.AsSpan().Count("stroke=\"#FFCE62\""));
         var hits = scan.Lenses.Eyes.SelectMany(l => l.Limits.Hits);
         Assert.Equal(hits.Count(h => h.HasValue), debug.AsSpan().Count("fill=\"#FF414B\""));
         Assert.Equal(16, debug.AsSpan().Count("fill=\"#25ED76\""));
@@ -1077,8 +1078,26 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Vector3 At(int eye, int i) => pair[eye].Outline[i] + delta[eye][i];
         float Difference(int i) => Math.Abs(Vector3.Distance(At(0, i), pair[0].Center) -
             Vector3.Distance(At(1, i), pair[1].Center));
-        Assert.InRange(delta[0][n / 2].Length(), 2, 3);
-        Assert.InRange(Difference(n / 2), 0, .001f);
+        var preview = new LensComparison(pair, delta);
+        var svg = Render(new SVGDocument { Content = preview, Size = (840, 420) }, "MaskLensComparison");
+        Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
+        var comb = Render(new SVGDocument { Content = new LensComparison(pair, delta, true), Size = (840, 860) }, "MaskLensComb");
+        Assert.Equal(4, comb.AsSpan().Count("stroke=\"#FFCE62\""));
+        // Matching just the two bottom radii used to copy the dent. Check
+        // the inward curvature across the entire under-eye sweep instead.
+        static float Dent(Vector3[] edge) => Enumerable.Range(164, 49)
+            .Max(i => LensRefinement.CombTip(edge, i).Y - edge[i].Y);
+        float initialDent = Dent(pair[1].Outline);
+        Assert.True(initialDent > 3);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var finished = Enumerable.Range(0, n).Select(i => At(eye, i)).ToArray();
+            Assert.True(Dent(finished) < .5f * initialDent);
+            Assert.True(finished[0].Y >= pair[eye].Outline[0].Y);
+            for (int i = 28; i <= 108; i++) Assert.Equal(pair[eye].Outline[i], finished[i]);
+        }
+        Assert.InRange(delta[0][n / 2].Length(), 1, 3);
+        Assert.InRange(Difference(n / 2), 0, 1);
         Assert.Contains(delta[0][(3 * n / 4)..], v => v.Length() > 1);
         var brow = Enumerable.Range(n - n / 12, n / 12);
         Assert.True(brow.Sum(Difference) < brow.Sum(i => Math.Abs(
@@ -1095,10 +1114,6 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 Assert.InRange(Vector3.Distance(At(eye, i), pair[eye].Center), 0, pair[eye].Limits.Hard[i] + .001f);
             }
         }
-        var preview = new LensComparison(pair, delta);
-        var svg = Render(new SVGDocument { Content = preview, Size = (840, 420) }, "MaskLensComparison");
-        Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
-
         // A direct brow hit preserves the arch even when the guide itself
         // leaves room. Use identical rims to isolate this from symmetry.
         var measured = Eye(-1);
@@ -1114,7 +1129,11 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         face.Nodes[2] = new(point + Vector3.UnitY, default, 1, 1, 0, 0);
         face.Faces.Add(new(0, 1, 2));
         var profile = new SurfaceProfile(face);
-        var constrained = LensRefinement.Calculate(pair, Vector3.UnitY, profile, default);
+        var clear = pair[0] with
+        {
+            Center = pair[1].Center, Outline = pair[0].Outline.Select(p => new Vector3(-p.X, p.Y, p.Z)).ToArray()
+        };
+        var constrained = LensRefinement.Calculate([pair[0], clear], Vector3.UnitY, profile, default);
         Assert.Equal(Vector3.Zero, constrained[0][peak]);
         Assert.Contains(constrained[1][(3 * n / 4)..], v => v.Length() > .1f);
         for (int i = 3 * n / 4; i < n; i++)
@@ -1125,7 +1144,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
     }
 
-    private sealed class LensComparison(MaskLenses.Lens[] pair, Vector3[][] delta) : View
+    private sealed class LensComparison(MaskLenses.Lens[] pair, Vector3[][] delta, bool comb = false) : View
     {
         protected override void RenderCore(Xui.Core.Canvas.IContext ctx)
         {
@@ -1134,16 +1153,29 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             for (int pass = 0; pass <= 1; pass++)
             for (int eye = 0; eye < 2; eye++)
             {
-                ctx.BeginPath();
-                for (int i = 0; i < pair[eye].Outline.Length; i++)
+                var rim = pair[eye].Outline.Select((p, i) => p + pass * delta[eye][i]).ToArray();
+                Xui.Core.Math2D.Point At(Vector3 p) => new(420 + 5.6f * p.X, 215 + (comb ? pass * 430 : 0) - 5.6f * p.Y);
+                if (comb)
                 {
-                    var p = pair[eye].Outline[i] + pass * delta[eye][i];
-                    var point = new Xui.Core.Math2D.Point(420 + 6 * p.X, 210 - 6 * p.Y);
+                    ctx.BeginPath();
+                    for (int i = 0; i < rim.Length; i += 4)
+                    {
+                        ctx.MoveTo(At(rim[i]));
+                        ctx.LineTo(At(LensRefinement.CombTip(rim, i)));
+                    }
+                    ctx.SetStroke(new Xui.Core.Canvas.Color(0xFFCE62FF));
+                    ctx.LineWidth = 1;
+                    ctx.Stroke();
+                }
+                ctx.BeginPath();
+                for (int i = 0; i < rim.Length; i++)
+                {
+                    var point = At(rim[i]);
                     if (i == 0) ctx.MoveTo(point); else ctx.LineTo(point);
                 }
                 ctx.ClosePath();
                 ctx.SetStroke(new Xui.Core.Canvas.Color(pass == 0 ? 0xFFA859FFu : 0x25ED76FFu));
-                ctx.LineWidth = pass == 0 ? 5 : 2;
+                ctx.LineWidth = !comb && pass == 0 ? 5 : 2;
                 ctx.Stroke();
             }
         }

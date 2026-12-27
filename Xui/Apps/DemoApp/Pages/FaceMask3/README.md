@@ -187,16 +187,28 @@ and clearance corrections. A blocked center suppresses that lens outline.
 
 ### Optional refinement
 
-When both outlines are available, a second pass computes a displacement
-of up to 3 mm per sample. It leaves the nose walls in place. A direct hit
-on the inner brow keeps that eye's arch. With no hit beyond the nose turn,
-the pass lifts the hollow of the curve toward a straight line from the
-turn to the top of the lens. Outward movement requires at least 2 mm of
+At 0% each eye keeps its independent fit. A second pass jointly optimizes
+the two silhouettes using cubic B-splines for radial changes of up to
+3 mm. At each end of a sweep the change and its first two derivatives
+go to zero, preserving the original tangent and curvature. The nose
+walls and outer temples stay in place.
+
+The brow sweep starts after the last inner brow contact. On a clear brow,
+the line from the nose turn to the crest guides the sweep. The crest
+can rise and cannot drop. Outward movement requires at least 2 mm of
 clearance from the scanned triangles across both neighboring sectors
-in the lens plane throughout the move. Close brow contacts stay
-independent. Where both sides have room, the outer brows move toward a
-common radius. Under the eyes, the wider rim trims inward toward the
-tighter cheek cut. The effect fades toward the nose and temples.
+in the lens plane throughout the move.
+
+The lower sweep only trims inward. Broad controls distribute a cheek cut
+over the arc, then finer controls adjust the transitions. The two rims can
+still differ where matching them would introduce an inward bend. Each
+control move must fit the limits of every sample it affects.
+
+The solver estimates signed curvature using the circle through three
+nearby samples. It penalizes rapid changes in curvature, disagreement
+between the two curves, inward bends under the eyes and lost aperture.
+The aperture cost estimates the change in angle from the pupil at 12 mm
+relief. It does not model refraction or display coverage.
 
 The worker computes these changes once. Moving the slider blends the
 original and refined positions on each ray, within the original hard
@@ -515,6 +527,10 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 The last view keeps the viewer, refinement slider and **Scan again** footer.
 Separate geometry tests check gaze and stiffness variations as well as
 agreement with the full clearance search.
+`MaskLensComb.png` shows the independent fits above the refined pair.
+Yellow teeth point inward on concave arcs and outward on convex arcs.
+Their length scales with curvature up to a display cap of 10 mm.
+Enable `MaskReview.ShowLensDiagnostics` for the same comb on the outlines.
 `MaskBrowJoin.png` isolates independent brow turns and two synthetic
 nose walls whose offsets differ by 4 mm. `MaskLensComparison.png` overlays
 the original rims in orange and refined rims in green. `MaskLensOriginal.png`
