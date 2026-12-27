@@ -74,8 +74,8 @@ ring tracks the current stage and the next action lights up when ready.
    take one second. Thin white contours on the face mark each millimeter
    of perpendicular distance to the shared lens plane from 1 to 30 mm.
    Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
-   Drag **Symmetry & aesthetics** to compare the independent fits at 0%
-   with the refined outlines at 100% (the default).
+   The green outlines include the full aesthetic refinement. Blue guides
+   show the angular field and stereo overlap on this screen only.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
    The mirror shows intermediate passes with the quad edges visible.
@@ -84,9 +84,9 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. Tap **Next · Add lenses** to inspect the translucent lenses over
-   the fitted mask without the blue angular guides. The slider keeps its setting from the contour screen.
-   Turn your head to see the gap in profile. **Scan again**
+4. Tap **Next · Add lenses** to inspect the translucent lenses and the
+   walls connecting them to the fitted mask. Turn your head to inspect
+   the eye openings and lens seats in profile. **Scan again**
    starts a fresh capture. Leaving the example stops the
    camera and cancels outstanding work.
 
@@ -185,9 +185,9 @@ tighter of the guide and the measured clearance limit. The guide does
 not create direct hit markers. Each eye has independent spline controls
 and clearance corrections. A blocked center suppresses that lens outline.
 
-### Optional refinement
+### Aesthetic refinement
 
-At 0% the viewer uses the two independent fits unchanged. At 100% it
+The guided scan always uses the fully refined outlines. The second pass
 starts with one mirrored master lens. Both eyes contribute their physical
 limits in coordinates that run from the nose toward the temple. The lower
 half can only trim inward. Above the eye, each side may gain up to 3 mm
@@ -210,10 +210,9 @@ preference for the independent fit rises smoothly from 4 mm outside to
 to zero toward the temple.
 
 A raised cosine window averages that preference over 45° to either side
-so the transition spans the brow and cheek. The slider scales the
-remaining movement toward the master on each of the 384 rays. Every
-intermediate rim stays between the measured and designer radii. The
-temples share a silhouette at 100% while the bridge can be asymmetric.
+so the transition spans the brow and cheek. Each of the 384 rays stays
+between the measured and designer radii. The temples share a silhouette
+while the bridge can be asymmetric.
 
 The lower rim follows each fitted nose wall down to a rounded corner.
 A line rising toward the temple sets the lower edge. Its slope ranges
@@ -326,8 +325,24 @@ fitter's 0.02 mm tolerance. Larger gaps grade from yellow to green up to
 with breaks at missing samples and jumps over 1.5 mm.
 A red diagnostic hit can have a larger gap after smoothing.
 
-The fitted mask and the two lens solids remain separate. No wall joins
-the mesh at the eye openings to the lens outlines.
+### Connecting the mask to the lenses
+
+The fitting worker builds a loft for each opening. It pairs the fitted
+purple edge with the refined green rim in angular order around the eye.
+A quadratic blend rounds the join over 2.5 mm on each side, reduced to
+1 mm around the nose pad and shortened where the band is narrow.
+The original fitted mask remains available for the preceding screen.
+
+The interior rows relax between fixed ends. For each sample the target
+skin clearance in millimeters is `min(5, distanceToPurple, 1 + distanceToGreen / 2)`.
+The offset uses the nearest scanned triangles. A return over the contact
+band starts with at least 1 mm of lift. Keeping samples in order along
+each span takes priority over exact clearance on short turns.
+
+The seat follows every rim sample forward 2 mm. Its inward lip blends
+from 0.5 mm at tight contacts to 2 mm where the scan leaves room.
+This is a surface preview. The outer housing is still open, and checks
+on a synthetic face cannot establish minimum thickness on every scan.
 
 The back of the lens occupies the fitted plane. The front is 2 mm farther
 along the shared gaze normal. The two caps and perimeter form a closed solid.
@@ -549,7 +564,7 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
-The last view keeps the viewer, refinement slider and **Scan again** footer.
+The last view keeps the viewer and **Scan again** footer.
 Separate geometry tests check gaze and stiffness variations as well as
 agreement with the full clearance search.
 `MaskLensComb.png` shows the independent fits above the refined pair.
@@ -561,8 +576,8 @@ nose walls whose offsets differ by 4 mm. `MaskLensComparison.png` overlays
 the original rims in orange and refined rims in green. `MaskLensSlope.png`
 shows the same comparison with two asymmetric sloping nose cuts.
 The tests integrate the geometric stereo opening over a 60° sector
-centered on straight down as well as over the full rim. `MaskLensOriginal.png`
-and `MaskOpticsRefined.png` show the two ends of the slider.
+centered on straight down as well as over the full rim. The loft test
+checks the mask seams, seat dimensions and triangle crossings.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
 registration of a synthetic asymmetric face, landmark placement, cheek

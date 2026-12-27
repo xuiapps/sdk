@@ -33,7 +33,6 @@ internal sealed class MaskStages : FlexBox
     internal Task<TempleMesh>? Pending { get; private set; }
     private float elapsed;
     private readonly MaskFooter footer = new();
-    private readonly TrimSlider? finish;
 
     internal MaskStages(IImage image, MaskFitting scan, Action again, Matrix4x4? pose)
         : this(image, scan.Plan, again, scan, pose) { }
@@ -65,21 +64,9 @@ internal sealed class MaskStages : FlexBox
         footer[Grow] = 1;
         footer[Basis] = 0;
         viewer.Reveal(scan, pose);
-        if (scan.Finish.Available && scan.Curves is not null)
-        {
-            finish = new TrimSlider("Symmetry & aesthetics", 100, p => viewer.ShowRims(scan.Finish.At(p)));
-            viewer.ShowRims(scan.Finish.At(100));
-        }
-        ShowFooter(finish);
-        TraceStatus();
-    }
-
-    private void ShowFooter(TrimSlider? slider)
-    {
-        controls.Clear();
-        controls[Basis] = slider is null ? 140 : 198;
-        if (slider is not null) controls.Add(slider);
+        controls[Basis] = 140;
         controls.Add(footer);
+        TraceStatus();
     }
 
     private void TraceStatus()
@@ -92,7 +79,6 @@ internal sealed class MaskStages : FlexBox
     private void BeginFit()
     {
         if (Pending is not null) return;
-        ShowFooter(null);
         footer.Update(0, "Building the mesh", "Scan again", again);
         Pending = scan!.Start();
     }
@@ -133,8 +119,7 @@ internal sealed class MaskStages : FlexBox
     {
         var lenses = scan!.Lenses;
         bool clear = lenses.Eyes.All(lens => lens.Outline.Length > 0);
-        ShowFooter(finish);
-        viewer.ShowOptics(clear ? new MaskOptics(lenses, viewer.Rims) : null);
+        viewer.ShowOptics(clear ? new MaskOptics(lenses, viewer.Rims, scan.Loft) : null);
         footer.Update(1, clear ? "Mask and lenses" : "Insufficient lens clearance", "Scan again", again, retry: !clear);
     }
 

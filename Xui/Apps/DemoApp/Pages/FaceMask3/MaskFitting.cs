@@ -12,6 +12,8 @@ internal sealed class MaskFitting
     internal MaskTrim? Curves { get; }
     internal MaskLenses Lenses { get; }
     internal LensRefinement Finish { get; }
+    internal MaskLenses.Lens[] Rims { get; }
+    internal LensLoft? Loft { get; private set; }
     internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
@@ -42,6 +44,7 @@ internal sealed class MaskFitting
             if (fraction == 1) progress?.Invoke(.99f);
         });
         Finish = new(plan, Lenses, token);
+        Rims = Finish.At(100);
     }
 
     internal bool TryRead(out Step step) => steps.TryDequeue(out step);
@@ -70,6 +73,9 @@ internal sealed class MaskFitting
         Fitting(relaxed);
         var fit = solver.Fit(relaxed, Fitting, token);
         SmoothingMesh(fit.Mesh);
-        return solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
+        var mask = solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
+        if (Rims.All(l => l.Outline.Length == MaskLenses.Steps))
+            Loft = new LensLoft(mask, Plan, Lenses.Plane, Rims, token);
+        return mask;
     }
 }

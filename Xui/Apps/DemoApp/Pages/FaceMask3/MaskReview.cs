@@ -29,23 +29,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private MaskLenses? lenses;
     internal MaskLenses.Lens[] Rims { get; private set; } = [];
 
-    internal void ShowRims(MaskLenses.Lens[] rims)
-    {
-        Rims = rims;
-        if (Optics is not null) ShowOptics(new MaskOptics(lenses!, rims));
-        else
-        {
-            if (lenses is not null)
-            {
-                var plane = lenses.Plane;
-                var offset = MaskLenses.EyeRadius * plane.Normal;
-                fields = LensField.Build(plane, rims,
-                    plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
-            }
-            InvalidateRender();
-        }
-    }
-
     private MaskContours.Segment[][] faceClearance = [];
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
@@ -75,7 +58,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         mirror = true;
         projection = pose;
         lenses = scan.Lenses;
-        ShowRims(lenses.Eyes);
+        Rims = scan.Rims;
+        var offset = MaskLenses.EyeRadius * lenses.Plane.Normal;
+        fields = LensField.Build(lenses.Plane, Rims,
+            plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
         faceClearance = scan.FaceClearance;
         trim = scan.Curves;
         projections = scan.Projections;
@@ -161,7 +147,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 depth.CopyTo(skinDepth, 0);
                 Array.Fill(depth, float.NegativeInfinity);
             }
-            raster.DrawSurface(strips.Points, strips.Normals, displayTriangles, rotation, Project,
+            var fitted = Optics?.Loft?.Mask ?? strips;
+            raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
                 w, h, pixels, depth, tint, .65f * w / (float)rect.Width,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null);
         }
@@ -171,6 +158,9 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             // must still disappear behind the nose on the far side.
             if (faceDisplay == FaceDisplay.Overlay)
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
+            if (optics.Loft is { } loft)
+                raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
+                    w, h, pixels, depth, tint, 0);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);

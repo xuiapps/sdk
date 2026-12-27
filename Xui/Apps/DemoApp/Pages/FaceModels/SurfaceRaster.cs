@@ -97,7 +97,8 @@ internal sealed class SurfaceRaster
                     for (int x = Math.Max(0, (int)MathF.Ceiling(p.X)); x < q.X && x < width; x++)
                     {
                         int id = y * width + x;
-                        if (float.Lerp(p.Z, q.Z, (x - p.X) / (q.X - p.X)) > z[id])
+                        // Let the opaque retaining lip win a coplanar depth tie.
+                        if (float.Lerp(p.Z, q.Z, (x - p.X) / (q.X - p.X)) > z[id] + .001f)
                             glassCoverage[id] = opacity;
                     }
                 }

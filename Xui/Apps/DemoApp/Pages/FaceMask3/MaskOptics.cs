@@ -11,12 +11,14 @@ internal sealed class MaskOptics
     internal MaskLenses.Lens[] Eyes { get; }
     internal Vector3 ProjectDip(Vector3 dip) =>
         lenses.Plane.ToHead(lenses.Plane.Project(dip));
+    internal LensLoft? Loft { get; }
     internal Vector3[] Glass { get; }
     internal List<Triangle> Caps { get; } = [];
     internal List<Triangle> Edges { get; } = [];
 
-    internal MaskOptics(MaskLenses lenses, MaskLenses.Lens[]? rims = null)
+    internal MaskOptics(MaskLenses lenses, MaskLenses.Lens[]? rims = null, LensLoft? loft = null)
     {
+        Loft = loft;
         Eyes = rims ?? lenses.Eyes;
         var glass = new List<Vector3>();
         for (int i = 0; i < Eyes.Length; i++)
