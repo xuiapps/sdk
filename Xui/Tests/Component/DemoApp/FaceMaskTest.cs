@@ -1511,6 +1511,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(5, LensLoft.Gap(10, 10));
         var back = LensLoft.Departure(Vector3.Zero, Vector3.UnitX, Vector3.UnitZ, new(5, 0, -.2f), 1);
         Assert.True(back.Z >= 1);
+        Assert.Equal(Vector3.UnitZ, LensLoft.BandDirection(Vector3.UnitX, Vector3.UnitZ, new(5, 0, -.2f)));
+        Assert.Equal(-Vector3.UnitX, LensLoft.BandDirection(Vector3.UnitX, Vector3.UnitZ, new(-20, 0, 0)));
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var scan = new MaskFitting(plan, default);
         var fitted = await scan.Start();
@@ -1647,7 +1649,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Empty(finished.Seats);
         Assert.Empty(finished.Returns);
         Assert.Equal(2, finished.Grids.Count);
-        Assert.Equal(finished.Grids.Sum(g => 2 * g.Rows * g.Rim.Length), finished.Faces.Count);
+        Assert.Equal(finished.Grids.Sum(g => 2 * (1 + g.Rows) * g.Rim.Length), finished.Faces.Count);
         Assert.Equal(finished.Faces.Count, finished.Outlines.Count);
         for (int eye = 0; eye < 2; eye++)
         {
@@ -1685,6 +1687,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             {
                 int start = grid.Start + i, edge = loop[i].Rim;
                 var join = finished.Points[start];
+                int column = grid.LoftStart + i;
+                var departure = finished.Points[column];
+                float bandWidth = Vector3.Distance(join, departure);
+                Assert.InRange(bandWidth, .999f, 5.001f);
+                if (i == templeIndex) Assert.Equal(5, bandWidth, 3);
+                if (i == 0) Assert.Equal(1, bandWidth, 3);
                 Assert.Equal(finished.Mask.Points[edge], join);
                 Assert.Equal(finished.Mask.Normals[edge], finished.Normals[start]);
                 float shift = Vector3.Distance(join, root[i]);
@@ -1699,16 +1707,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                     Assert.InRange(4 * shift / (a + b).Length(), 4.99f, 5.01f);
                     Assert.NotEqual(fitted.Points[loop[i].Band], finished.Mask.Points[loop[i].Band]);
                 }
-                Assert.Equal(grid.Rim[i], finished.Points[start + grid.Rows * n]);
-                var axis = Vector3.Normalize(grid.Rim[i] - join);
+                Assert.Equal(grid.Rim[i], finished.Points[column + grid.Rows * n]);
+                var axis = Vector3.Normalize(grid.Rim[i] - departure);
                 for (int row = 1; row <= grid.Rows; row++)
                 {
-                    int index = start + row * n;
+                    int index = column + row * n;
                     var point = finished.Points[index];
                     Assert.True(Vector3.Dot(point - finished.Points[index - n], axis) > 0,
                         $"Reversed column {i}, row {row} in eye {eye}");
                     if (row == grid.Rows) continue;
-                    var straight = Vector3.Lerp(root[i], grid.Rim[i], row / (float)grid.Rows);
+                    var straight = Vector3.Lerp(departure, grid.Rim[i], row / (float)grid.Rows);
                     if (Vector3.Distance(point, straight) > .1f) displaced++;
                     Assert.Null(plan.Profile.Closest(point, .999f));
                 }

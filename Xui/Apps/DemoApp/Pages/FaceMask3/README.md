@@ -343,9 +343,18 @@ rim to favor right angles and similar widths at both ends of each quad.
 The glass uses those same vertices in the assembly. The contour and
 fitting screens retain the full 384 samples per lens.
 
-White lines outline all four rows of quads. The first edge joins the mask
-and the last edge meets the back of the 2 mm lens. The fitter relaxes the
-three interior rings in their local tangent planes, keeping both ends fixed.
+The white grid shows a transition band followed by four rows of loft.
+Where the mask and loft form a straight line, the band continues toward
+the lens. As the angle closes, it turns toward the fitted surface normal.
+At 90° or tighter it leaves the mask along that normal, giving the pad
+space to turn back toward the lens. The target width grows from 1 mm at
+the pads to 5 mm at the temples. On short runs it caps the width at
+40% of the distance to the rim, with a 1 mm minimum. It accounts for
+the shift from rounding so this width is measured on the finished band.
+
+The fitter holds the outer edge of the band and the back rim of the
+2 mm lens fixed. It relaxes the three interior rings of the loft in their
+local tangent planes.
 It then lifts vertices away from the scanned skin. The clearance target in
 millimeters uses the smallest of these three values, measured before lifting,
 with a 1 mm minimum for interior vertices.
@@ -357,9 +366,10 @@ with a 1 mm minimum for interior vertices.
 After smoothing the raised surface, the fitter rechecks those clearances.
 Finally it rounds the shared mask edge using the midpoint of a quadratic
 Bézier across the join. The smoothing distance on each side grows from
-1 mm around the pads to 5 mm at the temples, limited by the first loft row
+1 mm around the pads to 5 mm at the temples, limited by the transition band
 and 1.75 times the local mask band width. Where the rounding extends
-into the next mask band, its displacement falls off quadratically. Both meshes use the same positions and normals along the join.
+into the next mask band, its displacement falls off quadratically.
+Both meshes use the same positions and normals along the join.
 The preview omits the seat and retaining lip. Vertex checks alone cannot
 guarantee clearance across entire polygons or printable wall thickness.
 
@@ -637,7 +647,8 @@ the original rims in orange and refined rims in green. `MaskLensSlope.png`
 shows the same comparison with two asymmetric sloping nose cuts.
 The tests integrate the geometric stereo opening over a 60° sector
 centered on straight down as well as over the full rim. The loft tests check one-to-one
-rim sampling, column order, seam continuity, skin clearance and triangle crossings. The
+rim sampling, transition direction and width, column order, seam continuity,
+skin clearance and triangle crossings. The
 shaped reference also checks the mask seams and seat dimensions.
 `MaskLoftBrow.png` and `MaskLoftWire.png` show the same oblique close-up
 without and with the loft grid, respectively. `MaskLoftInside.png` shows the reverse side.

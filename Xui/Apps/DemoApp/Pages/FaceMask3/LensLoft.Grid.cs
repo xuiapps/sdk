@@ -5,7 +5,10 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 internal sealed partial class LensLoft
 {
-    internal readonly record struct Grid(int Start, int Rows, Vector3[] Rim);
+    internal readonly record struct Grid(int Start, int Rows, Vector3[] Rim)
+    {
+        internal int LoftStart => Start + Rim.Length;
+    }
     internal List<Grid> Grids { get; } = [];
 
     private const int GridRows = 4;
@@ -23,13 +26,32 @@ internal sealed partial class LensLoft
             var root = loop.Select(pair => mask.Points[pair.Rim]).ToArray();
             var rim = Match(root, fitting.Rims[eye], plane, side);
             int n = root.Length;
+            var pad = fitting.Plan.NoseGuides.FirstOrDefault(g => g.IsPad && g.Side == side)?.Center;
+            float padEnd = side * (pad?.X ?? 0) + 5;
+            float run = Math.Max(1, root.Max(p => side * p.X) - padEnd);
+            float Span(int i) => Math.Min(1 + 4 * Smooth((side * root[i].X - padEnd) / run),
+                Math.Max(Wall, .4f * Vector3.Distance(root[i], rim[i])));
             var surface = new Vector3[GridRows + 1, n];
+            var rounding = new (Vector3 Shift, float Reach)[n];
             for (int i = 0; i < n; i++)
             {
-                surface[0, i] = root[i];
+                // The departure ring is a separate band. Hold it fixed
+                // through both passes so a return cannot collapse at the pad.
+                var (edge, band) = loop[i];
+                var intoMask = mask.Points[band] - root[i];
+                float length = Span(i);
+                var direction = BandDirection(intoMask, mask.Normals[edge], rim[i] - root[i]);
+                // Reserve the distance consumed by the final rounding. Solve
+                // |travel * direction - shift| = length along the same ray.
+                float reach = Math.Min(length, 1.75f * intoMask.Length());
+                var shift = .25f * reach * (Unit(intoMask, default) + direction);
+                rounding[i] = (shift, reach);
+                float along = Vector3.Dot(direction, shift);
+                float travel = along + MathF.Sqrt(length * length - (shift - along * direction).LengthSquared());
+                surface[0, i] = root[i] + travel * direction;
                 surface[GridRows, i] = rim[i];
                 for (int row = 1; row < GridRows; row++)
-                    surface[row, i] = Vector3.Lerp(root[i], rim[i], row / (float)GridRows);
+                    surface[row, i] = Vector3.Lerp(surface[0, i], rim[i], row / (float)GridRows);
             }
 
             Fair(surface, tangentOnly: true, token);
@@ -59,19 +81,12 @@ internal sealed partial class LensLoft
 
             // Sample a quadratic roundover with its control point at the
             // original seam. The mask side may span more than one quad.
-            var pad = fitting.Plan.NoseGuides.FirstOrDefault(g => g.IsPad && g.Side == side)?.Center;
-            float padEnd = side * (pad?.X ?? 0) + 5;
-            float run = Math.Max(1, root.Max(p => side * p.X) - padEnd);
             for (int i = 0; i < n; i++)
             {
                 var (edge, band) = loop[i];
-                float span = 1 + 4 * Smooth((side * root[i].X - padEnd) / run);
-                var a = mask.Points[band] - root[i];
-                var b = surface[1, i] - root[i];
-                float width = a.Length();
-                float reach = Math.Min(span, Math.Min(1.75f * width, b.Length()));
-                var shift = .25f * reach * (Unit(a, default) + Unit(b, default));
-                surface[0, i] = contact[edge] = root[i] + shift;
+                var (shift, reach) = rounding[i];
+                float width = Vector3.Distance(mask.Points[band], root[i]);
+                contact[edge] = root[i] + shift;
                 if (width < reach)
                 {
                     float remaining = 1 - width / reach;
@@ -80,11 +95,12 @@ internal sealed partial class LensLoft
             }
 
             Grids.Add(new(vertices.Count, GridRows, rim));
+            foreach (var (edge, _) in loop) vertices.Add(contact[edge]);
             for (int row = 0; row <= GridRows; row++)
             {
                 int start = vertices.Count;
                 for (int i = 0; i < n; i++) vertices.Add(surface[row, i]);
-                if (row > 0) Strip(side, start - n, start, n);
+                Strip(side, start - n, start, n);
             }
         }
         Mask = new(mask, contact);
@@ -101,7 +117,16 @@ internal sealed partial class LensLoft
         }
     }
 
-    // Both passes pin the mask and lens. First redistribute vertices within
+    // Opposite rays form a straight continuation. At a right angle
+    // or tighter, leave the skin along its normal before turning.
+    internal static Vector3 BandDirection(Vector3 intoMask, Vector3 normal, Vector3 toLens)
+    {
+        var towardLens = Unit(toLens, normal);
+        float fold = Smooth(1 + Vector3.Dot(Unit(intoMask, normal), towardLens));
+        return Unit(Vector3.Lerp(towardLens, normal, fold), normal);
+    }
+
+    // Both passes pin the departure ring and lens. First redistribute vertices within
     // the local tangent plane, then smooth the raised surface in 3D.
     private static void Fair(Vector3[,] surface, bool tangentOnly, CancellationToken token)
     {
