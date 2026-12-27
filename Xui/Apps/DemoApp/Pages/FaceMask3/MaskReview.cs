@@ -48,7 +48,27 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private List<TempleMesh.Quad>? tintedTopology;
     private Vector3 tint;
     private Matrix4x4? projection;
+    private Vector3? pivot;
+    private bool Square => mirror || pivot.HasValue;
     protected override bool CanOrbit => !mirror;
+    protected override bool InertialOrbit => pivot.HasValue;
+
+    internal void Inspect()
+    {
+        mirror = false;
+        projection = null;
+        faceDisplay = FaceDisplay.Hidden;
+        var loft = Optics!.Loft!;
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var p in loft.Mask.Points.Concat(loft.Points))
+        {
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+        pivot = (min + max) / 2;
+        InvalidateRender();
+    }
     private float? revealTime;
     internal float TraceProgress => Math.Min(1, (revealTime ?? 2.5f) / 2.5f);
     internal bool Revealing => TraceProgress < 1;
@@ -79,10 +99,10 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     }
 
     internal void Show(MaskTrim? curves = null, TempleMesh? mesh = null, bool preview = false,
-        FaceDisplay face = FaceDisplay.Hidden)
+        FaceDisplay face = FaceDisplay.Hidden, MaskOptics? optics = null)
     {
         revealTime = null;
-        Optics = null;
+        Optics = optics;
         fields = [];
         this.preview = preview;
         faceDisplay = face;
@@ -107,12 +127,12 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     }
 
     protected override Size MeasureCore(Size available, IMeasureContext context) =>
-        mirror && NFloat.IsFinite(available.Width) ? new(available.Width, available.Width) : new(320, 420);
+        Square && NFloat.IsFinite(available.Width) ? new(available.Width, available.Width) : new(320, 420);
 
     protected override void RenderCore(IContext ctx)
     {
         var side = NFloat.Floor(NFloat.Min(Frame.Width, Frame.Height));
-        var rect = mirror ? new Rect(Frame.Center.X - side / 2, Frame.Top, side, side) : Frame;
+        var rect = Square ? new Rect(Frame.Center.X - side / 2, Frame.Top, side, side) : Frame;
         if (rect.Width <= 0 || rect.Height <= 0) return;
         int w = mirror ? MaskReveal.Side : (int)NFloat.Ceiling(rect.Width);
         int h = mirror ? MaskReveal.Side : (int)NFloat.Ceiling(rect.Height);
@@ -125,7 +145,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Vector3 Project(Vector3 point)
         {
             if (mirror) return MaskReveal.Project(point, projection);
-            var p = Vector3.Transform(point + new Vector3(0, -8, 24), rotation);
+            var p = Vector3.Transform(point - (pivot ?? new Vector3(0, 8, -24)), rotation);
             return new(w * .5f + p.X * scale, h * .5f - p.Y * scale, p.Z);
         }
         if (depth.Length != w * h)
@@ -150,7 +170,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             var fitted = Optics?.Loft?.Mask ?? strips;
             raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
                 w, h, pixels, depth, tint, .65f * w / (float)rect.Width,
-                faceDisplay == FaceDisplay.Overlay ? skinDepth : null);
+                faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue);
         }
         if (Optics is { } optics)
         {
@@ -160,13 +180,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
             if (optics.Loft is { } loft)
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
-                    w, h, pixels, depth, tint, 0);
+                    w, h, pixels, depth, tint, 0, twoSided: pivot.HasValue);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);
 
         ctx.Save();
-        if (mirror) FaceGuide.Squircle(ctx, rect);
+        if (Square) FaceGuide.Squircle(ctx, rect);
         else { ctx.BeginPath(); ctx.Rect(rect); }
         ctx.Clip();
         ctx.DrawImage(image, rect);

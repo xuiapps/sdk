@@ -87,7 +87,9 @@ public sealed class FaceMaskExample : Example, INavigationAware
             reveal = new MaskReveal(image, () =>
             {
                 if (completed is null || reveal is null) return;
-                stages = new MaskStages(image, completed, Start, reveal.Projection);
+                // Stop releases the session and mirror clock while the
+                // mounted inspection view drives its own inertial frames.
+                stages = new MaskStages(image, completed, Start, reveal.Projection, Stop);
                 reveal = null;
                 body.Content = stages;
             });

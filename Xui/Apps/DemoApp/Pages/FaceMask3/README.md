@@ -78,17 +78,18 @@ ring tracks the current stage and the next action lights up when ready.
    show the angular field and stereo overlap on this screen only.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
    worker relaxes the quads, fits them to the surface and smooths them.
-   The mirror shows intermediate passes with the quad edges visible.
+   The mirror shows translucent lenses and thin white quad edges throughout fitting.
    The automatic path uses 50% bridge cutout, 75% nose pads, 3 mm
    relaxation and 75% smoothing. Incomplete coverage offers a rescan.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-4. Tap **Next · Add lenses** to inspect the translucent lenses and the
-   walls connecting them to the fitted mask. Turn your head to inspect
-   the eye openings and lens seats in profile. **Scan again**
-   starts a fresh capture. Leaving the example stops the
-   camera and cancels outstanding work.
+4. Tap **Next · Build headset** to add the walls connecting the fitted
+   mask to the lenses. Turn your head to see the lens seats in profile.
+5. Tap **Inspect model** to stop the front camera and hide the scan.
+   Drag to rotate the assembly, flick to let it coast and pinch to zoom.
+   Touch again to brake. **Scan again** starts a fresh capture.
+   Leaving the example stops the camera and cancels outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
 between the inner and outer landmarks above and below each eye. Each
@@ -264,7 +265,7 @@ the brow curve. The clearance limits apply at every stiffness.
 
 ### Optional lens diagnostics
 
-The normal **Mask and lenses** view shows the face, fitted mask and glass.
+The normal **Headset assembly** view shows the face, fitted mask and glass.
 Set `MaskReview.ShowLensDiagnostics` to true to see the overlays described
 below. The larger distance grid, offset sections and wall contacts are
 computed on first use and cached. They do not affect the fitted outlines.
@@ -301,7 +302,7 @@ Gray dots show excluded shots. Fewer than three samples, less than
 suppresses the blue line. A three-point line is diagnostic only.
 The measured 1 mm clearance limits still apply.
 
-On **Mask and lenses**, small red dots with white borders show direct
+On **Headset assembly**, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face
 reaches 1 mm. They stay at the measured locations even if the fitted
 lens pulls farther inward. Only spaced samples are drawn so dense hits
@@ -333,6 +334,12 @@ A quadratic blend rounds the join over 2.5 mm on each side, reduced to
 1 mm around the nose pad and shortened where the band is narrow.
 The original fitted mask remains available for the preceding screen.
 
+Six spans run from the rounded join to the seat. From the brow around
+the temple to the cheek, each section follows a plane through the
+10° downward gaze ray. Near the nose, the match shifts toward the nearest
+rim point within 15° of the radial match, retaining the order around the
+opening. Each fitted edge gets at least three lens samples.
+
 The interior rows relax between fixed ends. For each sample the target
 skin clearance in millimeters is `min(5, distanceToPurple, 1 + distanceToGreen / 2)`.
 The offset uses the nearest scanned triangles. A return over the contact
@@ -343,7 +350,10 @@ The seat follows every rim sample forward 2 mm. Its inward lip blends
 from 0.5 mm at tight contacts to 2 mm where the scan leaves room.
 The loft, wall and lip have separate normals at their shared edges.
 The wall shades smoothly around the perimeter and the lip stays flat.
-This is a surface preview. The outer housing is still open, and checks
+The intended print sequence pauses for lens insertion at the 2 mm
+seat height before continuing over the lens. This preview stops at the
+lip. It does not generate printer instructions or the screen-side loft.
+The outer housing is still open, and checks
 on a synthetic face cannot establish minimum thickness on every scan.
 
 The back of the lens occupies the fitted plane. The front is 2 mm farther
@@ -566,6 +576,8 @@ a distinct eye color to check for mixing. It renders `MaskDigitizeEyes.png`,
 `MaskBridgeTrace.png`, `MaskRimTrace.png`, `MaskContoursReady.png`,
 `MaskLensFront.png`, `MaskRelaxing.png`, `MaskFitting.png`, `MaskFinished.png`,
 `MaskFinishedTurn.png`, `MaskOpticsFront.png` and `MaskOpticsTurn.png`.
+`MaskInspection.png`, `MaskInspectionBack.png` and `MaskInspectionZoom.png`
+show the isolated model before and after a drag, release and pinch.
 The last view keeps the viewer and **Scan again** footer.
 Separate geometry tests check gaze and stiffness variations as well as
 agreement with the full clearance search.

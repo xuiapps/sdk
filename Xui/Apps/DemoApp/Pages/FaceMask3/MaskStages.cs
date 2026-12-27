@@ -26,6 +26,8 @@ internal sealed class MaskStages : FlexBox
     private readonly MaskReview viewer;
     private readonly MaskContours plan;
     private readonly Action again;
+    private readonly Action? stopTracking;
+    private MaskOptics? glass;
     private readonly FlexBox controls = new() { FlexDirection = Direction.Column, RowGap = 8 };
     private int cut = MaskFitting.Cut, pad = MaskFitting.Pad;
     private int relaxTenths = MaskFitting.RelaxTenths, smoothing = MaskFitting.Smoothing;
@@ -34,8 +36,8 @@ internal sealed class MaskStages : FlexBox
     private float elapsed;
     private readonly MaskFooter footer = new();
 
-    internal MaskStages(IImage image, MaskFitting scan, Action again, Matrix4x4? pose)
-        : this(image, scan.Plan, again, scan, pose) { }
+    internal MaskStages(IImage image, MaskFitting scan, Action again, Matrix4x4? pose, Action stopTracking)
+        : this(image, scan.Plan, again, scan, pose) => this.stopTracking = stopTracking;
 
     internal MaskStages(IImage image, MaskContours plan, Action again)
         : this(image, plan, again, null, null) { }
@@ -80,7 +82,12 @@ internal sealed class MaskStages : FlexBox
     {
         if (Pending is not null) return;
         footer.Update(0, "Building the mesh", "Scan again", again);
-        Pending = scan!.Start();
+        if (scan!.Rims.All(l => l.Outline.Length == MaskLenses.Steps))
+        {
+            glass = new MaskOptics(scan.Lenses, scan.Rims);
+            viewer.ShowOptics(glass);
+        }
+        Pending = scan.Start();
     }
 
     // Called by the same display clock that consumes the camera pose. Never
@@ -98,15 +105,18 @@ internal sealed class MaskStages : FlexBox
         if (!work.IsFaulted && !work.IsCanceled && scan!.TryRead(out var step))
         {
             footer.Update(step.Progress, step.Caption, "Scan again", again);
-            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay);
+            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay, optics: glass);
             return;
         }
         if (!complete) return;
         Pending = null;
         if (work.IsCompletedSuccessfully)
         {
-            viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay);
-            footer.Update(1, "Your fitted mask", "Next · Add lenses", BeginLenses);
+            viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay, optics: glass);
+            if (scan!.Loft is null)
+                footer.Update(1, "Insufficient lens clearance", "Scan again", again, retry: true);
+            else
+                footer.Update(1, "Your fitted mask", "Next · Build headset", BuildHeadset);
         }
         else
         {
@@ -115,12 +125,17 @@ internal sealed class MaskStages : FlexBox
         }
     }
 
-    private void BeginLenses()
+    private void BuildHeadset()
     {
-        var lenses = scan!.Lenses;
-        bool clear = lenses.Eyes.All(lens => lens.Outline.Length > 0);
-        viewer.ShowOptics(clear ? new MaskOptics(lenses, viewer.Rims, scan.Loft) : null);
-        footer.Update(1, clear ? "Mask and lenses" : "Insufficient lens clearance", "Scan again", again, retry: !clear);
+        viewer.ShowOptics(new MaskOptics(scan!.Lenses, scan.Rims, scan.Loft));
+        footer.Update(1, "Headset assembly", "Inspect model", Inspect);
+    }
+
+    private void Inspect()
+    {
+        stopTracking!();
+        viewer.Inspect();
+        footer.Update(1, "Drag to rotate · Pinch to zoom", "Scan again", again);
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

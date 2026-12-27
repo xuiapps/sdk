@@ -8,7 +8,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 /// <summary>Returns from the skin-contact sheet around each eye to the lens seat, in mm.</summary>
 internal sealed class LensLoft
 {
-    internal const int Steps = MaskLenses.Steps, Rows = 12;
+    internal const int Steps = MaskLenses.Steps, Rows = 6;
     internal const float Wall = 1;
     internal TempleMesh Mask { get; }
     internal Vector3[] Points { get; }
@@ -61,6 +61,16 @@ internal sealed class LensLoft
 
     internal static float Gap(float pink, float green) => Math.Min(5, Math.Min(pink, Wall + .5f * green));
 
+    // A radial section contains the gaze axis and the point on the
+    // finished glass. Fade the constraint only on the nasal side.
+    private static float Nasal(Vector3 radial, LensPlane plane, int side) =>
+        Smooth((-side * Vector3.Dot(Unit(radial, plane.Up), plane.Across) - .18f) / .52f);
+
+    private readonly record struct Section(Vector3 Center, Vector3 Normal, float Weight)
+    {
+        internal Vector3 Align(Vector3 p) => p - Normal * (Weight * Vector3.Dot(p - Center, Normal));
+    }
+
     // The mask runs cheek -> temple -> brow. Lens angles run the opposite
     // way. Unwrap from the temple and reserve a span for every mask edge,
     // even when a nose pad doubles back in the projection.
@@ -75,7 +85,25 @@ internal sealed class LensLoft
             float target = Steps * angle / MathF.Tau;
             float expected = Steps * (.25f + (MaskBands.TempleRow - i) / (float)n);
             target += Steps * MathF.Round((expected - target) / Steps);
-            knots[i] = (int)MathF.Round(target);
+            int radial = (int)MathF.Round(target);
+            knots[i] = radial;
+            float nasal = Nasal(d - plane.Normal * Vector3.Dot(d, plane.Normal), plane, side);
+            if (nasal == 0) continue;
+
+            // Prefer a nearby rim point at the bridge. Penalize sliding
+            // along the rim to avoid a sudden switch across the nose dip.
+            Vector3 At(int k) => lens.Outline[(k % Steps + Steps) % Steps];
+            float best = nasal * Vector3.DistanceSquared(rim[i], At(radial));
+            for (int k = radial - Steps / 24; k <= radial + Steps / 24; k++)
+            {
+                float cost = nasal * Vector3.DistanceSquared(rim[i], At(k)) +
+                    (1.25f - nasal) * Vector3.DistanceSquared(At(radial), At(k));
+                if (cost < best)
+                {
+                    best = cost;
+                    knots[i] = k;
+                }
+            }
         }
         knots[n] = knots[0] - Steps;
         for (int i = 1; i < n; i++)
@@ -96,6 +124,13 @@ internal sealed class LensLoft
         var normal = new Vector3[n];
         var end = new Vector3[n];
 
+        Section Slice(Vector3 target)
+        {
+            var radial = target - lens.Center;
+            return new(lens.Center, Unit(Vector3.Cross(plane.Normal, radial), plane.Up),
+                1 - Nasal(radial, plane, side));
+        }
+
         int Width(int i) => knots[i] - knots[i + 1];
         Vector3 Green(int index) => lens.Outline[(index % Steps + Steps) % Steps];
 
@@ -109,7 +144,7 @@ internal sealed class LensLoft
             float radius = Math.Min(span, Math.Min(.8f * intoBand.Length(), .45f * Vector3.Distance(rim[i], end[i])));
             root[i] = contact[edge] = rim[i] + radius * Unit(intoBand, normal[i]);
             var departure = Departure(rim[i], intoBand, normal[i], end[i], radius);
-            turn[i] = Clear(plan.Profile, departure, normal[i], rim[i], end[i]);
+            turn[i] = Clear(plan.Profile, departure, normal[i], rim[i], end[i], Slice(end[i]));
         }
 
         var grid = Relax(turn, end, token);
@@ -153,7 +188,7 @@ internal sealed class LensLoft
                 Vector3 At(Vector3[] a) => Vector3.Lerp(a[i], a[next], t);
                 var target = Green(knots[i] - Width(i) * k / 3);
                 var p = Vector3.Lerp(grid[j, i], grid[j, next], t) + (target - At(end)) * (j / (float)Rows);
-                vertices.Add(Clear(plan.Profile, p, At(normal), At(rim), target));
+                vertices.Add(Clear(plan.Profile, p, At(normal), At(rim), target, Slice(target)));
             }
             if (j == 1)
             {
@@ -179,6 +214,7 @@ internal sealed class LensLoft
             int m = i / 3;
             var a = Vector3.Lerp(turn[m], turn[(m + 1) % n], i % 3 / 3f);
             var b = Green(knots[m] - Width(m) * (i % 3) / 3);
+            a = Slice(b).Align(a);
             var axis = Unit(b - a, plane.Normal);
             float step = Vector3.Distance(a, b) / Rows;
             for (int j = 1; j < Rows; j++)
@@ -315,19 +351,20 @@ internal sealed class LensLoft
         return edge + span * Unit(normal + Unit(delta, normal), normal);
     }
 
-    private static Vector3 Clear(SurfaceProfile face, Vector3 point, Vector3 normal, Vector3 pink, Vector3 green)
+    private static Vector3 Clear(SurfaceProfile face, Vector3 point, Vector3 normal, Vector3 pink, Vector3 green, Section section)
     {
+        point = section.Align(point);
         // First recover the outside of the skin if the chord went through
         // it. Then measure in 3D, including on steep sides of the nose.
         if (face.Snap(point) is { } surface && surface.Z > point.Z)
-            point = surface;
+            point = section.Align(surface);
         for (int pass = 0; pass < 8; pass++)
         {
             float gap = Gap(Vector3.Distance(point, pink), Vector3.Distance(point, green));
             if (face.Closest(point, gap) is not { } nearest) break;
             var direction = Unit(point - nearest, Unit(normal, Vector3.UnitZ));
             if (Vector3.Dot(direction, normal) < 0) direction = Unit(normal, Vector3.UnitZ);
-            point = nearest + (gap + .01f) * direction;
+            point = section.Align(nearest + (gap + .01f) * direction);
         }
         return point;
     }

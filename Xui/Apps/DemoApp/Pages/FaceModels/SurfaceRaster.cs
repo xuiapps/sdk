@@ -27,7 +27,7 @@ internal sealed class SurfaceRaster
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
         Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
-        float[]? skinDepth = null)
+        float[]? skinDepth = null, bool twoSided = false)
     {
         if (vertices.Length < points.Length)
         {
@@ -40,11 +40,12 @@ internal sealed class SurfaceRaster
         {
             vertices[i] = project(points[i]);
             var n = Vector3.TransformNormal(normals[i], rotation);
+            if (twoSided && n.Z < 0) n = -n;
             float diffuse = Math.Max(0, Vector3.Dot(n, light));
             float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
             colors[i] = Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
         }
-        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided);
     }
 
     private byte[] glassCoverage = [];
@@ -107,7 +108,7 @@ internal sealed class SurfaceRaster
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false)
     {
         foreach (var (i, j, k) in faces)
         {
@@ -121,7 +122,7 @@ internal sealed class SurfaceRaster
                 continue;
             // Both sheets wind toward the viewer in head space. Projecting
             // to screen flips Y, so visible fronts have negative signed area.
-            bool back = det > 0;
+            bool back = det > 0 && !twoSided;
             // A barycentric coordinate times the corresponding altitude
             // is the screen-space distance to the opposite edge.
             // Quad halves are submitted as ABC and CDA. Their shared

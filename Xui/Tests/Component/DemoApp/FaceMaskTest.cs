@@ -391,7 +391,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 }
             }
         }
-        var stages = new MaskStages(image, scan, () => restarted = true, reveal.Projection);
+        bool stopped = false;
+        var stages = new MaskStages(image, scan, () => restarted = true, reveal.Projection, () => stopped = true);
         body.Content = new Border { BackgroundColor = Xui.Core.Canvas.Colors.White,
             Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
         var viewer = Assert.IsType<MaskReview>(stages[0]);
@@ -452,6 +453,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         next.Clicked!();
         var pending = Assert.IsAssignableFrom<Task<TempleMesh>>(stages.Pending);
         Assert.Contains("Building the mesh", doc.ToSVG());
+        var fittingGlass = Assert.IsType<MaskOptics>(viewer.Optics);
+        Assert.Null(fittingGlass.Loft);
         var result = await pending;
         // A fast worker must not skip the live correction preview. Drive its
         // display clock independently of the speed of the test machine.
@@ -460,6 +463,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         for (int i = 0; i < 7; i++) stages.Advance(.1f, null);
         var fitting = Render(doc, "MaskFitting");
         Assert.Contains("Fitting the mask", fitting);
+        Assert.Same(fittingGlass, viewer.Optics);
         AssertWhiteQuads("MaskFitting", 90, 280);
         Assert.Contains(squircle, fitting);
         for (int i = 0; i < 6; i++) stages.Advance(.1f, null);
@@ -472,7 +476,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         AssertWhiteQuads("MaskFinished", 90, 280);
         Assert.Contains(squircle, final);
         Assert.DoesNotContain("Edit mask", final);
-        Assert.Contains("Next · Add lenses", final);
+        Assert.Contains("Next · Build headset", final);
+        Assert.Same(fittingGlass, viewer.Optics);
         Assert.DoesNotContain("Mask only", final);
         Assert.DoesNotContain("Relax quads", final);
         Assert.DoesNotContain("#FAA8FF", final);
@@ -494,7 +499,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         stages.Advance(.1f, front);
         Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
-        Assert.Contains("Mask and lenses", module);
+        Assert.Contains("Headset assembly", module);
         Assert.DoesNotContain("#1675FF", module);
         Assert.DoesNotContain("#49B6FF", module);
         var pupils = plane.Normal * MaskLenses.EyeRadius;
@@ -545,7 +550,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 Assert.InRange(hit.Gap, 0, MaskLenses.NearLimit);
             }
         }
-        Assert.Contains("Scan again", module);
+        Assert.Contains("Inspect model", module);
         Assert.Contains(squircle, module);
         foreach (int side in new[] { -1, 1 })
         {
@@ -568,6 +573,39 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(10, scan.Lenses.Gaze);
         Assert.Equal(new MaskLenses.Stiffness(15, 200), scan.Lenses.Weights);
         Assert.Same(next, stages[1][0]);
+        Assert.False(stopped);
+        next.Clicked!();
+        Assert.True(stopped);
+        Assert.False(restarted);
+        var inspection = Render(doc, "MaskInspection");
+        Assert.Contains("Drag to rotate", inspection);
+        Assert.Contains("Scan again", inspection);
+        Assert.Same(optics, viewer.Optics);
+        void Touch(TouchPhase phase, int x, int id = 1)
+        {
+            var touch = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = new(x, 180) }]);
+            window.OnTouch(ref touch);
+        }
+        Touch(TouchPhase.Start, 20);
+        Touch(TouchPhase.Move, 365);
+        var frame = TimeSpan.FromSeconds(1.0 / 60);
+        viewer.Animate(TimeSpan.Zero, frame);
+        Touch(TouchPhase.End, 365);
+        var yaw = viewer.Yaw;
+        Assert.InRange((double)yaw, 160, 180);
+        viewer.Animate(frame, frame * 2);
+        Assert.True(viewer.Yaw > yaw);
+        Assert.NotEqual(inspection, Render(doc, "MaskInspectionBack"));
+        Touch(TouchPhase.Start, 150);
+        Touch(TouchPhase.Start, 230, 2);
+        Touch(TouchPhase.Move, 310, 2);
+        Touch(TouchPhase.End, 310, 2);
+        Touch(TouchPhase.End, 150);
+        Assert.Equal(2, (double)viewer.Zoom);
+        yaw = viewer.Yaw;
+        viewer.Animate(frame * 2, frame * 3);
+        Assert.Equal(yaw, viewer.Yaw);
+        Render(doc, "MaskInspectionZoom");
         next.Clicked!();
         Assert.True(restarted);
         using var cancel = new CancellationTokenSource();
@@ -1460,6 +1498,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             // departure ring. Compare against both independent sheets.
             var band = loft.Mask.Points;
             var span = loft.Returns[eye];
+            // From the brow through the temple to the cheek each
+            // primary section lies in a plane through the gaze ray.
+            for (int i = MaskBands.CheekRow; i <= MaskBands.BrowRow; i++)
+            {
+                var turn = points[span.Start.Value + i];
+                var radial = turn - lens.Center;
+                var normal = Vector3.Normalize(Vector3.Cross(scan.Lenses.Plane.Normal, radial));
+                for (int j = 0; j < LensLoft.Rows - 1; j++)
+                {
+                    var p = points[span.Start.Value + loop.Count + 3 * (j * loop.Count + i)];
+                    Assert.InRange(Math.Abs(Vector3.Dot(p - lens.Center, normal)), 0, .001f);
+                }
+            }
             foreach (var point in points[span])
             {
                 float pink = float.MaxValue;
