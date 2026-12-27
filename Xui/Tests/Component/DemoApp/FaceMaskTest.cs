@@ -1453,7 +1453,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 Assert.InRange(Vector3.Distance(a, fitted.Points[index]), .001f, 2.501f);
                 Assert.True(boundary.Remove(side > 0 ? (a, b) : (b, a)));
             }
-            int seat = loft.Seats[eye];
+            var seat = loft.Seats[eye];
             const int n = MaskLenses.Steps;
             var lens = scan.Rims[eye];
             // Sample the loft after the rounded seam, including the
@@ -1484,19 +1484,48 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var rim = lens.Outline.ToHashSet();
             for (int j = 0; j < n; j++)
             {
-                var a = points[seat + j];
+                var a = points[seat.LoftEnd + j];
                 Assert.True(rim.Remove(a));
-                var front = points[seat + j + n];
+                var front = points[seat.WallEnd + j];
+                Assert.Equal(a, points[seat.WallStart + j]);
+                Assert.Equal(front, points[seat.LipStart + j]);
+                var wall = loft.Normals[seat.WallStart + j];
+                var plane = scan.Lenses.Plane.Normal;
+                Assert.Equal(wall, loft.Normals[seat.WallEnd + j]);
+                Assert.InRange(Math.Abs(Vector3.Dot(wall, plane)), 0, .00001f);
+                Assert.True(Vector3.Dot(wall, a - lens.Center) > 0);
+                Assert.Equal(plane, loft.Normals[seat.LipStart + j]);
+                Assert.Equal(plane, loft.Normals[seat.LipEnd + j]);
                 Assert.InRange(Vector3.Distance(front - a, scan.Lenses.Plane.Normal * 2), 0, .001f);
-                var lip = points[seat + j + n * 2];
+                var lip = points[seat.LipEnd + j];
                 Assert.InRange(Vector3.Distance(front, lip), .499f, 2.001f);
                 Assert.True(Vector3.Dot(lip - front, lens.Center - a) > 0);
-                var next = points[seat + (j + 1) % n + n * 2];
+                var next = points[seat.LipEnd + (j + 1) % n];
                 Assert.True(boundary.Remove(side > 0 ? (next, lip) : (lip, next)));
             }
         }
         CheckLoftCrossings(loft);
         Assert.Empty(boundary);
+
+        // In oblique light both corners of the retaining lip are visible.
+        var temple = scan.Rims[0].Outline[MaskLenses.Steps / 4];
+        var detail = Matrix4x4.CreateTranslation(-temple) * Matrix4x4.CreateRotationY(.8f) *
+            Matrix4x4.CreateScale(.08f, .08f, -.001f);
+        var viewer = new MaskReview(new SoftwareImagePipeline().CreateImage(), plan);
+        viewer.Reveal(scan, detail);
+        viewer.Show(mesh: fitted, face: MaskReview.FaceDisplay.Overlay);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, loft));
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 320, 320), Content = viewer };
+        var doc = new SVGDocument { Content = window.RootView, Size = (320, 320), FontUris = Xui.Core.Fonts.Inter.URIs };
+        Render(doc, "MaskSeatLit");
+        var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskSeatLit.png"), out int width, out _);
+        int Level(int x) => pixels[4 * (160 * width + x)];
+        // The back corner is centered. The front corner projects about
+        // 18 pixels to its right. Check for a step, not a shaded ramp.
+        Assert.Contains(Enumerable.Range(157, 7), x => Level(x) - Level(x + 1) >= 2);
+        Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= 8);
+        Assert.Equal(Level(181), Level(194));
     }
 
     // Catch a wall returning through the mask, a neighboring loft span

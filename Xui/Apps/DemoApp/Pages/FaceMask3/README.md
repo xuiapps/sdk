@@ -341,6 +341,8 @@ each span takes priority over exact clearance on short turns.
 
 The seat follows every rim sample forward 2 mm. Its inward lip blends
 from 0.5 mm at tight contacts to 2 mm where the scan leaves room.
+The loft, wall and lip have separate normals at their shared edges.
+The wall shades smoothly around the perimeter and the lip stays flat.
 This is a surface preview. The outer housing is still open, and checks
 on a synthetic face cannot establish minimum thickness on every scan.
 

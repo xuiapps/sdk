@@ -14,7 +14,8 @@ internal sealed class LensLoft
     internal Vector3[] Points { get; }
     internal Vector3[] Normals { get; }
     internal List<Triangle> Faces { get; } = [];
-    internal List<int> Seats { get; } = [];
+    internal readonly record struct Seat(int LoftEnd, int WallStart, int WallEnd, int LipStart, int LipEnd);
+    internal List<Seat> Seats { get; } = [];
     internal List<Range> Returns { get; } = [];
 
     internal LensLoft(TempleMesh mask, MaskContours plan, LensPlane plane, MaskLenses.Lens[] lenses,
@@ -37,6 +38,16 @@ internal sealed class LensLoft
         }
         for (int i = 0; i < Normals.Length; i++)
             Normals[i] = Unit(Normals[i], plane.Normal);
+
+        // Each generator of the extrusion has one outward normal from
+        // back to front. The retaining lip lies in a single plane.
+        foreach (var seat in Seats)
+        for (int i = 0; i < Steps; i++)
+        {
+            var outward = Points[seat.LipStart + i] - Points[seat.LipEnd + i];
+            Normals[seat.WallStart + i] = Normals[seat.WallEnd + i] = Unit(outward, Normals[seat.WallStart + i]);
+            Normals[seat.LipStart + i] = Normals[seat.LipEnd + i] = plane.Normal;
+        }
     }
 
     private static Vector3 Unit(Vector3 v, Vector3 fallback) =>
@@ -181,7 +192,6 @@ internal sealed class LensLoft
 
         int seat = vertices.Count;
         Returns.Add((start + 4 * n)..seat);
-        Seats.Add(seat);
         for (int i = 0; i < Steps; i++) vertices.Add(Green(knots[0] - i));
         for (int i = 0; i < n; i++)
         for (int k = 0; k < 3; k++)
@@ -194,6 +204,11 @@ internal sealed class LensLoft
                 Tri(previous + a, seat + (v + 1) % Steps, seat + v);
         }
 
+        // Coincident rings share positions only. Separate indices stop
+        // normal averaging at both hard corners of the lens seat.
+        int wallStart = vertices.Count;
+        for (int i = 0; i < Steps; i++) vertices.Add(vertices[seat + i]);
+        int wallEnd = vertices.Count;
         var depth = MaskOptics.Thickness * plane.Normal;
         var inset = new float[Steps];
         for (int i = 0; i < Steps; i++)
@@ -204,6 +219,9 @@ internal sealed class LensLoft
             float distance = plan.Profile.Closest(point, 6) is { } near ? Vector3.Distance(near, point) : 6;
             inset[i] = .5f + 1.5f * Smooth((distance - 2) / 4);
         }
+        int lipStart = vertices.Count;
+        for (int i = 0; i < Steps; i++) vertices.Add(vertices[wallEnd + i]);
+        int lipEnd = vertices.Count;
         for (int i = 0; i < Steps; i++)
         {
             // Offset in the lens plane perpendicular to the local rim.
@@ -213,8 +231,9 @@ internal sealed class LensLoft
             var inward = side * Unit(Vector3.Cross(plane.Normal, tangent), Vector3.Zero);
             vertices.Add(vertices[seat + i] + depth + shrink * inward);
         }
-        Strip(seat, seat + Steps, Steps);
-        Strip(seat + Steps, seat + 2 * Steps, Steps);
+        Strip(wallStart, wallEnd, Steps);
+        Strip(lipStart, lipEnd, Steps);
+        Seats.Add(new(seat, wallStart, wallEnd, lipStart, lipEnd));
     }
 
     // Keep both boundaries fixed. Bound travel from the ruled surface
