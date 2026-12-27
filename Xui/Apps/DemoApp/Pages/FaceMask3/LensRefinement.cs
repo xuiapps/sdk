@@ -100,16 +100,40 @@ internal sealed class LensRefinement
                 for (int j = 0; j < Window.Length; j++)
                     weight += protect[(i + Steps + j - HalfWindow) % Steps] * Window[j];
 
-                // Squaring the gradient leaves at most a quarter of the
-                // original deviation directly above and below the eye.
-                // Keep the 90° temple arc identical even after filtering.
-                float nasal = Smooth(.5f - Directions[i].X / MathF.Sqrt(2));
+                var d = Directions[i];
+                float nasal = Smooth(.5f - d.X / MathF.Sqrt(2));
                 float blend = Math.Clamp(1 - nasal * nasal * weight, 0, 1);
                 float r = radii[eye][i];
-                shifts[eye][i] = (lens.Outline[i] - lens.Center) * (blend * (master[i] - r) / r);
+                float target = float.Lerp(r, master[i], blend);
+                if (d.Y < 0)
+                    target = LowerRim(d, r, target, radii[eye][Steps / 2], weight);
+                shifts[eye][i] = (lens.Outline[i] - lens.Center) * ((target - r) / r);
             }
         }
         return shifts;
+
+        static float LowerRim(Vector2 d, float fit, float target, float belowPupil, float stereo)
+        {
+            // Carry the fitted nose wall down to a line rising toward
+            // the temple. Ease the 1:5 slope to 1:20 where both eyes
+            // need the opening. The line meets the downward ray 0.5 mm
+            // beyond the fit so rounding the join costs little aperture.
+            float slope = float.Lerp(.2f, .05f, stereo);
+            float projected = -d.Y + d.X * slope;
+            if (projected <= 0) return target;
+            float cap = (belowPupil + .5f) / projected;
+
+            // A smooth minimum rounds the corner inside both limits.
+            float width = Math.Min(2, Math.Min(fit, cap));
+            float join = Math.Max(0, width - Math.Abs(cap - fit));
+            float cheek = Math.Min(cap, fit) - join * join / (4 * width);
+
+            // When the cheek already takes 4 mm of the opening, keep the
+            // shared curve. Fade back to it before the mirrored temple arc.
+            float room = Smooth((belowPupil - (HalfHeight - 4)) / 4);
+            float arc = Smooth(-d.Y * 2) * Smooth((Directions[Steps / 8].X - d.X) / .4f);
+            return float.Lerp(target, cheek, room * arc);
+        }
 
         static float Smooth(float value)
         {

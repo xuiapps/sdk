@@ -1102,7 +1102,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     public void LensRefinementProtectsStereoOverlapAndSharesTheOuterSilhouette()
     {
         const int n = MaskLenses.Steps;
-        MaskLenses.Lens Eye(int side)
+        MaskLenses.Lens Eye(int side, bool slope = false)
         {
             var hard = new float[n];
             for (int i = 0; i < n; i++)
@@ -1110,7 +1110,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 var (x, y) = MathF.SinCos(i * MathF.Tau / n);
                 hard[i] = MaskLenses.Envelope(32, x, y);
                 if (x < 0) hard[i] = Math.Min(hard[i], (side < 0 ? 23 : 25) / -x);
-                if (side > 0 && y < 0) hard[i] -= 2.5f * MathF.Exp(-25 * x * x);
+                if (slope && x < 0 && y < 0) hard[i] = Math.Min(hard[i], (side < 0 ? 21 : 18) / (-x - .45f * y));
+                if (!slope && side > 0 && y < 0) hard[i] -= 2.5f * MathF.Exp(-25 * x * x);
             }
             var bounds = MaskLenses.TurnBrow(new(hard, new Vector3?[n], new(-32, 12), 32), _ => side < 0 ? 11 : 15);
             var center = 32 * side * Vector3.UnitX;
@@ -1129,10 +1130,10 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // pupils and equal relief, so opposite rays have mirrored indices.
         float[][] radii = pair.Select(lens => lens.Outline.Select(p => Vector3.Distance(p, lens.Center)).ToArray()).ToArray();
         var design = LensRefinement.Design(pair, radii, empty, default);
-        static double Overlap(Func<int, int, float> radius)
+        static double Overlap(Func<int, int, float> radius, int first = 0, int end = n)
         {
             double area = 0;
-            for (int i = 0; i < n; i++)
+            for (int i = first; i < end; i++)
             {
                 double r = Math.Min(radius(0, i), radius(1, (n - i) % n));
                 area += 1 - 12 / Math.Sqrt(144 + r * r);
@@ -1143,6 +1144,34 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var mirrored = Overlap((eye, i) => design[i]);
         var refined = Overlap((eye, i) => Vector3.Distance(At(eye, i), pair[eye].Center));
         log.WriteLine($"Geometric stereo overlap in sr. Fit {original:F5}, mirrored {mirrored:F5}, refined {refined:F5}");
+        // A 60° sector centered on straight down isolates the opening toward the feet.
+        const int low = n / 2 - n / 12, high = n / 2 + n / 12;
+        var downFit = Overlap((eye, i) => radii[eye][i], low, high);
+        var downRefined = Overlap((eye, i) => Vector3.Distance(At(eye, i), pair[eye].Center), low, high);
+        log.WriteLine($"Downward overlap in sr. Fit {downFit:F6}, refined {downRefined:F6}");
+        Assert.True(downRefined > .974 * downFit);
+
+        // A sloping nose made the old master round off the inner corner and
+        // put the low point about 10 mm toward the temple on each side.
+        MaskLenses.Lens[] sloped = [Eye(-1, true), Eye(1, true)];
+        var shaped = LensRefinement.Calculate(sloped, empty, fields, default);
+        var slopeSvg = Render(new SVGDocument { Content = new LensComparison(sloped, shaped), Size = (840, 420) }, "MaskLensSlope");
+        Assert.Equal(2, slopeSvg.AsSpan().Count("stroke=\"#25ED76\""));
+        float Radius(int eye, int i) => Vector3.Distance(sloped[eye].Outline[i] + shaped[eye][i], sloped[eye].Center);
+        double slopeFit = Overlap((eye, i) => Vector3.Distance(sloped[eye].Outline[i], sloped[eye].Center), low, high);
+        double slopeRefined = Overlap(Radius, low, high);
+        log.WriteLine($"Slope downward fit {slopeFit:F6}, refined {slopeRefined:F6}");
+        Assert.True(slopeRefined > .99 * slopeFit);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            Vector3 Rim(int i) => sloped[eye].Outline[i] + shaped[eye][i];
+            var bottom = Enumerable.Range(n / 4, n / 2).Select(Rim).MinBy(p => p.Y);
+            Assert.True(Math.Abs(bottom.X) <= Math.Abs(sloped[eye].Center.X) + 4);
+            Assert.True(Rim(n * 3 / 8).Y > bottom.Y + 3);
+            for (int i = n / 4; i <= 3 * n / 4; i++)
+                Assert.InRange(Radius(eye, i), 0, sloped[eye].Limits.Hard[i] + .001f);
+        }
+
         var preview = new LensComparison(pair, delta);
         var svg = Render(new SVGDocument { Content = preview, Size = (840, 420) }, "MaskLensComparison");
         Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));

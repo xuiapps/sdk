@@ -215,6 +215,14 @@ remaining movement toward the master on each of the 384 rays. Every
 intermediate rim stays between the measured and designer radii. The
 temples share a silhouette at 100% while the bridge can be asymmetric.
 
+The lower rim follows each fitted nose wall down to a rounded corner.
+A line rising toward the temple sets the lower edge. Its slope ranges
+from 1 in 5 to 1 in 20 as stereo priority increases, retaining more of
+the downward view in directions both eyes use. The corner rounds inward
+over a 2 mm transition and stays inside the original fit. The adjustment
+fades as the fitted depth below the pupil drops from 30 to 26 mm.
+It also fades toward the shared temple arc.
+
 ### Angular overlap
 
 On **Face contours**, the heavy blue line encloses directions available
@@ -550,7 +558,10 @@ Their length scales with curvature up to a display cap of 10 mm.
 Enable `MaskReview.ShowLensDiagnostics` for the same comb on the outlines.
 `MaskBrowJoin.png` isolates independent brow turns and two synthetic
 nose walls whose offsets differ by 4 mm. `MaskLensComparison.png` overlays
-the original rims in orange and refined rims in green. `MaskLensOriginal.png`
+the original rims in orange and refined rims in green. `MaskLensSlope.png`
+shows the same comparison with two asymmetric sloping nose cuts.
+The tests integrate the geometric stereo opening over a 60° sector
+centered on straight down as well as over the full rim. `MaskLensOriginal.png`
 and `MaskOpticsRefined.png` show the two ends of the slider.
 The tests also exercise the distance boundaries,
 routed taps, interrupted bursts,
