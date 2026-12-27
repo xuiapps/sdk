@@ -19,7 +19,11 @@ internal sealed class LensRefinement
         this.source = source;
         face = plan.Profile;
         diagnostics = new(() => new(plan.Surface, source.Plane, token));
-        shifts = Calculate(source.Eyes, face, token);
+        var offset = EyeRadius * source.Plane.Normal;
+        shifts = Calculate(source.Eyes, face, [
+            LensField.FromPupil(source.Plane, plan.Surface.EyeCenter(-1) + offset),
+            LensField.FromPupil(source.Plane, plan.Surface.EyeCenter(1) + offset)
+        ], token);
     }
 
     // Only the displacements are blended during a drag. Preserve the measured
@@ -53,10 +57,69 @@ internal sealed class LensRefinement
         return new Vector2(x, y);
     }).ToArray();
 
-    internal static Vector3[][] Calculate(Lens[] pair, SurfaceProfile face, CancellationToken token)
+    private const int HalfWindow = Steps / 8;
+    private static readonly float[] Window = Enumerable.Range(-HalfWindow, 2 * HalfWindow + 1)
+        .Select(j => (1 + MathF.Cos(MathF.PI * j / HalfWindow)) / (2 * HalfWindow)).ToArray();
+
+    internal static Vector3[][] Calculate(Lens[] pair, SurfaceProfile face, LensField[] fields, CancellationToken token)
     {
-        if (pair.Length != 2 || pair.Any(lens => lens.Outline.Length != Steps)) return [];
+        if (pair.Length != 2 || pair.Any(lens => lens.Outline.Length != Steps) ||
+            fields.Length != 2 || fields.Any(f => f.Relief <= 0)) return [];
         var radii = pair.Select(lens => lens.Outline.Select(p => Vector3.Distance(p, lens.Center)).ToArray()).ToArray();
+        var master = Design(pair, radii, face, token);
+        Vector3[][] shifts = [new Vector3[Steps], new Vector3[Steps]];
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var lens = pair[eye];
+            var other = pair[1 - eye];
+            var outward = Vector3.Normalize(other.Outline[Steps / 4] - other.Center);
+            var up = Vector3.Normalize(other.Outline[0] - other.Center);
+            var protect = new float[Steps];
+            for (int i = 0; i < Steps; i++)
+            {
+                // Would the opposite eye still see past this edge of the
+                // designer lens? Transfer the ray exactly as in the blue overlay.
+                var ray = (lens.Outline[i] - lens.Center) / radii[eye][i];
+                var edge = lens.Center + ray * master[i];
+                var q = fields[1 - eye].Transfer(fields[eye], edge) - other.Center;
+                float angle = MathF.Atan2(Vector3.Dot(q, outward), Vector3.Dot(q, up));
+                float index = angle * Steps / MathF.Tau + Steps;
+                int j = (int)index;
+                var r = radii[1 - eye];
+                float inset = float.Lerp(r[j % Steps], r[(j + 1) % Steps], index - j) - q.Length();
+
+                // Feather across the opposite rim over an 8 mm interval.
+                protect[i] = Smooth((inset + 4) / 8);
+            }
+
+            // Average the preference over a broad arc before moving any
+            // vertices. This avoids tracing small dents in the opposite rim.
+            for (int i = 0; i < Steps; i++)
+            {
+                float weight = 0;
+                for (int j = 0; j < Window.Length; j++)
+                    weight += protect[(i + Steps + j - HalfWindow) % Steps] * Window[j];
+
+                // Squaring the gradient leaves at most a quarter of the
+                // original deviation directly above and below the eye.
+                // Keep the 90° temple arc identical even after filtering.
+                float nasal = Smooth(.5f - Directions[i].X / MathF.Sqrt(2));
+                float blend = Math.Clamp(1 - nasal * nasal * weight, 0, 1);
+                float r = radii[eye][i];
+                shifts[eye][i] = (lens.Outline[i] - lens.Center) * (blend * (master[i] - r) / r);
+            }
+        }
+        return shifts;
+
+        static float Smooth(float value)
+        {
+            float t = Math.Clamp(value, 0, 1);
+            return t * t * (3 - 2 * t);
+        }
+    }
+
+    internal static float[] Design(Lens[] pair, float[][] radii, SurfaceProfile face, CancellationToken token)
+    {
         var limits = new float[Steps];
         Array.Fill(limits, float.PositiveInfinity);
         for (int eye = 0; eye < 2; eye++)
@@ -79,21 +142,13 @@ internal sealed class LensRefinement
             }
         }
 
-        var master = Master(limits, token);
-        Vector3[][] shifts = [new Vector3[Steps], new Vector3[Steps]];
-        for (int eye = 0; eye < 2; eye++)
-        for (int i = 0; i < Steps; i++)
-        {
-            float r = radii[eye][i];
-            shifts[eye][i] = (pair[eye].Outline[i] - pair[eye].Center) * ((master[i] - r) / r);
-        }
-        return shifts;
+        return Master(limits, token);
     }
 
     // Design in reciprocal radius. A line n.p = 1 cuts the silhouette
     // by taking max(1/r, n.direction), so a cut can never undo an earlier
     // clearance limit. Each cut affects a whole arc rather than one point.
-    internal static float[] Master(float[] limits, CancellationToken token)
+    private static float[] Master(float[] limits, CancellationToken token)
     {
         var inverse = new float[Steps];
         for (int i = 0; i < Steps; i++)

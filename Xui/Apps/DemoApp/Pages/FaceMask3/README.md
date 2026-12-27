@@ -201,9 +201,19 @@ master fits. Smoothing reciprocal radii with a cosine window rounds the
 corners inward. This lets a cheek contact shorten a broad arc without
 copying a local dent to the other eye.
 
-The mirrored outline continues through the nose cut. Moving the slider
-interpolates each independent fit toward this common shape along the
-same 384 rays, within the original clearance limits.
+The last pass checks how much room each direction has in the opposite
+eye. It transfers each point of the master to the other eye using the
+same projection as the blue overlap guide. A point well inside the
+opposite opening means this lens can limit the binocular view. The
+preference for the independent fit rises smoothly from 4 mm outside to
+4 mm inside that opening. It is strongest toward the nose and fades
+to zero toward the temple.
+
+A raised cosine window averages that preference over 45° to either side
+so the transition spans the brow and cheek. The slider scales the
+remaining movement toward the master on each of the 384 rays. Every
+intermediate rim stays between the measured and designer radii. The
+temples share a silhouette at 100% while the bridge can be asymmetric.
 
 ### Angular overlap
 

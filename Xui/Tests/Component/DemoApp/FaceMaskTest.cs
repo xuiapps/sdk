@@ -1099,7 +1099,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensRefinementSharesTheEntireSilhouetteIncludingTheNose()
+    public void LensRefinementProtectsStereoOverlapAndSharesTheOuterSilhouette()
     {
         const int n = MaskLenses.Steps;
         MaskLenses.Lens Eye(int side)
@@ -1119,10 +1119,30 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         MaskLenses.Lens[] pair = [Eye(-1), Eye(1)];
         var face = new HeadSurface();
-        var delta = LensRefinement.Calculate(pair, new SurfaceProfile(face), default);
+        LensField[] fields = [new(pair[0].Center, 12), new(pair[1].Center, 12)];
+        var empty = new SurfaceProfile(face);
+        var delta = LensRefinement.Calculate(pair, empty, fields, default);
         Vector3 At(int eye, int i) => pair[eye].Outline[i] + delta[eye][i];
         float Difference(int i) => Math.Abs(Vector3.Distance(At(0, i), pair[0].Center) -
             Vector3.Distance(At(1, i), pair[1].Center));
+        // Integrate shared solid angle in steradians. The fixture has centered
+        // pupils and equal relief, so opposite rays have mirrored indices.
+        float[][] radii = pair.Select(lens => lens.Outline.Select(p => Vector3.Distance(p, lens.Center)).ToArray()).ToArray();
+        var design = LensRefinement.Design(pair, radii, empty, default);
+        static double Overlap(Func<int, int, float> radius)
+        {
+            double area = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double r = Math.Min(radius(0, i), radius(1, (n - i) % n));
+                area += 1 - 12 / Math.Sqrt(144 + r * r);
+            }
+            return area * Math.Tau / n;
+        }
+        var original = Overlap((eye, i) => radii[eye][i]);
+        var mirrored = Overlap((eye, i) => design[i]);
+        var refined = Overlap((eye, i) => Vector3.Distance(At(eye, i), pair[eye].Center));
+        log.WriteLine($"Geometric stereo overlap in sr. Fit {original:F5}, mirrored {mirrored:F5}, refined {refined:F5}");
         var preview = new LensComparison(pair, delta);
         var svg = Render(new SVGDocument { Content = preview, Size = (840, 420) }, "MaskLensComparison");
         Assert.Equal(2, svg.AsSpan().Count("stroke=\"#25ED76\""));
@@ -1140,14 +1160,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(Dent(finished) < .5f * initialDent);
             for (int i = 0; i < n; i++)
             {
-                Assert.InRange(Difference(i), 0, .001f);
+                if (i >= n / 8 && i <= 3 * n / 8) Assert.InRange(Difference(i), 0, .001f);
                 if (i >= n / 4 && i <= 3 * n / 4)
                     Assert.True(Vector3.Dot(pair[eye].Outline[i] - pair[eye].Center, delta[eye][i]) <= .001f);
                 Assert.InRange(Vector3.Distance(At(eye, i), pair[eye].Center), 0, pair[eye].Limits.Hard[i] + .001f);
             }
         }
-        Assert.True(delta[1][3 * n / 4].Length() > 1.9f);
-        Assert.True(delta[0][n / 2].Length() > 2);
+        Assert.InRange(delta[1][3 * n / 4].Length(), 0, .1f);
+        Assert.True(mirrored < original);
+        Assert.True(refined > mirrored + .75 * (original - mirrored));
+        // A deeper opposite pupil makes its angular opening smaller. The
+        // same bridge can then move toward the master without clipping stereo.
+        var deeper = LensRefinement.Calculate(pair, empty, [fields[0] with { Relief = 20 }, fields[1]], default);
+        Assert.True(deeper[1][3 * n / 4].Length() > delta[1][3 * n / 4].Length() + .5f);
         // A brow triangle close to one rim must prevent outward movement.
         int peak = Enumerable.Range(3 * n / 4, n / 4).MaxBy(i =>
             Vector3.Dot(delta[0][i], pair[0].Outline[i] - pair[0].Center));
@@ -1161,7 +1186,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             Center = pair[1].Center, Outline = pair[0].Outline.Select(p => new Vector3(-p.X, p.Y, p.Z)).ToArray()
         };
-        var constrained = LensRefinement.Calculate([pair[0], clear], profile, default);
+        var constrained = LensRefinement.Calculate([pair[0], clear], profile, fields, default);
         Assert.True(Vector3.Dot(constrained[0][peak], pair[0].Outline[peak] - pair[0].Center) <= .001f);
         for (int i = 3 * n / 4; i < n; i++)
         {
