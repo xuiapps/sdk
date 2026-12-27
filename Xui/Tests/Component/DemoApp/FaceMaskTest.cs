@@ -508,6 +508,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
         Assert.Contains("Mask and lenses", module);
+        Assert.Equal(2, module.AsSpan().Count("stroke=\"#1675FF\""));
+        Assert.Equal(2, module.AsSpan().Count("stroke=\"#49B6FF\""));
         foreach (var lens in scan.Lenses.Eyes)
         {
             Assert.False(lens.WallContacts.IsValueCreated);
@@ -1054,7 +1056,23 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void LensRefinementStraightensFreeBrowsAndMatchesTheCheekWithoutMovingTheNose()
+    public void LensFieldsTransferTheSameViewDirectionAcrossDifferentEyeDepths()
+    {
+        var plane = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(0, 0, 12), Vector3.UnitX,
+            Vector3.UnitY, Vector3.UnitZ);
+        var left = LensField.FromPupil(plane, new(-32, 0, 0));
+        var right = LensField.FromPupil(plane, new(32, 0, 2));
+        Assert.Equal(12, left.Relief);
+        Assert.Equal(10, right.Relief);
+        Assert.Equal(12 / MathF.Sqrt(3), left.Radius(30), 4);
+        Assert.Equal(10, right.Radius(45), 4);
+        var target = right.Transfer(left, new(-20, 6, 12));
+        Assert.Equal(new Vector3(42, 5, 12), target);
+        Assert.Equal(new Vector3(-20, 6, 12), left.Transfer(right, target));
+    }
+
+    [Fact]
+    public void LensRefinementSharesTheSilhouetteAndRecoversNasalAperture()
     {
         const int n = MaskLenses.Steps;
         MaskLenses.Lens Eye(int side)
@@ -1074,7 +1092,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         MaskLenses.Lens[] pair = [Eye(-1), Eye(1)];
         var face = new HeadSurface();
-        var delta = LensRefinement.Calculate(pair, Vector3.UnitY, new SurfaceProfile(face), default);
+        var delta = LensRefinement.Calculate(pair, new SurfaceProfile(face), default);
         Vector3 At(int eye, int i) => pair[eye].Outline[i] + delta[eye][i];
         float Difference(int i) => Math.Abs(Vector3.Distance(At(0, i), pair[0].Center) -
             Vector3.Distance(At(1, i), pair[1].Center));
@@ -1093,36 +1111,20 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             var finished = Enumerable.Range(0, n).Select(i => At(eye, i)).ToArray();
             Assert.True(Dent(finished) < .5f * initialDent);
-            Assert.True(finished[0].Y >= pair[eye].Outline[0].Y);
-            for (int i = 28; i <= 108; i++) Assert.Equal(pair[eye].Outline[i], finished[i]);
-        }
-        Assert.InRange(delta[0][n / 2].Length(), 1, 3);
-        Assert.InRange(Difference(n / 2), 0, 1);
-        Assert.Contains(delta[0][(3 * n / 4)..], v => v.Length() > 1);
-        var brow = Enumerable.Range(n - n / 12, n / 12);
-        Assert.True(brow.Sum(Difference) < brow.Sum(i => Math.Abs(
-            Vector3.Distance(pair[0].Outline[i], pair[0].Center) -
-            Vector3.Distance(pair[1].Outline[i], pair[1].Center))));
-        for (int eye = 0; eye < 2; eye++)
-        {
-            for (int i = 5 * n / 8; i <= 3 * n / 4; i++) Assert.Equal(Vector3.Zero, delta[eye][i]);
-            for (int i = n / 4; i <= 3 * n / 4; i++)
-                Assert.True(Vector3.Dot(pair[eye].Outline[i] - pair[eye].Center, delta[eye][i]) <= 0);
             for (int i = 0; i < n; i++)
             {
-                Assert.InRange(delta[eye][i].Length(), 0, 3.001f);
+                if (i <= n / 2 || i >= n - 16) Assert.InRange(Difference(i), 0, .001f);
+                if (i >= n / 4 && i <= 3 * n / 4)
+                    Assert.True(Vector3.Dot(pair[eye].Outline[i] - pair[eye].Center, delta[eye][i]) <= .001f);
                 Assert.InRange(Vector3.Distance(At(eye, i), pair[eye].Center), 0, pair[eye].Limits.Hard[i] + .001f);
             }
+            Assert.InRange(delta[eye][3 * n / 4].Length(), 0, .001f);
         }
-        // A direct brow hit preserves the arch even when the guide itself
-        // leaves room. Use identical rims to isolate this from symmetry.
-        var measured = Eye(-1);
-        measured.Limits.Hits[n - 12] = measured.Outline[n - 12];
-        var same = LensRefinement.Calculate([measured, measured], Vector3.UnitY, new SurfaceProfile(face), default);
-        Assert.All(same[0], v => Assert.InRange(v.Length(), 0, .001f));
-
-        // A brow triangle close to just one rim pins that side only.
-        int peak = Enumerable.Range(3 * n / 4, n / 4).MaxBy(i => delta[0][i].Length());
+        Assert.True(Difference(3 * n / 4) > 1.9f);
+        Assert.True(delta[0][n / 2].Length() > 2);
+        // A brow triangle close to one rim must prevent outward movement.
+        int peak = Enumerable.Range(3 * n / 4, n / 4).MaxBy(i =>
+            Vector3.Dot(delta[0][i], pair[0].Outline[i] - pair[0].Center));
         var point = pair[0].Outline[peak] - 1.5f * Vector3.UnitZ;
         face.Nodes[0] = new(point - Vector3.UnitX, default, 1, 1, 0, 0);
         face.Nodes[1] = new(point + Vector3.UnitX, default, 1, 1, 0, 0);
@@ -1133,12 +1135,11 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             Center = pair[1].Center, Outline = pair[0].Outline.Select(p => new Vector3(-p.X, p.Y, p.Z)).ToArray()
         };
-        var constrained = LensRefinement.Calculate([pair[0], clear], Vector3.UnitY, profile, default);
-        Assert.Equal(Vector3.Zero, constrained[0][peak]);
-        Assert.Contains(constrained[1][(3 * n / 4)..], v => v.Length() > .1f);
+        var constrained = LensRefinement.Calculate([pair[0], clear], profile, default);
+        Assert.True(Vector3.Dot(constrained[0][peak], pair[0].Outline[peak] - pair[0].Center) <= .001f);
         for (int i = 3 * n / 4; i < n; i++)
         {
-            if (constrained[0][i].Length() < .001f) continue;
+            if (Vector3.Dot(constrained[0][i], pair[0].Outline[i] - pair[0].Center) <= .001f) continue;
             for (int j = 0; j <= 10; j++)
                 Assert.Null(profile.Closest(pair[0].Outline[i] + j * .1f * constrained[0][i], 1.999f));
         }

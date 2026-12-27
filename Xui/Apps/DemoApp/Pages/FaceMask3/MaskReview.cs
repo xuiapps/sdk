@@ -39,6 +39,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private MaskContours.Segment[][] faceClearance = [];
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
+    private LensField.Overlay[] fields = [];
 
     private float roll;
     private bool Rolling => ShowLensDiagnostics && roll < 1 && Optics is { } glass &&
@@ -48,6 +49,14 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         if (optics is not null && Optics?.Eyes[0].Probe != optics.Eyes[0].Probe) roll = 0;
         Optics = optics;
+        fields = [];
+        if (optics is not null && lenses is not null)
+        {
+            var plane = lenses.Plane;
+            var offset = MaskLenses.EyeRadius * plane.Normal;
+            fields = LensField.Build(plane, optics.Eyes,
+                plan.Surface.EyeCenter(-1) + offset, plan.Surface.EyeCenter(1) + offset);
+        }
         InvalidateRender();
     }
 
@@ -86,6 +95,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         revealTime = null;
         Optics = null;
+        fields = [];
         this.preview = preview;
         faceDisplay = face;
         trim = curves;
@@ -237,6 +247,52 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.BeginPath(); ctx.Arc(marker, 3, 0, MathF.Tau);
                 ctx.SetFill(MaskLabels.Pad); ctx.Fill();
                 ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
+            }
+        }
+        if (!ShowLensDiagnostics && Optics is { } module)
+        {
+            void ClipRim(Vector3[] rim)
+            {
+                ctx.BeginPath();
+                for (int i = 0; i < rim.Length; i++)
+                {
+                    var q = Project(rim[i]);
+                    var p = new Point(rect.Left + q.X * rect.Width / w, rect.Top + q.Y * rect.Height / h);
+                    if (i == 0) ctx.MoveTo(p); else ctx.LineTo(p);
+                }
+                ctx.ClosePath();
+                ctx.Clip();
+            }
+
+            void Path(Vector3[] curve)
+            {
+                bool start = true;
+                for (int i = 0; i <= curve.Length; i++)
+                {
+                    if (Visible(curve[i % curve.Length]) is not { } p) { start = true; continue; }
+                    if (start) ctx.MoveTo(p); else ctx.LineTo(p);
+                    start = false;
+                }
+            }
+
+            for (int eye = 0; eye < fields.Length; eye++)
+            {
+                var rim = module.Eyes[eye].Outline;
+                var field = fields[eye];
+                ctx.Save();
+                ClipRim(rim);
+                ctx.BeginPath();
+                foreach (var ring in field.Rings) Path(ring);
+                ctx.SetStroke(new Color(0x49B6FFFF)); ctx.LineWidth = .55f; ctx.Stroke();
+
+                // The two clips intersect in angular space. Stroke both
+                // boundaries from inside so even the thick line stays in glass.
+                ClipRim(field.Opposite);
+                ctx.BeginPath();
+                Path(rim);
+                Path(field.Opposite);
+                ctx.SetStroke(new Color(0x1675FFFF)); ctx.LineWidth = 3.6f; ctx.Stroke();
+                ctx.Restore();
             }
         }
         if (ShowLensDiagnostics && Optics is { } glass)

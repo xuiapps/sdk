@@ -187,32 +187,40 @@ and clearance corrections. A blocked center suppresses that lens outline.
 
 ### Optional refinement
 
-At 0% each eye keeps its independent fit. A second pass jointly optimizes
-the two silhouettes using cubic B-splines for radial changes of up to
-3 mm. At each end of a sweep the change and its first two derivatives
-go to zero, preserving the original tangent and curvature. The nose
-walls and outer temples stay in place.
+At 0% the viewer uses the two independent fits unchanged. At 100% it
+starts with one mirrored master lens. Both eyes contribute their physical
+limits in coordinates that run from the nose toward the temple. The lower
+half can only trim inward. Above the eye, each side may gain up to 3 mm
+where the newly covered sectors keep at least 2 mm of clearance from
+the measured face in the lens plane.
 
-The brow sweep starts after the last inner brow contact. On a clear brow,
-the line from the nose turn to the crest guides the sweep. The crest
-can rise and cannot drop. Outward movement requires at least 2 mm of
-clearance from the scanned triangles across both neighboring sectors
-in the lens plane throughout the move.
+The master starts as a rounded superellipse. The fitter identifies the
+largest violation and tries supporting lines through that point. It
+keeps the cut that costs the least sampled area and repeats until the
+master fits. Smoothing reciprocal radii with a cosine window rounds the
+corners inward. This lets a cheek contact shorten a broad arc without
+copying a local dent to the other eye.
 
-The lower sweep only trims inward. Broad controls distribute a cheek cut
-over the arc, then finer controls adjust the transitions. The two rims can
-still differ where matching them would introduce an inward bend. Each
-control move must fit the limits of every sample it affects.
+Each eye recovers its own original opening within 15° of the nasal
+direction. A quintic blend returns to the common silhouette by 62° on
+either side. Moving the slider interpolates the final radii on the same
+384 rays, within the original clearance limits.
 
-The solver estimates signed curvature using the circle through three
-nearby samples. It penalizes rapid changes in curvature, disagreement
-between the two curves, inward bends under the eyes and lost aperture.
-The aperture cost estimates the change in angle from the pupil at 12 mm
-relief. It does not model refraction or display coverage.
+### Angular overlap
 
-The worker computes these changes once. Moving the slider blends the
-original and refined positions on each ray, within the original hard
-limits. Both previews use the same blend.
+On **Mask and lenses**, the heavy blue line encloses directions available
+through both apertures. Each eye uses its own estimated pupil, projected
+onto the common lens plane along the gaze direction. The opposite opening
+is transferred relative to these two projections and scaled by the ratio
+of the pupil distances to the plane. The renderer intersects the openings
+in the same viewing direction, so a temporal ray in one eye corresponds
+to a nasal ray in the other.
+
+Thin blue rings start at 30° off the gaze axis and advance in 5° steps.
+Their radius is the pupil-to-plane distance times the tangent of that
+angle. Each lens clips its own rings. The guides describe geometric
+aperture only. They omit Fresnel refraction, eye movement, and display
+size and placement.
 
 This models a flat lens against the available scan. Missing depth,
 measurement error, movement, lens thickness and the mounting rim can all
