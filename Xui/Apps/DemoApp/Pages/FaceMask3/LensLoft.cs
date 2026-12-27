@@ -7,7 +7,7 @@ using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
 /// <summary>Returns from the skin-contact sheet around each eye to the lens seat, in mm.</summary>
-internal sealed class LensLoft
+internal sealed partial class LensLoft
 {
     internal const int Steps = MaskLenses.Steps, Rows = 6;
     internal const float Wall = 1;
@@ -31,16 +31,7 @@ internal sealed class LensLoft
         Mask = new(mask, contact);
         Reinforce(vertices, token);
         Points = vertices.ToArray();
-        Normals = new Vector3[Points.Length];
-        foreach (var (a, b, c) in Faces)
-        {
-            var n = Vector3.Cross(Points[b] - Points[a], Points[c] - Points[a]);
-            Normals[a] += n;
-            Normals[b] += n;
-            Normals[c] += n;
-        }
-        for (int i = 0; i < Normals.Length; i++)
-            Normals[i] = Unit(Normals[i], plane.Normal);
+        Normals = VertexNormals(plane.Normal);
 
         // The root is a smooth continuation of the fitted contact sheet.
         // Match its normals exactly, even though we draw two meshes.
@@ -77,6 +68,43 @@ internal sealed class LensLoft
             var outward = Points[seat.LipStart + i] - Points[seat.LipEnd + i];
             Normals[seat.WallStart + i] = Normals[seat.WallEnd + i] = Unit(outward, Normals[seat.WallStart + i]);
             Normals[seat.LipStart + i] = Normals[seat.LipEnd + i] = plane.Normal;
+        }
+    }
+
+    private Vector3[] VertexNormals(Vector3 fallback)
+    {
+        var normals = new Vector3[Points.Length];
+        foreach (var (a, b, c) in Faces)
+        {
+            var n = Vector3.Cross(Points[b] - Points[a], Points[c] - Points[a]);
+            normals[a] += n;
+            normals[b] += n;
+            normals[c] += n;
+        }
+        for (int i = 0; i < normals.Length; i++)
+            normals[i] = Unit(normals[i], fallback);
+        return normals;
+    }
+
+    // Preserve the polygon edges across winding changes and omit
+    // internal fan diagonals where the sample count changes.
+    private void Tri(int side, int a, int b, int c, Edges edges = Edges.Quad)
+    {
+        if (side < 0)
+        {
+            (a, c) = (c, a);
+            if ((edges & Edges.Quad) is Edges.AB or Edges.BC) edges ^= Edges.Quad;
+        }
+        Faces.Add(new(a, b, c));
+        Outlines.Add(edges);
+    }
+    private void Strip(int side, int a, int b, int count, Edges edges = Edges.Quad)
+    {
+        for (int k = 0; k < count; k++)
+        {
+            int next = (k + 1) % count;
+            Tri(side, a + k, a + next, b + next, edges);
+            Tri(side, b + next, b + k, a + k, edges);
         }
     }
 
@@ -203,28 +231,6 @@ internal sealed class LensLoft
             turn[i] = Clear(plan.Profile, p, normal[i], rim, lens.Outline, Slice(end[i]));
         }
 
-        // Preserve the polygon edges across winding changes and omit
-        // internal fan diagonals where the sample count changes.
-        void Tri(int a, int b, int c, Edges edges = Edges.Quad)
-        {
-            if (side < 0)
-            {
-                (a, c) = (c, a);
-                if ((edges & Edges.Quad) is Edges.AB or Edges.BC) edges ^= Edges.Quad;
-            }
-            Faces.Add(new(a, b, c));
-            Outlines.Add(edges);
-        }
-        void Strip(int a, int b, int count, Edges edges = Edges.Quad)
-        {
-            for (int k = 0; k < count; k++)
-            {
-                int next = (k + 1) % count;
-                Tri(a + k, a + next, b + next, edges);
-                Tri(b + next, b + k, a + k, edges);
-            }
-        }
-
         // Three columns per mask edge. The final row fans into every
         // measured lens sample, without moving or decimating the glass.
         int count = 3 * n;
@@ -304,7 +310,7 @@ internal sealed class LensLoft
             for (int i = 0; i < n; i++)
                 vertices.Add(u * u * u * root[i] + 3 * u * u * t * startHandles[i] +
                     3 * u * t * t * endHandles[i] + t * t * t * turn[i]);
-            Strip(vertices.Count - 2 * n, vertices.Count - n, n);
+            Strip(side, vertices.Count - 2 * n, vertices.Count - n, n);
         }
 
         int previous = start + Fillet * n;
@@ -317,13 +323,13 @@ internal sealed class LensLoft
                 for (int i = 0; i < n; i++)
                 {
                     int a = previous + i, b = previous + (i + 1) % n, c = row + 3 * i;
-                    Tri(a, b, c + 2, Edges.AB);
-                    Tri(a, c + 2, c + 1, Edges.BC);
-                    Tri(a, c + 1, c, Edges.BC | Edges.CA);
-                    Tri(b, row + (3 * i + 3) % count, c + 2);
+                    Tri(side, a, b, c + 2, Edges.AB);
+                    Tri(side, a, c + 2, c + 1, Edges.BC);
+                    Tri(side, a, c + 1, c, Edges.BC | Edges.CA);
+                    Tri(side, b, row + (3 * i + 3) % count, c + 2);
                 }
             }
-            else Strip(previous, row, count);
+            else Strip(side, previous, row, count);
             previous = row;
         }
 
@@ -336,9 +342,9 @@ internal sealed class LensLoft
             int a = 3 * i + k;
             int first = knots[0] - knots[i] + Width(i) * k / 3;
             int last = knots[0] - knots[i] + Width(i) * (k + 1) / 3;
-            Tri(previous + a, previous + (a + 1) % count, seat + last % Steps);
+            Tri(side, previous + a, previous + (a + 1) % count, seat + last % Steps);
             for (int v = first; v < last; v++)
-                Tri(previous + a, seat + (v + 1) % Steps, seat + v,
+                Tri(side, previous + a, seat + (v + 1) % Steps, seat + v,
                     v == first ? Edges.BC | Edges.CA : Edges.BC);
         }
 
@@ -369,8 +375,8 @@ internal sealed class LensLoft
             var inward = side * Unit(Vector3.Cross(plane.Normal, tangent), Vector3.Zero);
             vertices.Add(vertices[seat + i] + depth + shrink * inward);
         }
-        Strip(wallStart, wallEnd, Steps, Edges.None);
-        Strip(lipStart, lipEnd, Steps, Edges.None);
+        Strip(side, wallStart, wallEnd, Steps, Edges.None);
+        Strip(side, lipStart, lipEnd, Steps, Edges.None);
         Seats.Add(new(seat, wallStart, wallEnd, lipStart, lipEnd));
     }
 

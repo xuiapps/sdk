@@ -22,19 +22,23 @@ internal sealed class MaskOptics
         Eyes = rims ?? lenses.Eyes;
         var glass = new List<Vector3>();
         for (int i = 0; i < Eyes.Length; i++)
-            Extrude(glass, Eyes[i], i == 0 ? -1 : 1, lenses.Plane.Normal);
+        {
+            // The straight loft traverses each rim in mask order, opposite to the glass.
+            var outline = loft?.Grids.Count == 2 ? loft.Grids[i].Rim.Reverse().ToArray() : Eyes[i].Outline;
+            Extrude(glass, Eyes[i].Center, outline, i == 0 ? -1 : 1, lenses.Plane.Normal);
+        }
         this.lenses = lenses;
         Glass = glass.ToArray();
     }
 
-    private void Extrude(List<Vector3> points, MaskLenses.Lens lens, int side, Vector3 normal)
+    private void Extrude(List<Vector3> points, Vector3 center, Vector3[] outline, int side, Vector3 normal)
     {
-        int n = lens.Outline.Length, back = points.Count, front = back + n + 1;
+        int n = outline.Length, back = points.Count, front = back + n + 1;
         var offset = Thickness * normal;
-        points.Add(lens.Center);
-        points.AddRange(lens.Outline);
-        points.Add(lens.Center + offset);
-        foreach (var p in lens.Outline) points.Add(p + offset);
+        points.Add(center);
+        points.AddRange(outline);
+        points.Add(center + offset);
+        foreach (var p in outline) points.Add(p + offset);
         for (int i = 0; i < n; i++)
         {
             int a = 1 + i, b = 1 + (i + 1) % n;

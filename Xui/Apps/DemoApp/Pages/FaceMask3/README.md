@@ -85,7 +85,7 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Build headset** to add the walls connecting the fitted
-   mask to the lenses. Turn your head to see the lens seats in profile.
+   mask to the lenses. Turn your head to inspect the straight spans in profile.
 5. Tap **Inspect model** to stop the front camera and hide the scan.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.
@@ -203,8 +203,8 @@ corners inward. This lets a cheek contact shorten a broad arc without
 copying a local dent to the other eye.
 
 The last pass checks how much room each direction has in the opposite
-eye. It transfers each point of the master to the other eye using the
-same projection as the blue overlap guide. A point well inside the
+eye. It transfers each point of the master to the other eye using
+the two estimated pupil depths. A point well inside the
 opposite opening means this lens can limit the binocular view. The
 preference for the independent fit rises smoothly from 4 mm outside to
 4 mm inside that opening. It is strongest toward the nose and fades
@@ -229,14 +229,15 @@ On **Face contours**, the heavy blue line encloses directions available
 through both apertures. Each eye uses its own estimated pupil, projected
 onto the common lens plane along the gaze direction. For each of 384 directions in
 the lens plane, the fitter intersects a ray from each projected pupil
-with the segments of its final lens outline. It divides the two distances
-by the respective pupil-to-plane distances and keeps the smaller slope.
-Both eyes see the same angular boundary. If the pupils sit at different
-depths, the boundary spans fewer millimeters on the nearer lens.
+with the segments of its final lens outline. The overlay uses the same
+12 mm design relief for both eyes. It takes the smaller of the two radii
+and draws it from both gaze centers. This keeps the guide scale stable
+when the estimated pupil depths differ. The fit itself still uses the
+individual depths.
 A temporal ray in one eye corresponds to a nasal ray in the other.
 
 A blue dot marks 0° on the gaze axis. Thin blue rings start at 5° and advance in 5° steps.
-Their radius is the pupil-to-plane distance times the tangent of that
+Their radius is 12 mm times the tangent of that
 angle. Each lens clips its own rings. The guides describe geometric
 aperture only. They omit Fresnel refraction, eye movement, and display
 size and placement.
@@ -330,8 +331,23 @@ A red diagnostic hit can have a larger gap after smoothing.
 
 ### Connecting the mask to the lenses
 
-The fitting worker builds a loft for each opening. It pairs the fitted
-purple edge with the refined green rim in angular order around the eye.
+The assembly and inspection screens show one straight loft per eye.
+Each edge on the fitted opening maps to one edge on the lens. Starting
+from the gaze sections, the fitter selects ordered samples of the final
+rim to favor right angles and similar widths at both ends of each quad.
+The glass uses those same vertices in the assembly. The contour and
+fitting screens retain the full 384 samples per lens.
+
+For each eye, divide the longest span by the average width of the two
+adjacent edges at both ends and round to the nearest whole row, with
+a minimum of one. All columns have this many evenly spaced intervals.
+White lines outline the quads. The raw preview leaves the mask intact
+and skips the fillet, skin offsets, reinforcement, relaxation, smoothing,
+seat and lip. It is for inspecting the grid and may intersect the scan.
+
+### Shaped loft reference
+
+The component tests still build the previous version separately.
 The rounded join starts up to 2.5 mm inside the mask, reduced to 1 mm
 around the nose pad and shortened where the band is narrow. On longer
 spans the cubic can run up to 3 mm farther toward the lens to spread
@@ -602,8 +618,9 @@ nose walls whose offsets differ by 4 mm. `MaskLensComparison.png` overlays
 the original rims in orange and refined rims in green. `MaskLensSlope.png`
 shows the same comparison with two asymmetric sloping nose cuts.
 The tests integrate the geometric stereo opening over a 60° sector
-centered on straight down as well as over the full rim. The loft test
-checks the mask seams, seat dimensions and triangle crossings.
+centered on straight down as well as over the full rim. The loft tests check one-to-one
+rim sampling, straight columns, row spacing and triangle crossings. The
+shaped reference also checks the mask seams and seat dimensions.
 `MaskLoftBrow.png` and `MaskLoftWire.png` show the same oblique close-up
 without and with the loft grid, respectively. `MaskLoftInside.png` shows the reverse side.
 The tests also exercise the distance boundaries,

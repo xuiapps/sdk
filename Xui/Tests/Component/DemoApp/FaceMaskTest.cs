@@ -504,7 +504,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.DoesNotContain("#49B6FF", module);
         var pupils = plane.Normal * MaskLenses.EyeRadius;
         var fields = LensField.Build(plane, optics.Eyes, plan.Surface.EyeCenter(-1) + pupils,
-            plan.Surface.EyeCenter(1) + pupils);
+            plan.Surface.EyeCenter(1) + pupils, commonRelief: MaskLenses.Relief);
         Assert.Equal(2, fields.Length);
         for (int eye = 0; eye < fields.Length; eye++)
         {
@@ -516,7 +516,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(field.Rings.Length >= 6);
             for (int i = 0; i < field.Rings.Length; i++)
             {
-                var ray = Vector3.Normalize(field.Rings[i][0] - pupil);
+                var ray = Vector3.Normalize(field.Rings[i][0] - field.Center + MaskLenses.Relief * plane.Normal);
                 float angle = MathF.Acos(Vector3.Dot(ray, plane.Normal)) * 180 / MathF.PI;
                 Assert.InRange(Math.Abs(angle - (i + 1) * 5), 0, .001f);
             }
@@ -1134,8 +1134,18 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(10, fit[0].Overlap[0].Y, 4);
         Assert.Equal(15, final[0].Overlap[0].Y, 4);
         Assert.Equal(18, final[1].Overlap[0].Y, 4);
+
+        var design = LensField.Build(plane, [Square(-32, 20), Square(32, 18)], a, b, commonRelief: MaskLenses.Relief);
+        Assert.Equal(18, design[0].Overlap[0].Y, 4);
+        Assert.Equal(-18, design[0].Overlap[MaskLenses.Steps / 2].Y, 4);
+        Assert.Equal(design[0].Rings[8][0].Y, design[1].Rings[8][0].Y);
+        Assert.Equal(12, design[0].Rings[8][0].Y, 4);
         for (int i = 0; i < MaskLenses.Steps; i++)
         {
+            var left = design[0].Overlap[i] - design[0].Center;
+            var right = design[1].Overlap[i] - design[1].Center;
+            Assert.InRange(Vector3.Distance(left, right), 0, .00001f);
+            Assert.Equal(18, Math.Max(Math.Abs(left.X), Math.Abs(left.Y)), 4);
             var first = Vector3.Normalize(final[0].Overlap[i] - a);
             var second = Vector3.Normalize(final[1].Overlap[i] - b);
             Assert.InRange(Vector3.Distance(first, second), 0, .00001f);
@@ -1493,7 +1503,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var scan = new MaskFitting(plan, default);
         var fitted = await scan.Start();
-        var loft = Assert.IsType<LensLoft>(scan.Loft);
+        // Keep the seat and fillet covered independently of the raw preview.
+        var loft = new LensLoft(fitted, plan, scan.Lenses.Plane, scan.Rims, default);
         var points = loft.Points;
         Assert.Equal(loft.Faces.Count, loft.Outlines.Count);
         Assert.Equal(2, loft.Seats.Count);
@@ -1620,6 +1631,51 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= 8);
         Assert.Equal(Level(181), Level(194));
 
+        var raw = Assert.IsType<LensLoft>(scan.Loft);
+        Assert.Same(fitted, raw.Mask);
+        Assert.Empty(raw.Seats);
+        Assert.Empty(raw.Returns);
+        Assert.Equal(2, raw.Grids.Count);
+        Assert.Equal(raw.Grids.Sum(g => 2 * g.Rows * g.Rim.Length), raw.Faces.Count);
+        Assert.Equal(raw.Faces.Count, raw.Outlines.Count);
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var grid = raw.Grids[eye];
+            var root = fitted.Openings[2 * eye - 1].Select(pair => fitted.Points[pair.Rim]).ToArray();
+            int n = root.Length;
+            Assert.Equal(n, grid.Rim.Distinct().Count());
+            Assert.Equal(n, grid.Rim.Length);
+            Assert.All(grid.Rim, p => Assert.Contains(p, scan.Rims[eye].Outline));
+            var length = root.Zip(grid.Rim, Vector3.Distance).ToArray();
+            int k = Array.IndexOf(length, length.Max());
+            float Width(Vector3[] ring) => Vector3.Distance(ring[k], ring[(k + 1) % n]) +
+                Vector3.Distance(ring[k], ring[(k + n - 1) % n]);
+            float columnWidth = (Width(root) + Width(grid.Rim)) / 4;
+            Assert.InRange(Math.Abs(length[k] / columnWidth - grid.Rows), 0, .5f);
+            float skew = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var axis = Vector3.Normalize(grid.Rim[i] - root[i]);
+                foreach (int j in new[] { (i + 1) % n, (i + n - 1) % n })
+                {
+                    skew += Math.Abs(Vector3.Dot(axis, Vector3.Normalize(root[j] - root[i])));
+                    skew += Math.Abs(Vector3.Dot(axis, Vector3.Normalize(grid.Rim[j] - grid.Rim[i])));
+                }
+            }
+            skew /= 4 * n;
+            log.WriteLine($"Eye {eye} has {n} columns, {grid.Rows} rows, longest span {length[k]:F2} mm, " +
+                $"local width {columnWidth:F2} mm and mean absolute corner cosine {skew:F3}.");
+            Assert.InRange(skew, 0, .4f);
+            for (int row = 0; row <= grid.Rows; row++)
+            for (int i = 0; i < n; i++)
+            {
+                var point = raw.Points[grid.Start + row * n + i];
+                var expected = Vector3.Lerp(root[i], grid.Rim[i], row / (float)grid.Rows);
+                Assert.InRange(Vector3.Distance(point, expected), 0, .0001f);
+            }
+        }
+        CheckLoftCrossings(raw);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, raw));
         viewer.Inspect();
         void Touch(TouchPhase phase, int x, int y, int id = 1)
         {
@@ -1701,21 +1757,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
 
     private static void CheckOptics(MaskLenses lenses, MaskOptics optics, MaskLenses.Lens[]? rims = null)
     {
-        int offset = 0;
+        int offset = 0, eye = 0, segments = 0;
         foreach (var lens in rims ?? lenses.Eyes)
         {
-            int count = lens.Outline.Length + 1;
+            var outline = optics.Loft?.Grids.Count == 2 ? optics.Loft.Grids[eye].Rim.Reverse().ToArray() : lens.Outline;
+            eye++;
+            segments += outline.Length;
+            int count = outline.Length + 1;
             var back = optics.Glass[offset..(offset + count)];
             Assert.Equal(lens.Center, back[0]);
-            Assert.Equal(lens.Outline, back[1..]);
+            Assert.Equal(outline, back[1..]);
             for (int i = 0; i < count; i++)
                 Assert.InRange(Vector3.Distance(optics.Glass[offset + count + i] - back[i], 2 * lenses.Plane.Normal), 0, .001f);
             offset += 2 * count;
         }
         // Only the two lens solids. No vertices or triangles run back to the mask.
         Assert.Equal(offset, optics.Glass.Length);
-        Assert.Equal(4 * MaskLenses.Steps, optics.Caps.Count);
-        Assert.Equal(4 * MaskLenses.Steps, optics.Edges.Count);
+        Assert.Equal(2 * segments, optics.Caps.Count);
+        Assert.Equal(2 * segments, optics.Edges.Count);
         var edges = new HashSet<(int, int)>();
         foreach (var (a, b, c) in optics.Caps.Concat(optics.Edges))
         {
