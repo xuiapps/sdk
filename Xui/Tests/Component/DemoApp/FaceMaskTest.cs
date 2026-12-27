@@ -147,6 +147,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(warm > 5000);
     }
 
+    private static void AssertGraphite(string name)
+    {
+        var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out _, out _);
+        int graphite = 0;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            int red = pixels[i];
+            if (red is >= 40 and <= 100 && pixels[i + 1] - red is >= 1 and <= 6 &&
+                pixels[i + 2] - red is >= 4 and <= 14) graphite++;
+        }
+        Assert.True(graphite > 5000, $"{name} contained only {graphite} graphite pixels.");
+    }
+
     [Fact]
     public void MaskToneHandlesHueWrapAndMissingSamples()
     {
@@ -520,6 +533,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         stages.Advance(.1f, front);
         Assert.All(optics.Eyes, lens => Assert.Null(lens.Probe));
         var module = Render(doc, "MaskOpticsFront");
+        AssertGraphite("MaskOpticsFront");
         Assert.Contains("Headset assembly", module);
         Assert.DoesNotContain("#1675FF", module);
         Assert.DoesNotContain("#49B6FF", module);
@@ -601,6 +615,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(stopped);
         Assert.False(restarted);
         var inspection = Render(doc, "MaskInspection");
+        AssertGraphite("MaskInspection");
         Assert.Contains("Drag to rotate", inspection);
         Assert.Contains("Scan again", inspection);
         Assert.Same(optics, viewer.Optics);
@@ -1641,7 +1656,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // The back corner is centered. The front corner projects about
         // 18 pixels to its right. Check for a step, not a shaded ramp.
         Assert.Contains(Enumerable.Range(157, 7), x => Level(x) - Level(x + 1) >= 2);
-        Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= 8);
+        Assert.Contains(Enumerable.Range(175, 7), x => Level(x + 1) - Level(x) >= .05f * Level(x));
         Assert.Equal(Level(181), Level(194));
 
         var finished = Assert.IsType<LensLoft>(scan.Loft);
@@ -1681,7 +1696,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.InRange(skew, 0, .4f);
             var loop = fitted.Openings[2 * eye - 1];
             var pad = plan.NoseGuides.Single(g => g.IsPad && g.Side == 2 * eye - 1).Center;
-            int displaced = 0;
+            int displaced = 0, mobile = 0, fixedTurns = 0;
             int templeIndex = Array.IndexOf(root, root.MaxBy(p => (2 * eye - 1) * p.X));
             for (int i = 0; i < n; i++)
             {
@@ -1690,15 +1705,31 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 int column = grid.LoftStart + i;
                 var departure = finished.Points[column];
                 float bandWidth = Vector3.Distance(join, departure);
-                Assert.InRange(bandWidth, .999f, 5.001f);
-                if (i == templeIndex) Assert.Equal(5, bandWidth, 3);
+                var maskRay = fitted.Points[loop[i].Band] - root[i];
+                var loftRay = grid.Rim[i] - root[i];
+                if (Vector3.Dot(maskRay, loftRay) >= 0)
+                {
+                    fixedTurns++;
+                    Assert.InRange(bandWidth, .999f, 5.001f);
+                    Assert.InRange(Vector3.Distance(Vector3.Normalize(departure - root[i]), fitted.Normals[edge]), 0, .001f);
+                }
+                else
+                {
+                    Assert.Null(plan.Profile.Closest(departure, .999f));
+                    var direction = LensLoft.BandDirection(maskRay, fitted.Normals[edge], loftRay);
+                    if (Vector3.Cross(departure - root[i], direction).Length() > .05f) mobile++;
+                    if (i == templeIndex) Assert.Null(plan.Profile.Closest(departure, 4.5f));
+                    Assert.Null(plan.Profile.Closest(join, .149f));
+                    var middle = (join + departure) * .5f;
+                    if (plan.Profile.Snap(middle) is { } skin) Assert.True(middle.Z >= skin.Z);
+                }
                 if (i == 0) Assert.Equal(1, bandWidth, 3);
                 Assert.Equal(finished.Mask.Points[edge], join);
                 Assert.Equal(finished.Mask.Normals[edge], finished.Normals[start]);
                 float shift = Vector3.Distance(join, root[i]);
                 Assert.InRange(shift, 0, 2.501f);
                 float lateral = (2 * eye - 1) * (root[i].X - pad.X);
-                if (lateral <= 5) Assert.InRange(shift, 0, .501f);
+                if (lateral <= 5 && Vector3.Dot(maskRay, loftRay) >= 0) Assert.InRange(shift, 0, .501f);
                 if (i == templeIndex)
                 {
                     var a = Vector3.Normalize(fitted.Points[loop[i].Band] - root[i]);
@@ -1721,6 +1752,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                     Assert.Null(plan.Profile.Closest(point, .999f));
                 }
             }
+            Assert.True(mobile > n / 3);
+            Assert.True(fixedTurns > 0);
             Assert.True(displaced > n);
         }
         CheckLoftCrossings(finished);
@@ -1740,6 +1773,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(2, (double)viewer.Zoom);
         viewer.ShowLoftEdges = false;
         var shaded = Render(doc, "MaskLoftBrow");
+        AssertGraphite("MaskLoftBrow");
         viewer.ShowLoftEdges = true;
         Assert.NotEqual(shaded, Render(doc, "MaskLoftWire"));
         byte[] Read(string name) => PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out _, out _);

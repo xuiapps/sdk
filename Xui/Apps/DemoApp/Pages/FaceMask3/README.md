@@ -88,7 +88,8 @@ ring tracks the current stage and the next action lights up when ready.
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
 4. Tap **Next · Build headset** to add the walls connecting the fitted
-   mask to the lenses. Turn your head to inspect the straight spans in profile.
+   mask to the lenses. The mask and walls switch to graphite gray for
+   assembly and inspection. Turn your head to check the join in profile.
 5. Tap **Inspect model** to stop the front camera and hide the scan.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.
@@ -349,12 +350,15 @@ the lens. As the angle closes, it turns toward the fitted surface normal.
 At 90° or tighter it leaves the mask along that normal, giving the pad
 space to turn back toward the lens. The target width grows from 1 mm at
 the pads to 5 mm at the temples. On short runs it caps the width at
-40% of the distance to the rim, with a 1 mm minimum. It accounts for
-the shift from rounding so this width is measured on the finished band.
+40% of the distance to the rim, with a 1 mm minimum. The initial width
+accounts for rounding. The band can widen to clear the skin.
 
-The fitter holds the outer edge of the band and the back rim of the
-2 mm lens fixed. It relaxes the three interior rings of the loft in their
-local tangent planes.
+The fitter holds the mask opening and the back rim of the 2 mm lens
+fixed during relaxation. The edge between the band and the loft moves
+with the three interior loft rings in their local tangent planes.
+At turns of 90° or tighter the band stays fixed to preserve the nose pads.
+Above 90° the influence of relaxation and smoothing increases gradually
+until it reaches full strength at 110°.
 It then lifts vertices away from the scanned skin. The clearance target in
 millimeters uses the smallest of these three values, measured before lifting,
 with a 1 mm minimum for interior vertices.
@@ -363,12 +367,16 @@ with a 1 mm minimum for interior vertices.
 - 1 mm plus half the distance to the lens rim
 - 5 mm
 
-After smoothing the raised surface, the fitter rechecks those clearances.
+The moving edge of the band gets the same clearance as the other rings,
+even where relaxation is partial. After smoothing the raised surface,
+the fitter rechecks those clearances.
 Finally it rounds the shared mask edge using the midpoint of a quadratic
 Bézier across the join. The smoothing distance on each side grows from
 1 mm around the pads to 5 mm at the temples, limited by the transition band
 and 1.75 times the local mask band width. Where the rounding extends
 into the next mask band, its displacement falls off quadratically.
+On open turns the fitter checks the rounded join itself against the
+scan and targets a 0.15 mm gap so the brow stays behind the seam.
 Both meshes use the same positions and normals along the join.
 The preview omits the seat and retaining lip. Vertex checks alone cannot
 guarantee clearance across entire polygons or printable wall thickness.

@@ -47,6 +47,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     }
 
     private List<TempleMesh.Quad>? tintedTopology;
+    private static readonly Vector3 Graphite = new(77, 81, 87);
     private Vector3 tint;
     private Matrix4x4? projection;
     private Vector3? pivot;
@@ -167,8 +168,9 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 Array.Fill(depth, float.NegativeInfinity);
             }
             var fitted = Optics?.Loft?.Mask ?? strips;
+            var material = Optics?.Loft is null ? tint : Graphite;
             raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
-                w, h, pixels, depth, tint, .65f * w / (float)rect.Width,
+                w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue);
         }
         if (Optics is { } optics)
@@ -179,7 +181,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
             if (optics.Loft is { } loft)
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
-                    w, h, pixels, depth, tint, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
+                    w, h, pixels, depth, Graphite, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
                     twoSided: pivot.HasValue, outlines: loft.Outlines);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }

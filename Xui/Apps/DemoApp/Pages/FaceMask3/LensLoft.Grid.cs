@@ -32,20 +32,22 @@ internal sealed partial class LensLoft
             float Span(int i) => Math.Min(1 + 4 * Smooth((side * root[i].X - padEnd) / run),
                 Math.Max(Wall, .4f * Vector3.Distance(root[i], rim[i])));
             var surface = new Vector3[GridRows + 1, n];
-            var rounding = new (Vector3 Shift, float Reach)[n];
+            var mobility = new float[n];
             for (int i = 0; i < n; i++)
             {
-                // The departure ring is a separate band. Hold it fixed
-                // through both passes so a return cannot collapse at the pad.
                 var (edge, band) = loop[i];
                 var intoMask = mask.Points[band] - root[i];
                 float length = Span(i);
-                var direction = BandDirection(intoMask, mask.Normals[edge], rim[i] - root[i]);
+                var toLens = rim[i] - root[i];
+                var direction = BandDirection(intoMask, mask.Normals[edge], toLens);
+                // Protect tight returns. Ease the ring into the solve over
+                // the first 20 degrees beyond a right angle.
+                float cosine = Vector3.Dot(Unit(intoMask, default), Unit(toLens, default));
+                mobility[i] = Smooth(-cosine / .342f);
                 // Reserve the distance consumed by the final rounding. Solve
                 // |travel * direction - shift| = length along the same ray.
                 float reach = Math.Min(length, 1.75f * intoMask.Length());
                 var shift = .25f * reach * (Unit(intoMask, default) + direction);
-                rounding[i] = (shift, reach);
                 float along = Vector3.Dot(direction, shift);
                 float travel = along + MathF.Sqrt(length * length - (shift - along * direction).LengthSquared());
                 surface[0, i] = root[i] + travel * direction;
@@ -54,12 +56,12 @@ internal sealed partial class LensLoft
                     surface[row, i] = Vector3.Lerp(surface[0, i], rim[i], row / (float)GridRows);
             }
 
-            Fair(surface, tangentOnly: true, token);
+            Fair(surface, root, mobility, tangentOnly: true, token);
 
             // Measure once before lifting. Recomputing the ramp on the
             // displaced mesh lets a bump increase its own clearance target.
             var gaps = new float[GridRows + 1, n];
-            for (int row = 1; row < GridRows; row++)
+            for (int row = 0; row < GridRows; row++)
             for (int i = 0; i < n; i++)
             {
                 var point = surface[row, i];
@@ -67,16 +69,19 @@ internal sealed partial class LensLoft
             }
             void Lift()
             {
-                for (int row = 1; row < GridRows; row++)
+                for (int row = 0; row < GridRows; row++)
                 {
                     token.ThrowIfCancellationRequested();
                     for (int i = 0; i < n; i++)
+                    {
+                        if (row == 0 && mobility[i] == 0) continue;
                         surface[row, i] = Clear(fitting.Plan.Profile, surface[row, i],
                             mask.Normals[loop[i].Rim], root, rim, default, gaps[row, i]);
+                    }
                 }
             }
             Lift();
-            Fair(surface, tangentOnly: false, token);
+            Fair(surface, root, mobility, tangentOnly: false, token);
             Lift();
 
             // Sample a quadratic roundover with its control point at the
@@ -84,9 +89,17 @@ internal sealed partial class LensLoft
             for (int i = 0; i < n; i++)
             {
                 var (edge, band) = loop[i];
-                var (shift, reach) = rounding[i];
-                float width = Vector3.Distance(mask.Points[band], root[i]);
+                var intoMask = mask.Points[band] - root[i];
+                var departure = surface[0, i] - root[i];
+                float width = intoMask.Length();
+                float reach = Math.Min(Span(i), Math.Min(1.75f * width, departure.Length()));
+                var shift = .25f * reach * (Unit(intoMask, default) + Unit(departure, default));
                 contact[edge] = root[i] + shift;
+                // Mask smoothing can leave the other end of the band
+                // under the brow. Keep the rounded seam just off the skin.
+                if (mobility[i] > 0)
+                    contact[edge] = Clear(fitting.Plan.Profile, contact[edge], mask.Normals[edge],
+                        root, rim, default, .15f);
                 if (width < reach)
                 {
                     float remaining = 1 - width / reach;
@@ -126,31 +139,35 @@ internal sealed partial class LensLoft
         return Unit(Vector3.Lerp(towardLens, normal, fold), normal);
     }
 
-    // Both passes pin the departure ring and lens. First redistribute vertices within
-    // the local tangent plane, then smooth the raised surface in 3D.
-    private static void Fair(Vector3[,] surface, bool tangentOnly, CancellationToken token)
+    // The mask and lens bound the grid. Row zero lies on the shared
+    // edge between the transition band and the first loft quad.
+    private static void Fair(Vector3[,] surface, Vector3[] root, float[] mobility,
+        bool tangentOnly, CancellationToken token)
     {
         int n = surface.GetLength(1);
         var buffer = (Vector3[,])surface.Clone();
         for (int pass = 0; pass < 6; pass++)
         {
             token.ThrowIfCancellationRequested();
-            for (int row = 1; row < GridRows; row++)
+            for (int row = 0; row < GridRows; row++)
             for (int i = 0; i < n; i++)
             {
                 var p = surface[row, i];
                 var a = surface[row, (i + n - 1) % n];
                 var b = surface[row, (i + 1) % n];
-                var c = surface[row - 1, i];
+                var c = row == 0 ? root[i] : surface[row - 1, i];
                 var d = surface[row + 1, i];
                 var across = tangentOnly ? (a + b) * .5f : Midpoint(a, p, b);
-                var delta = (across + (c + d) * .5f) * .5f - p;
+                // The band can be narrower than a loft row. Preserve
+                // that spacing instead of dragging it halfway to row one.
+                var along = row == 0 ? Midpoint(c, p, d) : (c + d) * .5f;
+                var delta = (across + along) * .5f - p;
                 if (tangentOnly)
                 {
                     var normal = Unit(Vector3.Cross(b - a, d - c), default);
                     delta -= normal * Vector3.Dot(delta, normal);
                 }
-                buffer[row, i] = p + .4f * delta;
+                buffer[row, i] = p + .4f * (row == 0 ? mobility[i] : 1) * delta;
             }
             Array.Copy(buffer, surface, buffer.Length);
         }
