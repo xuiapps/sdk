@@ -32,7 +32,7 @@ internal sealed class SurfaceRaster
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
         Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
-        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null, float[]? overrun = null)
+        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null, float[]? overrun = null, bool graphite = false)
     {
         if (vertices.Length < points.Length)
         {
@@ -46,6 +46,14 @@ internal sealed class SurfaceRaster
         {
             float diffuse = Math.Max(0, Vector3.Dot(n, light));
             float specular = MathF.Pow(Math.Max(0, Vector3.Dot(n, highlight)), 28);
+            if (graphite)
+            {
+                // Matte graphite under a soft key and a grazing studio light.
+                float rim = MathF.Pow(1 - Math.Clamp(n.Z, 0, 1), 3);
+                float sky = .5f + .5f * n.Y;
+                return tint * (.27f + .24f * sky + .62f * diffuse) +
+                    new Vector3(32 * specular) + new Vector3(38, 44, 50) * rim;
+            }
             return Vector3.Min(new Vector3(255), tint * (.74f + .26f * diffuse) + new Vector3(10 * specular));
         }
         for (int i = 0; i < points.Length; i++)
@@ -64,12 +72,12 @@ internal sealed class SurfaceRaster
     // share fan edges, so blending each triangle would leave radial seams.
     // Test against opaque geometry without writing to its depth buffer.
     internal void DrawGlass(Vector3[] points, List<HeadSurface.Triangle> caps, List<HeadSurface.Triangle> edges,
-        Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z)
+        Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, bool clear = false)
     {
         if (glassCoverage.Length != z.Length) glassCoverage = new byte[z.Length];
         else Array.Clear(glassCoverage);
         for (int i = 0; i < points.Length; i++) vertices[i] = project(points[i]);
-        Cover(caps, 54);
+        Cover(caps, clear ? (byte)31 : (byte)54);
         Cover(edges, 175);
         for (int i = 0; i < glassCoverage.Length; i++)
         {
@@ -79,11 +87,11 @@ internal sealed class SurfaceRaster
             bool rim = i >= width && i < z.Length - width &&
                 (glassCoverage[i - 1] == 0 || glassCoverage[i + 1] == 0 ||
                  glassCoverage[i - width] == 0 || glassCoverage[i + width] == 0);
-            float alpha = rim ? .8f : glassCoverage[i] / 255f;
+            float alpha = rim && !clear ? .8f : glassCoverage[i] / 255f;
             int k = i * 4;
             pixels[k] = (byte)float.Lerp(pixels[k], 255, alpha);
             pixels[k + 1] = (byte)float.Lerp(pixels[k + 1], 241, alpha);
-            pixels[k + 2] = (byte)float.Lerp(pixels[k + 2], 147, alpha);
+            pixels[k + 2] = (byte)float.Lerp(pixels[k + 2], clear ? 226 : 147, alpha);
         }
 
         // The narrow fan triangles share enormous bounding boxes. Walk

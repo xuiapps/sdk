@@ -84,7 +84,7 @@ internal sealed class MaskStages : FlexBox
     {
         if (!plan.Profile.Marks.TryGetValue("NoseTip", out var tip)) return "Face contours";
         var plane = scan!.Lenses.Plane;
-        float gap = ScreenGuide.PlaneOffset - Vector3.Dot(tip.Point - plane.Origin, plane.Normal);
+        float gap = ScreenGuide.DefaultDistance - Vector3.Dot(tip.Point - plane.Origin, plane.Normal);
         return gap < 0 ? $"Tip past screen plane · {-gap:0.0} mm" : $"Tip to screen plane · {gap:0.0} mm";
     }
 
@@ -135,12 +135,15 @@ internal sealed class MaskStages : FlexBox
         }
     }
 
+    private static string ClearanceMessage(NoseCover cover) =>
+        $"Nose needs {MathF.Ceiling(cover.Shortfall * 10 - .001f) / 10:0.0} mm more screen clearance";
+
     private void BuildHeadset()
     {
         viewer.ShowOptics(new MaskOptics(scan!.Lenses, scan.Rims, scan.Loft));
         if (viewer.Cover is { Shortfall: > 0 } cover)
         {
-            warning = Text($"Nose needs {MathF.Ceiling(cover.Shortfall * 10 - .001f) / 10:0.0} mm more screen clearance",
+            warning = Text(ClearanceMessage(cover),
                 14, FontWeight.SemiBold, new Color(0xC92332FF));
             warning.HorizontalAlignment = HorizontalAlignment.Center;
             controls.Add(warning);
@@ -154,7 +157,9 @@ internal sealed class MaskStages : FlexBox
         stopTracking!();
         viewer.Inspect();
         controls.Clear();
-        controls[Basis] = warning is null ? 230 : 256;
+        var distances = new FlexBox { ColumnGap = 6, MinimumHeight = 44 };
+        int distance = ScreenGuide.DefaultDistance;
+        int suggested = scan!.Cover?.SuggestedDistance(scan.Lenses.Plane) ?? distance;
         var choices = new FlexBox { ColumnGap = 6, MinimumHeight = 44 };
         var dimensions = Text("", 14);
         dimensions.HorizontalAlignment = HorizontalAlignment.Center;
@@ -163,12 +168,28 @@ internal sealed class MaskStages : FlexBox
         var toggle = new ScreenChoice();
         void Refresh()
         {
-            viewer.SelectScreen(mode == Inspection.Mask ? null : selected, mode == Inspection.Shell);
+            viewer.SelectScreen(mode == Inspection.Mask ? null : selected, mode == Inspection.Shell, distance);
+            bool clipped = viewer.Cover is { Shortfall: > 0 };
+            if (warning != null) warning.Text = clipped ? ClearanceMessage(viewer.Cover!) : "";
+            controls[Basis] = warning is null ? 282 : 308;
+            foreach (var i in Enumerable.Range(0, distances.Count))
+            {
+                var choice = (ScreenChoice)distances[i];
+                choice.Selected = distance == (i == 0 ? ScreenGuide.DefaultDistance : suggested);
+                choice.InvalidateRender();
+            }
+            const string help = "Drag to rotate · Pinch to zoom";
+            if (mode != Inspection.Shell)
+                footer.Update(1, help, "Show shell", () => { mode = Inspection.Shell; Refresh(); });
+            else if (viewer.Shell == null)
+                footer.Update(1, help, "Scan again", again);
+            else
+                footer.Update(1, help, "View finish", Finish);
             dimensions.Text = mode switch
             {
                 Inspection.Mask => "Fitted mask and lenses",
                 Inspection.Shell when viewer.Shell is null => "Incomplete shell · showing guides",
-                _ => $"{selected.Width:0.#} × {selected.Height:0.#} mm · {ScreenGuide.PlaneOffset} mm from lens plane"
+                _ => $"{selected.Width:0.#} × {selected.Height:0.#} mm · {distance} mm from lens plane"
             };
             toggle.Text = mode switch
             {
@@ -208,12 +229,33 @@ internal sealed class MaskStages : FlexBox
             button[Basis] = 0;
             choices.Add(button);
         }
+        void Finish()
+        {
+            viewer.Finish();
+            controls.Clear();
+            controls[Basis] = 140;
+            controls.Add(footer);
+            footer.Update(1, "Finished headset", "Scan again", again);
+        }
+        foreach (var value in new[] { ScreenGuide.DefaultDistance, suggested }.Distinct())
+        {
+            var button = new ScreenChoice
+            {
+                Text = value == suggested ? $"Nose fit · {value} mm" : $"Default · {value} mm",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Clicked = () => { distance = value; Refresh(); }
+            };
+            button[Grow] = 1;
+            button[Basis] = 0;
+            distances.Add(button);
+        }
         controls.Add(choices);
+        controls.Add(distances);
         controls.Add(dimensions);
         if (warning != null) controls.Add(warning);
         controls.Add(footer);
         Refresh();
-        footer.Update(1, "Drag to rotate · Pinch to zoom", "Scan again", again);
     }
 
     private enum Inspection { Shell, Guides, Mask }

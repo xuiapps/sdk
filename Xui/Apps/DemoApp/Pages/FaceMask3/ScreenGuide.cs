@@ -15,15 +15,18 @@ internal sealed class ScreenGuide
     // One portrait top inset of 62 points at 3x, applied once along the landscape long axis.
     internal static readonly Phone ProMax = new("17 Pro Max", 2868, 1320, 62 * 3, 460);
     internal static readonly Phone Pro = new("17 Pro", 2622, 1206, 62 * 3, 460);
-    internal const float PlaneOffset = 40, Inset = 3, Divider = 2;
+    internal const int DefaultDistance = 50;
+    internal int Distance { get; }
+    internal const float Inset = 3, Divider = 2;
     internal Vector3[] Outside { get; }
     internal Vector3[][] Openings { get; }
 
     internal int WebStart { get; }
 
-    internal ScreenGuide(LensPlane lens, Phone phone)
+    internal ScreenGuide(LensPlane lens, Phone phone, int distance = DefaultDistance)
     {
-        var center = lens.Origin + PlaneOffset * lens.Normal;
+        Distance = distance;
+        var center = lens.Origin + distance * lens.Normal;
         Vector3 Place(Vector2 p, int side) => center + side * p.X * lens.Across + p.Y * lens.Up;
 
         // Walk one half clockwise from the middle of the top edge, rounding

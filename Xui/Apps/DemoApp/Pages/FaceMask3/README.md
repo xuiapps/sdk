@@ -79,7 +79,7 @@ ring tracks the current stage and the next action lights up when ready.
    it and 50 mm forward toward the phone.
    Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
    Gray marks the 17 Pro Max screen outline and any scan intersection
-   with its plane, 40 mm forward of the face-facing lens plane. The readout
+   with its plane, 50 mm forward of the face-facing lens plane. The readout
    measures the detected tip against that plane along its normal.
    The green outlines include the full aesthetic refinement. Blue guides
    show the angular field and stereo overlap on this screen only.
@@ -111,9 +111,14 @@ ring tracks the current stage and the next action lights up when ready.
    Tap **Guides** to see the screen outlines, **Mask** to hide them and
    **Shell** to restore the housing. The fitted nose cover stays visible
    in every mode. The shell meets the lower edge of the nose cover.
-   It stays open at the phone and beyond each lens bed.
+   The display defaults to 50 mm from the lenses. Choose **Nose fit**
+   to use the proposed spacing for the current scan. When that is
+   already 50 mm, a single button appears.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
-   Touch again to brake. **Scan again** starts a fresh capture.
+   Touch again to brake.
+6. Tap **View finish** to inspect the same model with matte graphite
+   shading and clear lenses. Wireframes and diagnostic colors disappear.
+   **Scan again** starts a fresh capture.
    Leaving the example stops the camera and cancels outstanding work.
 
 The mask samples color within 3 mm of each red junction and halfway
@@ -412,8 +417,8 @@ do not certify printable wall thickness.
 ### Housing and screen guides
 
 The inspection view centers the usable landscape display on the shared
-optical axis. The guides follow the lens plane's tilt and sit 40 mm from
-the face-facing lens plane, leaving 38 mm beyond the 2 mm lenses. Orange marks the outer
+optical axis. The guides follow the lens plane's tilt. The default screen position
+is 50 mm from the face-facing lens plane, leaving 48 mm beyond the 2 mm lenses. Orange marks the outer
 perimeter. Yellow marks the two openings, inset 3 mm along the inward
 normal with a 2 mm divider. The screen guide runs straight across the top
 and bottom. Each opening curves into the divider with matching 29 mm fillets.
@@ -432,7 +437,8 @@ In the final inspection view the contact edge rolls away from the face
 along a 6 × 3 mm ellipse. The arc continues past the quarter turn until
 it meets the outer wall at a single sharp edge. The roll gradually flattens under the cheeks.
 A recessed line separates the cover from the viewing box. It curves gently
-across the crown and sweeps back 24 mm at the temples. From phone to face
+across the crown and sweeps back 28 mm at the temples. The center
+of the crown rises 3 mm and moves 4 mm forward to clear the forehead. From phone to face
 the 2 mm bevel steps inward at 120°. The bevel and the rim crease
 fade into a smooth panel beneath the nose. Each column starts on the
 lower edge of the fitted patch and follows a cubic curve to the display.
@@ -440,26 +446,33 @@ Matching the horizontal positions of these columns in the lens plane
 keeps the panel aligned with an off-center nose.
 
 Assembly and inspection reserve 1 mm in front of the fitted nose cover.
-The display plane is 40 mm forward of the lens plane. The preview
-flattens vertices beyond 39 mm along the lens normal and uses the original
-depths to mark the affected area in red. A label below the preview reports
-the extra distance needed to restore the gap. This check includes the
-downward extension of the patch. It leaves the original fit unchanged.
-The synthetic clearance test renders this case in `MaskAssemblyLimit.png`
-and `MaskShellLimit.png`.
+The suggested distance uses the largest projection of the fitted
+cover along the lens normal, including its continuation below the tip.
+Add 1 mm and round up to a multiple of 5 mm. This can shorten or
+lengthen the housing. The estimate describes mechanical clearance only.
+Changing the spacing does not simulate focus or select a Fresnel lens.
 
-Each lens seat follows the fitted rim forward 2 mm. The retaining lip turns inward
-0.5 mm near the skin and up to 2 mm elsewhere. The viewing channels,
-phone ledge and divider are absent. The yellow guide curves remain
-available for planning the next version.
+The preview flattens any excess beyond the selected distance minus 1 mm
+and marks it in red. A label reports how much more space the nose needs.
+Use **Mask** to see the affected area behind the divider.
+Each change starts from the original fitted cover, so increasing the
+distance restores the tip. Compare the synthetic 53 mm projection in
+`MaskShellLimit.png`, `MaskTipLimit.png` and `MaskNoseFit.png`.
 
-The open model has three boundary loops, one around each lens lip and
-one around the display edge. It is an inspection
-model and has no printable STL. The synthetic loft test checks the loops,
-triangle crossings and screen position for both presets. It renders
-`MaskShell2868.png`, `MaskShell2622.png` and rotated views in the test
-output. `PrivateShellReplay` runs geometry checks locally when
-`XUI_PRIVATE_FACE_MODEL` points to a saved scan.
+Each lens seat follows the fitted rim forward 2 mm. The retaining lip turns
+inward 0.5 mm near the skin and up to 2 mm elsewhere. The two viewing
+channels connect the lips to the rounded openings on the phone plane.
+They narrow around samples of the nose cover. The flat frame joins
+both openings to the outer wall and includes the central divider.
+
+The housing shares vertices along the joins. Each directed edge must
+have a reverse edge, and the closed surface with two through openings
+must have Euler characteristic −2. The synthetic tests check the frame
+orientation and triangle crossings on both phone sizes. See
+`MaskShell2868.png`, `MaskShell2622.png` and `HeadsetFinishedTurn.png`
+in the test output. `PrivateShellReplay` runs geometry checks locally when
+`XUI_PRIVATE_FACE_MODEL` points to a saved scan. Physical wall thickness
+and printability still need validation before STL export.
 
 ### Shaped loft reference
 

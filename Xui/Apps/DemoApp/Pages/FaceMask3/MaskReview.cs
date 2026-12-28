@@ -23,6 +23,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal MaskBands? Bands { get; private set; }
     private MaskTrim? trim;
     private TempleMesh? strips;
+    private NoseCover? fittedCover;
+    internal bool Finished { get; private set; }
     internal NoseCover? Cover { get; private set; }
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
@@ -46,7 +48,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         if (optics is not null && Optics?.Eyes[0].Probe != optics.Eyes[0].Probe) roll = 0;
         Optics = optics;
-        if (optics?.Loft is { } loft) Cover = Cover?.ForDisplay(loft.Mask, optics.Plane);
+        if (optics?.Loft is { } loft) Cover = fittedCover?.ForDisplay(loft.Mask, optics.Plane);
         InvalidateRender();
     }
 
@@ -55,13 +57,19 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private Vector3 tint;
     private Matrix4x4? projection;
     private Vector3? pivot;
+    private float orbitSpan = 185;
     private bool Square => mirror || pivot.HasValue;
     protected override bool CanOrbit => !mirror;
     protected override bool InertialOrbit => pivot.HasValue;
 
-    internal void SelectScreen(ScreenGuide.Phone? phone, bool showShell = false)
+    internal void SelectScreen(ScreenGuide.Phone? phone, bool showShell = false, int distance = ScreenGuide.DefaultDistance)
     {
-        Screen = phone is { } display ? new ScreenGuide(Optics!.Plane, display) : null;
+        Screen = phone is { } display ? new ScreenGuide(Optics!.Plane, display, distance) : null;
+        if (Optics?.Loft is { } loft)
+        {
+            Cover = fittedCover?.ForDisplay(loft.Mask, Optics.Plane, distance);
+            if (pivot.HasValue) CenterOrbit(loft);
+        }
         Shell = null;
         if (showShell && Screen != null && Optics?.Loft?.Grids.Count == 2 && Cover != null)
         {
@@ -71,21 +79,33 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         InvalidateRender();
     }
 
+    internal void Finish()
+    {
+        Finished = true;
+        InvalidateRender();
+    }
+
     internal void Inspect()
     {
         mirror = false;
         projection = null;
         faceDisplay = FaceDisplay.Hidden;
-        var loft = Optics!.Loft!;
+        CenterOrbit(Optics!.Loft!);
+        InvalidateRender();
+    }
+
+    private void CenterOrbit(LensLoft loft)
+    {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
-        foreach (var p in loft.Mask.Points.Concat(loft.Points))
+        var points = loft.Mask.Points.Concat(loft.Points).Concat(Screen?.Outside ?? []);
+        foreach (var p in points)
         {
             min = Vector3.Min(min, p);
             max = Vector3.Max(max, p);
         }
         pivot = (min + max) / 2;
-        InvalidateRender();
+        orbitSpan = Math.Max(185, 2.15f * points.Max(p => Vector3.Distance(pivot.Value, p)));
     }
     private float? revealTime;
     internal float TraceProgress => Math.Min(1, (revealTime ?? 2.5f) / 2.5f);
@@ -134,6 +154,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             tintedTopology = mesh.Quads;
         }
         strips = mesh;
+        fittedCover = cover;
         Cover = optics?.Loft is { } loft ? cover?.ForDisplay(loft.Mask, optics.Plane) : cover;
         displayTriangles.Clear();
         if (mesh is not null)
@@ -160,7 +181,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         h *= density;
         var rotation = Matrix4x4.CreateRotationY((float)Yaw * MathF.PI / 180) *
             Matrix4x4.CreateRotationX((float)Pitch * MathF.PI / 180);
-        float scale = (float)Zoom * Math.Min(w / 185f, h / 180f);
+        float scale = (float)Zoom * Math.Min(w / orbitSpan, h / 180f);
         Vector3 Project(Vector3 point)
         {
             if (mirror) return MaskReveal.Project(point, projection);
@@ -176,6 +197,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         MemoryMarshal.Cast<byte, uint>(pixels.AsSpan()).Fill(0xFF0F1E2Eu);
         if (strips is null || faceDisplay != FaceDisplay.Hidden)
             raster.Draw(plan.Surface, rotation, Project, w, h, pixels, depth);
+        float wire = Finished ? 0 : .65f * w / (float)rect.Width;
         if (strips is not null)
         {
             // Keep the fitted front visible where it sits just under the scan.
@@ -189,14 +211,14 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             var fitted = Optics?.Loft?.Mask ?? strips;
             var material = Optics?.Loft is null ? tint : Graphite;
             raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
-                w, h, pixels, depth, material, .65f * w / (float)rect.Width,
+                w, h, pixels, depth, material, wire,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue,
-                weights: Optics?.Loft?.MaskWeights);
+                weights: Finished ? null : Optics?.Loft?.MaskWeights, graphite: Finished);
             if (Cover is { } cover)
                 raster.DrawSurface(cover.Points, cover.Normals, cover.Faces, rotation, Project,
-                    w, h, pixels, depth, material, .65f * w / (float)rect.Width,
+                    w, h, pixels, depth, material, wire,
                     faceDisplay == FaceDisplay.Overlay ? skinDepth : null,
-                    twoSided: pivot.HasValue, outlines: cover.Outlines, overrun: cover.Overrun);
+                    twoSided: pivot.HasValue, outlines: cover.Outlines, overrun: Finished ? null : cover.Overrun, graphite: Finished);
         }
         if (Optics is { } optics)
         {
@@ -206,13 +228,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 for (int i = 0; i < depth.Length; i++) depth[i] = Math.Max(depth[i], skinDepth[i]);
             if (optics.Loft is { } loft)
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
-                    w, h, pixels, depth, Graphite, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
+                    w, h, pixels, depth, Graphite, ShowLoftEdges ? wire : 0,
                     twoSided: pivot.HasValue, outlines: loft.Outlines,
-                    weights: loft.LoftWeights);
+                    weights: Finished ? null : loft.LoftWeights, graphite: Finished);
             if (Shell is { } shell)
                 raster.DrawSurface(shell.Points, shell.Normals, shell.Faces, rotation, Project,
-                    w, h, pixels, depth, Graphite, 0, twoSided: true);
-            raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
+                    w, h, pixels, depth, Graphite, 0, twoSided: true, graphite: Finished);
+            raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth, Finished);
         }
         image.LoadPixels(w, h, pixels);
 
@@ -586,7 +608,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     // Only the forward sections reach the phone. Emphasize the
                     // intersection so it can be seen even in a frontal view.
                     ctx.BeginPath();
-                    Section(faceClearance[(int)ScreenGuide.PlaneOffset], Sweep(1.5f, 1, 140));
+                    Section(faceClearance[(int)ScreenGuide.DefaultDistance], Sweep(1.5f, 1, 140));
                     ctx.SetStroke(gray); ctx.LineWidth = 2.5f; ctx.Stroke();
                 }
                 if (progress >= 1 && !ShowLensDiagnostics) DrawFields();

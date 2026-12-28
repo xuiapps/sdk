@@ -5,7 +5,7 @@ using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
-/// <summary>Open housing for inspection, in head-local mm. The screen and both lens beds are uncapped.</summary>
+/// <summary>Welded housing with two through openings, in head-local mm.</summary>
 internal sealed class HeadsetShell
 {
     internal HeadsetMesh Body { get; } = new();
@@ -31,7 +31,7 @@ internal sealed class HeadsetShell
             Body.Triangle(p[a], p[c], p[b]);
             Body.Triangle(p[c], p[a], p[d]);
         }
-        patch = patch.ForDisplay(mask, plane);
+        patch = patch.ForDisplay(mask, plane, guide.Distance);
         p = patch.Points;
         foreach (var (a, b, c) in patch.Faces) Body.Triangle(p[c], p[b], p[a]);
         p = loft.Points;
@@ -44,7 +44,9 @@ internal sealed class HeadsetShell
         // column of the nose patch gets a matching station on the display.
         float cut = mask.Perimeter.Values.Max(ids =>
             Math.Abs(plane.Project(mask.Points[ids[MaskBands.CheekRow]]).X));
+        var web = new Vector3[2][];
         int half = guide.Outside.Length / 2;
+        var foot = guide.Outside[half] + 10 * plane.Up;
         for (int eye = 0; eye < 2; eye++)
         {
             int side = 2 * eye - 1;
@@ -97,6 +99,18 @@ internal sealed class HeadsetShell
             breaks.Add(Body.Faces.Count);
             Cover(border, cover, shoulder, outside, side, hem, bottom, breaks);
 
+            // Join the flat screen land to the same hem stations used by
+            // the underside. The inner fillets have their own sampling.
+            var opening = guide.Openings[eye];
+            var inner = Enumerable.Range(0, half / 4 + 1).Select(i => opening[4 * i]).ToArray();
+            web[eye] = [inner[^1], ..opening.Skip(guide.WebStart + 1), inner[0]];
+            Strip(outside, inner[..outside.Length], side);
+            // Fan the steep end of the fillet into the foot of the divider.
+            // Arc length alone can reverse a triangle on an uneven hem.
+            float AlongFrame(Vector3 v) => Vector3.Dot(v - guide.Outside[half], .6f * plane.Up - side * plane.Across);
+            Join([..bottom, foot], inner[(outside.Length - 1)..], side, AlongFrame);
+            breaks.Add(Body.Faces.Count);
+
             var rim = loft.Grids[eye].Rim;
             var front = rim.Select(v => v + MaskOptics.Thickness * plane.Normal).ToArray();
             var lip = new Vector3[rim.Length];
@@ -111,8 +125,17 @@ internal sealed class HeadsetShell
             breaks.Add(Body.Faces.Count);
             Strip([..front, front[0]], [..lip, lip[0]], side);
             breaks.Add(Body.Faces.Count);
+            var aperture = inner.Concat(web[eye].Skip(1).SkipLast(1)).Reverse().ToArray();
+            Channel(lip, aperture, optics.Eyes[eye].Center, side, patch, guide.Distance);
+            breaks.Add(Body.Faces.Count);
         }
-        Body.VerifySurface();
+        Strip(web[0], web[1], 1);
+        Body.Triangle(guide.Outside[0], web[0][^1], web[1][^1]);
+        Body.Triangle(foot, web[1][0], web[0][0]);
+        breaks.Add(Body.Faces.Count);
+        Body.Verify();
+        if (Body.Points.Count - Body.Faces.Count / 2 != -2)
+            throw new InvalidDataException("Incomplete headset housing.");
         (Points, Normals) = Shade(breaks);
     }
 
@@ -261,7 +284,11 @@ internal sealed class HeadsetShell
             var v = plane.Project(p);
             float u = v.X / width;
             float setback = 24 * u * u * (.55f + .45f * u * u);
-            return plane.ToHead(new(v.X * x / width, v.Y * y / height)) + plane.Normal * (2 - setback);
+            // Lift the recessed crown away from the top of the fitted
+            // mask. Fade the extra room before the temple and underside.
+            float crown = Smooth(v.Y / height) * (1 - Smooth(Math.Abs(u)));
+            return plane.ToHead(new(v.X * x / width, v.Y * y / height + 3 * crown))
+                + plane.Normal * (2 - setback + 4 * crown);
         }).ToArray();
     }
 
@@ -270,6 +297,119 @@ internal sealed class HeadsetShell
         float t = Math.Clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
     }
+
+    private void Channel(Vector3[] lip, Vector3[] aperture, Vector3 center, int side, NoseCover patch, int distance)
+    {
+        // Match radial directions around this eye without resampling
+        // either boundary. The last station wraps back to the first.
+        float Angle(Vector3 p)
+        {
+            var v = plane.Project(p) - plane.Project(center);
+            return MathF.Atan2(v.Y, side * v.X);
+        }
+        float start = Angle(lip[0]);
+        float Phase(Vector3 p) => (Angle(p) - start + MathF.Tau) % MathF.Tau;
+        int first = Enumerable.Range(0, aperture.Length).MinBy(i => Phase(aperture[i]));
+        var end = aperture.Skip(first).Concat(aperture.Take(first + 1)).ToArray();
+        // Lift the inside of the channel over the central nose relief.
+        // Keep the seat and the plane supporting the phone fixed.
+        var startPoints = end.Select(v =>
+        {
+            var axis = Vector3.Normalize(v - center - Vector3.Dot(v - center, plane.Normal) * plane.Normal);
+            var perp = Vector3.Cross(plane.Normal, axis);
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < lip.Length; i++)
+            {
+                var a = lip[i] - center;
+                var d = lip[(i + 1) % lip.Length] - lip[i];
+                float t = -Vector3.Dot(perp, a) / Vector3.Dot(perp, d);
+                if (t is < 0 or > 1) continue;
+                float r = Vector3.Dot(axis, a + t * d);
+                if (r > 0) best = Math.Min(best, r);
+            }
+            if (!float.IsFinite(best)) throw new InvalidDataException("Lens opening misses the gaze axis.");
+            return center + axis * best + MaskOptics.Thickness * plane.Normal;
+        }).ToArray();
+
+        // Clearance from the measured nose, mask and underside of the
+        // box. Work along each radial generator so the winding stays
+        // ordered as the channel bows around the nose.
+        var obstacles = NoseObstacles(patch);
+        int rows = distance - (int)MaskOptics.Thickness;
+        int count = end.Length - 1;
+        var pull = new float[rows + 1, count];
+        for (int i = 0; i < count; i++)
+        {
+            if (Math.Min(Math.Abs(plane.Project(startPoints[i]).X), Math.Abs(plane.Project(end[i]).X)) > 30) continue;
+            var axis = Vector3.Normalize(startPoints[i] - center - MaskOptics.Thickness * plane.Normal);
+            var tangent = Vector3.Cross(plane.Normal, axis);
+            float radius = Vector3.Dot(startPoints[i] - center, axis);
+            float delta = Vector3.Dot(end[i] - startPoints[i], axis);
+            foreach (var obstacle in obstacles)
+            {
+                var offset = obstacle - center;
+                float transverse = Vector3.Dot(offset, tangent);
+                if (Math.Abs(transverse) > 5) continue;
+                float r = Vector3.Dot(offset, axis);
+                if (r <= 0) continue;
+                float z = Depth(obstacle) - MaskOptics.Thickness;
+                for (int row = Math.Max(1, (int)z - 4); row <= Math.Min(rows - 1, (int)z + 5); row++)
+                {
+                    float dz = z - row;
+                    float d2 = dz * dz + transverse * transverse;
+                    if (d2 > 25) continue;
+                    float limit = r - 3 + .12f * d2;
+                    pull[row, i] = Math.Max(pull[row, i], radius + delta * row / rows - limit);
+                }
+            }
+        }
+        // Spread the correction through neighbouring stations without
+        // ever reducing the clearance at a constrained station.
+        for (int pass = 0; pass < 8; pass++)
+        {
+            var next = (float[,])pull.Clone();
+            for (int row = 1; row < rows; row++)
+            for (int i = 0; i < count; i++)
+                next[row, i] = Math.Max(pull[row, i], .25f * (pull[row - 1, i] + pull[row + 1, i] +
+                    pull[row, (i + 1) % count] + pull[row, (i + count - 1) % count]));
+            pull = next;
+        }
+        Vector3[] previous = [..lip, lip[0]];
+        for (int row = 1; row < rows; row++)
+        {
+            var ring = new Vector3[end.Length];
+            for (int i = 0; i < count; i++)
+            {
+                var axis = Vector3.Normalize(startPoints[i] - center - MaskOptics.Thickness * plane.Normal);
+                ring[i] = Vector3.Lerp(startPoints[i], end[i], row / (float)rows) - pull[row, i] * axis;
+            }
+            ring[^1] = ring[0];
+            if (row == 1) Join(previous, ring, side, Phase);
+            else Strip(previous, ring, side);
+            previous = ring;
+        }
+        Strip(previous, end, side);
+    }
+
+
+    // Sample the fitted cover including the continuation below the tip.
+    // The channel is allowed to narrow, never to move the contact patch.
+    private static List<Vector3> NoseObstacles(NoseCover patch)
+    {
+        var obstacles = new List<Vector3>();
+        foreach (var (a, b, c) in patch.Faces)
+        {
+            var x = patch.Points[a]; var y = patch.Points[b]; var z = patch.Points[c];
+            int steps = Math.Max(1, (int)MathF.Ceiling(Math.Max(Vector3.Distance(x, y),
+                Math.Max(Vector3.Distance(y, z), Vector3.Distance(x, z)))));
+            for (int i = 0; i <= steps; i++)
+            for (int j = 0; j <= steps - i; j++)
+                obstacles.Add(x + ((y - x) * i + (z - x) * j) / steps);
+        }
+        return obstacles;
+    }
+
+    private float Depth(Vector3 p) => Vector3.Dot(p - plane.Origin, plane.Normal);
 
     private void Strip(Vector3[] a, Vector3[] b, int side)
     {
@@ -282,10 +422,12 @@ internal sealed class HeadsetShell
 
     // Merge the two ordered lists of stations. Each boundary segment
     // occurs exactly once even where the rings have different resolutions.
-    private void Join(Vector3[] a, Vector3[] b, int side)
+    private void Join(Vector3[] a, Vector3[] b, int side, Func<Vector3, float>? phase = null)
     {
-        var u = Stations(a);
-        var v = Stations(b);
+        float[] Progress(Vector3[] ring) => phase == null ? Stations(ring) :
+            ring[0] == ring[^1] ? ring.Select(phase).SkipLast(1).Append(MathF.Tau).ToArray() : ring.Select(phase).ToArray();
+        var u = Progress(a);
+        var v = Progress(b);
         int i = 0, j = 0;
         while (i + 1 < a.Length || j + 1 < b.Length)
         {

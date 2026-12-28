@@ -130,11 +130,18 @@ internal sealed class NoseCover
     internal float[]? Overrun { get; }
     internal float Shortfall => Overrun?.Max() ?? 0;
 
-    internal NoseCover ForDisplay(TempleMesh mask, LensPlane plane)
+    private const float Wall = 1;
+    internal int SuggestedDistance(LensPlane plane)
+    {
+        float depth = Points.Max(p => Vector3.Dot(p - plane.Origin, plane.Normal));
+        return 5 * (int)MathF.Ceiling((depth + Wall) / 5);
+    }
+
+    internal NoseCover ForDisplay(TempleMesh mask, LensPlane plane, int distance = ScreenGuide.DefaultDistance)
     {
         if (Overrun != null) return this;
         var excess = Points.Select(p => Vector3.Dot(p - plane.Origin, plane.Normal)
-            - (ScreenGuide.PlaneOffset - 1)).ToArray();
+            - (distance - Wall)).ToArray();
         return excess.Max() > .0001f ? new(this, mask, excess, plane.Normal) : this;
     }
 
