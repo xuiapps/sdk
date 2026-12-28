@@ -32,7 +32,7 @@ internal sealed class SurfaceRaster
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
         Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
-        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null)
+        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null, float[]? overrun = null)
     {
         if (vertices.Length < points.Length)
         {
@@ -55,7 +55,7 @@ internal sealed class SurfaceRaster
             colors[i] = Shade(n);
             if (twoSided) reverse[i] = Shade(-n);
         }
-        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided, outlines: outlines, weights: weights);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided, outlines: outlines, weights: weights, overrun: overrun);
     }
 
     private byte[] glassCoverage = [];
@@ -118,7 +118,7 @@ internal sealed class SurfaceRaster
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null, float[]? overrun = null)
     {
         for (int f = 0; f < faces.Count; f++)
         {
@@ -137,7 +137,7 @@ internal sealed class SurfaceRaster
             // vertex normals creates a moving crease at grazing angles.
             var shades = twoSided && det > 0 ? reverse : colors;
             bool back = det > 0 && !twoSided;
-            // Marked vertices carry a white-to-red diagnostic. Two mark
+            // Marked vertices carry a white-to-blue diagnostic. Two mark
             // just their shared edge, three fill the entire triangle.
             bool marked = weights is { Length: > 0 };
             float wi = marked ? weights![i] : -1;
@@ -168,6 +168,10 @@ internal sealed class SurfaceRaster
                         continue;
                     z[id] = depth;
                     var color = back ? Vector3.Zero : w * shades[i] + u * shades[j] + v * shades[k];
+                    // Interpolate the original signed distances so only the
+                    // part beyond the 1 mm clearance plane turns red.
+                    if (overrun != null && w * overrun[i] + u * overrun[j] + v * overrun[k] > 0)
+                        color = new(255, 25, 30);
                     if (fill) color = Heat(w * wi + u * wj + v * wk);
                     if (edges != Edges.None)
                     {
@@ -191,11 +195,8 @@ internal sealed class SurfaceRaster
                     pixels[4 * id + 2] = (byte)color.X;
                 }
         }
-        static Vector3 Heat(float weight)
-        {
-            float channel = 255 * (1 - Math.Clamp(weight, 0, 1));
-            return new(255, channel, channel);
-        }
+        static Vector3 Heat(float weight) =>
+            Vector3.Lerp(new(255), new(0, 65, 255), Math.Clamp(weight, 0, 1));
         static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
     }
 }

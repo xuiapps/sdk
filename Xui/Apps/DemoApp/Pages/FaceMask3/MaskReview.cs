@@ -46,6 +46,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     {
         if (optics is not null && Optics?.Eyes[0].Probe != optics.Eyes[0].Probe) roll = 0;
         Optics = optics;
+        if (optics?.Loft is { } loft) Cover = Cover?.ForDisplay(loft.Mask, optics.Plane);
         InvalidateRender();
     }
 
@@ -133,7 +134,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             tintedTopology = mesh.Quads;
         }
         strips = mesh;
-        Cover = cover;
+        Cover = optics?.Loft is { } loft ? cover?.ForDisplay(loft.Mask, optics.Plane) : cover;
         displayTriangles.Clear();
         if (mesh is not null)
         foreach (var (a, b, c, d) in mesh.Quads)
@@ -195,7 +196,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 raster.DrawSurface(cover.Points, cover.Normals, cover.Faces, rotation, Project,
                     w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                     faceDisplay == FaceDisplay.Overlay ? skinDepth : null,
-                    twoSided: pivot.HasValue, outlines: cover.Outlines);
+                    twoSided: pivot.HasValue, outlines: cover.Outlines, overrun: cover.Overrun);
         }
         if (Optics is { } optics)
         {

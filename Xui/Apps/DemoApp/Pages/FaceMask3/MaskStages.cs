@@ -36,6 +36,7 @@ internal sealed class MaskStages : FlexBox
     internal Task<TempleMesh>? Pending { get; private set; }
     private float elapsed;
     private readonly MaskFooter footer = new();
+    private Label? warning;
 
     internal MaskStages(IImage image, MaskFitting scan, Action again, Matrix4x4? pose, Action stopTracking)
         : this(image, scan.Plan, again, scan, pose) => this.stopTracking = stopTracking;
@@ -137,6 +138,14 @@ internal sealed class MaskStages : FlexBox
     private void BuildHeadset()
     {
         viewer.ShowOptics(new MaskOptics(scan!.Lenses, scan.Rims, scan.Loft));
+        if (viewer.Cover is { Shortfall: > 0 } cover)
+        {
+            warning = Text($"Nose needs {MathF.Ceiling(cover.Shortfall * 10 - .001f) / 10:0.0} mm more screen clearance",
+                14, FontWeight.SemiBold, new Color(0xC92332FF));
+            warning.HorizontalAlignment = HorizontalAlignment.Center;
+            controls.Add(warning);
+            controls[Basis] = 170;
+        }
         footer.Update(1, "Headset assembly", "Inspect model", Inspect);
     }
 
@@ -145,7 +154,7 @@ internal sealed class MaskStages : FlexBox
         stopTracking!();
         viewer.Inspect();
         controls.Clear();
-        controls[Basis] = 230;
+        controls[Basis] = warning is null ? 230 : 256;
         var choices = new FlexBox { ColumnGap = 6, MinimumHeight = 44 };
         var dimensions = Text("", 14);
         dimensions.HorizontalAlignment = HorizontalAlignment.Center;
@@ -201,6 +210,7 @@ internal sealed class MaskStages : FlexBox
         }
         controls.Add(choices);
         controls.Add(dimensions);
+        if (warning != null) controls.Add(warning);
         controls.Add(footer);
         Refresh();
         footer.Update(1, "Drag to rotate · Pinch to zoom", "Scan again", again);

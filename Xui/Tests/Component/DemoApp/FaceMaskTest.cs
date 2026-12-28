@@ -1773,13 +1773,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.Advance(.1f, Matrix4x4.CreateRotationY(.75f) * Matrix4x4.CreateScale(.011f, .011f, -.001f));
         Render(doc, "MaskLoftTurn");
         var turnPixels = Read("MaskLoftTurn");
-        int red = 0, white = 0;
+        int blue = 0, white = 0;
         for (int i = 0; i < turnPixels.Length; i += 4)
         {
-            if (turnPixels[i] > 175 && turnPixels[i + 1] < 100 && turnPixels[i + 2] < 110) red++;
+            if (turnPixels[i + 2] > 175 && turnPixels[i + 1] < 100 && turnPixels[i] < 110) blue++;
             if (turnPixels[i] > 225 && turnPixels[i + 1] > 225 && turnPixels[i + 2] > 225) white++;
         }
-        Assert.True(red > 15 && white > 120, $"Assembly strip has {red} red and {white} white pixels.");
+        Assert.True(blue > 15 && white > 120, $"Assembly strip has {blue} blue and {white} white pixels.");
         CheckLoftClearance(finished);
         Assert.NotSame(fitted, finished.Mask);
         Assert.Empty(finished.Seats);
@@ -1929,7 +1929,56 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Render(doc, "MaskLoftInside");
         var inside = Read("MaskLoftInside");
         Assert.Contains(Enumerable.Range(0, inside.Length / 4),
-            i => inside[i * 4] > 170 && inside[i * 4 + 1] < 100 && inside[i * 4 + 2] < 110);
+            i => inside[i * 4 + 2] > 170 && inside[i * 4 + 1] < 100 && inside[i * 4] < 110);
+    }
+
+    [Fact]
+    public async Task LensLoftMarksOnlyTheNoseBeyondTheScreenAllowance()
+    {
+        var scan = new MaskFitting(MaskContours.Build(HeadFit.Phantom.Create()), default);
+        var stages = new MaskStages(new SoftwareImagePipeline().CreateImage(), scan, () => { }, null, () => { });
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform())
+            .AddSingleton<Xui.Core.DI.IDeviceInfo>(new TestDeviceInfo()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 390, 750),
+            Content = new Xui.ToolKit.UI.Design.DesignSystemView(stages) };
+        var doc = new SVGDocument { Content = window.RootView, Size = (390, 750), FontUris = Xui.Core.Fonts.Inter.URIs };
+        stages.Advance(3, null);
+        var next = Assert.IsType<MaskFooter>(stages[1][0]);
+        next.Clicked!();
+        var fitted = await stages.Pending!;
+        for (int i = 0; i < 30 && stages.Pending != null; i++) stages.Advance(.1f, null);
+        var viewer = Assert.IsType<MaskReview>(stages[0]);
+        var patch = Assert.IsType<NoseCover>(viewer.Cover);
+        var plane = scan.Lenses.Plane;
+        Assert.Same(patch, patch.ForDisplay(fitted, plane));
+
+        // Extend just the synthetic tip, preserving the shared mask seam.
+        float Depth(Vector3 p) => Vector3.Dot(p - plane.Origin, plane.Normal);
+        float shift = 43 - Depth(patch.Points[patch.Center[^1]]);
+        foreach (var (side, columns) in patch.Columns)
+        for (int j = side < 0 ? 0 : 1; j < 4; j++)
+        {
+            var col = columns[j];
+            for (int k = 1; k < col.Length; k++)
+                patch.Points[col[k]] += shift * (1 - j / 4f) * k / (col.Length - 1) * plane.Normal;
+        }
+        next.Clicked!();
+        var limited = Assert.IsType<NoseCover>(viewer.Cover);
+        Assert.True(limited.Shortfall > 3);
+        Assert.Equal(43, Depth(patch.Points[patch.Center[^1]]), 3);
+        for (int i = 0; i < limited.Points.Length; i++)
+        {
+            Assert.Equal(Math.Min(39, Depth(patch.Points[i])), Depth(limited.Points[i]), 3);
+            Assert.InRange(Vector2.Distance(plane.Project(patch.Points[i]), plane.Project(limited.Points[i])), 0, .001f);
+        }
+        Assert.Contains("more screen clearance", Render(doc, "MaskAssemblyLimit"));
+        next.Clicked!();
+        Assert.Contains("more screen clearance", Render(doc, "MaskShellLimit"));
+        var shell = Assert.IsType<HeadsetShell>(viewer.Shell);
+        CheckLoftCrossings(scan.Loft!, shell.Body);
+        var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskShellLimit.png"), out int width, out _);
+        Assert.Contains(Enumerable.Range(0, width * 390),
+            i => pixels[i * 4] > 220 && pixels[i * 4 + 1] < 60 && pixels[i * 4 + 2] < 60);
     }
 
     private static void CheckRecess(HeadsetShell shell, LensPlane plane, TempleMesh mask)
@@ -1954,7 +2003,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // Every intermediate ring lies on the same 6 x 3 mm ellipse,
         // with only the final ring split for a sharp shading transition.
         var roll = shell.Body.Faces[shell.Rolls[1]];
-        int stride = 2 * (mask.Perimeter[1].Count - MaskBands.CheekRow - 1);
+        int stride = 2 * (mask.Perimeter[1].Count - 1);
         var origin = p[roll[0].A];
         var normal = Vector3.Normalize(mask.Normals[mask.Perimeter[1][^1]]);
         var outward = Vector3.Normalize(Vector3.Cross(normal, plane.Across));
@@ -1995,8 +2044,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var edges = body.VerifySurface();
         var boundary = edges.Where(e => !edges.Contains((e.Item2, e.Item1)))
             .ToDictionary(e => e.Item1, e => e.Item2);
-        // Two separate lens lips and one continuous cut around the screen,
-        // cheek ends and open hem. No divider or internal viewing channels.
+        // Two separate lens lips and one continuous cut around the screen. No divider or internal viewing channels.
         int loops = 0;
         var visited = new HashSet<int>();
         foreach (int start in boundary.Keys)
@@ -2009,20 +2057,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         Assert.Equal(3, loops);
         var rim = boundary.Keys.Select(i => body.Points[i]).ToHashSet();
-        var patch = Assert.IsType<NoseCover>(scan.Cover);
+        var patch = Assert.IsType<NoseCover>(scan.Cover).ForDisplay(scan.Loft!.Mask, plane);
         Assert.All(patch.Points, p => Assert.Contains(p, body.Points));
         Assert.All(patch.Columns.Values.SelectMany(cols => cols),
-            col => Assert.Contains(patch.Points[col[^1]], rim));
+            col => Assert.DoesNotContain(patch.Points[col[^1]], rim));
         Assert.Equal(scan.Loft!.Grids.Sum(g => g.Rim.Length),
             rim.Count(p => Math.Abs(Depth(p) - MaskOptics.Thickness) < .0001f));
         var screen = shell.Points.Where(p => Math.Abs(Depth(p) - 40) < .0001f).ToHashSet();
-        Assert.NotEmpty(screen);
-        Assert.All(screen, p =>
-        {
-            Assert.Contains(p, rim);
-            var q = plane.Project(p);
-            Assert.True(q.Y > 0 || Math.Abs(q.X) > 20);
-        });
+        Assert.Contains(screen, p => plane.Project(p).Y < 0 && Math.Abs(plane.Project(p).X - plane.Project(patch.Points[patch.Center[^1]]).X) < .001f);
+        Assert.All(screen, p => Assert.Contains(p, rim));
+        Assert.All(patch.Points, p => Assert.True(Depth(p) <= 39.0001f));
         Assert.DoesNotContain(shell.Faces, t => screen.Contains(shell.Points[t.A]) &&
             screen.Contains(shell.Points[t.B]) && screen.Contains(shell.Points[t.C]));
     }

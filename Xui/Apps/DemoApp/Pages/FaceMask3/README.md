@@ -110,8 +110,8 @@ ring tracks the current stage and the next action lights up when ready.
    Choose **17 Pro Max** (default) or **17 Pro** to size the housing.
    Tap **Guides** to see the screen outlines, **Mask** to hide them and
    **Shell** to restore the housing. The fitted nose cover stays visible
-   in every mode. The shell is open for inspection around the nose,
-   at the phone and beyond each lens bed.
+   in every mode. The shell meets the lower edge of the nose cover.
+   It stays open at the phone and beyond each lens bed.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.
    Leaving the example stops the camera and cancels outstanding work.
@@ -332,7 +332,7 @@ Gray dots show excluded shots. Fewer than three samples, less than
 suppresses the blue line. A three-point line is diagnostic only.
 The measured 1 mm clearance limits still apply.
 
-On **Headset assembly**, small red dots with white borders show direct
+With lens diagnostics enabled, small red dots with white borders show direct
 ray hits on the lens plane where the clearance to the scanned face
 reaches 1 mm. They stay at the measured locations even if the fitted
 lens pulls farther inward. Only spaced samples are drawn so dense hits
@@ -386,7 +386,7 @@ The three middle strips remain free to move.
 
 **Headset assembly** and **Inspect model** show the original extrusion
 weights on the mask edge and both end strips. White means no extrusion,
-pink means partial extrusion and red means full extrusion. The colors
+light blue means partial extrusion and blue means full extrusion. The colors
 describe the bend before each adjustment. Turn your head in assembly
 or drag the model in inspection to see behind the nearer walls.
 
@@ -430,13 +430,23 @@ The phone body and case can extend past the guide.
 
 In the final inspection view the contact edge rolls away from the face
 along a 6 × 3 mm ellipse. The arc continues past the quarter turn until
-it meets the outer wall at a single sharp edge. The roll stops at the cheek
-vertices where the fitted nose patch starts.
+it meets the outer wall at a single sharp edge. The roll gradually flattens under the cheeks.
 A recessed line separates the cover from the viewing box. It curves gently
 across the crown and sweeps back 24 mm at the temples. From phone to face
 the 2 mm bevel steps inward at 120°. The bevel and the rim crease
-fade under the cheeks. The outer wall ends at the display plane with
-a central gap below the eyes. The fitted patch spans that gap at the face.
+fade into a smooth panel beneath the nose. Each column starts on the
+lower edge of the fitted patch and follows a cubic curve to the display.
+Matching the horizontal positions of these columns in the lens plane
+keeps the panel aligned with an off-center nose.
+
+Assembly and inspection reserve 1 mm in front of the fitted nose cover.
+The display plane is 40 mm forward of the lens plane. The preview
+flattens vertices beyond 39 mm along the lens normal and uses the original
+depths to mark the affected area in red. A label below the preview reports
+the extra distance needed to restore the gap. This check includes the
+downward extension of the patch. It leaves the original fit unchanged.
+The synthetic clearance test renders this case in `MaskAssemblyLimit.png`
+and `MaskShellLimit.png`.
 
 Each lens seat follows the fitted rim forward 2 mm. The retaining lip turns inward
 0.5 mm near the skin and up to 2 mm elsewhere. The viewing channels,
@@ -444,7 +454,7 @@ phone ledge and divider are absent. The yellow guide curves remain
 available for planning the next version.
 
 The open model has three boundary loops, one around each lens lip and
-one around the display edge, cut sides and nose hem. It is an inspection
+one around the display edge. It is an inspection
 model and has no printable STL. The synthetic loft test checks the loops,
 triangle crossings and screen position for both presets. It renders
 `MaskShell2868.png`, `MaskShell2622.png` and rotated views in the test

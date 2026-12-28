@@ -1,5 +1,6 @@
 using System.Numerics;
 using Xui.Apps.DemoApp.Pages.FaceModels;
+using Xui.Apps.DemoApp.Pages.FaceScan;
 using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 using static Xui.Apps.DemoApp.Pages.FaceModels.SurfaceRaster;
 
@@ -124,9 +125,26 @@ internal sealed class NoseCover
         Normals = new Vector3[Points.Length];
     }
 
-    private NoseCover(NoseCover source, TempleMesh mask)
+    // Signed displacement beyond the clearance plane, before flattening.
+    // Keep the fitted snapshot intact for replay and for changing the screen.
+    internal float[]? Overrun { get; }
+    internal float Shortfall => Overrun?.Max() ?? 0;
+
+    internal NoseCover ForDisplay(TempleMesh mask, LensPlane plane)
+    {
+        if (Overrun != null) return this;
+        var excess = Points.Select(p => Vector3.Dot(p - plane.Origin, plane.Normal)
+            - (ScreenGuide.PlaneOffset - 1)).ToArray();
+        return excess.Max() > .0001f ? new(this, mask, excess, plane.Normal) : this;
+    }
+
+    private NoseCover(NoseCover source, TempleMesh mask, float[]? excess = null, Vector3 forward = default)
     {
         Points = source.Points.ToArray();
+        Overrun = excess;
+        if (excess != null)
+            for (int i = 0; i < Points.Length; i++)
+                if (excess[i] > 0) Points[i] -= excess[i] * forward;
         Faces = source.Faces;
         Outlines = source.Outlines;
         Center = source.Center;
