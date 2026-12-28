@@ -1,4 +1,5 @@
 using System.Numerics;
+using Xui.Apps.DemoApp.Pages.FaceModels;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
@@ -11,12 +12,19 @@ internal sealed partial class LensLoft
     }
     internal List<Grid> Grids { get; } = [];
 
+    // Negative values leave the usual graphite material and white edges.
+    // The mask has only a marked edge, the loft has two marked rings.
+    internal float[] MaskWeights { get; } = [];
+    internal float[] LoftWeights { get; } = [];
+
     private const int GridRows = 4;
 
     internal LensLoft(TempleMesh mask, MaskFitting fitting, CancellationToken token)
     {
         var plane = fitting.Lenses.Plane;
-        var contact = mask.Points.ToArray();
+        Mask = new(mask, mask.Points.ToArray());
+        MaskWeights = new float[mask.Points.Length];
+        Array.Fill(MaskWeights, -1);
         var vertices = new List<Vector3>();
         for (int eye = 0; eye < 2; eye++)
         {
@@ -26,31 +34,18 @@ internal sealed partial class LensLoft
             var root = loop.Select(pair => mask.Points[pair.Rim]).ToArray();
             var rim = Match(root, fitting.Rims[eye], plane, side);
             int n = root.Length;
-            var pad = fitting.Plan.NoseGuides.FirstOrDefault(g => g.IsPad && g.Side == side)?.Center;
-            float padEnd = side * (pad?.X ?? 0) + 5;
-            float run = Math.Max(1, root.Max(p => side * p.X) - padEnd);
-            float Span(int i) => Math.Min(1 + 4 * Smooth((side * root[i].X - padEnd) / run),
-                Math.Max(Wall, .4f * Vector3.Distance(root[i], rim[i])));
             var surface = new Vector3[GridRows + 1, n];
             var mobility = new float[n];
             for (int i = 0; i < n; i++)
             {
                 var (edge, band) = loop[i];
                 var intoMask = mask.Points[band] - root[i];
-                float length = Span(i);
                 var toLens = rim[i] - root[i];
-                var direction = BandDirection(intoMask, mask.Normals[edge], toLens);
-                // Protect tight returns. Ease the ring into the solve over
-                // the first 20 degrees beyond a right angle.
-                float cosine = Vector3.Dot(Unit(intoMask, default), Unit(toLens, default));
-                mobility[i] = Smooth(-cosine / .342f);
-                // Reserve the distance consumed by the final rounding. Solve
-                // |travel * direction - shift| = length along the same ray.
-                float reach = Math.Min(length, 1.75f * intoMask.Length());
-                var shift = .25f * reach * (Unit(intoMask, default) + direction);
-                float along = Vector3.Dot(direction, shift);
-                float travel = along + MathF.Sqrt(length * length - (shift - along * direction).LengthSquared());
-                surface[0, i] = root[i] + travel * direction;
+                // Measure the untreated chord. The opening and lens stay fixed.
+                float weight = MaskWeights[edge] = Extrusion(intoMask, toLens);
+                mobility[i] = 1 - weight;
+                var first = FirstStrip(toLens / (GridRows + 1), mask.Normals[edge], weight);
+                surface[0, i] = root[i] + first;
                 surface[GridRows, i] = rim[i];
                 for (int row = 1; row < GridRows; row++)
                     surface[row, i] = Vector3.Lerp(surface[0, i], rim[i], row / (float)GridRows);
@@ -65,7 +60,8 @@ internal sealed partial class LensLoft
             for (int i = 0; i < n; i++)
             {
                 var point = surface[row, i];
-                gaps[row, i] = Math.Max(Wall, Gap(Distance(point, root, 5), Distance(point, rim, 8)));
+                float target = Math.Max(Wall, Gap(Distance(point, root, 5), Distance(point, rim, 8)));
+                gaps[row, i] = row == 0 ? float.Lerp(Wall, target, mobility[i]) : target;
             }
             void Lift()
             {
@@ -74,7 +70,6 @@ internal sealed partial class LensLoft
                     token.ThrowIfCancellationRequested();
                     for (int i = 0; i < n; i++)
                     {
-                        if (row == 0 && mobility[i] == 0) continue;
                         surface[row, i] = Clear(fitting.Plan.Profile, surface[row, i],
                             mask.Normals[loop[i].Rim], root, rim, default, gaps[row, i]);
                     }
@@ -84,31 +79,8 @@ internal sealed partial class LensLoft
             Fair(surface, root, mobility, tangentOnly: false, token);
             Lift();
 
-            // Sample a quadratic roundover with its control point at the
-            // original seam. The mask side may span more than one quad.
-            for (int i = 0; i < n; i++)
-            {
-                var (edge, band) = loop[i];
-                var intoMask = mask.Points[band] - root[i];
-                var departure = surface[0, i] - root[i];
-                float width = intoMask.Length();
-                float reach = Math.Min(Span(i), Math.Min(1.75f * width, departure.Length()));
-                var shift = .25f * reach * (Unit(intoMask, default) + Unit(departure, default));
-                contact[edge] = root[i] + shift;
-                // Mask smoothing can leave the other end of the band
-                // under the brow. Keep the rounded seam just off the skin.
-                if (mobility[i] > 0)
-                    contact[edge] = Clear(fitting.Plan.Profile, contact[edge], mask.Normals[edge],
-                        root, rim, default, .15f);
-                if (width < reach)
-                {
-                    float remaining = 1 - width / reach;
-                    contact[band] += remaining * remaining * shift;
-                }
-            }
-
             Grids.Add(new(vertices.Count, GridRows, rim));
-            foreach (var (edge, _) in loop) vertices.Add(contact[edge]);
+            vertices.AddRange(root);
             for (int row = 0; row <= GridRows; row++)
             {
                 int start = vertices.Count;
@@ -116,7 +88,11 @@ internal sealed partial class LensLoft
                 Strip(side, start - n, start, n);
             }
         }
-        Mask = new(mask, contact);
+        // The seam touches the mask by definition. Check the return from
+        // the far edge of the first strip up to the fixed glass.
+        ClearMask(vertices, token);
+        LoftWeights = new float[vertices.Count];
+        Array.Fill(LoftWeights, -1);
         Points = vertices.ToArray();
         Normals = VertexNormals(plane.Normal);
         for (int eye = 0; eye < Grids.Count; eye++)
@@ -125,18 +101,106 @@ internal sealed partial class LensLoft
             for (int i = 0; i < loop.Count; i++)
             {
                 int edge = loop[i].Rim, start = Grids[eye].Start + i;
+                LoftWeights[start] = LoftWeights[start + loop.Count] = MaskWeights[edge];
                 Mask.Normals[edge] = Normals[start] = Unit(Mask.Normals[edge] + Normals[start], Mask.Normals[edge]);
             }
         }
     }
 
-    // Opposite rays form a straight continuation. At a right angle
-    // or tighter, leave the skin along its normal before turning.
-    internal static Vector3 BandDirection(Vector3 intoMask, Vector3 normal, Vector3 toLens)
+    // A long loft edge can skim a pad even when both ends are clear.
+    // Find a supporting plane on each nearby mask triangle, then lift
+    // the whole return triangle to its clear side. Never move the glass.
+    private void ClearMask(List<Vector3> vertices, CancellationToken token)
     {
-        var towardLens = Unit(toLens, normal);
-        float fold = Smooth(1 + Vector3.Dot(Unit(intoMask, normal), towardLens));
-        return Unit(Vector3.Lerp(towardLens, normal, fold), normal);
+        var p = Mask.Points;
+        var bounds = Mask.Quads.Select(q =>
+        {
+            var (a, b, c, d) = q;
+            var min = Vector3.Min(Vector3.Min(p[a], p[b]), Vector3.Min(p[c], p[d]));
+            var max = Vector3.Max(Vector3.Max(p[a], p[b]), Vector3.Max(p[c], p[d]));
+            return (q, min, max);
+        }).ToArray();
+
+        int first = 0;
+        foreach (var grid in Grids)
+        {
+            int n = grid.Rim.Length, glass = grid.LoftStart + grid.Rows * n;
+            first += 2 * n; // Skip the strip attached to the mask.
+            int end = first + 2 * n * grid.Rows;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool changed = false;
+                for (int f = first; f < end; f++)
+                {
+                    if (f % 32 == 0) token.ThrowIfCancellationRequested();
+                    var (i, j, k) = Faces[f];
+                    var min = Vector3.Min(vertices[i], Vector3.Min(vertices[j], vertices[k])) - new Vector3(Wall);
+                    var max = Vector3.Max(vertices[i], Vector3.Max(vertices[j], vertices[k])) + new Vector3(Wall);
+                    foreach (var ((a, b, c, d), low, high) in bounds)
+                    {
+                        if (low.X > max.X || low.Y > max.Y || low.Z > max.Z ||
+                            high.X < min.X || high.Y < min.Y || high.Z < min.Z) continue;
+                        ClearTriangle(p[a], p[b], p[c]);
+                        ClearTriangle(p[c], p[d], p[a]);
+                    }
+
+                    void ClearTriangle(Vector3 a, Vector3 b, Vector3 c)
+                    {
+                        var x = vertices[i];
+                        var y = vertices[j];
+                        var z = vertices[k];
+                        var sample = (x + y + z) / 3;
+                        var normal = Unit(Vector3.Cross(b - a, c - a), Vector3.UnitZ);
+                        for (int step = 0; step < 12; step++)
+                        {
+                            var near = SurfaceProfile.ClosestOnTriangle(sample, a, b, c);
+                            var axis = Unit(sample - near, normal);
+                            // The nearest point defines a support plane of the
+                            // convex triangle. All three corners must clear it.
+                            float gap = Math.Min(Vector3.Dot(x - near, axis),
+                                Math.Min(Vector3.Dot(y - near, axis), Vector3.Dot(z - near, axis)));
+                            if (gap >= Wall) return;
+                            if (Vector3.DistanceSquared(sample, near) > Wall * Wall && step < 11)
+                            {
+                                sample = SurfaceProfile.ClosestOnTriangle(near, x, y, z);
+                                continue;
+                            }
+                            if (Vector3.Dot(axis, normal) < 0) axis = normal;
+                            LiftCorner(i);
+                            LiftCorner(j);
+                            LiftCorner(k);
+                            return;
+
+                            void LiftCorner(int index)
+                            {
+                                float delta = Wall - Vector3.Dot(vertices[index] - near, axis);
+                                if (index >= glass || delta <= 0) return;
+                                vertices[index] += (delta + .01f) * axis;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                if (!changed) break;
+            }
+            first = end;
+        }
+    }
+
+    // Measure the interior angle between rays leaving the shared edge.
+    // A flat continuation is 180 degrees, a tight return approaches zero.
+    internal static float Extrusion(Vector3 intoMask, Vector3 toLens)
+    {
+        float cosine = Vector3.Dot(Unit(intoMask, default), Unit(toLens, default));
+        float angle = MathF.Acos(Math.Clamp(cosine, -1, 1));
+        return Smooth(2 - angle * (3 / MathF.PI));
+    }
+
+    internal static Vector3 FirstStrip(Vector3 straight, Vector3 normal, float weight)
+    {
+        if (weight <= 0) return straight;
+        var direction = Unit(Vector3.Lerp(Unit(straight, normal), normal, weight), normal);
+        return direction * float.Lerp(straight.Length(), 2, weight);
     }
 
     // The mask and lens bound the grid. Row zero lies on the shared

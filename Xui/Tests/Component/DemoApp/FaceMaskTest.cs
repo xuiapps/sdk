@@ -1623,8 +1623,18 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(5, LensLoft.Gap(10, 10));
         var back = LensLoft.Departure(Vector3.Zero, Vector3.UnitX, Vector3.UnitZ, new(5, 0, -.2f), 1);
         Assert.True(back.Z >= 1);
-        Assert.Equal(Vector3.UnitZ, LensLoft.BandDirection(Vector3.UnitX, Vector3.UnitZ, new(5, 0, -.2f)));
-        Assert.Equal(-Vector3.UnitX, LensLoft.BandDirection(Vector3.UnitX, Vector3.UnitZ, new(-20, 0, 0)));
+        foreach (var (degrees, expected) in new[] { (45, 1f), (60, 1f), (75, .84375f), (90, .5f),
+                     (105, .15625f), (120, 0f), (150, 0f) })
+        {
+            float angle = degrees * MathF.PI / 180;
+            var straight = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 5;
+            float weight = LensLoft.Extrusion(Vector3.UnitX, straight);
+            Assert.Equal(expected, weight, 5);
+            var step = LensLoft.FirstStrip(straight, Vector3.UnitZ, weight);
+            Assert.InRange(Math.Abs(float.Lerp(5, 2, expected) - step.Length()), 0, .0001f);
+            if (degrees <= 60) Assert.InRange(Vector3.Distance(step, 2 * Vector3.UnitZ), 0, .001f);
+            if (degrees >= 120) Assert.InRange(Vector3.Distance(step, straight), 0, .001f);
+        }
         var plan = MaskContours.Build(HeadFit.Phantom.Create());
         var scan = new MaskFitting(plan, default);
         var fitted = await scan.Start();
@@ -1757,6 +1767,20 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(Level(181), Level(194));
 
         var finished = Assert.IsType<LensLoft>(scan.Loft);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, finished));
+        viewer.Advance(.1f, Matrix4x4.CreateScale(.011f, .011f, -.001f));
+        Render(doc, "MaskLoftAngles");
+        viewer.Advance(.1f, Matrix4x4.CreateRotationY(.75f) * Matrix4x4.CreateScale(.011f, .011f, -.001f));
+        Render(doc, "MaskLoftTurn");
+        var turnPixels = Read("MaskLoftTurn");
+        int red = 0, white = 0;
+        for (int i = 0; i < turnPixels.Length; i += 4)
+        {
+            if (turnPixels[i] > 175 && turnPixels[i + 1] < 100 && turnPixels[i + 2] < 110) red++;
+            if (turnPixels[i] > 225 && turnPixels[i + 1] > 225 && turnPixels[i + 2] > 225) white++;
+        }
+        Assert.True(red > 15 && white > 120, $"Assembly strip has {red} red and {white} white pixels.");
+        CheckLoftClearance(finished);
         Assert.NotSame(fitted, finished.Mask);
         Assert.Empty(finished.Seats);
         Assert.Empty(finished.Returns);
@@ -1792,7 +1816,6 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 $"local width {columnWidth:F2} mm and mean absolute corner cosine {skew:F3}.");
             Assert.InRange(skew, 0, .4f);
             var loop = fitted.Openings[2 * eye - 1];
-            var pad = plan.NoseGuides.Single(g => g.IsPad && g.Side == 2 * eye - 1).Center;
             int displaced = 0, mobile = 0, fixedTurns = 0;
             int templeIndex = Array.IndexOf(root, root.MaxBy(p => (2 * eye - 1) * p.X));
             for (int i = 0; i < n; i++)
@@ -1804,37 +1827,23 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 float bandWidth = Vector3.Distance(join, departure);
                 var maskRay = fitted.Points[loop[i].Band] - root[i];
                 var loftRay = grid.Rim[i] - root[i];
-                if (Vector3.Dot(maskRay, loftRay) >= 0)
+                var weight = LensLoft.Extrusion(maskRay, loftRay);
+                Assert.Equal(weight, finished.MaskWeights[edge]);
+                Assert.Equal(weight, finished.LoftWeights[start]);
+                Assert.Equal(weight, finished.LoftWeights[column]);
+                Assert.Equal(-1, finished.LoftWeights[column + n]);
+                if (weight == 1)
                 {
                     fixedTurns++;
-                    Assert.InRange(bandWidth, .999f, 5.001f);
-                    Assert.InRange(Vector3.Distance(Vector3.Normalize(departure - root[i]), fitted.Normals[edge]), 0, .001f);
+                    Assert.InRange(bandWidth, 1.999f, 2.01f);
+                    Assert.InRange(Vector3.Distance(Vector3.Normalize(departure - root[i]), fitted.Normals[edge]), 0, .01f);
                 }
-                else
-                {
-                    Assert.Null(plan.Profile.Closest(departure, .999f));
-                    var direction = LensLoft.BandDirection(maskRay, fitted.Normals[edge], loftRay);
-                    if (Vector3.Cross(departure - root[i], direction).Length() > .05f) mobile++;
-                    if (i == templeIndex) Assert.Null(plan.Profile.Closest(departure, 4.5f));
-                    Assert.Null(plan.Profile.Closest(join, .149f));
-                    var middle = (join + departure) * .5f;
-                    if (plan.Profile.Snap(middle) is { } skin) Assert.True(middle.Z >= skin.Z);
-                }
-                if (i == 0) Assert.Equal(1, bandWidth, 3);
+                else if (Vector3.Cross(departure - root[i], Vector3.Normalize(loftRay)).Length() > .05f) mobile++;
+                if (i == templeIndex) Assert.Equal(0, weight);
+                Assert.Null(plan.Profile.Closest(departure, .999f));
+                Assert.Equal(root[i], join);
                 Assert.Equal(finished.Mask.Points[edge], join);
                 Assert.Equal(finished.Mask.Normals[edge], finished.Normals[start]);
-                float shift = Vector3.Distance(join, root[i]);
-                Assert.InRange(shift, 0, 2.501f);
-                float lateral = (2 * eye - 1) * (root[i].X - pad.X);
-                if (lateral <= 5 && Vector3.Dot(maskRay, loftRay) >= 0) Assert.InRange(shift, 0, .501f);
-                if (i == templeIndex)
-                {
-                    var a = Vector3.Normalize(fitted.Points[loop[i].Band] - root[i]);
-                    var b = Vector3.Normalize(finished.Points[start + n] - root[i]);
-                    // Infer the reach of the quadratic from its midpoint.
-                    Assert.InRange(4 * shift / (a + b).Length(), 4.99f, 5.01f);
-                    Assert.NotEqual(fitted.Points[loop[i].Band], finished.Mask.Points[loop[i].Band]);
-                }
                 Assert.Equal(grid.Rim[i], finished.Points[column + grid.Rows * n]);
                 var axis = Vector3.Normalize(grid.Rim[i] - departure);
                 for (int row = 1; row <= grid.Rows; row++)
@@ -1854,7 +1863,6 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Assert.True(displaced > n);
         }
         CheckLoftCrossings(finished);
-        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, finished));
         viewer.Inspect();
         foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
         {
@@ -2028,6 +2036,37 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         Check(shell.OuterWalls, shell.Channels);
         Check(shell.Channels, shell.OuterWalls);
+    }
+
+    private static void CheckLoftClearance(LensLoft loft)
+    {
+        var p = loft.Mask.Points;
+        var q = loft.Points;
+        // The first strip shares the contact edge. Test the return starting
+        // at its far edge, including the interiors of the rendered triangles.
+        foreach (var grid in loft.Grids)
+        {
+            int n = grid.Rim.Length;
+            int end = grid.LoftStart + (grid.Rows + 1) * n;
+            foreach (var (i, j, k) in loft.Faces)
+            {
+                if (Math.Min(i, Math.Min(j, k)) < grid.LoftStart || Math.Max(i, Math.Max(j, k)) >= end) continue;
+                Check(q[i]);
+                Check((q[i] + q[j]) / 2);
+                Check((q[j] + q[k]) / 2);
+                Check((q[k] + q[i]) / 2);
+                Check((q[i] + q[j] + q[k]) / 3);
+            }
+        }
+
+        void Check(Vector3 point)
+        {
+            foreach (var (a, b, c, d) in loft.Mask.Quads)
+            {
+                Assert.True(Vector3.DistanceSquared(point, SurfaceProfile.ClosestOnTriangle(point, p[a], p[b], p[c])) >= .9999f);
+                Assert.True(Vector3.DistanceSquared(point, SurfaceProfile.ClosestOnTriangle(point, p[c], p[d], p[a])) >= .9999f);
+            }
+        }
     }
 
     // Catch a wall returning through the mask, a neighboring loft span
@@ -2316,6 +2355,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var fitted = await scan.Start();
         CheckCover(plan, fitted, scan);
         var loft = Assert.IsType<LensLoft>(scan.Loft);
+        CheckLoftClearance(loft);
         var optics = new MaskOptics(scan.Lenses, scan.Rims, loft);
         foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
         {

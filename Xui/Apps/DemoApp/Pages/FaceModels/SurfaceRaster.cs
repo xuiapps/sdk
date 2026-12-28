@@ -32,7 +32,7 @@ internal sealed class SurfaceRaster
 
     internal void DrawSurface(Vector3[] points, Vector3[] normals, List<HeadSurface.Triangle> faces,
         Matrix4x4 rotation, Func<Vector3, Vector3> project, int width, int height, byte[] pixels, float[] z, Vector3 tint, float edgeWidth,
-        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null)
+        float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null)
     {
         if (vertices.Length < points.Length)
         {
@@ -55,7 +55,7 @@ internal sealed class SurfaceRaster
             colors[i] = Shade(n);
             if (twoSided) reverse[i] = Shade(-n);
         }
-        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided, outlines: outlines);
+        DrawTriangles(faces, width, height, pixels, z, edgeWidth, skinDepth: skinDepth, twoSided: twoSided, outlines: outlines, weights: weights);
     }
 
     private byte[] glassCoverage = [];
@@ -118,7 +118,7 @@ internal sealed class SurfaceRaster
     }
 
     private void DrawTriangles(List<HeadSurface.Triangle> faces, int width, int height, byte[] pixels, float[] z,
-        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null)
+        float edgeWidth = 0, float[]? distances = null, float frontier = 0, float[]? skinDepth = null, bool twoSided = false, List<Edges>? outlines = null, float[]? weights = null)
     {
         for (int f = 0; f < faces.Count; f++)
         {
@@ -137,11 +137,18 @@ internal sealed class SurfaceRaster
             // vertex normals creates a moving crease at grazing angles.
             var shades = twoSided && det > 0 ? reverse : colors;
             bool back = det > 0 && !twoSided;
+            // Marked vertices carry a white-to-red diagnostic. Two mark
+            // just their shared edge, three fill the entire triangle.
+            bool marked = weights is { Length: > 0 };
+            float wi = marked ? weights![i] : -1;
+            float wj = marked ? weights![j] : -1;
+            float wk = marked ? weights![k] : -1;
+            bool fill = wi >= 0 && wj >= 0 && wk >= 0;
             // A barycentric coordinate times the corresponding altitude
             // is the screen-space distance to the opposite edge.
             // Quad halves are submitted as ABC and CDA. Their shared
             // diagonal is always CA, so only outline AB and BC.
-            var edges = !back && edgeWidth > 0 ? outlines?[f] ?? Edges.Quad : Edges.None;
+            var edges = (!back || fill) && edgeWidth > 0 ? outlines?[f] ?? Edges.Quad : Edges.None;
             Vector3 heights = default;
             if (edges != Edges.None)
             {
@@ -161,6 +168,7 @@ internal sealed class SurfaceRaster
                         continue;
                     z[id] = depth;
                     var color = back ? Vector3.Zero : w * shades[i] + u * shades[j] + v * shades[k];
+                    if (fill) color = Heat(w * wi + u * wj + v * wk);
                     if (edges != Edges.None)
                     {
                         float edge = (edges & Edges.AB) != 0 ? v * heights.X : float.PositiveInfinity;
@@ -168,12 +176,25 @@ internal sealed class SurfaceRaster
                         if ((edges & Edges.CA) != 0) edge = Math.Min(edge, u * heights.Z);
                         // Shared edges get half the stroke from each quad.
                         float coverage = Math.Clamp(.5f + .5f * edgeWidth - edge, 0, 1);
-                        color = Vector3.Lerp(color, new Vector3(255), coverage);
+                        var stroke = new Vector3(255);
+                        if (fill) stroke = color * .7f;
+                        else if (coverage > 0 && marked)
+                        {
+                            if (wi >= 0 && wj >= 0 && edge == v * heights.X) stroke = Heat(w * wi + u * wj);
+                            if (wj >= 0 && wk >= 0 && edge == w * heights.Y) stroke = Heat(u * wj + v * wk);
+                            if (wk >= 0 && wi >= 0 && edge == u * heights.Z) stroke = Heat(v * wk + w * wi);
+                        }
+                        color = Vector3.Lerp(color, stroke, coverage);
                     }
                     pixels[4 * id] = (byte)color.Z;
                     pixels[4 * id + 1] = (byte)color.Y;
                     pixels[4 * id + 2] = (byte)color.X;
                 }
+        }
+        static Vector3 Heat(float weight)
+        {
+            float channel = 255 * (1 - Math.Clamp(weight, 0, 1));
+            return new(255, channel, channel);
         }
         static float Cross(Vector3 a, Vector3 b) => a.X * b.Y - a.Y * b.X;
     }

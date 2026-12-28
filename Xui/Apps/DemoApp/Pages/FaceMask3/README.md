@@ -366,42 +366,39 @@ rim to favor right angles and similar widths at both ends of each quad.
 The glass uses those same vertices in the assembly. The contour and
 fitting screens retain the full 384 samples per lens.
 
-The white grid shows a transition band followed by four rows of loft.
-Where the mask and loft form a straight line, the band continues toward
-the lens. As the angle closes, it turns toward the fitted surface normal.
-At 90° or tighter it leaves the mask along that normal, giving the pad
-space to turn back toward the lens. The target width grows from 1 mm at
-the pads to 5 mm at the temples. On short runs it caps the width at
-40% of the distance to the rim, with a 1 mm minimum. The initial width
-accounts for rounding. The band can widen to clear the skin.
+The assembly starts with five equal steps along each straight line from
+the eye opening to its matching lens sample. The first step forms a
+transition strip. The other four rows span the remaining distance.
 
-The fitter holds the mask opening and the back rim of the 2 mm lens
-fixed during relaxation. The edge between the band and the loft moves
-with the three interior loft rings in their local tangent planes.
-At turns of 90° or tighter the band stays fixed to preserve the nose pads.
-Above 90° the influence of relaxation and smoothing increases gradually
-until it reaches full strength at 110°.
-It then lifts vertices away from the scanned skin. The clearance target in
-millimeters uses the smallest of these three values, measured before lifting,
-with a 1 mm minimum for interior vertices.
+At each opening vertex the fitter measures the angle between the ray
+into the adjacent mask band and the ray to the lens. A flat continuation
+measures 180°. At 120° or above the first step stays straight. At 60°
+or below it extends 2 mm along the fitted mask normal. In between, a
+cubic smoothstep blends both its length and its direction. The remaining
+rows start evenly spaced between that strip and the lens.
+
+**Headset assembly** shows the original extrusion weight on the shared
+mask edge and across the first strip. White means no extrusion, pink
+means partial extrusion and red means full extrusion. Turn your head
+to see behind the nearer walls. **Inspect model** uses graphite throughout.
+
+The mask opening and lens rim stay fixed. Tangential relaxation and
+smoothing move the free rings, with less motion on the first strip as
+its extrusion weight increases. Before and after smoothing, the fitter
+lifts vertices away from the scan. The clearance target uses the smallest
+of the following distances, with a 1 mm floor.
 
 - Distance to the fitted mask opening
 - 1 mm plus half the distance to the lens rim
 - 5 mm
 
-The moving edge of the band gets the same clearance as the other rings,
-even where relaxation is partial. After smoothing the raised surface,
-the fitter rechecks those clearances.
-Finally it rounds the shared mask edge using the midpoint of a quadratic
-Bézier across the join. The smoothing distance on each side grows from
-1 mm around the pads to 5 mm at the temples, limited by the transition band
-and 1.75 times the local mask band width. Where the rounding extends
-into the next mask band, its displacement falls off quadratically.
-On open turns the fitter checks the rounded join itself against the
-scan and targets a 0.15 mm gap so the brow stays behind the seam.
-Both meshes use the same positions and normals along the join.
-The live mirror omits the seat and retaining lip. Vertex checks alone cannot
-guarantee clearance across entire polygons or printable wall thickness.
+On the first strip the target blends toward 1 mm at full extrusion.
+Starting at the far edge of the strip, the fitter also checks the return
+triangles against the fitted mask and pushes free corners away from
+nearby mask triangles to target a 1 mm gap. The shared edge itself
+has zero separation by design. Both meshes share positions and normals
+there. The live mirror omits the seat and retaining lip. These checks
+do not certify printable wall thickness.
 
 ### Housing and screen guides
 
