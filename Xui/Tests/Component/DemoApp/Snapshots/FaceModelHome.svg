@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="680" viewBox="0 0 390 680">
+  <rect x="0" y="0" width="390" height="680" fill="#FFFFFF" />
+  <text x="16" y="16" fill="#252B3A" text-anchor="start" dominant-baseline="text-before-edge" font-size="24" font-family="Inter" font-weight="600" xml:space="preserve">Face models</text>
+  <text x="16" y="57.04" fill="#727B8D" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" xml:space="preserve">Three views · five depth frames each</text>
+  <path d="M 32 85.98 H 358 A 16 16 0 0 1 374 101.98 V 115.98 A 16 16 0 0 1 358 131.98 H 32 A 16 16 0 0 1 16 115.98 V 101.98 A 16 16 0 0 1 32 85.98 Z " fill="#9142DA" fill-rule="nonzero" />
+  <text x="145.77" y="114.14" fill="#FEFEFE" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Capture model</text>
+  <path d="M 32 143.98 H 358 A 16 16 0 0 1 374 159.98 V 173.98 A 16 16 0 0 1 358 189.98 H 32 A 16 16 0 0 1 16 173.98 V 159.98 A 16 16 0 0 1 32 143.98 Z " fill="none" stroke="#9142DA" />
+  <text x="155.93" y="172.07" fill="#9142DA" text-anchor="start" dominant-baseline="alphabetic" font-size="14" font-family="Inter" font-weight="500" xml:space="preserve">Load model</text>
+  <path d="M 30 201.98 H 360 A 14 14 0 0 1 374 215.98 V 272.01 A 14 14 0 0 1 360 286.01 H 30 A 14 14 0 0 1 16 272.01 V 215.98 A 14 14 0 0 1 30 201.98 Z " fill="#E9EDFC" fill-rule="nonzero" />
+  <text x="32" y="217.98" fill="#252B3A" text-anchor="start" dominant-baseline="text-before-edge" font-size="15" font-family="Inter" font-weight="600" xml:space="preserve">Saved only when you choose</text>
+  <text x="32" y="236.13" fill="#727B8D" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" xml:space="preserve">Review the frames before saving.</text>
+  <text x="32" y="253.07" fill="#727B8D" text-anchor="start" dominant-baseline="text-before-edge" font-size="14" font-family="Inter" xml:space="preserve">Depth and color may include the room.</text>
+</svg>
