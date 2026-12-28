@@ -495,7 +495,11 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(viewer.Revealing);
         stages.Advance(.5f, null);
         var lines = Render(doc, "MaskContoursReady");
-        Assert.Equal(31, scan.FaceClearance.Length);
+        Assert.Equal(51, scan.FaceClearance.Length);
+        Assert.Contains("stroke=\"#B0B7C1\"", lines);
+        Assert.Contains("screen plane", lines);
+        Assert.All(viewer.Screen!.Outside, p =>
+            Assert.Equal(32, Vector3.Dot(p - plane.Origin, plane.Normal), 3));
         Assert.NotEmpty(scan.FaceClearance[0]);
         Assert.Contains(scan.FaceClearance[1..], level => level.Length > 0);
         Assert.Contains("stroke-width=\"0.45\"", lines);
@@ -554,6 +558,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.False(restarted);
         var final = Render(doc, "MaskFinished");
         Assert.Contains("Your fitted mask", final);
+        Assert.Null(viewer.Screen);
+        Assert.DoesNotContain("#B0B7C1", final);
         AssertWhiteQuads("MaskFinished", 90, 280);
         Assert.Contains(squircle, final);
         Assert.DoesNotContain("Edit mask", final);
@@ -990,19 +996,19 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var mesh = new HeadSurface();
         // One triangle beyond the temple crosses the entire signed range.
         Vector3 P(float x, float height) => plane.ToHead(new(x, 5)) + height * plane.Normal;
-        mesh.Nodes[0] = new(P(70, -31), default, 1, 1, 0, 0);
-        mesh.Nodes[1] = new(P(90, -31), default, 1, 1, 0, 0);
-        mesh.Nodes[2] = new(P(80, 31), default, 1, 1, 0, 0);
+        mesh.Nodes[0] = new(P(70, -51), default, 1, 1, 0, 0);
+        mesh.Nodes[1] = new(P(90, -51), default, 1, 1, 0, 0);
+        mesh.Nodes[2] = new(P(80, 51), default, 1, 1, 0, 0);
         mesh.Faces.Add(new(0, 1, 2));
         var lines = LensClearance.OnFace(mesh, plane, default);
-        Assert.Equal(31, lines.Length);
+        Assert.Equal(51, lines.Length);
         var zero = Assert.Single(lines[0]);
         Assert.Equal(10, Vector3.Distance(zero.A, zero.B), 4);
-        for (int mm = 0; mm <= 30; mm++)
+        for (int mm = 0; mm <= 50; mm++)
         {
             var heights = lines[mm].SelectMany(s => new[] { s.A, s.B })
                 .Select(p => Vector3.Dot(p - plane.Origin, plane.Normal)).ToArray();
-            Assert.Equal(-mm, heights.Min(), 4);
+            Assert.Equal(mm <= 30 ? -mm : mm, heights.Min(), 4);
             Assert.Equal(mm, heights.Max(), 4);
             Assert.All(heights, height => Assert.Equal(mm, Math.Abs(height), 4));
         }
@@ -2154,12 +2160,94 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
     }
 
     [Fact]
+    public async Task NoseCoverFollowsTipAndLeavesBreathingEdgeOpen()
+    {
+        var plan = MaskContours.Build(HeadFit.Phantom.Create());
+        var scan = new MaskFitting(plan, default);
+        var fitted = await scan.Start();
+        var viewer = new MaskReview(new SoftwareImagePipeline().CreateImage(), plan);
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 480, 480), Content = viewer };
+        var doc = new SVGDocument { Content = window.RootView, Size = (480, 480), FontUris = Xui.Core.Fonts.Inter.URIs };
+        viewer.Reveal(scan, Matrix4x4.CreateScale(.011f, .011f, -.001f));
+        viewer.Advance(3, null);
+        var outline = Render(doc, "MaskScreenPlane");
+        Assert.Contains("#B0B7C1", outline);
+        viewer.Show(mesh: fitted, face: MaskReview.FaceDisplay.Overlay, cover: scan.Cover);
+        var tip = plan.Profile.Marks["NoseTip"].Point;
+        void Closeup(string name, float yaw, float pitch)
+        {
+            viewer.Advance(.1f, Matrix4x4.CreateTranslation(-tip + new Vector3(0, -9, 12)) *
+                Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateRotationX(pitch) *
+                Matrix4x4.CreateScale(.024f, .024f, -.001f));
+            Render(doc, name);
+        }
+        Closeup("MaskCover", 0, 0);
+        // The ridge continues all the way to the open lower edge.
+        var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, "MaskCover.png"), out int width, out _);
+        int white = 0;
+        for (int y = 300; y < 350; y++)
+        for (int x = width / 2 - 40; x < width / 2 + 40; x++)
+        {
+            int at = 4 * (y * width + x);
+            if (pixels[at] > 185 && pixels[at + 1] > 185 && pixels[at + 2] > 185) white++;
+        }
+        Assert.True(white > 45);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, scan.Loft));
+        Closeup("MaskCoverTurn", .68f, -.3f);
+        Closeup("MaskCoverSide", 1.3f, 0);
+        CheckCover(plan, fitted, scan);
+    }
+
+    private static void CheckCover(MaskContours plan, TempleMesh fitted, MaskFitting scan)
+    {
+        var cover = Assert.IsType<NoseCover>(scan.Cover);
+        var tip = plan.Profile.Marks["NoseTip"].Point;
+        var p = cover.Points;
+        Assert.Equal(tip, p[cover.Center[^2]]);
+        var end = p[cover.Center[^1]];
+        Assert.Equal(tip.Z, end.Z);
+        Assert.True(end.Y < tip.Y);
+        Assert.Equal(8 * NoseCover.Bands, cover.Outlines.Count(e => e == SurfaceRaster.Edges.Quad));
+        var boundary = new HashSet<(Vector3, Vector3)>();
+        void Edge(Vector3 a, Vector3 b)
+        {
+            if (!boundary.Remove((b, a))) Assert.True(boundary.Add((a, b)));
+        }
+        foreach (var (a, b, c) in cover.Faces)
+        {
+            var n = Vector3.Cross(p[b] - p[a], p[c] - p[a]);
+            Assert.True(n.LengthSquared() > .001f);
+            var mid = (p[a] + p[b] + p[c]) / 3;
+            var ray = Vector3.Normalize(new Vector3(.75f * Math.Sign(mid.X - tip.X), 0, 1));
+            Assert.True(Vector3.Dot(n, ray) > 0);
+            if (plan.Profile.ProjectAlong(mid, ray) is { } skin)
+                Assert.True(skin.Z - mid.Z <= .5f);
+            Edge(p[a], p[b]); Edge(p[b], p[c]); Edge(p[c], p[a]);
+        }
+        foreach (int side in new[] { -1, 1 })
+        {
+            var seam = fitted.Perimeter[side];
+            var rim = cover.Hem[side];
+            for (int j = 0; j < MaskBands.CheekRow; j++)
+            {
+                var a = fitted.Points[seam[j]];
+                var b = fitted.Points[seam[j + 1]];
+                Assert.True(boundary.Remove(side > 0 ? (b, a) : (a, b)));
+                Assert.True(boundary.Remove(side > 0 ? (p[rim[j]], p[rim[j + 1]]) : (p[rim[j + 1]], p[rim[j]])));
+            }
+        }
+        Assert.Empty(boundary);
+    }
+
+    [Fact]
     public async Task PrivateShellReplay()
     {
         if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
         var plan = MaskContours.Build(FaceModelFile.Load(file));
         var scan = new MaskFitting(plan, default);
-        await scan.Start();
+        var fitted = await scan.Start();
+        CheckCover(plan, fitted, scan);
         var loft = Assert.IsType<LensLoft>(scan.Loft);
         var optics = new MaskOptics(scan.Lenses, scan.Rims, loft);
         foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })

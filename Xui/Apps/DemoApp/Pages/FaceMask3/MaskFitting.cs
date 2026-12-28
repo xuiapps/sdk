@@ -14,6 +14,7 @@ internal sealed class MaskFitting
     internal LensRefinement Finish { get; }
     internal MaskLenses.Lens[] Rims { get; }
     internal LensField.Overlay[] Fields { get; }
+    internal NoseCover? Cover { get; private set; }
     internal LensLoft? Loft { get; private set; }
     internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
@@ -76,6 +77,7 @@ internal sealed class MaskFitting
         var fit = solver.Fit(relaxed, Fitting, token);
         SmoothingMesh(fit.Mesh);
         var mask = solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
+        Cover = new NoseCover(mask, Plan, token);
         if (Rims.All(l => l.Outline.Length == MaskLenses.Steps))
             Loft = new LensLoft(mask, this, token);
         return mask;

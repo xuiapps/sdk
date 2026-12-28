@@ -75,8 +75,12 @@ ring tracks the current stage and the next action lights up when ready.
    sections extend through the eyes for one second. The ridge takes
    half a second, then the teal and purple outlines and lens guides
    take one second. Thin white contours on the face mark each millimeter
-   of perpendicular distance to the shared lens plane from 1 to 30 mm.
+   of perpendicular distance to the shared lens plane, up to 30 mm behind
+   it and 50 mm forward toward the phone.
    Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
+   Gray marks the 17 Pro Max screen outline and any scan intersection
+   with its plane, 30 mm beyond the front of the 2 mm lens. The readout
+   measures the detected tip against that plane along its normal.
    The green outlines include the full aesthetic refinement. Blue guides
    show the angular field and stereo overlap on this screen only.
 2. Tap **Next · Fit mask**. The mesh appears over the scan while a background
@@ -87,13 +91,19 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
+   The finished mask includes an open-bottom nose cover. Each side
+   has two columns of quads along the ridge and progressively shorter
+   columns of triangles toward the cheek. The centerline continues
+   vertically from the measured tip, leaving the nostrils open below.
 4. Tap **Next · Build headset** to add the walls connecting the fitted
    mask to the lenses. The mask and walls switch to graphite gray for
    assembly and inspection. Turn your head to check the join in profile.
 5. Tap **Inspect model** to stop the front camera and hide the scan.
    Choose **17 Pro Max** (default) or **17 Pro** to size the housing.
    Tap **Guides** to see the screen outlines, **Mask** to hide them and
-   **Shell** to restore the housing. If the mesh fails the closure check,
+   **Shell** to restore the housing. The nose cover is a preview in
+   the fit, assembly, guides and mask views. The closed shell still
+   uses its original nose opening. If the mesh fails the closure check,
    the guides remain visible with an incomplete-shell message.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.

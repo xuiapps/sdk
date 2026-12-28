@@ -166,7 +166,7 @@ internal sealed class LensClearance
     // through interpolation so a triangle spanning zero yields both sides.
     internal static Segment[][] OnFace(HeadSurface mesh, LensPlane plane, CancellationToken token)
     {
-        const int last = 30;
+        const int behind = 30, last = 50;
         var lines = Enumerable.Range(0, last + 1).Select(_ => new List<Segment>()).ToArray();
         float Height(Vector3 p) => Vector3.Dot(p - plane.Origin, plane.Normal);
         foreach (var (i, j, k) in mesh.Faces)
@@ -180,7 +180,7 @@ internal sealed class LensClearance
             if (db > dc) { (b, c) = (c, b); (db, dc) = (dc, db); }
             if (da > db) { (a, b) = (b, a); (da, db) = (db, da); }
             if (dc <= da) continue;
-            for (int level = Math.Max(-last, (int)MathF.Ceiling(da)); level <= last && level <= dc; level++)
+            for (int level = Math.Max(-behind, (int)MathF.Ceiling(da)); level <= last && level <= dc; level++)
             {
                 var p = Vector3.Lerp(a, c, (level - da) / (dc - da));
                 var q = level < db ? Vector3.Lerp(a, b, (level - da) / (db - da))

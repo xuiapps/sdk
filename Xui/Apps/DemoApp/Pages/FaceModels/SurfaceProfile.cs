@@ -58,6 +58,13 @@ internal class SurfaceProfile
         ? Intersect(x, y, Vector3.UnitX, Vector3.UnitZ, float.NegativeInfinity)
         : Intersect(x, y, Vector3.UnitZ, side * Vector3.UnitX, 45);
 
+    // A horizontal ray can also approach the steep sides of the nose obliquely.
+    internal Vector3? ProjectAlong(Vector3 point, Vector3 forward)
+    {
+        var across = Vector3.Cross(Vector3.UnitY, forward);
+        return Intersect(Vector3.Dot(point, across), point.Y, across, forward, float.NegativeInfinity)?.Point;
+    }
+
     // Follow the same projection around the temples as the reconstruction.
     // Only return a point if the ray intersects a measured triangle.
     internal Vector3? Snap(Vector3 point)

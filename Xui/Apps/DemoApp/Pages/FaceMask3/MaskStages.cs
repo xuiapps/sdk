@@ -75,8 +75,16 @@ internal sealed class MaskStages : FlexBox
     private void TraceStatus()
     {
         if (scan!.Curves is null) footer.Update(1, "Missing face depth", "Scan again", again, retry: true);
-        else footer.Update(viewer.TraceProgress, viewer.Revealing ? "Tracing face contours" : "Face contours",
+        else footer.Update(viewer.TraceProgress, viewer.Revealing ? "Tracing face contours" : ContourStatus(),
             "Next · Fit mask", BeginFit);
+    }
+
+    private string ContourStatus()
+    {
+        if (!plan.Profile.Marks.TryGetValue("NoseTip", out var tip)) return "Face contours";
+        var plane = scan!.Lenses.Plane;
+        float gap = ScreenGuide.PlaneOffset - Vector3.Dot(tip.Point - plane.Origin, plane.Normal);
+        return gap < 0 ? $"Tip past screen plane · {-gap:0.0} mm" : $"Tip to screen plane · {gap:0.0} mm";
     }
 
     private void BeginFit()
@@ -113,7 +121,7 @@ internal sealed class MaskStages : FlexBox
         Pending = null;
         if (work.IsCompletedSuccessfully)
         {
-            viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay, optics: glass);
+            viewer.Show(mesh: work.Result, face: MaskReview.FaceDisplay.Overlay, optics: glass, cover: scan!.Cover);
             if (scan!.Loft is null)
                 footer.Update(1, "Insufficient lens clearance", "Scan again", again, retry: true);
             else

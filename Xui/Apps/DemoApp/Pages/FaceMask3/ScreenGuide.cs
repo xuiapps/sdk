@@ -16,6 +16,7 @@ internal sealed class ScreenGuide
     internal static readonly Phone ProMax = new("17 Pro Max", 2868, 1320, 62 * 3, 460);
     internal static readonly Phone Pro = new("17 Pro", 2622, 1206, 62 * 3, 460);
     internal const float Distance = 30, Inset = 3, Divider = 2;
+    internal const float PlaneOffset = MaskOptics.Thickness + Distance;
     internal Vector3[] Outside { get; }
     internal Vector3[][] Openings { get; }
 
@@ -23,7 +24,7 @@ internal sealed class ScreenGuide
 
     internal ScreenGuide(LensPlane lens, Phone phone)
     {
-        var center = lens.Origin + (MaskOptics.Thickness + Distance) * lens.Normal;
+        var center = lens.Origin + PlaneOffset * lens.Normal;
         Vector3 Place(Vector2 p, int side) => center + side * p.X * lens.Across + p.Y * lens.Up;
 
         // Walk one half clockwise from the middle of the top edge, rounding
