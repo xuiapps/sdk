@@ -91,7 +91,13 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-   The nose cover starts at a single vertex on each cheek. Each column
+   The nose cover moves with the mask from the first relaxation frame.
+   Each side fits along an oblique ray so the mesh can move toward or
+   away from the scan. Smoothing also checks the gaps at edge midpoints
+   and triangle centers. Below the tip, the cover extends downward
+   without curling back under the nostrils.
+
+   The cover starts at a single vertex on each cheek. Each column
    toward the ridge adds one vertex until it reaches seven. Each vertex
    connects to two in the next column, with a triangle between adjacent
    pairs. The columns curve forward from the mask and straighten toward

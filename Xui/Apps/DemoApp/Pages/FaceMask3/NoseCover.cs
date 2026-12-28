@@ -18,7 +18,7 @@ internal sealed class NoseCover
     internal int TipRow { get; }
     internal Dictionary<int, int[][]> Columns { get; } = [];
 
-    internal NoseCover(TempleMesh mask, MaskContours plan, CancellationToken token)
+    internal NoseCover(TempleMesh mask, MaskContours plan)
     {
         const int cheek = MaskBands.CheekRow;
         Vector3 Edge(int side, int i) => mask.Points[mask.Perimeter[side][i]];
@@ -73,7 +73,6 @@ internal sealed class NoseCover
             // Run columns from the original mask to the open hem. Keep the
             // two columns next to the ridge as quads. Each shorter column
             // ends a row of triangles as the seam descends to the cheek.
-            var direction = Vector3.Normalize(new Vector3(side * .75f, 0, 1));
             var columns = Columns[side] = new int[cheek + 1][];
             columns[0] = Center;
             columns[cheek] = [seam[cheek]];
@@ -98,7 +97,6 @@ internal sealed class NoseCover
 
             // Each cheek-side vertex points into the next column. Fill
             // the gaps between those triangles, then continue as quads.
-            int first = Faces.Count;
             for (int j = cheek; j > 0; j--)
             {
                 var inner = columns[j - 1];
@@ -120,10 +118,20 @@ internal sealed class NoseCover
                     }
                 }
             }
-            FitWing(plan.Profile, points, columns, first, direction, tip, token);
         }
 
         Points = points.ToArray();
+        Normals = new Vector3[Points.Length];
+    }
+
+    private NoseCover(NoseCover source, TempleMesh mask)
+    {
+        Points = source.Points.ToArray();
+        Faces = source.Faces;
+        Outlines = source.Outlines;
+        Center = source.Center;
+        TipRow = source.TipRow;
+        Columns = source.Columns;
         Normals = new Vector3[Points.Length];
         foreach (var (a, b, c) in Faces)
         {
@@ -134,108 +142,212 @@ internal sealed class NoseCover
         }
         for (int i = 0; i < Normals.Length; i++)
             Normals[i] = Normals[i].LengthSquared() > 1e-8f ? Vector3.Normalize(Normals[i]) : Vector3.UnitZ;
+
+        foreach (var (side, wing) in Columns)
+        for (int j = 0; j < wing.Length; j++)
+            Normals[wing[j][0]] = mask.Normals[mask.Perimeter[side][j]];
     }
 
-    private void FitWing(SurfaceProfile profile, List<Vector3> points, int[][] columns,
-        int first, Vector3 direction, Vector3 tip, CancellationToken token)
+    internal NoseCover Snapshot(TempleMesh mask) => new(this, mask);
+
+    // Keep the triangle fan and the two quad strips in the same solve.
+    // The mask owns their shared boundary. Each wing has its own projection
+    // so a sample on the steep side cannot snap across the bridge.
+    internal sealed class Solver
     {
-        // Front rays can jump across a steep nose. Work in a separate
-        // oblique projection on each side. Below the tip carry the deepest
-        // section down vertically rather than curling under the nostrils.
-        float Lift(Vector3 p)
+        private readonly NoseCover cover;
+        private readonly SurfaceProfile face;
+        private readonly TempleMesh mask;
+        private readonly Vector3 tip;
+        private readonly List<int>[] neighbors;
+        private readonly List<Triangle>[] incident;
+        private readonly Vector3[] next, seed;
+        private readonly float[] push;
+        private readonly bool[] free;
+
+        internal Solver(NoseCover cover, TempleMesh mask, SurfaceProfile face)
         {
-            float lift = float.NegativeInfinity;
+            this.cover = cover;
+            this.mask = mask;
+            this.face = face;
+            tip = cover.Points[cover.Center[cover.TipRow]];
+            neighbors = cover.Points.Select(_ => new List<int>(6)).ToArray();
+            incident = cover.Points.Select(_ => new List<Triangle>(6)).ToArray();
+            seed = cover.Points.ToArray();
+            next = new Vector3[neighbors.Length];
+            push = new float[neighbors.Length];
+            free = new bool[neighbors.Length];
+            foreach (var wing in cover.Columns.Values)
+            for (int j = 1; j < wing.Length - 1; j++)
+            for (int k = 1; k < wing[j].Length; k++)
+                free[wing[j][k]] = true;
+            for (int i = 0; i < cover.Faces.Count; i++)
+            {
+                var triangle = cover.Faces[i];
+                var (a, b, c) = triangle;
+                incident[a].Add(triangle); incident[b].Add(triangle); incident[c].Add(triangle);
+                Link(a, b); Link(b, c);
+                if (cover.Outlines[i] != Edges.Quad) Link(c, a);
+            }
+
+            void Link(int a, int b)
+            {
+                if (!neighbors[a].Contains(b)) neighbors[a].Add(b);
+                if (!neighbors[b].Contains(a)) neighbors[b].Add(a);
+            }
+        }
+
+        internal void Advance(Vector3[] boundary, bool fitting = false, bool smooth = false)
+        {
+            var p = cover.Points;
+            var center = cover.Center;
+            p[center[0]] = boundary[mask.Perimeter[1][0]];
+            for (int k = 1; k < cover.TipRow; k++)
+            {
+                int i = center[k];
+                var q = (p[center[k - 1]] + p[center[k + 1]]) / 2;
+                p[i] = Vector3.Lerp(p[i], q, .25f);
+                if (fitting && face.Snap(p[i]) is { } hit)
+                    p[i] = Vector3.Lerp(p[i], hit, .75f);
+            }
+
+            foreach (var (side, wing) in cover.Columns)
+            {
+                var ray = new Vector3(.6f * side, 0, .8f);
+                var across = new Vector3(.8f * side, 0, -.6f);
+                for (int j = 1; j < wing.Length; j++)
+                    p[wing[j][0]] = boundary[mask.Perimeter[side][j]];
+
+                var hem = p[center[^1]];
+                float span = Vector3.Dot(p[wing[^1][0]] - hem, across);
+                for (int j = 1; j < wing.Length - 1; j++)
+                {
+                    var column = wing[j];
+                    var top = p[column[0]];
+                    float t = j / (float)(wing.Length - 1);
+                    // Concentrate columns at the curved tip, leaving more
+                    // space along the flatter cheek. Preserve this spacing
+                    // in the oblique projection as depth changes.
+                    float u = span * t * (1 - .55f * (1 - t) * (1 - t));
+                    for (int k = 1; k < column.Length; k++)
+                    {
+                        int i = column[k];
+                        float v = k / (float)(column.Length - 1);
+                        var guide = Vector3.Lerp(top, hem + u * across, v * (2 - v));
+                        guide.Y = float.Lerp(top.Y, hem.Y, v);
+                        var mean = Vector3.Zero;
+                        if (k == column.Length - 1)
+                        {
+                            mean = (p[wing[j - 1][^1]] + p[wing[j + 1][^1]]) / 2;
+                            mean.Y = hem.Y;
+                        }
+                        else
+                        {
+                            foreach (int n in neighbors[i]) mean += p[n];
+                            mean /= neighbors[i].Count;
+                            var vertical = (p[column[k - 1]] + p[column[k + 1]]) / 2;
+                            mean = Vector3.Lerp(mean, vertical, .5f);
+                        }
+                        // A loose guide prevents Laplacian shrinkage and
+                        // uneven valence from pulling the quad strips apart.
+                        var q = Vector3.Lerp(p[i], mean, smooth ? .4f : .22f);
+                        q += across * (.28f * Vector3.Dot(guide - q, across));
+                        q.Y = float.Lerp(q.Y, guide.Y, .18f);
+                        if (fitting && Depth(q, ray) is { } shift)
+                            q += ray * Math.Clamp(shift * (smooth ? .9f : .55f), -1.2f, 1.2f);
+                        else if (!fitting)
+                            q += ray * (.18f * Vector3.Dot(seed[i] - q, ray));
+                        next[i] = q;
+                    }
+                }
+
+                for (int j = 1; j < wing.Length - 1; j++)
+                {
+                    var column = wing[j];
+                    for (int k = 1; k < column.Length; k++)
+                    {
+                        int i = column[k];
+                        var q = next[i];
+                        if (k < column.Length - 1)
+                            q.Y = Math.Min(p[column[k - 1]].Y - .05f, Math.Max(q.Y, p[column[k + 1]].Y + .05f));
+                        var old = p[i];
+                        for (int attempt = 0; attempt < 6; attempt++)
+                        {
+                            p[i] = q;
+                            if (Valid(i, ray)) break;
+                            p[i] = old;
+                            q = (old + q) / 2;
+                        }
+                    }
+                }
+                if (smooth) ClearChords(wing, ray);
+            }
+        }
+
+        private bool Valid(int i, Vector3 ray)
+        {
+            var p = cover.Points;
+            foreach (var (a, b, c) in incident[i])
+                if (Vector3.Dot(Vector3.Cross(p[b] - p[a], p[c] - p[a]), ray) < .1f) return false;
+            return true;
+        }
+
+        // A signed residual pulls a floating patch back onto the scan as
+        // well as pushing a buried patch out. Carry the tip section down
+        // only below the tip, leaving the airway open.
+        private float? Depth(Vector3 p, Vector3 ray)
+        {
+            float? shift = null;
             void Sample(Vector3 q)
             {
-                if (profile.ProjectAlong(q, direction) is { } hit)
-                    lift = Math.Max(lift, Vector3.Dot(hit - q, direction));
+                if (face.ProjectAlong(q, ray) is not { } hit) return;
+                float d = Vector3.Dot(hit - q, ray);
+                if (Math.Abs(d) < 20 && (!shift.HasValue || d > shift)) shift = d;
             }
             Sample(p);
-            for (float y = tip.Y + 6; y > p.Y; y--) Sample(p with { Y = y });
-            return lift;
-        }
-
-        var moves = new bool[points.Count];
-        var interior = new List<int>();
-        for (int j = 1; j < columns.Length - 1; j++)
-        {
-            var column = columns[j];
-            for (int k = 1; k < column.Length; k++)
+            if (p.Y < tip.Y)
             {
-                int i = column[k];
-                moves[i] = true;
-                // The cheek-to-hem lines define the minimum support.
-                // Pulling the last free row back onto skin kinks the hem.
-                float lift = Math.Max(0, Lift(points[i]));
-                if (k == column.Length - 1) lift = Math.Min(lift, 3);
-                else interior.Add(i);
-                points[i] += lift * direction;
+                // Fade the vertical extension out at the wings of the nose.
+                float amount = Math.Clamp((17 - Math.Abs(p.X - tip.X)) / 6, 0, 1);
+                if (amount > 0) Sample(p with { Y = float.Lerp(p.Y, tip.Y, amount) });
             }
+            return shift;
         }
 
-        var adjacent = points.Select(_ => new HashSet<int>()).ToArray();
-        for (int i = first; i < Faces.Count; i++)
+        private void ClearChords(int[][] wing, Vector3 ray)
         {
-            var (a, b, c) = Faces[i];
-            adjacent[a].Add(b);
-            adjacent[b].Add(a); adjacent[b].Add(c);
-            adjacent[c].Add(b);
-            if (Outlines[i] != Edges.Quad)
+            var p = cover.Points;
+            Array.Clear(push);
+            void Check(int a, int b, int c = -1)
             {
-                adjacent[a].Add(c);
-                adjacent[c].Add(a);
+                int count = (free[a] ? 1 : 0) + (free[b] ? 1 : 0) + (c >= 0 && free[c] ? 1 : 0);
+                if (count == 0) return;
+                var mid = c < 0 ? (p[a] + p[b]) / 2 : (p[a] + p[b] + p[c]) / 3;
+                float lift = ((Depth(mid, ray) ?? 0) - .1f) * (c < 0 ? 2 : 3) / count;
+                if (lift <= 0) return;
+                push[a] = Math.Max(push[a], lift);
+                push[b] = Math.Max(push[b], lift);
+                if (c >= 0) push[c] = Math.Max(push[c], lift);
             }
-        }
-        var seed = points.ToArray();
-        var next = new Vector3[points.Count];
-        for (int pass = 0; pass < 6; pass++)
-        {
-            token.ThrowIfCancellationRequested();
-            foreach (int i in interior)
+            int half = cover.Faces.Count / 2;
+            int first = ray.X < 0 ? 0 : half;
+            for (int i = first; i < first + half; i++)
             {
-                var mean = Vector3.Zero;
-                foreach (int j in adjacent[i]) mean += points[j];
-                mean /= adjacent[i].Count;
-                var p = Vector3.Lerp(seed[i], mean, .35f);
-                next[i] = p + Math.Max(0, Lift(p)) * direction;
+                var (a, b, c) = cover.Faces[i];
+                if (a < b) Check(a, b);
+                if (b < c) Check(b, c);
+                if (c < a) Check(c, a);
+                Check(a, b, c);
             }
-            foreach (int i in interior) points[i] = next[i];
-        }
-
-        // A chord across a convex section can dip behind the skin even
-        // when both ends clear it. Share the correction only among free
-        // vertices, preserving the original seam, ridge and measured tip.
-        var push = new float[points.Count];
-        void Check(int a, int b, int c = -1)
-        {
-            int free = (moves[a] ? 1 : 0) + (moves[b] ? 1 : 0) + (c >= 0 && moves[c] ? 1 : 0);
-            if (free == 0) return;
-            var p = c < 0 ? (points[a] + points[b]) / 2 : (points[a] + points[b] + points[c]) / 3;
-            float lift = Lift(p) * (c < 0 ? 2 : 3) / free;
-            if (lift <= 0) return;
-            push[a] = Math.Max(push[a], lift);
-            push[b] = Math.Max(push[b], lift);
-            if (c >= 0) push[c] = Math.Max(push[c], lift);
-        }
-        for (int i = first; i < Faces.Count; i++)
-        {
-            var (a, b, c) = Faces[i];
-            Check(a, b); Check(b, c); Check(c, a); Check(a, b, c);
-        }
-        for (int i = 0; i < points.Count; i++)
-            if (moves[i]) points[i] += Math.Min(push[i], 2.5f) * direction;
-
-        // Carry any extra clearance down the column. Moving along the same
-        // projection ray preserves both the winding and the lower edge height.
-        for (int j = 1; j < columns.Length - 1; j++)
-        {
-            var column = columns[j];
-            for (int k = 1; k < column.Length; k++)
+            // Only the open hem has movable edges with no opposite triangle.
+            for (int j = 1; j < wing.Length; j++) Check(wing[j - 1][^1], wing[j][^1]);
+            for (int j = 1; j < wing.Length - 1; j++)
+            for (int k = 1; k < wing[j].Length; k++)
             {
-                var previous = points[column[k - 1]];
-                int i = column[k];
-                float retreat = previous.Z - points[i].Z;
-                if (retreat > 0) points[i] += direction * (retreat / direction.Z);
+                int i = wing[j][k];
+                var previous = p[wing[j][k - 1]];
+                float retreat = (previous.Z - p[i].Z) / ray.Z;
+                p[i] += Math.Max(Math.Min(push[i], 2.5f), retreat) * ray;
             }
         }
     }

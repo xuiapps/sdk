@@ -114,7 +114,7 @@ internal sealed class MaskStages : FlexBox
         if (!work.IsFaulted && !work.IsCanceled && scan!.TryRead(out var step))
         {
             footer.Update(step.Progress, step.Caption, "Scan again", again);
-            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay, optics: glass);
+            viewer.Show(mesh: step.Mesh, face: MaskReview.FaceDisplay.Overlay, optics: glass, cover: step.Cover);
             return;
         }
         if (!complete) return;

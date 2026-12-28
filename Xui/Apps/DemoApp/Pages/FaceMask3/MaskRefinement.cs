@@ -6,6 +6,7 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 /// <summary>Refine vertex positions in head-local millimeters, retaining the indexed quads.</summary>
 internal sealed class MaskRefinement
 {
+    internal NoseCover.Solver? Nose { get; init; }
     private readonly TempleMesh raw;
     private readonly SurfaceProfile face;
     private readonly Slide?[] slides;
@@ -252,6 +253,7 @@ internal sealed class MaskRefinement
                 var offset = Limit(candidate - raw.Points[i], limitMm);
                 Move(points, i, raw.Points[i] + offset);
             }
+            Nose?.Advance(points);
             if (pass is 0 or 2 or 5 or 10 or 20 or 40) progress?.Invoke(new(raw, points.ToArray()));
         }
         return new(raw, points);
@@ -294,6 +296,7 @@ internal sealed class MaskRefinement
                     + .18f * forces[i] / incident[i].Count - .035f * offset;
                 Constrain(points, rest, i, points[i] + Limit(step, .45f));
             }
+            Nose?.Advance(points, fitting: true);
             if (pass is 0 or 1 or 3 or 7 or 15) progress?.Invoke(new(raw, points.ToArray()));
         }
 
@@ -307,6 +310,7 @@ internal sealed class MaskRefinement
                 Constrain(points, rest, i, hit);
             else outside++;
         }
+        Nose?.Advance(points, fitting: true);
         return new(relaxed, new(raw, points), outside);
 
         void Spring(int a, int b)
@@ -403,6 +407,7 @@ internal sealed class MaskRefinement
                 var local = face.Closest(candidate, .35f) ?? candidate;
                 Constrain(points, fit.Relaxed.Points, i, local);
             }
+            Nose?.Advance(points, fitting: true, smooth: true);
             if (pass < 4)
                 progress?.Invoke(amount >= 1 ? new(raw, points.ToArray()) : Blend(fit, points, amount));
         }

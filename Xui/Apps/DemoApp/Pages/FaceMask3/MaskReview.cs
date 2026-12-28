@@ -23,7 +23,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal MaskBands? Bands { get; private set; }
     private MaskTrim? trim;
     private TempleMesh? strips;
-    private NoseCover? cover;
+    internal NoseCover? Cover { get; private set; }
     private readonly List<HeadSurface.Triangle> displayTriangles = [];
     private Vector3?[][] projections = [];
     private bool mirror;
@@ -133,7 +133,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             tintedTopology = mesh.Quads;
         }
         strips = mesh;
-        this.cover = cover;
+        Cover = cover;
         displayTriangles.Clear();
         if (mesh is not null)
         foreach (var (a, b, c, d) in mesh.Quads)
@@ -190,7 +190,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
                 w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue);
-            if (cover is not null && Shell is null)
+            if (Cover is { } cover && Shell is null)
                 raster.DrawSurface(cover.Points, cover.Normals, cover.Faces, rotation, Project,
                     w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                     faceDisplay == FaceDisplay.Overlay ? skinDepth : null,

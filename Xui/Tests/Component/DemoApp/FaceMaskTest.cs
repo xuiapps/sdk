@@ -545,14 +545,17 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         // display clock independently of the speed of the test machine.
         stages.Advance(.1f, null);
         Assert.Contains("Relaxing the mesh", Render(doc, "MaskRelaxing"));
+        var initialCover = Assert.IsType<NoseCover>(viewer.Cover);
         for (int i = 0; i < 7; i++) stages.Advance(.1f, null);
         var fitting = Render(doc, "MaskFitting");
         Assert.Contains("Fitting the mask", fitting);
+        Assert.NotSame(initialCover, Assert.IsType<NoseCover>(viewer.Cover));
         Assert.Same(fittingGlass, viewer.Optics);
         AssertWhiteQuads("MaskFitting", 90, 280);
         Assert.Contains(squircle, fitting);
         for (int i = 0; i < 6; i++) stages.Advance(.1f, null);
         Assert.Contains("Smoothing the mask", doc.ToSVG());
+        Assert.NotNull(viewer.Cover);
         for (int i = 0; i < 10 && stages.Pending != null; i++) stages.Advance(.1f, null);
         Assert.Null(stages.Pending);
         Assert.False(restarted);
@@ -2215,6 +2218,30 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var cover = Assert.IsType<NoseCover>(scan.Cover);
         var tip = plan.Profile.Marks["NoseTip"].Point;
         var p = cover.Points;
+        var frames = new List<MaskFitting.Step>();
+        while (scan.TryRead(out var frame))
+        {
+            foreach (var (side, wing) in frame.Cover.Columns)
+            for (int j = 0; j < wing.Length; j++)
+                Assert.Equal(frame.Mesh.Points[frame.Mesh.Perimeter[side][j]], frame.Cover.Points[wing[j][0]]);
+            foreach (var (a, b, c) in frame.Cover.Faces)
+            {
+                var v = frame.Cover.Points;
+                var mid = (v[a] + v[b] + v[c]) / 3;
+                var ray = new Vector3(.6f * Math.Sign(mid.X - tip.X), 0, .8f);
+                Assert.True(Vector3.Dot(Vector3.Cross(v[b] - v[a], v[c] - v[a]), ray) > 0,
+                    $"Folded triangle {a}, {b}, {c} at {frame.Progress}.");
+            }
+            frames.Add(frame);
+        }
+        Assert.Equal(18, frames.Count);
+        foreach (var stage in frames.GroupBy(f => f.Caption))
+        {
+            var start = stage.First().Cover;
+            var finish = stage.Last().Cover;
+            int interior = start.Columns[1][2][2];
+            Assert.NotEqual(start.Points[interior], finish.Points[interior]);
+        }
         Assert.Equal(tip, p[cover.Center[cover.TipRow]]);
         var end = p[cover.Center[^1]];
         Assert.Equal(tip.Z, end.Z);
@@ -2227,6 +2254,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             if (!boundary.Remove((b, a))) Assert.True(boundary.Add((a, b)));
         }
+        var gaps = new List<float>();
         foreach (var (a, b, c) in cover.Faces)
         {
             neighbors[a].UnionWith([b, c]);
@@ -2238,9 +2266,16 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var ray = Vector3.Normalize(new Vector3(.75f * Math.Sign(mid.X - tip.X), 0, 1));
             Assert.True(Vector3.Dot(n, ray) > 0);
             if (plan.Profile.ProjectAlong(mid, ray) is { } skin)
+            {
                 Assert.True(skin.Z - mid.Z <= .5f);
+                // Below the tip the intentional extension clears the nostrils.
+                if (mid.Y >= tip.Y) gaps.Add(Math.Abs(Vector3.Dot(mid - skin, ray)));
+            }
             Edge(p[a], p[b]); Edge(p[b], p[c]); Edge(p[c], p[a]);
         }
+        Assert.NotEmpty(gaps);
+        Assert.InRange(gaps.Average(), 0, .5f);
+        Assert.InRange(gaps.Max(), 0, 2f);
         foreach (int side in new[] { -1, 1 })
         {
             var seam = fitted.Perimeter[side];

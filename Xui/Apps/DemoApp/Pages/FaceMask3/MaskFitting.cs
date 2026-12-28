@@ -19,7 +19,7 @@ internal sealed class MaskFitting
     internal MaskContours.Segment[][] FaceClearance => Lenses.FaceClearance;
     internal Vector3?[][] Projections { get; }
     private readonly CancellationToken token;
-    internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh);
+    internal readonly record struct Step(float Progress, string Caption, TempleMesh Mesh, NoseCover Cover);
     private readonly ConcurrentQueue<Step> steps = new();
 
     // Fusion publishes its final surface at 94%. Keep the ring moving
@@ -65,19 +65,20 @@ internal sealed class MaskFitting
         // passes where most of the movement occurs. No UI work on this thread.
         // Seven relaxation states, six fit states and five smoothing
         // states precede the final mesh. Advance as the UI displays each.
+        var cover = new NoseCover(raw, Plan);
         int index = 0;
-        void Publish(string status, TempleMesh mesh) => steps.Enqueue(new(++index / 19f, status, mesh));
+        void Publish(string status, TempleMesh mesh) => steps.Enqueue(new(++index / 19f, status, mesh, cover.Snapshot(mesh)));
         void Relaxing(TempleMesh mesh) => Publish("Relaxing the mesh", mesh);
         void Fitting(TempleMesh mesh) => Publish("Fitting the mask", mesh);
         void SmoothingMesh(TempleMesh mesh) => Publish("Smoothing the mask", mesh);
         Relaxing(raw);
-        var solver = new MaskRefinement(raw, Plan.Profile, curves);
+        var solver = new MaskRefinement(raw, Plan.Profile, curves) { Nose = new(cover, raw, Plan.Profile) };
         var relaxed = solver.Relax(RelaxTenths / 10f, Relaxing, token);
         Fitting(relaxed);
         var fit = solver.Fit(relaxed, Fitting, token);
         SmoothingMesh(fit.Mesh);
         var mask = solver.Smooth(fit, Smoothing / 100f, SmoothingMesh, token);
-        Cover = new NoseCover(mask, Plan, token);
+        Cover = cover.Snapshot(mask);
         if (Rims.All(l => l.Outline.Length == MaskLenses.Steps))
             Loft = new LensLoft(mask, this, token);
         return mask;
