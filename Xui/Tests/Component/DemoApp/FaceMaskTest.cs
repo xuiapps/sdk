@@ -1876,6 +1876,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Render(doc, "MaskShellTurn");
         AssertGraphite("MaskShellTurn");
         Touch(TouchPhase.Start, 150, 178);
+        Touch(TouchPhase.Move, 45, 4);
+        Render(doc, "MaskShellNose");
+        AssertGraphite("MaskShellNose");
         Touch(TouchPhase.Move, 210, 78);
         Render(doc, "MaskShellBelow");
         Touch(TouchPhase.Move, 277, 170);
@@ -1927,8 +1930,33 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.True(Vector3.Dot(step, plane.Normal) > 0);
         var shoulder = bevel.Where((_, i) => i % 2 == 0).Select(t => p[t.B]).ToArray();
         float width = shoulder.Max(v => plane.Project(v).X);
-        foreach (var v in shoulder.Where(v => plane.Project(v).Y > 0 && plane.Project(v).X < .4f * width))
-            Assert.Equal(0, Vector3.Dot(v - p[start.B], plane.Normal), 3);
+        var upper = shoulder.Where(v => plane.Project(v).Y >= 0).ToArray();
+        var crown = upper.MinBy(v => Math.Abs(plane.Project(v).X - .4f * width));
+        Assert.InRange(Vector3.Dot(p[start.B] - crown, plane.Normal), 1.5f, 4);
+        for (int i = 1; i < upper.Length; i++)
+            Assert.True(Vector3.Dot(upper[i - 1] - upper[i], plane.Normal) > 0);
+        var rim = shell.Body.Faces[shell.RimSteps[1]];
+        var drop = p[rim[0].B] - p[rim[0].A];
+        Assert.Equal(2, drop.Length(), 3);
+        // The two flanks of each step shade independently at the crown,
+        // and share normals where the relief dies out under the nose.
+        Assert.All(shell.Normals, n => Assert.True(float.IsFinite(n.LengthSquared())));
+        foreach (var strip in new[] { bevel, rim })
+        {
+            var top = strip[0];
+            var bottom = strip[^1];
+            Assert.True(NormalSpread(p[top.A]) > .2f);
+            Assert.True(NormalSpread(p[top.B]) > .2f);
+            Assert.True(NormalSpread(p[bottom.C]) < .001f);
+            Assert.True(NormalSpread(p[bottom.B]) < .001f);
+        }
+        float NormalSpread(Vector3 point)
+        {
+            var normals = shell.Normals.Where((_, i) => shell.Points[i] == point).ToArray();
+            Assert.True(normals.Length >= 2);
+            return normals.Max(n => Vector3.Distance(n, normals[0]));
+        }
+
         var temple = shoulder.MaxBy(v => plane.Project(v).X);
         Assert.Equal(24, Vector3.Dot(p[start.B] - temple, plane.Normal), 3);
     }
