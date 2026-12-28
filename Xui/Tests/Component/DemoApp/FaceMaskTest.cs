@@ -1630,7 +1630,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var straight = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 5;
             float weight = LensLoft.Extrusion(Vector3.UnitX, straight);
             Assert.Equal(expected, weight, 5);
-            var step = LensLoft.FirstStrip(straight, Vector3.UnitZ, weight);
+            var step = LensLoft.EndStrip(straight, Vector3.UnitZ, weight, 2);
             Assert.InRange(Math.Abs(float.Lerp(5, 2, expected) - step.Length()), 0, .0001f);
             if (degrees <= 60) Assert.InRange(Vector3.Distance(step, 2 * Vector3.UnitZ), 0, .001f);
             if (degrees >= 120) Assert.InRange(Vector3.Distance(step, straight), 0, .001f);
@@ -1832,6 +1832,12 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 Assert.Equal(weight, finished.LoftWeights[start]);
                 Assert.Equal(weight, finished.LoftWeights[column]);
                 Assert.Equal(-1, finished.LoftWeights[column + n]);
+                Assert.Equal(-1, finished.LoftWeights[column + 2 * n]);
+                int glass = column + grid.Rows * n;
+                float lensWeight = finished.LoftWeights[glass];
+                Assert.InRange(lensWeight, 0, 1);
+                Assert.Equal(lensWeight, finished.LoftWeights[glass - n]);
+                if (i == templeIndex) Assert.Equal(0, lensWeight);
                 if (weight == 1)
                 {
                     fixedTurns++;
@@ -1932,6 +1938,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Touch(TouchPhase.Move, 238, 120);
         Touch(TouchPhase.End, 238, 120);
         Render(doc, "MaskLoftInside");
+        var inside = Read("MaskLoftInside");
+        Assert.Contains(Enumerable.Range(0, inside.Length / 4),
+            i => inside[i * 4] > 170 && inside[i * 4 + 1] < 100 && inside[i * 4 + 2] < 110);
     }
 
     private static void CheckRecess(HeadsetShell shell, LensPlane plane, TempleMesh mask)
@@ -2199,6 +2208,62 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             for (int j = 1; j <= 10; j++)
                 Assert.Null(plan.Profile.Closest(Vector3.Lerp(origin, mid, j * .1f), .999f));
         }
+    }
+
+    [Fact]
+    public async Task LensLoftTurnsBackAtProminentBrows()
+    {
+        foreach (var (degrees, expected) in new[] { (75, 1f), (90, 1f), (105, .5f), (120, 0f), (140, 0f) })
+        {
+            float angle = degrees * MathF.PI / 180;
+            var straight = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 4;
+            float weight = LensLoft.Extrusion(Vector3.UnitX, straight, 90);
+            Assert.Equal(expected, weight, 5);
+            var step = LensLoft.EndStrip(straight, Vector3.UnitZ, weight, 1);
+            Assert.Equal(float.Lerp(4, 1, expected), step.Length(), 4);
+            if (degrees <= 90) Assert.InRange(Vector3.Distance(step, Vector3.UnitZ), 0, .001f);
+            if (degrees >= 120) Assert.InRange(Vector3.Distance(step, straight), 0, .001f);
+        }
+        // Recess both eyes to put the inner brow ahead of the lens plane.
+        var model = HeadFit.Phantom.Create();
+        for (int i = 0; i < model.Frames.Length; i++)
+            model.Frames[i] = model.Frames[i] with { LeftEye = new(32, 0, -10), RightEye = new(-32, 0, -10) };
+        var plan = MaskContours.Build(model);
+        var scan = new MaskFitting(plan, default);
+        var fitted = await scan.Start();
+        var loft = Assert.IsType<LensLoft>(scan.Loft);
+        var viewer = new MaskReview(new SoftwareImagePipeline().CreateImage(), plan);
+        viewer.Reveal(scan, Matrix4x4.CreateRotationY(.75f) * Matrix4x4.CreateScale(.011f, .011f, -.001f));
+        viewer.Show(mesh: fitted, face: MaskReview.FaceDisplay.Overlay);
+        viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, loft));
+        using var services = new ServiceCollection().AddSingleton<IRuntime>(new TestPlatform()).BuildServiceProvider();
+        using var window = new Window(services) { DisplayArea = new(0, 0, 360, 360), Content = viewer };
+        var doc = new SVGDocument { Content = window.RootView, Size = (360, 360), FontUris = Xui.Core.Fonts.Inter.URIs };
+        Render(doc, "MaskLoftFold");
+        for (int eye = 0; eye < 2; eye++)
+        {
+            var grid = loft.Grids[eye];
+            int side = 2 * eye - 1, n = grid.Rim.Length;
+            int first = grid.LoftStart + grid.Rows * n;
+            var indices = Enumerable.Range(0, n);
+            int temple = indices.MaxBy(i => side * grid.Rim[i].X);
+            Assert.Equal(0, loft.LoftWeights[first + temple]);
+            Assert.Contains(indices, i => grid.Rim[i].Y > 0 && loft.LoftWeights[first + i] == 1);
+            Assert.Contains(indices, i => loft.LoftWeights[first + i] is > 0 and < 1);
+            // Where clearance permits, the last strip extends the rim
+            // outward in the lens plane, perpendicular to the seat wall.
+            Assert.Contains(indices, i =>
+            {
+                var step = loft.Points[first + i - n] - grid.Rim[i];
+                return loft.LoftWeights[first + i] == 1 && Math.Abs(step.Length() - 1) < .001f &&
+                    Math.Abs(Vector3.Dot(step, scan.Lenses.Plane.Normal)) < .001f &&
+                    Vector3.Dot(step, grid.Rim[i] - scan.Rims[eye].Center) > 0;
+            });
+        }
+        var housing = new HeadsetShell(viewer.Optics!, new ScreenGuide(scan.Lenses.Plane, ScreenGuide.ProMax), plan);
+        CheckLoftCrossings(loft, housing.Body);
+        CheckLoftClearance(loft);
+        CheckLoftCrossings(loft);
     }
 
     [Fact]

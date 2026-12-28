@@ -13,7 +13,7 @@ internal sealed partial class LensLoft
     internal List<Grid> Grids { get; } = [];
 
     // Negative values leave the usual graphite material and white edges.
-    // The mask has only a marked edge, the loft has two marked rings.
+    // The mask has only a marked edge, the loft marks both end strips.
     internal float[] MaskWeights { get; } = [];
     internal float[] LoftWeights { get; } = [];
 
@@ -26,6 +26,7 @@ internal sealed partial class LensLoft
         MaskWeights = new float[mask.Points.Length];
         Array.Fill(MaskWeights, -1);
         var vertices = new List<Vector3>();
+        var weights = new List<float>();
         for (int eye = 0; eye < 2; eye++)
         {
             token.ThrowIfCancellationRequested();
@@ -35,7 +36,8 @@ internal sealed partial class LensLoft
             var rim = Match(root, fitting.Rims[eye], plane, side);
             int n = root.Length;
             var surface = new Vector3[GridRows + 1, n];
-            var mobility = new float[n];
+            var mobility = new float[GridRows, n];
+            var lensWeights = new float[n];
             for (int i = 0; i < n; i++)
             {
                 var (edge, band) = loop[i];
@@ -43,12 +45,15 @@ internal sealed partial class LensLoft
                 var toLens = rim[i] - root[i];
                 // Measure the untreated chord. The opening and lens stay fixed.
                 float weight = MaskWeights[edge] = Extrusion(intoMask, toLens);
-                mobility[i] = 1 - weight;
-                var first = FirstStrip(toLens / (GridRows + 1), mask.Normals[edge], weight);
+                mobility[0, i] = 1 - weight;
+                var first = EndStrip(toLens / (GridRows + 1), mask.Normals[edge], weight, 2);
                 surface[0, i] = root[i] + first;
                 surface[GridRows, i] = rim[i];
                 for (int row = 1; row < GridRows; row++)
+                {
+                    mobility[row, i] = 1;
                     surface[row, i] = Vector3.Lerp(surface[0, i], rim[i], row / (float)GridRows);
+                }
             }
 
             Fair(surface, root, mobility, tangentOnly: true, token);
@@ -61,7 +66,7 @@ internal sealed partial class LensLoft
             {
                 var point = surface[row, i];
                 float target = Math.Max(Wall, Gap(Distance(point, root, 5), Distance(point, rim, 8)));
-                gaps[row, i] = row == 0 ? float.Lerp(Wall, target, mobility[i]) : target;
+                gaps[row, i] = float.Lerp(Wall, target, mobility[row, i]);
             }
             void Lift()
             {
@@ -76,23 +81,43 @@ internal sealed partial class LensLoft
                 }
             }
             Lift();
+
+            // Measure the actual approach after clearing the brow and nose.
+            // The seat points toward the display. A loft arriving from the
+            // eye continues along it, a return from ahead of the lens folds back.
+            const int last = GridRows - 1;
+            for (int i = 0; i < n; i++)
+            {
+                var tangent = Unit(rim[(i + 1) % n] - rim[(i + n - 1) % n], default);
+                var outward = -side * Vector3.Cross(plane.Normal, tangent);
+                var step = surface[last, i] - rim[i];
+                var section = step - tangent * Vector3.Dot(step, tangent);
+                float weight = lensWeights[i] = Extrusion(plane.Normal, section, 90);
+                mobility[last, i] = 1 - weight;
+                gaps[last, i] = float.Lerp(gaps[last, i], Wall, weight);
+                surface[last, i] = rim[i] + EndStrip(step, outward, weight, 1);
+            }
             Fair(surface, root, mobility, tangentOnly: false, token);
             Lift();
 
             Grids.Add(new(vertices.Count, GridRows, rim));
             vertices.AddRange(root);
+            weights.AddRange(loop.Select(pair => MaskWeights[pair.Rim]));
             for (int row = 0; row <= GridRows; row++)
             {
                 int start = vertices.Count;
-                for (int i = 0; i < n; i++) vertices.Add(surface[row, i]);
+                for (int i = 0; i < n; i++)
+                {
+                    vertices.Add(surface[row, i]);
+                    weights.Add(row == 0 ? MaskWeights[loop[i].Rim] : row >= GridRows - 1 ? lensWeights[i] : -1);
+                }
                 Strip(side, start - n, start, n);
             }
         }
         // The seam touches the mask by definition. Check the return from
         // the far edge of the first strip up to the fixed glass.
         ClearMask(vertices, token);
-        LoftWeights = new float[vertices.Count];
-        Array.Fill(LoftWeights, -1);
+        LoftWeights = weights.ToArray();
         Points = vertices.ToArray();
         Normals = VertexNormals(plane.Normal);
         for (int eye = 0; eye < Grids.Count; eye++)
@@ -101,7 +126,6 @@ internal sealed partial class LensLoft
             for (int i = 0; i < loop.Count; i++)
             {
                 int edge = loop[i].Rim, start = Grids[eye].Start + i;
-                LoftWeights[start] = LoftWeights[start + loop.Count] = MaskWeights[edge];
                 Mask.Normals[edge] = Normals[start] = Unit(Mask.Normals[edge] + Normals[start], Mask.Normals[edge]);
             }
         }
@@ -189,23 +213,23 @@ internal sealed partial class LensLoft
 
     // Measure the interior angle between rays leaving the shared edge.
     // A flat continuation is 180 degrees, a tight return approaches zero.
-    internal static float Extrusion(Vector3 intoMask, Vector3 toLens)
+    internal static float Extrusion(Vector3 inward, Vector3 chord, float fullDegrees = 60)
     {
-        float cosine = Vector3.Dot(Unit(intoMask, default), Unit(toLens, default));
+        float cosine = Vector3.Dot(Unit(inward, default), Unit(chord, default));
         float angle = MathF.Acos(Math.Clamp(cosine, -1, 1));
-        return Smooth(2 - angle * (3 / MathF.PI));
+        return Smooth((120 - angle * (180 / MathF.PI)) / (120 - fullDegrees));
     }
 
-    internal static Vector3 FirstStrip(Vector3 straight, Vector3 normal, float weight)
+    internal static Vector3 EndStrip(Vector3 straight, Vector3 normal, float weight, float length)
     {
         if (weight <= 0) return straight;
         var direction = Unit(Vector3.Lerp(Unit(straight, normal), normal, weight), normal);
-        return direction * float.Lerp(straight.Length(), 2, weight);
+        return direction * float.Lerp(straight.Length(), length, weight);
     }
 
     // The mask and lens bound the grid. Row zero lies on the shared
     // edge between the transition band and the first loft quad.
-    private static void Fair(Vector3[,] surface, Vector3[] root, float[] mobility,
+    private static void Fair(Vector3[,] surface, Vector3[] root, float[,] mobility,
         bool tangentOnly, CancellationToken token)
     {
         int n = surface.GetLength(1);
@@ -222,16 +246,16 @@ internal sealed partial class LensLoft
                 var c = row == 0 ? root[i] : surface[row - 1, i];
                 var d = surface[row + 1, i];
                 var across = tangentOnly ? (a + b) * .5f : Midpoint(a, p, b);
-                // The band can be narrower than a loft row. Preserve
-                // that spacing instead of dragging it halfway to row one.
-                var along = row == 0 ? Midpoint(c, p, d) : (c + d) * .5f;
+                // The end strips can be narrower than a loft row. Preserve
+                // their spacing when fairing along each column.
+                var along = row is 0 or GridRows - 1 ? Midpoint(c, p, d) : (c + d) * .5f;
                 var delta = (across + along) * .5f - p;
                 if (tangentOnly)
                 {
                     var normal = Unit(Vector3.Cross(b - a, d - c), default);
                     delta -= normal * Vector3.Dot(delta, normal);
                 }
-                buffer[row, i] = p + .4f * (row == 0 ? mobility[i] : 1) * delta;
+                buffer[row, i] = p + .4f * mobility[row, i] * delta;
             }
             Array.Copy(buffer, surface, buffer.Length);
         }

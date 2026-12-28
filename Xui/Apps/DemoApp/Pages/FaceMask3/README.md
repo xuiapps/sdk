@@ -359,7 +359,7 @@ A red diagnostic hit can have a larger gap after smoothing.
 
 ### Connecting the mask to the lenses
 
-The assembly and inspection screens show one four-row loft per eye.
+The assembly and inspection screens show a loft of five strips per eye.
 Each edge on the fitted opening maps to one edge on the lens. Starting
 from the gaze sections, the fitter selects ordered samples of the final
 rim to favor right angles and similar widths at both ends of each quad.
@@ -374,16 +374,25 @@ At each opening vertex the fitter measures the angle between the ray
 into the adjacent mask band and the ray to the lens. A flat continuation
 measures 180°. At 120° or above the first step stays straight. At 60°
 or below it extends 2 mm along the fitted mask normal. In between, a
-cubic smoothstep blends both its length and its direction. The remaining
-rows start evenly spaced between that strip and the lens.
+cubic smoothstep blends both its length and its direction.
 
-**Headset assembly** shows the original extrusion weight on the shared
-mask edge and across the first strip. White means no extrusion, pink
-means partial extrusion and red means full extrusion. Turn your head
-to see behind the nearer walls. **Inspect model** uses graphite throughout.
+After the first skin clearance pass, the fitter measures the approach
+of the last strip in a section perpendicular to the lens rim. One ray
+runs forward along the seat toward the display. The other points from
+the rim to the previous row. A straight approach from the eye
+side measures 180°. Where the loft doubles back from the brow or nose
+(90° or less), its last strip extends the rim outward by 1 mm in the lens
+plane. This adjustment fades to zero at 120° using the same smoothstep.
+The three middle strips remain free to move.
+
+**Headset assembly** and **Inspect model** show the original extrusion
+weights on the mask edge and both end strips. White means no extrusion,
+pink means partial extrusion and red means full extrusion. The colors
+describe the bend before each adjustment. Turn your head in assembly
+or drag the model in inspection to see behind the nearer walls.
 
 The mask opening and lens rim stay fixed. Tangential relaxation and
-smoothing move the free rings, with less motion on the first strip as
+smoothing move the free rings, with less motion on either end strip as
 its extrusion weight increases. Before and after smoothing, the fitter
 lifts vertices away from the scan. The clearance target uses the smallest
 of the following distances, with a 1 mm floor.
@@ -392,7 +401,8 @@ of the following distances, with a 1 mm floor.
 - 1 mm plus half the distance to the lens rim
 - 5 mm
 
-On the first strip the target blends toward 1 mm at full extrusion.
+On both end strips the target blends toward 1 mm at full extrusion.
+Clearance corrections may move an extruded vertex off its initial target.
 Starting at the far edge of the strip, the fitter also checks the return
 triangles against the fitted mask and pushes free corners away from
 nearby mask triangles to target a 1 mm gap. The shared edge itself

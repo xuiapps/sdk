@@ -190,7 +190,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
             raster.DrawSurface(fitted.Points, fitted.Normals, displayTriangles, rotation, Project,
                 w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue,
-                weights: pivot.HasValue ? null : Optics?.Loft?.MaskWeights);
+                weights: Optics?.Loft?.MaskWeights);
             if (Cover is { } cover && Shell is null)
                 raster.DrawSurface(cover.Points, cover.Normals, cover.Faces, rotation, Project,
                     w, h, pixels, depth, material, .65f * w / (float)rect.Width,
@@ -207,7 +207,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
                     w, h, pixels, depth, Graphite, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
                     twoSided: pivot.HasValue, outlines: loft.Outlines,
-                    weights: pivot.HasValue ? null : loft.LoftWeights);
+                    weights: loft.LoftWeights);
             if (Shell is { } shell)
                 raster.DrawSurface(shell.Points, shell.Normals, shell.Faces, rotation, Project,
                     w, h, pixels, depth, Graphite, 0, twoSided: true);
