@@ -11,6 +11,7 @@ internal sealed class MaskOptics
     internal MaskLenses.Lens[] Eyes { get; }
     internal Vector3 ProjectDip(Vector3 dip) =>
         lenses.Plane.ToHead(lenses.Plane.Project(dip));
+    internal Xui.Apps.DemoApp.Pages.FaceScan.LensPlane Plane => lenses.Plane;
     internal LensLoft? Loft { get; }
     internal Vector3[] Glass { get; }
     internal List<Triangle> Caps { get; } = [];

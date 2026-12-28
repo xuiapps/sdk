@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Xui.Apps.DemoApp.Pages.FaceScan;
 using Xui.Core.Canvas;
+using Xui.Core.UI;
 using Xui.Core.UI.Layout;
 using Xui.ToolKit.UI.Widgets;
 using static Xui.Apps.DemoApp.Pages.Layout.LayoutPreviewStyle;
@@ -135,7 +136,85 @@ internal sealed class MaskStages : FlexBox
     {
         stopTracking!();
         viewer.Inspect();
+        controls.Clear();
+        controls[Basis] = 230;
+        var choices = new FlexBox { ColumnGap = 6, MinimumHeight = 44 };
+        var dimensions = Text("", 14);
+        dimensions.HorizontalAlignment = HorizontalAlignment.Center;
+        var selected = ScreenGuide.ProMax;
+        var mode = Inspection.Shell;
+        var toggle = new ScreenChoice();
+        void Refresh()
+        {
+            viewer.SelectScreen(mode == Inspection.Mask ? null : selected, mode == Inspection.Shell);
+            dimensions.Text = mode switch
+            {
+                Inspection.Mask => "Fitted mask and lenses",
+                Inspection.Shell when viewer.Shell is null => "Incomplete shell · showing guides",
+                _ => $"{selected.Width:0.#} × {selected.Height:0.#} mm · {ScreenGuide.Distance} mm from lens"
+            };
+            toggle.Text = mode switch
+            {
+                Inspection.Shell => "Guides",
+                Inspection.Guides => "Mask",
+                _ => "Shell"
+            };
+            for (int i = 0; i < choices.Count; i++)
+            {
+                var button = (ScreenChoice)choices[i];
+                button.Selected = button.Phone == selected && mode != Inspection.Mask;
+                button.InvalidateRender();
+            }
+        }
+        foreach (var phone in new ScreenGuide.Phone?[] { ScreenGuide.ProMax, ScreenGuide.Pro, null })
+        {
+            var button = phone == null ? toggle : new ScreenChoice(phone);
+            button.Text = phone?.Name ?? "Guides";
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            button.Clicked = () =>
+            {
+                if (phone is { } display)
+                {
+                    selected = display;
+                    if (mode == Inspection.Mask) mode = Inspection.Shell;
+                }
+                else mode = mode switch
+                {
+                    Inspection.Shell => Inspection.Guides,
+                    Inspection.Guides => Inspection.Mask,
+                    _ => Inspection.Shell
+                };
+                Refresh();
+            };
+            button[Grow] = phone.HasValue ? 3 : 2;
+            button[Basis] = 0;
+            choices.Add(button);
+        }
+        controls.Add(choices);
+        controls.Add(dimensions);
+        controls.Add(footer);
+        Refresh();
         footer.Update(1, "Drag to rotate · Pinch to zoom", "Scan again", again);
+    }
+
+    private enum Inspection { Shell, Guides, Mask }
+
+    private sealed class ScreenChoice(ScreenGuide.Phone? phone = null) : Button
+    {
+        internal ScreenGuide.Phone? Phone { get; } = phone;
+        internal bool Selected { get; set; }
+
+        protected override void RenderCore(IContext ctx)
+        {
+            ctx.BeginPath(); ctx.RoundRect(Frame, 22);
+            ctx.SetFill(Selected ? Blue : PaleBlue); ctx.Fill();
+            ctx.TextAlign = TextAlign.Center;
+            ctx.TextBaseline = TextBaseline.Middle;
+            ctx.SetFont(new Font(14, "Inter", FontWeight.SemiBold));
+            ctx.SetFill(Selected ? Colors.White : Blue);
+            ctx.FillText(Text, Frame.Center);
+        }
     }
 
     private void Actions(string label, Action action, Action? next = null, string nextLabel = "Next")

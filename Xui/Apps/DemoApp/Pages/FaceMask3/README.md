@@ -91,6 +91,10 @@ ring tracks the current stage and the next action lights up when ready.
    mask to the lenses. The mask and walls switch to graphite gray for
    assembly and inspection. Turn your head to check the join in profile.
 5. Tap **Inspect model** to stop the front camera and hide the scan.
+   Choose **17 Pro Max** (default) or **17 Pro** to size the housing.
+   Tap **Guides** to see the screen outlines, **Mask** to hide them and
+   **Shell** to restore the housing. If the mesh fails the closure check,
+   the guides remain visible with an incomplete-shell message.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.
    Leaving the example stops the camera and cancels outstanding work.
@@ -378,8 +382,51 @@ into the next mask band, its displacement falls off quadratically.
 On open turns the fitter checks the rounded join itself against the
 scan and targets a 0.15 mm gap so the brow stays behind the seam.
 Both meshes use the same positions and normals along the join.
-The preview omits the seat and retaining lip. Vertex checks alone cannot
+The live mirror omits the seat and retaining lip. Vertex checks alone cannot
 guarantee clearance across entire polygons or printable wall thickness.
+
+### Housing and screen guides
+
+The inspection view centers the usable landscape display on the shared
+optical axis. The guides follow the lens plane's tilt and sit 30 mm beyond
+the display-facing surface of the 2 mm lenses. Orange marks the outer
+perimeter. Yellow marks the two openings, inset 3 mm along the inward
+normal with a 2 mm divider. The openings curve into the divider with
+a 13 mm top radius and a 27 mm lower radius. The lower edge rises 12 mm over the center
+of a 34 mm wide nose cutout.
+
+| Screen | Display pixels | Usable landscape size |
+| --- | --- | --- |
+| [iPhone 17 Pro Max](https://support.apple.com/en-us/125091) | 2868 × 1320 | 148.1 × 72.9 mm |
+| [iPhone 17 Pro](https://support.apple.com/en-us/125090) | 2622 × 1206 | 134.5 × 66.6 mm |
+
+Both presets use 460 pixels per inch. The long dimension excludes one
+[62-point top safe inset](https://qiita.com/MJeeeey/items/a640922da33dacc0fc30)
+at 3× scale for the camera end. This estimates the usable screen rectangle.
+The phone body and case can extend past the guide.
+
+In the final inspection view, the fitted outer edge joins a shoulder
+around both lenses and then the screen perimeter. The shoulder advances
+at the nose to clear the projecting center of the fitted mask. Each lens
+seat follows the fitted rim forward 2 mm. The retaining lip turns inward
+0.5 mm near the skin and up to 2 mm elsewhere. The two viewing channels
+match angular positions around each gaze axis and rise over the nose.
+A flat ledge and a central divider close the screen end. The lenses are
+separate solids and never enter the housing STL.
+
+The housing shares vertex positions at each seam. The renderer splits
+normals across the seat, retaining lip and phone ledge. Before displaying
+the shell the app checks paired edges, winding, triangle area, finite
+positions and the Euler characteristic for two openings.
+
+The synthetic loft test writes `SyntheticHousing2868.stl` and
+`SyntheticHousing2622.stl` beside `MaskHousing.png` in the test output.
+The phone ledge sits at Z = 0 and the lens pocket spans Z = 30–32 mm.
+The test checks positive volume, triangle crossings and samples the
+distance between the channel and exterior walls in both directions
+against a 2 mm target. Those samples cannot certify wall thickness or
+fit on other scans. Review the geometry before printing. The demo has
+no scan export, print pause instructions, latch or phone retention yet.
 
 ### Shaped loft reference
 
@@ -414,11 +461,7 @@ The seat follows every rim sample forward 2 mm. Its inward lip blends
 from 0.5 mm at tight contacts to 2 mm where the scan leaves room.
 The loft, wall and lip have separate normals at their shared edges.
 The wall shades smoothly around the perimeter and the lip stays flat.
-The intended print sequence pauses for lens insertion at the 2 mm
-seat height before continuing over the lens. This preview stops at the
-lip. It does not generate printer instructions or the screen-side loft.
-The outer housing is still open, and checks
-on a synthetic face cannot establish minimum thickness on every scan.
+This older test fixture ends at the lip.
 
 The back of the lens occupies the fitted plane. The front is 2 mm farther
 along the shared gaze normal. The two caps and perimeter form a closed solid.

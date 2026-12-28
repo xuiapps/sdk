@@ -132,6 +132,47 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.Equal(-73f, sequence.Model.Frames[0].Samples[^1].Position.X);
     }
 
+    [Fact]
+    public void ScreenGuideFollowsTiltedLensesAndReservesOneCameraEnd()
+    {
+        var rotation = Quaternion.CreateFromYawPitchRoll(.17f, .22f, 0);
+        var lens = new Xui.Apps.DemoApp.Pages.FaceScan.LensPlane(new(1, 2, 20),
+            Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitY, rotation),
+            Vector3.Transform(Vector3.UnitZ, rotation));
+        foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
+        {
+            var guide = new ScreenGuide(lens, phone);
+            Assert.Equal(2, guide.Openings.Length);
+            foreach (var point in guide.Outside.Concat(guide.Openings.SelectMany(p => p)))
+                Assert.Equal(30, Vector3.Dot(point - lens.Origin, lens.Normal) - MaskOptics.Thickness, 3);
+            var rim = guide.Outside.Select(lens.Project).ToArray();
+            Assert.Equal(phone == ScreenGuide.ProMax ? 148.1f : 134.5f, rim.Max(p => p.X) - rim.Min(p => p.X), 1);
+            Assert.Equal(phone == ScreenGuide.ProMax ? 72.9f : 66.6f, rim.Max(p => p.Y) - rim.Min(p => p.Y), 1);
+            Assert.Equal(12, rim.Where(p => Math.Abs(p.X) < .001f).Min(p => p.Y) - rim.Min(p => p.Y), 3);
+            var left = guide.Openings[0].Select(lens.Project).ToArray();
+            var right = guide.Openings[1].Select(lens.Project).ToArray();
+            Assert.Equal(2, right.Min(p => p.X) - left.Max(p => p.X), 3);
+            Assert.Equal(3, rim.Max(p => p.X) - right.Max(p => p.X), 3);
+            Assert.Equal(3, rim.Max(p => p.Y) - right.Max(p => p.Y), 3);
+            Assert.Equal(3, right.Min(p => p.Y) - rim.Min(p => p.Y), 3);
+            // Both fillets must meet the straight divider vertically.
+            // A square top corner or a notch at the nose fails this test.
+            foreach (int i in new[] { 0, guide.WebStart })
+            {
+                var incoming = Vector2.Normalize(right[i] - right[(i + right.Length - 1) % right.Length]);
+                var outgoing = Vector2.Normalize(right[i + 1] - right[i]);
+                Assert.True(Vector2.Dot(incoming, outgoing) > .998f);
+                Assert.Equal(1, right[i].X, 3);
+            }
+            Assert.Equal(phone.Height / 2 - 3 - 13, right[0].Y, 3);
+            Assert.Equal(-phone.Height / 2 + 3 + 27, right[guide.WebStart].Y, 3);
+            foreach (var point in right)
+                Assert.True(rim.Min(outer => Vector2.Distance(outer, point)) >= 2.99f);
+            for (int i = 0; i < right.Length; i++)
+                Assert.InRange(Vector2.Distance(right[i], new(-left[i].X, left[i].Y)), 0, .001f);
+        }
+    }
+
     private static void AssertWhiteQuads(string name, int top, int bottom)
     {
         var pixels = PngDecoder.LoadRGBA(Path.Combine(AppContext.BaseDirectory, name + ".png"), out int width, out _);
@@ -614,17 +655,58 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         next.Clicked!();
         Assert.True(stopped);
         Assert.False(restarted);
+        var housing = Assert.IsType<HeadsetShell>(viewer.Shell);
+        CheckLoftCrossings(scan.Loft!, housing.Body);
+        var solid = Render(doc, "MaskHousing");
+        AssertGraphite("MaskHousing");
+        Assert.DoesNotContain("#FFAB43", solid);
+        SelectScreen(2);
+        Assert.Null(viewer.Shell);
         var inspection = Render(doc, "MaskInspection");
         AssertGraphite("MaskInspection");
         Assert.Contains("Drag to rotate", inspection);
         Assert.Contains("Scan again", inspection);
         Assert.Same(optics, viewer.Optics);
+        Assert.Contains("17 Pro Max", inspection);
+        Assert.Contains("#FFAB43", inspection);
+        Assert.Equal(2, inspection.AsSpan().Count("stroke=\"#FFE581\""));
+        void SelectScreen(int index)
+        {
+            var option = stages[1][0][index];
+            foreach (var phase in new[] { TouchPhase.Start, TouchPhase.End })
+            {
+                var touch = new TouchEventRef([new Touch { Index = 1, Phase = phase, Position = option.LocalToGlobal(option.Frame.Center) }]);
+                window.OnTouch(ref touch);
+            }
+        }
+        var maxGuide = Assert.IsType<ScreenGuide>(viewer.Screen);
+        SelectScreen(1);
+        var proGuide = Assert.IsType<ScreenGuide>(viewer.Screen);
+        Assert.True(proGuide.Outside.Max(p => p.X) < maxGuide.Outside.Max(p => p.X));
+        Assert.NotEqual(inspection, Render(doc, "MaskInspectionPro"));
+        SelectScreen(2);
+        Assert.Null(viewer.Screen);
+        Assert.DoesNotContain("#FFAB43", Render(doc, "MaskInspectionHidden"));
+        SelectScreen(0);
+        Assert.NotNull(viewer.Shell);
+        SelectScreen(2);
+        Assert.Equal(maxGuide.Outside, viewer.Screen!.Outside);
         void Touch(TouchPhase phase, int x, int id = 1)
         {
             var touch = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = new(x, 180) }]);
             window.OnTouch(ref touch);
         }
         Touch(TouchPhase.Start, 20);
+        Touch(TouchPhase.Move, 147);
+        Assert.Contains("#FFAB43", Render(doc, "MaskInspectionProfile"));
+        Touch(TouchPhase.End, 147);
+        SelectScreen(2);
+        SelectScreen(2);
+        Assert.NotNull(viewer.Shell);
+        Assert.DoesNotContain("#FFAB43", Render(doc, "MaskHousingProfile"));
+        AssertGraphite("MaskHousingProfile");
+        SelectScreen(2);
+        Touch(TouchPhase.Start, 147);
         Touch(TouchPhase.Move, 365);
         var frame = TimeSpan.FromSeconds(1.0 / 60);
         viewer.Animate(TimeSpan.Zero, frame);
@@ -1759,6 +1841,26 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         CheckLoftCrossings(finished);
         viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, finished));
         viewer.Inspect();
+        foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
+        {
+            var housing = new HeadsetShell(viewer.Optics!, new ScreenGuide(scan.Lenses.Plane, phone), plan.Profile);
+            var body = housing.Body;
+            body.Verify();
+            Assert.Equal(-2, body.Points.Count - body.Faces.Count / 2);
+            Assert.True(body.Faces.Sum(t => Vector3.Dot(body.Points[t.A], Vector3.Cross(body.Points[t.B], body.Points[t.C]))) > 0);
+            var bed = housing.OnBed();
+            Assert.Equal(0, bed.Points.Min(p => p.Z));
+            Assert.Equal(body.Faces.Count, bed.Faces.Count);
+            using var file = File.Create(Path.Combine(AppContext.BaseDirectory, $"SyntheticHousing{phone.LongPixels}.stl"));
+            bed.WriteStl(file);
+            Assert.Equal(84 + 50 * body.Faces.Count, file.Length);
+            CheckChannelWalls(housing);
+            viewer.SelectScreen(phone, true);
+            Assert.NotNull(viewer.Shell);
+            Render(doc, "MaskShell" + phone.LongPixels);
+            CheckLoftCrossings(finished, body);
+        }
+        viewer.SelectScreen(null);
         void Touch(TouchPhase phase, int x, int y, int id = 1)
         {
             var touch = new TouchEventRef([new Touch { Index = id, Phase = phase, Position = new(x, y) }]);
@@ -1790,20 +1892,47 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Render(doc, "MaskLoftInside");
     }
 
+    // Sample both directions so the nose relief cannot approach a
+    // channel between two widely spaced stations of the opposite wall.
+    private static void CheckChannelWalls(HeadsetShell shell)
+    {
+        var p = shell.Body.Points;
+        var faces = shell.Body.Faces;
+        void Check(List<Range> from, List<Range> to)
+        {
+            var vertices = from.SelectMany(r => faces[r]).SelectMany(t => new[] { t.A, t.B, t.C }).Distinct().ToArray();
+            foreach (var (a, b, c) in to.SelectMany(r => faces[r]))
+            foreach (int i in vertices)
+            {
+                var nearest = SurfaceProfile.ClosestOnTriangle(p[i], p[a], p[b], p[c]);
+                Assert.True(Vector3.DistanceSquared(p[i], nearest) >= 4);
+            }
+        }
+        Check(shell.OuterWalls, shell.Channels);
+        Check(shell.Channels, shell.OuterWalls);
+    }
+
     // Catch a wall returning through the mask, a neighboring loft span
     // or the lens collar. Disregard touches along shared triangle edges.
-    private static void CheckLoftCrossings(LensLoft loft)
+    private static void CheckLoftCrossings(LensLoft loft, HeadsetMesh? shell = null)
     {
         var triangles = new List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Min, Vector3 Max)>();
         void Add(Vector3 a, Vector3 b, Vector3 c) =>
             triangles.Add((a, b, c, Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c))));
-        var p = loft.Points;
-        foreach (var (a, b, c) in loft.Faces) Add(p[a], p[b], p[c]);
-        p = loft.Mask.Points;
-        foreach (var (a, b, c, d) in loft.Mask.Quads)
+        if (shell != null)
         {
-            Add(p[a], p[b], p[c]);
-            Add(p[c], p[d], p[a]);
+            foreach (var (a, b, c) in shell.Faces) Add(shell.Points[a], shell.Points[b], shell.Points[c]);
+        }
+        else
+        {
+            var p = loft.Points;
+            foreach (var (a, b, c) in loft.Faces) Add(p[a], p[b], p[c]);
+            p = loft.Mask.Points;
+            foreach (var (a, b, c, d) in loft.Mask.Quads)
+            {
+                Add(p[a], p[b], p[c]);
+                Add(p[c], p[d], p[a]);
+            }
         }
         triangles.Sort((a, b) => a.Min.X.CompareTo(b.Min.X));
         for (int i = 0; i < triangles.Count; i++)

@@ -15,6 +15,8 @@ internal sealed class TempleMesh
     internal List<int[]> TempleRows { get; } = [];
     // Ordered pairs along each purple boundary and its first adjacent band.
     internal Dictionary<int, List<(int Rim, int Band)>> Openings { get; } = [];
+    // Each half runs from the nose to the middle of the forehead.
+    internal Dictionary<int, List<int>> Perimeter { get; } = [];
     internal int ForeheadPole { get; private set; } = -1;
     internal int NosePole { get; private set; } = -1;
 
@@ -51,6 +53,7 @@ internal sealed class TempleMesh
         Quads = source.Quads;
         TempleRows = source.TempleRows;
         Openings = source.Openings;
+        Perimeter = source.Perimeter;
         NosePole = source.NosePole;
         ForeheadPole = source.ForeheadPole;
         Normals = ComputeNormals(points);
@@ -93,6 +96,7 @@ internal sealed class TempleMesh
             rows = bands.Rows[side];
             int[] start = [Add(rows[0][0]), Add(rows[0][1]), .. lower];
             int[] previous = start;
+            var outside = Perimeter[plan.Eyes[side].Side] = [start[^1]];
             var opening = Openings[plan.Eyes[side].Side] = [(start[0], start[1])];
             void Stitch(int[] row)
             {
@@ -107,6 +111,7 @@ internal sealed class TempleMesh
                 else if (j == brow) Stitch([Add(row[0]), Add(row[1]), .. upper]);
                 else Stitch([Add(row[0]), Add(row[1]), ridge[j - brow - 1]]);
 
+                if (j <= brow) outside.Add(previous[^1]);
                 opening.Add((previous[0], previous[1]));
                 if (j == MaskBands.TempleRow) TempleRows.Add(previous);
             }

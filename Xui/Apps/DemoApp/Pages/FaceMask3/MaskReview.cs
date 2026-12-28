@@ -33,6 +33,8 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     internal bool ShowLoftEdges { get; set; } = true;
     internal bool ShowLensDiagnostics { get; set; }
     internal MaskOptics? Optics { get; private set; }
+    internal HeadsetShell? Shell { get; private set; }
+    internal ScreenGuide? Screen { get; private set; }
     private LensField.Overlay[] fields = [];
 
     private float roll;
@@ -54,6 +56,18 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     private bool Square => mirror || pivot.HasValue;
     protected override bool CanOrbit => !mirror;
     protected override bool InertialOrbit => pivot.HasValue;
+
+    internal void SelectScreen(ScreenGuide.Phone? phone, bool solid = false)
+    {
+        Screen = phone is { } display ? new ScreenGuide(Optics!.Plane, display) : null;
+        Shell = null;
+        if (solid && Screen != null && Optics?.Loft?.Grids.Count == 2)
+        {
+            try { Shell = new HeadsetShell(Optics, Screen, plan.Profile); }
+            catch (InvalidDataException) { /* Leave the guides available for an incomplete fit. */ }
+        }
+        InvalidateRender();
+    }
 
     internal void Inspect()
     {
@@ -183,6 +197,9 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 raster.DrawSurface(loft.Points, loft.Normals, loft.Faces, rotation, Project,
                     w, h, pixels, depth, Graphite, ShowLoftEdges ? .65f * w / (float)rect.Width : 0,
                     twoSided: pivot.HasValue, outlines: loft.Outlines);
+            if (Shell is { } shell)
+                raster.DrawSurface(shell.Points, shell.Normals, shell.Faces, rotation, Project,
+                    w, h, pixels, depth, Graphite, 0, twoSided: true);
             raster.DrawGlass(optics.Glass, optics.Caps, optics.Edges, Project, w, h, pixels, depth);
         }
         image.LoadPixels(w, h, pixels);
@@ -263,6 +280,17 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.SetStroke(Ink); ctx.LineWidth = 1; ctx.Stroke();
             }
         }
+        void ClosedPath(Vector3[] curve)
+        {
+            bool start = true;
+            for (int i = 0; i <= curve.Length; i++)
+            {
+                if (Visible(curve[i % curve.Length]) is not { } p) { start = true; continue; }
+                if (start) ctx.MoveTo(p); else ctx.LineTo(p);
+                start = false;
+            }
+        }
+
         void DrawFields()
         {
             void ClipRim(Vector3[] rim)
@@ -278,17 +306,6 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 ctx.Clip();
             }
 
-            void Path(Vector3[] curve)
-            {
-                bool start = true;
-                for (int i = 0; i <= curve.Length; i++)
-                {
-                    if (Visible(curve[i % curve.Length]) is not { } p) { start = true; continue; }
-                    if (start) ctx.MoveTo(p); else ctx.LineTo(p);
-                    start = false;
-                }
-            }
-
             for (int eye = 0; eye < fields.Length; eye++)
             {
                 var rim = Rims[eye].Outline;
@@ -302,16 +319,30 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                     ctx.SetFill(blue); ctx.Fill();
                 }
                 ctx.BeginPath();
-                foreach (var ring in field.Rings) Path(ring);
+                foreach (var ring in field.Rings) ClosedPath(ring);
                 ctx.SetStroke(blue); ctx.LineWidth = .55f; ctx.Stroke();
 
                 // Keep the entire stroke inside the shared field.
                 ClipRim(field.Overlap);
                 ctx.BeginPath();
-                Path(field.Overlap);
+                ClosedPath(field.Overlap);
                 ctx.SetStroke(new Color(0x1675FFFF)); ctx.LineWidth = 3.6f; ctx.Stroke();
                 ctx.Restore();
             }
+        }
+        if (pivot.HasValue && Shell == null && Screen is { } screen)
+        {
+            void Outline(Vector3[] rim, Color color, NFloat width)
+            {
+                ctx.BeginPath();
+                ClosedPath(rim);
+                ctx.SetStroke(color);
+                ctx.LineWidth = width;
+                ctx.Stroke();
+            }
+            Outline(screen.Outside, new Color(0xFFAB43FF), 1.8f);
+            foreach (var opening in screen.Openings)
+                Outline(opening, new Color(0xFFE581FF), 1.15f);
         }
         if (ShowLensDiagnostics && Optics is { } glass)
         {
