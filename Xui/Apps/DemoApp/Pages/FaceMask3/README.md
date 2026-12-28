@@ -91,10 +91,12 @@ ring tracks the current stage and the next action lights up when ready.
 3. Turn your head to inspect the result. Thin white lines outline the
    quads throughout fitting and on the finished mask. If tracking drops out, the
    mirror holds the last pose while fitting continues.
-   The finished mask includes an open-bottom nose cover. Each side
-   has two columns of quads along the ridge and progressively shorter
-   columns of triangles toward the cheek. The centerline continues
-   vertically from the measured tip, leaving the nostrils open below.
+   The nose cover starts at a single vertex on each cheek. Each column
+   toward the ridge adds one vertex until it reaches seven. Each vertex
+   connects to two in the next column, with a triangle between adjacent
+   pairs. The columns curve forward from the mask and straighten toward
+   the open lower edge. Two strips of quads finish each side at the
+   centerline, which continues vertically from the measured tip.
 4. Tap **Next · Build headset** to add the walls connecting the fitted
    mask to the lenses. The mask and walls switch to graphite gray for
    assembly and inspection. Turn your head to check the join in profile.

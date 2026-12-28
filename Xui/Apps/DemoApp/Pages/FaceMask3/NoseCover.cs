@@ -8,13 +8,15 @@ namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 /// <summary>Open-bottom continuation of the fitted cheek boundary, in head-local mm.</summary>
 internal sealed class NoseCover
 {
-    internal const int Bands = 5;
+    private const int QuadStrips = 2;
+    private const int Bands = MaskBands.CheekRow - QuadStrips;
     internal Vector3[] Points { get; }
     internal Vector3[] Normals { get; }
     internal List<Triangle> Faces { get; } = [];
     internal List<Edges> Outlines { get; } = [];
     internal int[] Center { get; } = new int[Bands + 1];
-    internal Dictionary<int, int[]> Hem { get; } = [];
+    internal int TipRow { get; }
+    internal Dictionary<int, int[][]> Columns { get; } = [];
 
     internal NoseCover(TempleMesh mask, MaskContours plan, CancellationToken token)
     {
@@ -35,13 +37,18 @@ internal sealed class NoseCover
         var handle = slope.Y < -1 ? slope * (drop / (-3 * slope.Y)) : (tip - root) / 3;
         var ridge = new MaskTrim.Cubic(root, root + handle, tip + Vector3.UnitY * (drop / 3), tip);
         Center[0] = Add(root);
-        for (int i = 1; i < Bands - 1; i++)
+        // Keep the tip on the nearest row and distribute the remaining rows
+        // down to the hem, even when the tip sits high above the cheeks.
+        TipRow = Math.Clamp((int)MathF.Round(Bands * drop / (root.Y - hemY)), 1, Bands - 1);
+        for (int i = 1; i < TipRow; i++)
         {
-            var p = ridge.Split(i / (Bands - 1f)).Left.D;
+            var p = ridge.Split(i / (float)TipRow).Left.D;
             if (plan.Profile.Snap(p) is { } skin) p.Z = Math.Max(p.Z, skin.Z);
             Center[i] = Add(p);
         }
-        Center[^2] = Add(tip);
+        Center[TipRow] = Add(tip);
+        for (int i = TipRow + 1; i < Bands; i++)
+            Center[i] = Add(Vector3.Lerp(tip, end, (i - TipRow) / (float)(Bands - TipRow)));
         Center[^1] = Add(end);
 
         foreach (int side in new[] { -1, 1 })
@@ -56,9 +63,6 @@ internal sealed class NoseCover
             var tangent = plan.Profile.Snap(corner + 4 * inward) ?? corner + 4 * inward;
             var lower = new MaskTrim.Cubic(end, end - 14 * inward,
                 corner + 2 * (tangent - corner), corner);
-            var border = Hem[side] = new int[cheek + 1];
-            border[0] = Center[^1];
-            border[cheek] = seam[cheek];
 
             void Face(int a, int b, int c, bool quad = false)
             {
@@ -70,36 +74,51 @@ internal sealed class NoseCover
             // two columns next to the ridge as quads. Each shorter column
             // ends a row of triangles as the seam descends to the cheek.
             var direction = Vector3.Normalize(new Vector3(side * .75f, 0, 1));
-            var columns = new int[cheek + 1][];
+            var columns = Columns[side] = new int[cheek + 1][];
             columns[0] = Center;
             columns[cheek] = [seam[cheek]];
             for (int j = 1; j < cheek; j++)
             {
-                int count = Math.Clamp(cheek - j - 1, 1, Bands);
+                int count = Math.Min(cheek - j, Bands);
                 var column = columns[j] = new int[count + 1];
                 column[0] = seam[j];
                 // Reserve a longer final segment at the cheek, where the
                 // fitted seam is almost horizontal and the fan tapers out.
-                var hem = lower.Split(j / (cheek + 1f)).Left.D;
-                column[^1] = border[j] = Add(hem);
+                var hem = lower.Split(j / (cheek + .5f)).Left.D;
+                column[^1] = Add(hem);
+                // Ease the horizontal travel out to a vertical tangent at the hem.
+                var top = points[seam[j]];
                 for (int k = 1; k < count; k++)
-                    column[k] = Add(Vector3.Lerp(points[seam[j]], hem, k / (float)count));
+                {
+                    float t = k / (float)count;
+                    var point = Vector3.Lerp(top, hem, t * (2 - t));
+                    column[k] = Add(point with { Y = float.Lerp(top.Y, hem.Y, t) });
+                }
             }
 
-            // Walk from the hem upward. All exposed diagonals go from
-            // the cheek side of the lower row toward the ridge above it.
+            // Each cheek-side vertex points into the next column. Fill
+            // the gaps between those triangles, then continue as quads.
             int first = Faces.Count;
-            for (int j = 1; j <= cheek; j++)
+            for (int j = cheek; j > 0; j--)
             {
                 var inner = columns[j - 1];
                 var outer = columns[j];
-                int k = inner.Length - 1;
-                for (int l = outer.Length - 1; l > 0; l--, k--)
+                if (j > QuadStrips)
                 {
-                    Face(inner[k - 1], inner[k], outer[l], j <= 2);
-                    Face(outer[l], outer[l - 1], inner[k - 1], j <= 2);
+                    for (int k = 0; k < outer.Length; k++)
+                    {
+                        Face(inner[k], inner[k + 1], outer[k]);
+                        if (k > 0) Face(outer[k], outer[k - 1], inner[k]);
+                    }
                 }
-                if (k > 0) Face(inner[0], inner[1], outer[0]);
+                else
+                {
+                    for (int k = 1; k < outer.Length; k++)
+                    {
+                        Face(inner[k - 1], inner[k], outer[k], true);
+                        Face(outer[k], outer[k - 1], inner[k - 1], true);
+                    }
+                }
             }
             FitWing(plan.Profile, points, columns, first, direction, tip, token);
         }
@@ -145,10 +164,12 @@ internal sealed class NoseCover
             {
                 int i = column[k];
                 moves[i] = true;
-                float lift = Lift(points[i]);
-                if (k == column.Length - 1) lift = Math.Clamp(lift, 0, 3);
+                // The cheek-to-hem lines define the minimum support.
+                // Pulling the last free row back onto skin kinks the hem.
+                float lift = Math.Max(0, Lift(points[i]));
+                if (k == column.Length - 1) lift = Math.Min(lift, 3);
                 else interior.Add(i);
-                if (float.IsFinite(lift)) points[i] += lift * direction;
+                points[i] += lift * direction;
             }
         }
 
@@ -156,9 +177,14 @@ internal sealed class NoseCover
         for (int i = first; i < Faces.Count; i++)
         {
             var (a, b, c) = Faces[i];
-            adjacent[a].Add(b); adjacent[a].Add(c);
+            adjacent[a].Add(b);
             adjacent[b].Add(a); adjacent[b].Add(c);
-            adjacent[c].Add(a); adjacent[c].Add(b);
+            adjacent[c].Add(b);
+            if (Outlines[i] != Edges.Quad)
+            {
+                adjacent[a].Add(c);
+                adjacent[c].Add(a);
+            }
         }
         var seed = points.ToArray();
         var next = new Vector3[points.Count];
@@ -171,9 +197,7 @@ internal sealed class NoseCover
                 foreach (int j in adjacent[i]) mean += points[j];
                 mean /= adjacent[i].Count;
                 var p = Vector3.Lerp(seed[i], mean, .35f);
-                float lift = Lift(p);
-                if (float.IsFinite(lift)) p += Math.Max(lift, -.7f) * direction;
-                next[i] = p;
+                next[i] = p + Math.Max(0, Lift(p)) * direction;
             }
             foreach (int i in interior) points[i] = next[i];
         }
@@ -200,5 +224,19 @@ internal sealed class NoseCover
         }
         for (int i = 0; i < points.Count; i++)
             if (moves[i]) points[i] += Math.Min(push[i], 2.5f) * direction;
+
+        // Carry any extra clearance down the column. Moving along the same
+        // projection ray preserves both the winding and the lower edge height.
+        for (int j = 1; j < columns.Length - 1; j++)
+        {
+            var column = columns[j];
+            for (int k = 1; k < column.Length; k++)
+            {
+                var previous = points[column[k - 1]];
+                int i = column[k];
+                float retreat = previous.Z - points[i].Z;
+                if (retreat > 0) points[i] += direction * (retreat / direction.Z);
+            }
+        }
     }
 }

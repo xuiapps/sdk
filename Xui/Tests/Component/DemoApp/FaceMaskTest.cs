@@ -2196,7 +2196,18 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.ShowOptics(new MaskOptics(scan.Lenses, scan.Rims, scan.Loft));
         Closeup("MaskCoverTurn", .68f, -.3f);
         Closeup("MaskCoverSide", 1.3f, 0);
+        viewer.Advance(.1f, Matrix4x4.CreateTranslation(-tip + new Vector3(0, 0, 26)) *
+            Matrix4x4.CreateRotationY(1.3f) * Matrix4x4.CreateScale(.033f, .033f, -.001f));
+        Render(doc, "MaskCoverFan");
         CheckCover(plan, fitted, scan);
+        var cover = scan.Cover!;
+        foreach (var wing in cover.Columns.Values)
+        foreach (var column in wing.Skip(1).Take(4))
+        {
+            var first = cover.Points[column[1]] - cover.Points[column[0]];
+            var last = cover.Points[column[^1]] - cover.Points[column[^2]];
+            Assert.True(Math.Abs(last.Z / last.Y) < Math.Abs(first.Z / first.Y));
+        }
     }
 
     private static void CheckCover(MaskContours plan, TempleMesh fitted, MaskFitting scan)
@@ -2204,11 +2215,13 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         var cover = Assert.IsType<NoseCover>(scan.Cover);
         var tip = plan.Profile.Marks["NoseTip"].Point;
         var p = cover.Points;
-        Assert.Equal(tip, p[cover.Center[^2]]);
+        Assert.Equal(tip, p[cover.Center[cover.TipRow]]);
         var end = p[cover.Center[^1]];
         Assert.Equal(tip.Z, end.Z);
         Assert.True(end.Y < tip.Y);
-        Assert.Equal(8 * NoseCover.Bands, cover.Outlines.Count(e => e == SurfaceRaster.Edges.Quad));
+        Assert.Equal(48, cover.Outlines.Count(e => e == SurfaceRaster.Edges.Quad));
+        Assert.Equal(72, cover.Outlines.Count(e => e != SurfaceRaster.Edges.Quad));
+        var neighbors = p.Select(_ => new HashSet<int>()).ToArray();
         var boundary = new HashSet<(Vector3, Vector3)>();
         void Edge(Vector3 a, Vector3 b)
         {
@@ -2216,6 +2229,9 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         }
         foreach (var (a, b, c) in cover.Faces)
         {
+            neighbors[a].UnionWith([b, c]);
+            neighbors[b].UnionWith([a, c]);
+            neighbors[c].UnionWith([a, b]);
             var n = Vector3.Cross(p[b] - p[a], p[c] - p[a]);
             Assert.True(n.LengthSquared() > .001f);
             var mid = (p[a] + p[b] + p[c]) / 3;
@@ -2228,7 +2244,23 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         foreach (int side in new[] { -1, 1 })
         {
             var seam = fitted.Perimeter[side];
-            var rim = cover.Hem[side];
+            var columns = cover.Columns[side];
+            Assert.Equal(new[] { 1, 2, 3, 4, 5, 6, 7, 7, 7 }, columns.Reverse().Select(c => c.Length));
+            // Every apex has exactly two consecutive neighbors toward the ridge.
+            for (int j = MaskBands.CheekRow; j > 2; j--)
+            for (int k = 0; k < columns[j].Length; k++)
+            {
+                var links = neighbors[columns[j][k]];
+                Assert.Equal(columns[j - 1][k..(k + 2)], columns[j - 1].Where(links.Contains));
+            }
+            foreach (var column in columns.Skip(1))
+            for (int k = 1; k < column.Length; k++)
+            {
+                Assert.True(p[column[k]].Y < p[column[k - 1]].Y);
+                Assert.True(p[column[k]].Z >= p[column[k - 1]].Z - .001f);
+            }
+            var rim = columns.Select(c => c[^1]).ToArray();
+            Assert.All(rim, i => Assert.InRange(Math.Abs(p[i].Y - end.Y), 0, .1f));
             for (int j = 0; j < MaskBands.CheekRow; j++)
             {
                 var a = fitted.Points[seam[j]];
