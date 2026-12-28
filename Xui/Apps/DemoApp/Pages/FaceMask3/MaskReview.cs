@@ -63,7 +63,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
         Shell = null;
         if (solid && Screen != null && Optics?.Loft?.Grids.Count == 2)
         {
-            try { Shell = new HeadsetShell(Optics, Screen, plan.Profile); }
+            try { Shell = new HeadsetShell(Optics, Screen, plan); }
             catch (InvalidDataException) { /* Leave the guides available for an incomplete fit. */ }
         }
         InvalidateRender();

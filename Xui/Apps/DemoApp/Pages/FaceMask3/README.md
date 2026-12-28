@@ -391,9 +391,8 @@ The inspection view centers the usable landscape display on the shared
 optical axis. The guides follow the lens plane's tilt and sit 30 mm beyond
 the display-facing surface of the 2 mm lenses. Orange marks the outer
 perimeter. Yellow marks the two openings, inset 3 mm along the inward
-normal with a 2 mm divider. The openings curve into the divider with
-a 13 mm top radius and a 27 mm lower radius. The lower edge rises 12 mm over the center
-of a 34 mm wide nose cutout.
+normal with a 2 mm divider. The phone ledge runs straight across the top
+and bottom. Each opening curves into the divider with matching 29 mm fillets.
 
 | Screen | Display pixels | Usable landscape size |
 | --- | --- | --- |
@@ -405,18 +404,25 @@ Both presets use 460 pixels per inch. The long dimension excludes one
 at 3× scale for the camera end. This estimates the usable screen rectangle.
 The phone body and case can extend past the guide.
 
-In the final inspection view, the fitted outer edge joins a shoulder
-around both lenses and then the screen perimeter. The shoulder advances
-at the nose to clear the projecting center of the fitted mask. Each lens
-seat follows the fitted rim forward 2 mm. The retaining lip turns inward
+In the final inspection view the contact edge rolls away from the face
+and into the cover. The roll narrows to a 2 mm radius around the nose.
+A recessed line separates the cover from the viewing box. It stays level
+across the central 42% of the top and sweeps back 24 mm at the temples.
+From phone to face the 2 mm bevel steps inward at 120° and fades near
+the nose. The underside arches around the nose behind the flat ledge,
+leaving 1 mm of material directly under the tip and 2.25 mm elsewhere.
+
+Each lens seat follows the fitted rim forward 2 mm. The retaining lip turns inward
 0.5 mm near the skin and up to 2 mm elsewhere. The two viewing channels
-match angular positions around each gaze axis and rise over the nose.
+match angular positions around each gaze axis. Between the fixed lens
+seat and screen openings, the channels narrow to clear measured nose
+points, the fitted mask and the underside of the housing.
 A flat ledge and a central divider close the screen end. The lenses are
 separate solids and never enter the housing STL.
 
 The housing shares vertex positions at each seam. The renderer splits
-normals across the seat, retaining lip and phone ledge. Before displaying
-the shell the app checks paired edges, winding, triangle area, finite
+normals across the bevel, seat, retaining lip and phone ledge. Before
+displaying the shell the app checks paired edges, winding, triangle area, finite
 positions and the Euler characteristic for two openings.
 
 The synthetic loft test writes `SyntheticHousing2868.stl` and
@@ -424,7 +430,10 @@ The synthetic loft test writes `SyntheticHousing2868.stl` and
 The phone ledge sits at Z = 0 and the lens pocket spans Z = 30–32 mm.
 The test checks positive volume, triangle crossings and samples the
 distance between the channel and exterior walls in both directions
-against a 2 mm target. Those samples cannot certify wall thickness or
+against a 2 mm target. It samples the channels and cover near the nose
+for 1 mm clearance from the reconstructed skin. `PrivateShellReplay` runs
+these geometry checks locally when `XUI_PRIVATE_FACE_MODEL` points to a
+saved scan. Those samples cannot certify wall thickness or
 fit on other scans. Review the geometry before printing. The demo has
 no scan export, print pause instructions, latch or phone retention yet.
 

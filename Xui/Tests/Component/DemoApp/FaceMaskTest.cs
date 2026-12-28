@@ -1,3 +1,4 @@
+using LensPlane = Xui.Apps.DemoApp.Pages.FaceScan.LensPlane;
 using System.Numerics;
 using Xunit.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -148,13 +149,18 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var rim = guide.Outside.Select(lens.Project).ToArray();
             Assert.Equal(phone == ScreenGuide.ProMax ? 148.1f : 134.5f, rim.Max(p => p.X) - rim.Min(p => p.X), 1);
             Assert.Equal(phone == ScreenGuide.ProMax ? 72.9f : 66.6f, rim.Max(p => p.Y) - rim.Min(p => p.Y), 1);
-            Assert.Equal(12, rim.Where(p => Math.Abs(p.X) < .001f).Min(p => p.Y) - rim.Min(p => p.Y), 3);
+            Assert.Equal(0, rim.Where(p => Math.Abs(p.X) < .001f).Min(p => p.Y) - rim.Min(p => p.Y), 3);
             var left = guide.Openings[0].Select(lens.Project).ToArray();
             var right = guide.Openings[1].Select(lens.Project).ToArray();
             Assert.Equal(2, right.Min(p => p.X) - left.Max(p => p.X), 3);
             Assert.Equal(3, rim.Max(p => p.X) - right.Max(p => p.X), 3);
             Assert.Equal(3, rim.Max(p => p.Y) - right.Max(p => p.Y), 3);
             Assert.Equal(3, right.Min(p => p.Y) - rim.Min(p => p.Y), 3);
+            for (int i = 0; i <= guide.WebStart / 2; i++)
+            {
+                var lower = right[guide.WebStart - i];
+                Assert.InRange(Vector2.Distance(right[i], new(lower.X, -lower.Y)), 0, .001f);
+            }
             // Both fillets must meet the straight divider vertically.
             // A square top corner or a notch at the nose fails this test.
             foreach (int i in new[] { 0, guide.WebStart })
@@ -164,8 +170,8 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
                 Assert.True(Vector2.Dot(incoming, outgoing) > .998f);
                 Assert.Equal(1, right[i].X, 3);
             }
-            Assert.Equal(phone.Height / 2 - 3 - 13, right[0].Y, 3);
-            Assert.Equal(-phone.Height / 2 + 3 + 27, right[guide.WebStart].Y, 3);
+            Assert.Equal(phone.Height / 2 - 3 - 29, right[0].Y, 3);
+            Assert.Equal(-phone.Height / 2 + 3 + 29, right[guide.WebStart].Y, 3);
             foreach (var point in right)
                 Assert.True(rim.Min(outer => Vector2.Distance(outer, point)) >= 2.99f);
             for (int i = 0; i < right.Length; i++)
@@ -1843,7 +1849,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         viewer.Inspect();
         foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
         {
-            var housing = new HeadsetShell(viewer.Optics!, new ScreenGuide(scan.Lenses.Plane, phone), plan.Profile);
+            var housing = new HeadsetShell(viewer.Optics!, new ScreenGuide(scan.Lenses.Plane, phone), plan);
             var body = housing.Body;
             body.Verify();
             Assert.Equal(-2, body.Points.Count - body.Faces.Count / 2);
@@ -1854,12 +1860,28 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             using var file = File.Create(Path.Combine(AppContext.BaseDirectory, $"SyntheticHousing{phone.LongPixels}.stl"));
             bed.WriteStl(file);
             Assert.Equal(84 + 50 * body.Faces.Count, file.Length);
-            CheckChannelWalls(housing);
+
             viewer.SelectScreen(phone, true);
             Assert.NotNull(viewer.Shell);
             Render(doc, "MaskShell" + phone.LongPixels);
             CheckLoftCrossings(finished, body);
+            CheckChannelWalls(housing);
+            CheckRecess(housing, scan.Lenses.Plane);
+            CheckNoseChannel(housing, plan);
         }
+        viewer.SelectScreen(ScreenGuide.ProMax, true);
+        Touch(TouchPhase.Start, 45, 125);
+        Touch(TouchPhase.Move, 150, 178);
+        Touch(TouchPhase.End, 150, 178);
+        Render(doc, "MaskShellTurn");
+        AssertGraphite("MaskShellTurn");
+        Touch(TouchPhase.Start, 150, 178);
+        Touch(TouchPhase.Move, 210, 78);
+        Render(doc, "MaskShellBelow");
+        Touch(TouchPhase.Move, 277, 170);
+        Render(doc, "MaskShellRear");
+        Touch(TouchPhase.Move, 45, 125);
+        Touch(TouchPhase.End, 45, 125);
         viewer.SelectScreen(null);
         void Touch(TouchPhase phase, int x, int y, int id = 1)
         {
@@ -1892,6 +1914,46 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Render(doc, "MaskLoftInside");
     }
 
+    private static void CheckRecess(HeadsetShell shell, LensPlane plane)
+    {
+        var p = shell.Body.Points;
+        var bevel = shell.Body.Faces[shell.Bevels[1]];
+        // On the positive half the first edge runs from the cover to
+        // the wider shoulder, then the box continues towards the phone.
+        var start = bevel[0];
+        var step = p[start.B] - p[start.A];
+        Assert.Equal(2, step.Length(), 3);
+        Assert.True(Vector3.Dot(step, plane.Up) > 1.5f);
+        Assert.True(Vector3.Dot(step, plane.Normal) > 0);
+        var shoulder = bevel.Where((_, i) => i % 2 == 0).Select(t => p[t.B]).ToArray();
+        float width = shoulder.Max(v => plane.Project(v).X);
+        foreach (var v in shoulder.Where(v => plane.Project(v).Y > 0 && plane.Project(v).X < .4f * width))
+            Assert.Equal(0, Vector3.Dot(v - p[start.B], plane.Normal), 3);
+        var temple = shoulder.MaxBy(v => plane.Project(v).X);
+        Assert.Equal(24, Vector3.Dot(p[start.B] - temple, plane.Normal), 3);
+    }
+
+    private static void CheckNoseChannel(HeadsetShell shell, MaskContours plan)
+    {
+        // The rolled contact edge itself belongs to the fitted face.
+        // Sample the panels beyond it, including their interiors.
+        var p = shell.Body.Points;
+        var panels = shell.Covers.Select((r, i) => r.Start..shell.OuterWalls[i].End);
+        foreach (var (a, b, c) in shell.Channels.Concat(panels).SelectMany(r => shell.Body.Faces[r]))
+        {
+            if (Math.Min(p[a].X, Math.Min(p[b].X, p[c].X)) > 22 ||
+                Math.Max(p[a].X, Math.Max(p[b].X, p[c].X)) < -22) continue;
+            for (int i = 0; i <= 4; i++)
+            for (int j = 0; j <= 4 - i; j++)
+            {
+                var point = p[a] + ((p[b] - p[a]) * i + (p[c] - p[a]) * j) / 4;
+                if (Math.Abs(point.X) > 22 || point.Y > 5) continue;
+                Assert.Null(plan.Profile.Closest(point, 1));
+                if (plan.Profile.Snap(point) is { } skin) Assert.True(point.Z > skin.Z);
+            }
+        }
+    }
+
     // Sample both directions so the nose relief cannot approach a
     // channel between two widely spaced stations of the opposite wall.
     private static void CheckChannelWalls(HeadsetShell shell)
@@ -1902,10 +1964,15 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         {
             var vertices = from.SelectMany(r => faces[r]).SelectMany(t => new[] { t.A, t.B, t.C }).Distinct().ToArray();
             foreach (var (a, b, c) in to.SelectMany(r => faces[r]))
-            foreach (int i in vertices)
             {
-                var nearest = SurfaceProfile.ClosestOnTriangle(p[i], p[a], p[b], p[c]);
-                Assert.True(Vector3.DistanceSquared(p[i], nearest) >= 4);
+                var min = Vector3.Min(p[a], Vector3.Min(p[b], p[c]));
+                var max = Vector3.Max(p[a], Vector3.Max(p[b], p[c]));
+                foreach (int i in vertices)
+                {
+                    if (Vector3.DistanceSquared(p[i], Vector3.Clamp(p[i], min, max)) >= 4) continue;
+                    var nearest = SurfaceProfile.ClosestOnTriangle(p[i], p[a], p[b], p[c]);
+                    Assert.True(Vector3.DistanceSquared(p[i], nearest) >= 4);
+                }
             }
         }
         Check(shell.OuterWalls, shell.Channels);
@@ -2041,6 +2108,24 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             var mid = (point + lens.Outline[(i + 1) % lens.Outline.Length]) * .5f;
             for (int j = 1; j <= 10; j++)
                 Assert.Null(plan.Profile.Closest(Vector3.Lerp(origin, mid, j * .1f), .999f));
+        }
+    }
+
+    [Fact]
+    public async Task PrivateShellReplay()
+    {
+        if (Environment.GetEnvironmentVariable("XUI_PRIVATE_FACE_MODEL") is not { Length: > 0 } file) return;
+        var plan = MaskContours.Build(FaceModelFile.Load(file));
+        var scan = new MaskFitting(plan, default);
+        await scan.Start();
+        var loft = Assert.IsType<LensLoft>(scan.Loft);
+        var optics = new MaskOptics(scan.Lenses, scan.Rims, loft);
+        foreach (var phone in new[] { ScreenGuide.ProMax, ScreenGuide.Pro })
+        {
+            var shell = new HeadsetShell(optics, new ScreenGuide(scan.Lenses.Plane, phone), plan);
+            CheckLoftCrossings(loft, shell.Body);
+            CheckNoseChannel(shell, plan);
+            CheckChannelWalls(shell);
         }
     }
 

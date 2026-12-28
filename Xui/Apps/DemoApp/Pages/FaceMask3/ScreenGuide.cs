@@ -27,9 +27,8 @@ internal sealed class ScreenGuide
         Vector3 Place(Vector2 p, int side) => center + side * p.X * lens.Across + p.Y * lens.Up;
 
         // Walk one half clockwise from the middle of the top edge, rounding
-        // the temple and rising over the nose. Mirror it for a continuous rim.
+        // the temple. The nose relief belongs inside the housing.
         float x = phone.Width / 2, y = phone.Height / 2;
-        const float noseHalfWidth = 17, rise = 12;
         var half = new List<Vector2>();
         void Cubic(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
         {
@@ -44,22 +43,17 @@ internal sealed class ScreenGuide
         Cubic(new(0, y), new(shoulder / 3, y), new(2 * shoulder / 3, y), new(shoulder, y));
         Cubic(new(shoulder, y), new(shoulder + handle, y), new(x, handle), new(x, 0));
         Cubic(new(x, 0), new(x, -handle), new(shoulder + handle, -y), new(shoulder, -y));
-        Cubic(new(shoulder, -y), new(shoulder - 6, -y), new(noseHalfWidth + 6, -y), new(noseHalfWidth, -y));
-        var peak = new Vector2(0, rise - y);
-        Cubic(new(noseHalfWidth, -y), new(9, -y), new(8, peak.Y), peak);
-        half.Add(peak);
+        Cubic(new(shoulder, -y), new(2 * shoulder / 3, -y), new(shoulder / 3, -y), new(0, -y));
+        half.Add(new(0, -y));
         Outside = [..half.Select(p => Place(p, 1)), ..half.Skip(1).SkipLast(1).Reverse().Select(p => Place(p, -1))];
 
-        // A straight divider leaves two sharp inside corners. Roll the
-        // top into it and take a longer sweep over the nose at the bottom.
-        // Both arcs meet the flat ledge and vertical web tangentially.
-        const float web = Divider / 2, browRadius = 13, noseRadius = 27;
-        float top = y - Inset - browRadius, bottom = -y + Inset + noseRadius;
+        // Equal tangent fillets above and below the phone divider.
+        const float web = Divider / 2, radius = 29;
+        float top = y - Inset - radius, bottom = -top;
         var inner = new List<Vector2>();
         for (int i = 0; i < half.Count; i++)
         {
             var v = half[i];
-            float radius = v.Y > 0 ? browRadius : noseRadius;
             if (v.X < web + radius)
             {
                 float a = v.X / (web + radius) * MathF.PI / 2;
