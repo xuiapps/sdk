@@ -14,7 +14,7 @@ internal sealed class HeadsetShell
     internal List<Triangle> Faces { get; } = [];
     internal List<Range> OuterWalls { get; } = [];
     internal List<Range> Covers { get; } = [];
-    internal List<Range> RimSteps { get; } = [];
+    internal List<Range> Rolls { get; } = [];
     internal List<Range> Bevels { get; } = [];
     internal List<Range> Channels { get; } = [];
     private readonly LensPlane plane;
@@ -64,7 +64,6 @@ internal sealed class HeadsetShell
             // the mask can project well beyond the optical plane.
             int outerStart = Body.Faces.Count;
             var shoulder = Shoulder(outside, rims, nose, tip);
-            var border = RolledEdge(mask, side, skin);
             // A 2 mm bevel at 60 degrees to the box wall (120 inside).
             // Split normals on both creases, keeping the solid welded.
             var cover = new Vector3[shoulder.Length];
@@ -88,8 +87,11 @@ internal sealed class HeadsetShell
                 arch[i] = mid + lift * (Depth(land[i]) + 1.25f - Depth(mid)) * plane.Normal;
                 land[i] += lift * 1.25f * plane.Normal;
             }
+            var border = RolledEdge(mask, side, skin, cover);
+            Rolls.Add(outerStart..Body.Faces.Count);
+            breaks.Add(Body.Faces.Count);
             int coverStart = Body.Faces.Count;
-            Cover(border, cover, shoulder, arch, side, breaks);
+            Cover(border, cover, shoulder, arch, side);
             Covers.Add(coverStart..Body.Faces.Count);
             breaks.Add(Body.Faces.Count);
             Strip(cover, shoulder, side);
@@ -154,25 +156,37 @@ internal sealed class HeadsetShell
 
     // Curl away from the contact patch. The ellipse spans 3 mm
     // through the wall and reaches 3 mm past the fitted edge.
-    private Vector3[] RolledEdge(TempleMesh mask, int side, SurfaceProfile skin)
+    private Vector3[] RolledEdge(TempleMesh mask, int side, SurfaceProfile skin, Vector3[] wall)
     {
         var ids = mask.Perimeter[side].AsEnumerable().Reverse().ToArray();
         var border = ids.Select(i => mask.Points[i]).ToArray();
-        const int steps = 8;
+        var u = Stations(border);
+        var v = Stations(wall);
+        int k = 1;
+        const int steps = 12;
         var rings = Enumerable.Range(0, steps).Select(_ => new Vector3[ids.Length]).ToArray();
         for (int i = 0; i < ids.Length; i++)
         {
             // Shorten the roll to a quarter circle as it reaches the bridge.
             float blend = Smooth((ids.Length - 1 - i) / 8f);
-            float sweep = (.5f + .38f * blend * blend) * MathF.PI;
             var n = Vector3.Normalize(Vector3.Lerp(plane.Normal, mask.Normals[ids[i]], blend));
             var tangent = i == 0 ? side * plane.Across : i == ids.Length - 1 ? -side * plane.Across :
                 border[i + 1] - border[i - 1];
             var outward = side * Vector3.Normalize(Vector3.Cross(n, tangent));
+            // Intersect the cover line through the ellipse center in the
+            // normal section. Scaling by the radii makes this a unit circle.
+            while (v[k] < u[i]) k++;
+            var target = i == ids.Length - 1 ? wall[^1] :
+                Vector3.Lerp(wall[k - 1], wall[k], (u[i] - v[k - 1]) / (v[k] - v[k - 1]));
+            float a = 2 + blend, b = 2 - .5f * blend;
+            var direction = target - (border[i] + b * n);
+            float turn = MathF.Atan2(Math.Max(0, Vector3.Dot(direction, n)) / b,
+                Vector3.Dot(direction, outward) / a);
+            float sweep = MathF.PI / 2 + turn * blend * blend;
             for (int step = 1; step <= steps; step++)
             {
                 var (sin, cos) = MathF.SinCos(sweep * step / steps);
-                rings[step - 1][i] = border[i] + (1 - cos) * (2 - .5f * blend) * n + (2 + blend) * sin * outward;
+                rings[step - 1][i] = border[i] + (1 - cos) * b * n + a * sin * outward;
             }
 
             // Leave room for the cover to span the cheek without a straight
@@ -187,6 +201,8 @@ internal sealed class HeadsetShell
             for (int step = 1; step <= steps; step++)
                 rings[step - 1][i] += extra * Smooth(step / (float)steps);
         }
+        foreach (var point in rings[^1])
+            if (Detail(point) < 1) crease[point] = Detail(point);
         var previous = border;
         foreach (var ring in rings)
         {
@@ -203,7 +219,7 @@ internal sealed class HeadsetShell
         return xy.Y >= 0 ? 1 : Smooth((Math.Abs(xy.X) - 21) / 30);
     }
 
-    private void Cover(Vector3[] border, Vector3[] cover, Vector3[] shoulder, Vector3[] arch, int side, List<int> breaks)
+    private void Cover(Vector3[] border, Vector3[] cover, Vector3[] shoulder, Vector3[] arch, int side)
     {
         var u = Stations(border);
         var v = Stations(shoulder);
@@ -237,33 +253,7 @@ internal sealed class HeadsetShell
             crease[cover[i]] = crease[shoulder[i]] = detail;
         }
 
-        // Roll over the outside of the contact rim before cutting a
-        // second 120 degree step. Use the fitted perimeter's own stations.
-        var crest = new Vector3[border.Length];
-        var inset = new Vector3[border.Length];
-        k = 1;
-        for (int i = 0; i < border.Length; i++)
-        {
-            while (v[k] < u[i]) k++;
-            var target = Vector3.Lerp(mid[k - 1], mid[k], (u[i] - v[k - 1]) / (v[k] - v[k - 1]));
-            if (i == border.Length - 1) target = mid[^1];
-            var tangent = i == 0 ? side * plane.Across : i == border.Length - 1 ? -side * plane.Across :
-                border[i + 1] - border[i - 1];
-            var axis = Vector3.Normalize(target - border[i]);
-            var outward = side * Vector3.Normalize(Vector3.Cross(axis, tangent));
-            float length = Vector3.Distance(target, border[i]);
-            float detail = Detail(border[i]) * Smooth((length - 3) / 4);
-            float run = Math.Min(3, length * .35f);
-            crest[i] = border[i] + run * axis + detail * 1.2f * outward;
-            inset[i] = crest[i] + Math.Min(1, length * .2f) * axis - detail * MathF.Sqrt(3) * outward;
-            if (detail < 1) crease[crest[i]] = crease[inset[i]] = detail;
-        }
-        Strip(border, crest, side);
-        breaks.Add(Body.Faces.Count);
-        Strip(crest, inset, side);
-        RimSteps.Add(breaks[^1]..Body.Faces.Count);
-        breaks.Add(Body.Faces.Count);
-        Join(inset, mid, side);
+        Join(border, mid, side);
         Strip(mid, cover, side);
     }
 

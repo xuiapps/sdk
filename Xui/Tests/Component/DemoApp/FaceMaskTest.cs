@@ -1866,7 +1866,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
             Render(doc, "MaskShell" + phone.LongPixels);
             CheckLoftCrossings(finished, body);
             CheckChannelWalls(housing);
-            CheckRecess(housing, scan.Lenses.Plane);
+            CheckRecess(housing, scan.Lenses.Plane, finished.Mask);
             CheckNoseChannel(housing, plan);
         }
         viewer.SelectScreen(ScreenGuide.ProMax, true);
@@ -1917,7 +1917,7 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Render(doc, "MaskLoftInside");
     }
 
-    private static void CheckRecess(HeadsetShell shell, LensPlane plane)
+    private static void CheckRecess(HeadsetShell shell, LensPlane plane, TempleMesh mask)
     {
         var p = shell.Body.Points;
         var bevel = shell.Body.Faces[shell.Bevels[1]];
@@ -1935,21 +1935,35 @@ public sealed class FaceMaskTest(ITestOutputHelper log)
         Assert.InRange(Vector3.Dot(p[start.B] - crown, plane.Normal), 1.5f, 4);
         for (int i = 1; i < upper.Length; i++)
             Assert.True(Vector3.Dot(upper[i - 1] - upper[i], plane.Normal) > 0);
-        var rim = shell.Body.Faces[shell.RimSteps[1]];
-        var drop = p[rim[0].B] - p[rim[0].A];
-        Assert.Equal(2, drop.Length(), 3);
-        // The two flanks of each step shade independently at the crown,
-        // and share normals where the relief dies out under the nose.
+        // Follow the rolled edge from the fitted crown to the wall.
+        // Every intermediate ring lies on the same 6 x 3 mm ellipse,
+        // with only the final ring split for a sharp shading transition.
+        var roll = shell.Body.Faces[shell.Rolls[1]];
+        int stride = 2 * (mask.Perimeter[1].Count - 1);
+        var origin = p[roll[0].A];
+        var normal = Vector3.Normalize(mask.Normals[mask.Perimeter[1][^1]]);
+        var outward = Vector3.Normalize(Vector3.Cross(normal, plane.Across));
         Assert.All(shell.Normals, n => Assert.True(float.IsFinite(n.LengthSquared())));
-        foreach (var strip in new[] { bevel, rim })
+        for (int i = 0; i < roll.Count; i += stride)
         {
-            var top = strip[0];
-            var bottom = strip[^1];
-            Assert.True(NormalSpread(p[top.A]) > .2f);
-            Assert.True(NormalSpread(p[top.B]) > .2f);
-            Assert.True(NormalSpread(p[bottom.C]) < .001f);
-            Assert.True(NormalSpread(p[bottom.B]) < .001f);
+            var point = p[roll[i].B];
+            float x = Vector3.Dot(point - origin, outward) / 3;
+            float y = Vector3.Dot(point - origin, normal) / 1.5f - 1;
+            Assert.Equal(1, x * x + y * y, 4);
+            if (i + stride < roll.Count)
+                Assert.Equal(2, shell.Points.Count(v => v == point));
         }
+        var join = p[roll[^stride].B];
+        var center = origin + 1.5f * normal;
+        var wall = p[start.A] - center;
+        Assert.True(Vector3.Dot(join - center, normal) > 0);
+        Assert.Equal(0, Vector3.Dot(Vector3.Cross(join - center, Vector3.Normalize(wall)), plane.Across), 3);
+        Assert.True(NormalSpread(join) > .2f);
+        Assert.True(NormalSpread(p[roll[^1].B]) < .001f);
+        Assert.True(NormalSpread(p[bevel[0].A]) > .2f);
+        Assert.True(NormalSpread(p[bevel[0].B]) > .2f);
+        Assert.True(NormalSpread(p[bevel[^1].C]) < .001f);
+        Assert.True(NormalSpread(p[bevel[^1].B]) < .001f);
         float NormalSpread(Vector3 point)
         {
             var normals = shell.Normals.Where((_, i) => shell.Points[i] == point).ToArray();

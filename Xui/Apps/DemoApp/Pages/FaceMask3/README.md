@@ -405,12 +405,13 @@ at 3× scale for the camera end. This estimates the usable screen rectangle.
 The phone body and case can extend past the guide.
 
 In the final inspection view the contact edge rolls away from the face
-and into the cover. The roll narrows to a 2 mm radius around the nose.
+along a 6 × 3 mm ellipse. The arc continues past the quarter turn until
+it meets the outer wall at a single sharp edge. Around the nose it
+narrows to a smooth 2 mm radius.
 A recessed line separates the cover from the viewing box. It curves gently
 across the crown and sweeps back 24 mm at the temples. From phone to face
-the 2 mm bevel steps inward at 120°. A second step follows the outside
-of the rolled rim. Both steps taper away under the cheeks. Their normals
-blend together as the relief fades, leaving a smooth panel at the nose.
+the 2 mm bevel steps inward at 120°. The bevel and the rim crease
+fade under the cheeks, leaving a smooth panel at the nose.
 The underside arches around the nose behind the flat ledge,
 leaving 1 mm of material directly under the tip and 2.25 mm elsewhere.
 
