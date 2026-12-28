@@ -15,8 +15,7 @@ internal sealed class ScreenGuide
     // One portrait top inset of 62 points at 3x, applied once along the landscape long axis.
     internal static readonly Phone ProMax = new("17 Pro Max", 2868, 1320, 62 * 3, 460);
     internal static readonly Phone Pro = new("17 Pro", 2622, 1206, 62 * 3, 460);
-    internal const float Distance = 30, Inset = 3, Divider = 2;
-    internal const float PlaneOffset = MaskOptics.Thickness + Distance;
+    internal const float PlaneOffset = 40, Inset = 3, Divider = 2;
     internal Vector3[] Outside { get; }
     internal Vector3[][] Openings { get; }
 

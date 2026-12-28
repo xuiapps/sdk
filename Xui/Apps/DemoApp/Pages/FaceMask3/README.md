@@ -79,7 +79,7 @@ ring tracks the current stage and the next action lights up when ready.
    it and 50 mm forward toward the phone.
    Every fifth line is heavier. Red marks 0 mm where the plane intersects the scan.
    Gray marks the 17 Pro Max screen outline and any scan intersection
-   with its plane, 30 mm beyond the front of the 2 mm lens. The readout
+   with its plane, 40 mm forward of the face-facing lens plane. The readout
    measures the detected tip against that plane along its normal.
    The green outlines include the full aesthetic refinement. Blue guides
    show the angular field and stereo overlap on this screen only.
@@ -109,10 +109,9 @@ ring tracks the current stage and the next action lights up when ready.
 5. Tap **Inspect model** to stop the front camera and hide the scan.
    Choose **17 Pro Max** (default) or **17 Pro** to size the housing.
    Tap **Guides** to see the screen outlines, **Mask** to hide them and
-   **Shell** to restore the housing. The nose cover is a preview in
-   the fit, assembly, guides and mask views. The closed shell still
-   uses its original nose opening. If the mesh fails the closure check,
-   the guides remain visible with an incomplete-shell message.
+   **Shell** to restore the housing. The fitted nose cover stays visible
+   in every mode. The shell is open for inspection around the nose,
+   at the phone and beyond each lens bed.
    Drag to rotate the assembly, flick to let it coast and pinch to zoom.
    Touch again to brake. **Scan again** starts a fresh capture.
    Leaving the example stops the camera and cancels outstanding work.
@@ -413,10 +412,10 @@ do not certify printable wall thickness.
 ### Housing and screen guides
 
 The inspection view centers the usable landscape display on the shared
-optical axis. The guides follow the lens plane's tilt and sit 30 mm beyond
-the display-facing surface of the 2 mm lenses. Orange marks the outer
+optical axis. The guides follow the lens plane's tilt and sit 40 mm from
+the face-facing lens plane, leaving 38 mm beyond the 2 mm lenses. Orange marks the outer
 perimeter. Yellow marks the two openings, inset 3 mm along the inward
-normal with a 2 mm divider. The phone ledge runs straight across the top
+normal with a 2 mm divider. The screen guide runs straight across the top
 and bottom. Each opening curves into the divider with matching 29 mm fillets.
 
 | Screen | Display pixels | Usable landscape size |
@@ -431,39 +430,26 @@ The phone body and case can extend past the guide.
 
 In the final inspection view the contact edge rolls away from the face
 along a 6 × 3 mm ellipse. The arc continues past the quarter turn until
-it meets the outer wall at a single sharp edge. Around the nose it
-narrows to a smooth 2 mm radius.
+it meets the outer wall at a single sharp edge. The roll stops at the cheek
+vertices where the fitted nose patch starts.
 A recessed line separates the cover from the viewing box. It curves gently
 across the crown and sweeps back 24 mm at the temples. From phone to face
 the 2 mm bevel steps inward at 120°. The bevel and the rim crease
-fade under the cheeks, leaving a smooth panel at the nose.
-The underside arches around the nose behind the flat ledge,
-leaving 1 mm of material directly under the tip and 2.25 mm elsewhere.
+fade under the cheeks. The outer wall ends at the display plane with
+a central gap below the eyes. The fitted patch spans that gap at the face.
 
 Each lens seat follows the fitted rim forward 2 mm. The retaining lip turns inward
-0.5 mm near the skin and up to 2 mm elsewhere. The two viewing channels
-match angular positions around each gaze axis. Between the fixed lens
-seat and screen openings, the channels narrow to clear measured nose
-points, the fitted mask and the underside of the housing.
-A flat ledge and a central divider close the screen end. The lenses are
-separate solids and never enter the housing STL.
+0.5 mm near the skin and up to 2 mm elsewhere. The viewing channels,
+phone ledge and divider are absent. The yellow guide curves remain
+available for planning the next version.
 
-The housing shares vertex positions at each seam. The renderer splits
-normals across the bevel, seat, retaining lip and phone ledge. Before
-displaying the shell the app checks paired edges, winding, triangle area, finite
-positions and the Euler characteristic for two openings.
-
-The synthetic loft test writes `SyntheticHousing2868.stl` and
-`SyntheticHousing2622.stl` beside `MaskHousing.png` in the test output.
-The phone ledge sits at Z = 0 and the lens pocket spans Z = 30–32 mm.
-The test checks positive volume, triangle crossings and samples the
-distance between the channel and exterior walls in both directions
-against a 2 mm target. It samples the channels and cover near the nose
-for 1 mm clearance from the reconstructed skin. `PrivateShellReplay` runs
-these geometry checks locally when `XUI_PRIVATE_FACE_MODEL` points to a
-saved scan. Those samples cannot certify wall thickness or
-fit on other scans. Review the geometry before printing. The demo has
-no scan export, print pause instructions, latch or phone retention yet.
+The open model has three boundary loops, one around each lens lip and
+one around the display edge, cut sides and nose hem. It is an inspection
+model and has no printable STL. The synthetic loft test checks the loops,
+triangle crossings and screen position for both presets. It renders
+`MaskShell2868.png`, `MaskShell2622.png` and rotated views in the test
+output. `PrivateShellReplay` runs geometry checks locally when
+`XUI_PRIVATE_FACE_MODEL` points to a saved scan.
 
 ### Shaped loft reference
 

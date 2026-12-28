@@ -58,13 +58,13 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
     protected override bool CanOrbit => !mirror;
     protected override bool InertialOrbit => pivot.HasValue;
 
-    internal void SelectScreen(ScreenGuide.Phone? phone, bool solid = false)
+    internal void SelectScreen(ScreenGuide.Phone? phone, bool showShell = false)
     {
         Screen = phone is { } display ? new ScreenGuide(Optics!.Plane, display) : null;
         Shell = null;
-        if (solid && Screen != null && Optics?.Loft?.Grids.Count == 2)
+        if (showShell && Screen != null && Optics?.Loft?.Grids.Count == 2 && Cover != null)
         {
-            try { Shell = new HeadsetShell(Optics, Screen, plan); }
+            try { Shell = new HeadsetShell(Optics, Screen, plan, Cover); }
             catch (InvalidDataException) { /* Leave the guides available for an incomplete fit. */ }
         }
         InvalidateRender();
@@ -191,7 +191,7 @@ internal sealed class MaskReview(IImage image, MaskContours plan) : OrbitView
                 w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                 faceDisplay == FaceDisplay.Overlay ? skinDepth : null, twoSided: pivot.HasValue,
                 weights: Optics?.Loft?.MaskWeights);
-            if (Cover is { } cover && Shell is null)
+            if (Cover is { } cover)
                 raster.DrawSurface(cover.Points, cover.Normals, cover.Faces, rotation, Project,
                     w, h, pixels, depth, material, .65f * w / (float)rect.Width,
                     faceDisplay == FaceDisplay.Overlay ? skinDepth : null,

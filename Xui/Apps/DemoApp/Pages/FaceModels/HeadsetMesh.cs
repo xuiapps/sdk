@@ -34,8 +34,10 @@ internal sealed class HeadsetMesh
         Triangle(a, c, d);
     }
 
-    internal void Verify()
+    internal HashSet<(int, int)> VerifySurface()
     {
+        if (Points.Any(p => !float.IsFinite(p.LengthSquared())))
+            throw new InvalidDataException("Invalid headset vertex.");
         var edges = new HashSet<(int, int)>();
         foreach (var (a, b, c) in Faces)
         {
@@ -43,6 +45,12 @@ internal sealed class HeadsetMesh
                 || !edges.Add((a, b)) || !edges.Add((b, c)) || !edges.Add((c, a)))
                 throw new InvalidDataException("Invalid headset surface.");
         }
+        return edges;
+    }
+
+    internal void Verify()
+    {
+        var edges = VerifySurface();
         foreach (var (a, b) in edges)
             if (!edges.Contains((b, a)))
                 throw new InvalidDataException("Open headset surface.");

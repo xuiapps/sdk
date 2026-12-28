@@ -159,7 +159,7 @@ internal sealed class MaskStages : FlexBox
             {
                 Inspection.Mask => "Fitted mask and lenses",
                 Inspection.Shell when viewer.Shell is null => "Incomplete shell · showing guides",
-                _ => $"{selected.Width:0.#} × {selected.Height:0.#} mm · {ScreenGuide.Distance} mm from lens"
+                _ => $"{selected.Width:0.#} × {selected.Height:0.#} mm · {ScreenGuide.PlaneOffset} mm from lens plane"
             };
             toggle.Text = mode switch
             {

@@ -5,104 +5,75 @@ using static Xui.Apps.DemoApp.Pages.FaceModels.HeadSurface;
 
 namespace Xui.Apps.DemoApp.Pages.FaceMask3;
 
-/// <summary>One housing with two through openings. All construction is in head-local mm.</summary>
+/// <summary>Open housing for inspection, in head-local mm. The screen and both lens beds are uncapped.</summary>
 internal sealed class HeadsetShell
 {
     internal HeadsetMesh Body { get; } = new();
     internal Vector3[] Points { get; }
     internal Vector3[] Normals { get; }
     internal List<Triangle> Faces { get; } = [];
-    internal List<Range> OuterWalls { get; } = [];
-    internal List<Range> Covers { get; } = [];
     internal List<Range> Rolls { get; } = [];
     internal List<Range> Bevels { get; } = [];
-    internal List<Range> Channels { get; } = [];
     private readonly LensPlane plane;
     private readonly Dictionary<Vector3, float> crease = [];
 
-    internal HeadsetShell(MaskOptics optics, ScreenGuide guide, MaskContours plan)
+    internal HeadsetShell(MaskOptics optics, ScreenGuide guide, MaskContours plan, NoseCover patch)
     {
         plane = optics.Plane;
         var skin = plan.Profile;
         var loft = optics.Loft!;
         var mask = loft.Mask;
-        // The fitted patch and loft are shaded from the viewer side.
-        // On the solid these are inward surfaces, so reverse their winding.
+        // These inward surfaces share the housing mesh for geometry checks.
+        // The viewer draws them separately with their own wireframes.
         var p = mask.Points;
         foreach (var (a, b, c, d) in mask.Quads)
         {
             Body.Triangle(p[a], p[c], p[b]);
             Body.Triangle(p[c], p[a], p[d]);
         }
+        p = patch.Points;
+        foreach (var (a, b, c) in patch.Faces) Body.Triangle(p[c], p[b], p[a]);
         p = loft.Points;
         foreach (var (a, b, c) in loft.Faces) Body.Triangle(p[c], p[b], p[a]);
 
         // Share positions in the solid, split shading at the machined edges.
         var breaks = new List<int> { Body.Faces.Count };
         var rims = loft.Grids.SelectMany(g => g.Rim).Select(plane.Project).ToArray();
-        var nose = mask.Points[mask.Perimeter[1][0]];
-        // The nose can extend beyond the lens plane. Include measured
-        // skin below the mask as well as the fitted bridge.
-        var nasal = plan.Surface.Active.Select(i => plan.Surface.Nodes[i].Point)
-            .Where(p => Math.Abs(plane.Project(p).X) < 26 && Depth(p) > 0).ToArray();
-        var tip = nasal.Where(p => plane.Project(p).Y < 0).Select(Depth).DefaultIfEmpty(0).Max();
-        var web = new Vector3[2][];
+        // Stop both bottom edges at the cheek stations where the nose
+        // patch begins. Keep the screen cut symmetric about the optical axis.
+        float cut = mask.Perimeter.Values.Average(ids =>
+            Math.Abs(plane.Project(mask.Points[ids[MaskBands.CheekRow]]).X));
         int half = guide.Outside.Length / 2;
         for (int eye = 0; eye < 2; eye++)
         {
             int side = 2 * eye - 1;
-            // Sample both sides of the ledge at the same stations. Keep
-            // more segments along the fillets into the divider.
-            var stations = Enumerable.Range(0, half + 1)
-                .Where(i => i % 4 == 0 || ((i < 32 || i > half - 32) && i % 2 == 0)).ToArray();
-            var outside = stations.Select(i => guide.Outside[(2 * half + side * i) % (2 * half)]).ToArray();
-            var opening = guide.Openings[eye];
-            var inner = stations.Select(i => opening[i]).ToArray();
-            web[eye] = [inner[^1], ..opening.Skip(guide.WebStart + 1), inner[0]];
-
-            // Sweep a shoulder around both lenses. The bottom center of
-            // the mask can project well beyond the optical plane.
-            int outerStart = Body.Faces.Count;
-            var shoulder = Shoulder(outside, rims, nose, tip);
+            var outside = Enumerable.Range(0, half + 1)
+                .Where(i => i % 4 == 0)
+                .Select(i => guide.Outside[(2 * half + side * i) % (2 * half)])
+                .TakeWhile(point => plane.Project(point).Y >= 0 || Math.Abs(plane.Project(point).X) >= cut)
+                .ToArray();
+            var shoulder = Shoulder(outside, rims);
             // A 2 mm bevel at 60 degrees to the box wall (120 inside).
             // Split normals on both creases, keeping the solid welded.
             var cover = new Vector3[shoulder.Length];
             for (int i = 0; i < cover.Length; i++)
             {
-                var t = i == 0 || i == cover.Length - 1 ? side * plane.Across :
-                    Vector3.Normalize(shoulder[i + 1] - shoulder[i - 1]);
-                if (i == cover.Length - 1) t = -t;
+                var t = i == 0 ? side * plane.Across :
+                    Vector3.Normalize(shoulder[Math.Min(i + 1, shoulder.Length - 1)] - shoulder[i - 1]);
                 var axis = Vector3.Normalize(outside[i] - shoulder[i]);
                 var outward = side * Vector3.Normalize(Vector3.Cross(axis, t));
                 cover[i] = shoulder[i] - MathF.Sqrt(3) * outward - axis;
             }
-            // The straight ledge is 2.25 mm deep. Arch the underside up
-            // to 1 mm behind the phone over the tip of the nose.
-            var land = outside.Select(p => p - 2.25f * plane.Normal).ToArray();
-            var arch = new Vector3[land.Length];
-            for (int i = 0; i < land.Length; i++)
-            {
-                var mid = Vector3.Lerp(shoulder[i], land[i], .55f);
-                float lift = plane.Project(mid).Y < 0 ? 1 - Smooth((Math.Abs(plane.Project(mid).X) - 5) / 8) : 0;
-                arch[i] = mid + lift * (Depth(land[i]) + 1.25f - Depth(mid)) * plane.Normal;
-                land[i] += lift * 1.25f * plane.Normal;
-            }
-            var border = RolledEdge(mask, side, skin, cover);
-            Rolls.Add(outerStart..Body.Faces.Count);
+            var start = Body.Faces.Count;
+            var border = RolledEdge(mask, side, cover);
+            Rolls.Add(start..Body.Faces.Count);
             breaks.Add(Body.Faces.Count);
-            int coverStart = Body.Faces.Count;
-            Cover(border, cover, shoulder, arch, side);
-            Covers.Add(coverStart..Body.Faces.Count);
+            Cover(border, cover, shoulder, outside, side);
             breaks.Add(Body.Faces.Count);
             Strip(cover, shoulder, side);
             Bevels.Add(breaks[^1]..Body.Faces.Count);
             breaks.Add(Body.Faces.Count);
-            Strip(shoulder, arch, side);
-            Strip(arch, land, side);
-            Strip(land, outside, side);
-            OuterWalls.Add(outerStart..Body.Faces.Count);
-            breaks.Add(Body.Faces.Count);
-            Strip(outside, inner, side);
+            Strip(shoulder, outside, side);
             breaks.Add(Body.Faces.Count);
 
             var rim = loft.Grids[eye].Rim;
@@ -119,46 +90,16 @@ internal sealed class HeadsetShell
             breaks.Add(Body.Faces.Count);
             Strip([..front, front[0]], [..lip, lip[0]], side);
             breaks.Add(Body.Faces.Count);
-            var aperture = inner.Concat(web[eye].Skip(1).SkipLast(1)).Reverse().ToArray();
-            Channel(lip, aperture, optics.Eyes[eye].Center, side, nasal);
-            Channels.Add(breaks[^1]..Body.Faces.Count);
-            breaks.Add(Body.Faces.Count);
         }
-        Strip(web[0], web[1], 1);
-        Body.Triangle(guide.Outside[0], web[0][^1], web[1][^1]);
-        Body.Triangle(guide.Outside[half], web[1][0], web[0][0]);
-        breaks.Add(Body.Faces.Count);
-        Body.Verify();
-        // One closed, oriented surface with two through holes has Euler
-        // characteristic -2. Each edge occurs in exactly two triangles.
-        if (Body.Points.Count - Body.Faces.Count / 2 != -2 ||
-            Body.Points.Any(p => !float.IsFinite(p.LengthSquared())))
-            throw new InvalidDataException("Incomplete headset housing.");
+        Body.VerifySurface();
         (Points, Normals) = Shade(breaks);
     }
 
-    // The phone rim rests on the bed. Flip both Y and Z to preserve winding.
-    internal HeadsetMesh OnBed()
-    {
-        var bed = new HeadsetMesh();
-        var vertices = Body.Points.Select(p =>
-        {
-            var q = plane.Project(p);
-            float height = ScreenGuide.Distance + MaskOptics.Thickness - Vector3.Dot(p - plane.Origin, plane.Normal);
-            return new Vector3(q.X, -q.Y, Math.Abs(height) < .0001f ? 0 : height);
-        }).ToArray();
-        foreach (var (a, b, c) in Body.Faces) bed.Triangle(vertices[a], vertices[b], vertices[c]);
-        bed.Verify();
-        return bed;
-    }
-
-    private float Depth(Vector3 p) => Vector3.Dot(p - plane.Origin, plane.Normal);
-
     // Curl away from the contact patch. The ellipse spans 3 mm
     // through the wall and reaches 3 mm past the fitted edge.
-    private Vector3[] RolledEdge(TempleMesh mask, int side, SurfaceProfile skin, Vector3[] wall)
+    private Vector3[] RolledEdge(TempleMesh mask, int side, Vector3[] wall)
     {
-        var ids = mask.Perimeter[side].AsEnumerable().Reverse().ToArray();
+        var ids = mask.Perimeter[side].Skip(MaskBands.CheekRow).Reverse().ToArray();
         var border = ids.Select(i => mask.Points[i]).ToArray();
         var u = Stations(border);
         var v = Stations(wall);
@@ -167,39 +108,25 @@ internal sealed class HeadsetShell
         var rings = Enumerable.Range(0, steps).Select(_ => new Vector3[ids.Length]).ToArray();
         for (int i = 0; i < ids.Length; i++)
         {
-            // Shorten the roll to a quarter circle as it reaches the bridge.
-            float blend = Smooth((ids.Length - 1 - i) / 8f);
-            var n = Vector3.Normalize(Vector3.Lerp(plane.Normal, mask.Normals[ids[i]], blend));
-            var tangent = i == 0 ? side * plane.Across : i == ids.Length - 1 ? -side * plane.Across :
-                border[i + 1] - border[i - 1];
+            var n = mask.Normals[ids[i]];
+            var tangent = i == 0 ? side * plane.Across :
+                border[Math.Min(i + 1, ids.Length - 1)] - border[i - 1];
             var outward = side * Vector3.Normalize(Vector3.Cross(n, tangent));
             // Intersect the cover line through the ellipse center in the
             // normal section. Scaling by the radii makes this a unit circle.
             while (v[k] < u[i]) k++;
             var target = i == ids.Length - 1 ? wall[^1] :
                 Vector3.Lerp(wall[k - 1], wall[k], (u[i] - v[k - 1]) / (v[k] - v[k - 1]));
-            float a = 2 + blend, b = 2 - .5f * blend;
+            const float a = 3, b = 1.5f;
             var direction = target - (border[i] + b * n);
             float turn = MathF.Atan2(Math.Max(0, Vector3.Dot(direction, n)) / b,
                 Vector3.Dot(direction, outward) / a);
-            float sweep = MathF.PI / 2 + turn * blend * blend;
+            float sweep = MathF.PI / 2 + turn;
             for (int step = 1; step <= steps; step++)
             {
                 var (sin, cos) = MathF.SinCos(sweep * step / steps);
                 rings[step - 1][i] = border[i] + (1 - cos) * b * n + a * sin * outward;
             }
-
-            // Leave room for the cover to span the cheek without a straight
-            // chord cutting through the nose. Keep the contact edge fixed.
-            if (i < ids.Length - 9) continue;
-            var q = rings[^1][i];
-            if (skin.Snap(q) is { } hit && hit.Z >= q.Z) q.Z = hit.Z + .1f;
-            if (skin.Closest(q, 2.25f) is { } nearest)
-                q = nearest + Vector3.Normalize(q - nearest) * 2.25f;
-            var extra = q - rings[^1][i] + (1 - blend) * plane.Normal +
-                side * 2 * blend * (1 - blend) * plane.Across;
-            for (int step = 1; step <= steps; step++)
-                rings[step - 1][i] += extra * Smooth(step / (float)steps);
         }
         foreach (var point in rings[^1])
             if (Detail(point) < 1) crease[point] = Detail(point);
@@ -219,7 +146,7 @@ internal sealed class HeadsetShell
         return xy.Y >= 0 ? 1 : Smooth((Math.Abs(xy.X) - 21) / 30);
     }
 
-    private void Cover(Vector3[] border, Vector3[] cover, Vector3[] shoulder, Vector3[] arch, int side)
+    private void Cover(Vector3[] border, Vector3[] cover, Vector3[] shoulder, Vector3[] outside, int side)
     {
         var u = Stations(border);
         var v = Stations(shoulder);
@@ -232,13 +159,6 @@ internal sealed class HeadsetShell
                 Vector3.Lerp(border[k - 1], border[k], (v[i] - u[k - 1]) / (u[k] - u[k - 1]));
             float detail = Detail(shoulder[i]);
             var q = Vector3.Lerp(Vector3.Lerp(p, shoulder[i], .46f), Vector3.Lerp(p, cover[i], .5f), detail);
-            var xy = plane.Project(q);
-            if (xy.Y < 0 && Math.Abs(xy.X) < 26)
-            {
-                float lift = 1 - Smooth((Math.Abs(xy.X) - 12) / 14);
-                float flare = i == mid.Length - 1 ? 0 : Smooth(Math.Abs(xy.X) / 9);
-                q += lift * (2 * plane.Normal + side * 3 * flare * plane.Across);
-            }
             mid[i] = q;
             if (detail >= 1) continue;
 
@@ -246,7 +166,7 @@ internal sealed class HeadsetShell
             // turn from the underside of the cover to the screen ledge.
             var corner = shoulder[i];
             var a = Vector3.Lerp(corner, q, .3f);
-            var b = Vector3.Lerp(corner, arch[i], .3f);
+            var b = Vector3.Lerp(corner, outside[i], .165f);
             Vector3 Turn(float t) => Vector3.Lerp(Vector3.Lerp(a, corner, t), Vector3.Lerp(corner, b, t), t);
             cover[i] = Vector3.Lerp(Turn(.25f), cover[i], detail);
             shoulder[i] = Vector3.Lerp(Turn(.75f), corner, detail);
@@ -265,22 +185,18 @@ internal sealed class HeadsetShell
         return s;
     }
 
-    private Vector3[] Shoulder(Vector3[] outside, Vector2[] rims, Vector3 nose, float tip)
+    private Vector3[] Shoulder(Vector3[] outside, Vector2[] rims)
     {
         float width = outside.Max(p => Math.Abs(plane.Project(p).X));
         float height = plane.Project(outside[0]).Y;
         float x = Math.Max(width + 2, rims.Max(p => Math.Abs(p.X)) + 9);
         float y = Math.Max(height + 2, rims.Max(p => Math.Abs(p.Y)) + 8);
-        float peak = Math.Min(-12, plane.Project(nose).Y - 2);
-        float depth = Math.Clamp(Math.Max(Depth(nose) + 7, tip + 5), 22f, 28.5f);
         return outside.Select(p =>
         {
             var v = plane.Project(p);
-            float relief = v.Y < 0 ? 1 - Smooth(Math.Abs(v.X) / 22) : 0;
             float u = v.X / width;
             float setback = 24 * u * u * (.55f + .45f * u * u);
-            return plane.ToHead(new(v.X * x / width, float.Lerp(v.Y * y / height, peak, relief))) +
-                plane.Normal * float.Lerp(2 - setback, depth, v.Y < 0 ? 1 - Smooth((Math.Abs(v.X) - 12) / 45) : 0);
+            return plane.ToHead(new(v.X * x / width, v.Y * y / height)) + plane.Normal * (2 - setback);
         }).ToArray();
     }
 
@@ -288,115 +204,6 @@ internal sealed class HeadsetShell
     {
         float t = Math.Clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
-    }
-
-    private void Channel(Vector3[] lip, Vector3[] aperture, Vector3 center, int side, Vector3[] nasal)
-    {
-        // Match radial directions around this eye without resampling
-        // either boundary. The last station wraps back to the first.
-        float Angle(Vector3 p)
-        {
-            var v = plane.Project(p) - plane.Project(center);
-            return MathF.Atan2(v.Y, side * v.X);
-        }
-        float start = Angle(lip[0]);
-        float Phase(Vector3 p) => (Angle(p) - start + MathF.Tau) % MathF.Tau;
-        int first = Enumerable.Range(0, aperture.Length).MinBy(i => Math.Abs(MathF.IEEERemainder(Angle(aperture[i]) - start, MathF.Tau)));
-        var end = aperture.Skip(first).Concat(aperture.Take(first + 1)).ToArray();
-        // Lift the inside of the channel over the central nose relief.
-        // Keep the seat and the plane supporting the phone fixed.
-        var startPoints = end.Select(v =>
-        {
-            var axis = Vector3.Normalize(v - center - Vector3.Dot(v - center, plane.Normal) * plane.Normal);
-            var perp = Vector3.Cross(plane.Normal, axis);
-            float best = float.PositiveInfinity;
-            for (int i = 0; i < lip.Length; i++)
-            {
-                var a = lip[i] - center;
-                var d = lip[(i + 1) % lip.Length] - lip[i];
-                float t = -Vector3.Dot(perp, a) / Vector3.Dot(perp, d);
-                if (t is < 0 or > 1) continue;
-                float r = Vector3.Dot(axis, a + t * d);
-                if (r > 0) best = Math.Min(best, r);
-            }
-            if (!float.IsFinite(best)) throw new InvalidDataException("Lens opening misses the gaze axis.");
-            return center + axis * best + MaskOptics.Thickness * plane.Normal;
-        }).ToArray();
-
-        // Clearance from the measured nose, mask and underside of the
-        // box. Work along each radial generator so the winding stays
-        // ordered as the channel bows around the nose.
-        var obstacles = NoseObstacles(nasal);
-        const int rows = 16;
-        int count = end.Length - 1;
-        var pull = new float[rows + 1, count];
-        for (int i = 0; i < count; i++)
-        {
-            if (Math.Min(Math.Abs(plane.Project(startPoints[i]).X), Math.Abs(plane.Project(end[i]).X)) > 30) continue;
-            var axis = Vector3.Normalize(startPoints[i] - center - MaskOptics.Thickness * plane.Normal);
-            var tangent = Vector3.Cross(plane.Normal, axis);
-            float radius = Vector3.Dot(startPoints[i] - center, axis);
-            float delta = Vector3.Dot(end[i] - startPoints[i], axis);
-            foreach (var obstacle in obstacles)
-            {
-                var offset = obstacle - center;
-                float transverse = Vector3.Dot(offset, tangent);
-                if (Math.Abs(transverse) > 5) continue;
-                float r = Vector3.Dot(offset, axis);
-                if (r <= 0) continue;
-                float z = Depth(obstacle) - MaskOptics.Thickness;
-                for (int row = 1; row < rows; row++)
-                {
-                    float dz = z - row * ScreenGuide.Distance / rows;
-                    float d2 = dz * dz + transverse * transverse;
-                    if (d2 > 25) continue;
-                    float limit = r - 4.4f + .10f * d2;
-                    pull[row, i] = Math.Max(pull[row, i], radius + delta * row / rows - limit);
-                }
-            }
-        }
-        // Spread the correction through neighbouring stations without
-        // ever reducing the clearance at a constrained station.
-        for (int pass = 0; pass < 8; pass++)
-        {
-            var next = (float[,])pull.Clone();
-            for (int row = 1; row < rows; row++)
-            for (int i = 0; i < count; i++)
-                next[row, i] = Math.Max(pull[row, i], .25f * (pull[row - 1, i] + pull[row + 1, i] +
-                    pull[row, (i + 1) % count] + pull[row, (i + count - 1) % count]));
-            pull = next;
-        }
-        Vector3[] previous = [..lip, lip[0]];
-        for (int row = 1; row < rows; row++)
-        {
-            var ring = new Vector3[end.Length];
-            for (int i = 0; i < count; i++)
-            {
-                var axis = Vector3.Normalize(startPoints[i] - center - MaskOptics.Thickness * plane.Normal);
-                ring[i] = Vector3.Lerp(startPoints[i], end[i], row / (float)rows) - pull[row, i] * axis;
-            }
-            ring[^1] = ring[0];
-            if (row == 1) Join(previous, ring, side, Phase);
-            else Strip(previous, ring, side);
-            previous = ring;
-        }
-        Strip(previous, end, side);
-    }
-
-    private List<Vector3> NoseObstacles(Vector3[] nasal)
-    {
-        var obstacles = new List<Vector3>(nasal);
-        foreach (var (a, b, c) in Body.Faces[..OuterWalls[0].Start.Value].Concat(Body.Faces[OuterWalls[^1]]))
-        {
-            var x = Body.Points[a]; var y = Body.Points[b]; var z = Body.Points[c];
-            if (Math.Max(Depth(x), Math.Max(Depth(y), Depth(z))) < 0 ||
-                Math.Min(Math.Abs(plane.Project(x).X), Math.Min(Math.Abs(plane.Project(y).X), Math.Abs(plane.Project(z).X))) > 26) continue;
-            int steps = (int)MathF.Ceiling(Math.Max(Vector3.Distance(x, y), Math.Max(Vector3.Distance(y, z), Vector3.Distance(x, z))));
-            for (int i = 0; i <= steps; i++)
-            for (int j = 0; j <= steps - i; j++)
-                obstacles.Add(x + ((y - x) * i + (z - x) * j) / steps);
-        }
-        return obstacles;
     }
 
     private void Strip(Vector3[] a, Vector3[] b, int side)
@@ -410,12 +217,10 @@ internal sealed class HeadsetShell
 
     // Merge the two ordered lists of stations. Each boundary segment
     // occurs exactly once even where the rings have different resolutions.
-    private void Join(Vector3[] a, Vector3[] b, int side, Func<Vector3, float>? phase = null)
+    private void Join(Vector3[] a, Vector3[] b, int side)
     {
-        float[] Progress(Vector3[] ring) => phase == null ? Stations(ring) :
-            ring.Select(phase).SkipLast(1).Append(MathF.Tau).ToArray();
-        var u = Progress(a);
-        var v = Progress(b);
+        var u = Stations(a);
+        var v = Stations(b);
         int i = 0, j = 0;
         while (i + 1 < a.Length || j + 1 < b.Length)
         {
